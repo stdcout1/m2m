@@ -158,6 +158,29 @@ Reading:
 - Wall times were measured while other tracks' heavy jobs shared the CPU (torch capped at
   6 threads); treat them as upper bounds. HPSS's cost is scipy's median filter.
 
+### Energy flags (`stems.json`, every separator run)
+
+A stem is kept when its RMS is above -60 dBFS, it is no more than 24 dB under the mixture,
+and it is active (within 12 dB of its own loudest 100 ms frame and above the floor) in at
+least 5 % of 100 ms frames. Flagged stems stay on disk and are listed in `stems.json`, but
+later stages do not see them. Tier A 0.1.1, six song cases, flac (`m2m sepeval` cache):
+
+| separator | stems kept | weakest kept stem (dB under mix, active frames) | stems flagged | loudest flagged stem (dB under mix, active frames) |
+|---|---|---|---|---|
+| hpss | 11 | drums, `song_44`: -8.4 dB, 31 % | 1 | drums, `soft_attack`: -23.6 dB, 0 % |
+| htdemucs_ft | 16 | other, `song_pickup`: -18.1 dB, 15 % | 8 | vocals, `song_pickup`: -41.9 dB, 0 % |
+| bs_roformer_sw | 17 | other, `song_44`: -17.1 dB, 17 % | 19 | piano, `song_tempo_change`: -39.6 dB, 0 % |
+
+- On the neural separators the thresholds sit in a gap of more than 20 dB. Every stem with
+  an instrument in it is at -18 dB or louder, and every bleed-only stem (htdemucs' vocals,
+  RoFormer's vocals, guitar and, on four of six songs, piano) is at -40 dB or quieter and
+  active in no frame. On drumless `soft_attack`, both flag drums and bass.
+- HPSS's percussive stem on `soft_attack` is the close call: -23.6 dB, 0.4 dB inside the
+  level floor, and flagged only because no frame is active. The frame test is what removes
+  it, and with it the 490 false onsets `dsp_only` makes on that case (end-to-end table below).
+- RoFormer's piano stem is kept on `song_44` (-12.8 dB, 26 % of frames): it holds the
+  synth lead, which is why RoFormer's `other` stem misses lead notes (matrix below).
+
 ### End to end (`m2m bench --oracle tempo`, Tier A 0.1.1)
 
 Tempo from truth, so only stems, events and timing differ. Run on main's matching (135f62d,
