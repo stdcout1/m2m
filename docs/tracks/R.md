@@ -147,8 +147,13 @@ score 1).
 ### Results
 
 All numbers are copied from the result files in `shared/results/R/<variant>/`, written
-by `m2m structbench` at commits `e269355` and `6adc7af`; the structure code is identical
-in both. The second commit only added a warning to `m2m structreview`. Six songs per
+by `m2m structbench` at commits `e269355` and `6adc7af`. The second only added a warning
+to `m2m structreview`. Both were made before the branch was rebased onto main (Track E,
+`135f62d`), where they became `ac43d01` and `ed79f7f`. The structure code, the
+structure metrics and the `r_*` and `dsp_only` profiles are byte-identical across the
+rebase. Main changed event matching in `metrics._match` and the lattice (defaults kept).
+The structure metrics match boundaries with `mir_eval` and report no event timing, so
+nothing was re-run. Six songs per
 set, FLAC variant. 95% bootstrap intervals are in brackets. "Bound F" is boundary F at
 the bar line (`boundary_f_bar0`), and "±1 bar" is `boundary_f_bar1`. The 3 s hit rate
 equals ±1 bar in every row and is left out. 0.5 s equals "bound F" because bar lines
