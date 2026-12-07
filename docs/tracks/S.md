@@ -95,10 +95,16 @@ signal and nothing else.
     even after the offset are excluded, by a rule fixed before any separator was run.
     26 cases remain.
   - Scope, cut for cost while every track shared the heavy-job lock (about an hour per
-    groove): the plain matrix runs every separator and source on all 13 plain grooves.
-    DrumSep sub-stems (on the true drum stem), the limited mixes (`_lim`, without RoFormer)
-    and the loudness test run on the first seven grooves in index order (`egmd01`-`egmd08`,
-    `egmd04` excluded), a rule fixed before their results were seen.
+    groove) and after a memory-pressure stop of the first attempt: the plain matrix runs
+    every separator and source on the first seven non-excluded grooves in index order
+    (`egmd01`, `02`, `03`, `05`, `06`, `07`, `08`; `egmd00`, `04` and `09` are the excluded
+    ones), a rule fixed before their results were seen. The other six plain grooves are
+    built but not run. DrumSep sub-stems on Tier B were to run on the same seven only if
+    the plain matrix left the drum-stem question open (see Results).
+  - Deferred to Phase 2, not run: the look-ahead limited mixes (`_lim`) and the
+    loudness-normalisation test (separator input at -14 LUFS against no normalisation).
+    Every separator run here uses the -14 LUFS input; whether that choice matters is
+    unmeasured.
 
 ## Results
 
