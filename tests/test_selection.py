@@ -1,0 +1,353 @@
+"""Track C: the heuristic_v1 selector and the chart metrics' corruption checks.
+
+A hand-built 16-bar lattice at 120 BPM: sections A B A' B (A and A' share a repeat cluster,
+the two B sections another). A sections have sparse drums and dense vocals with long notes;
+B sections have dense drums and bass. A' has one extra crash, so it differs from A at
+exactly one position.
+"""
+
+import copy
+import json
+from fractions import Fraction
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from m2m import chartmetrics as cm
+from m2m.audio import CanonicalAudio
+from m2m.dsp import Envelope
+from m2m.stages import StageInputs, make_backend
+from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat
+from m2m.validate import validate
+
+SR = 8000
+SPB = 4000  # samples per beat at 120 BPM
+ORIGIN = 4000
+N_BEATS = 64
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def tempo_map():
+    return {
+        "kind": "piecewise_constant",
+        "anchors": [
+            {"beat": [0, 0, 1], "sample": ORIGIN},
+            {"beat": [N_BEATS, 0, 1], "sample": ORIGIN + N_BEATS * SPB},
+        ],
+        "time_signatures": [{"beat": [0, 0, 1], "numerator": 4, "denominator": 4}],
+    }
+
+
+def sections(silence_last=False):
+    rows = [
+        ("s0", 0, 16, "verse", "A", 0.4),
+        ("s1", 16, 32, "chorus", "B", 1.0),
+        ("s2", 32, 48, "verse", "A", 0.4),
+        ("s3", 48, 64, "chorus", "B", 1.0),
+    ]
+    if silence_last:
+        rows[-1] = ("s3", 48, 64, "silence", None, 0.0)
+    return [
+        {
+            "id": i,
+            "start_beat": [a, 0, 1],
+            "end_beat": [b, 0, 1],
+            "label": lab,
+            "repeat_cluster": cl,
+            "intensity": inten,
+        }
+        for i, a, b, lab, cl, inten in rows
+    ]
+
+
+def build_events():
+    raw = []
+
+    def add(beat, stem, cls, strength, dur_beats=None, **kw):
+        beat = Fraction(beat)
+        e = {"beat": beat, "stem": stem, "class": cls, "strength": strength, **kw}
+        if dur_beats:
+            e["dur"] = Fraction(dur_beats)
+        raw.append(e)
+
+    for bar in range(16):
+        b0 = 4 * bar
+        section_a = (bar // 4) % 2 == 0
+        if section_a:
+            add(b0, "drums", "kick", 0.7)
+            for rel, dur in ((0, 2), (Fraction(3, 2), Fraction(1, 2)), (2, 1), (3, 1)):
+                add(b0 + rel, "vocals", "vocal_note", 0.8, dur, pitch_midi=64)
+            if bar == 8:  # the only difference between A and A'
+                add(b0 + 1, "drums", "cymbal", 0.9)
+        else:
+            for k in range(4):
+                add(b0 + k, "drums", "kick" if k % 2 == 0 else "snare", 0.9)
+            for k in range(16):
+                add(b0 + Fraction(k, 4), "drums", "hihat", 0.4)
+            for k in range(8):
+                add(b0 + Fraction(k, 2), "bass", "note", 0.6, Fraction(1, 2), pitch_midi=40)
+    # Ineligible: off-grid, and on-grid with no timing confidence.
+    add(Fraction(1, 2), "drums", "snare", 1.0, on_grid=False)
+    add(Fraction(5, 2), "drums", "snare", 1.0, timing_confidence=0.0)
+
+    tm = TempoMap(tempo_map()["anchors"])
+    raw.sort(key=lambda e: (tm.grid_sample(e["beat"]), e["stem"], e["class"]))
+    events = []
+    for i, e in enumerate(raw):
+        s = tm.grid_sample(e["beat"])
+        ev = {
+            "id": f"e{i:05d}",
+            "sample": s,
+            "raw_sample": s,
+            "beat": fraction_to_beat(e["beat"]),
+            "snap_divisor": e["beat"].denominator,
+            "residual_samples": 0,
+            "on_grid": e.get("on_grid", True),
+            "stem": e["stem"],
+            "class": e["class"],
+            "strength": e["strength"],
+            "confidence": 0.9,
+            "timing_confidence": e.get("timing_confidence", 0.8),
+            "timing_source": "detector",
+            "source": "events.test",
+        }
+        if "dur" in e:
+            ev["duration_samples"] = int(e["dur"] * SPB)
+            ev["end_beat"] = fraction_to_beat(e["beat"] + e["dur"])
+        if "pitch_midi" in e:
+            ev["pitch_midi"] = e["pitch_midi"]
+        events.append(ev)
+    return events
+
+
+def run_selector(tmp_path, events=None, secs=None, params=None):
+    n = ORIGIN + N_BEATS * SPB + SR
+    audio = CanonicalAudio(Path("none.flac"), np.zeros((n, 1), dtype=np.int16), SR)
+    inp = StageInputs(
+        audio=audio,
+        audio_meta={},
+        work_dir=tmp_path,
+        tempo_map=tempo_map(),
+        events=events if events is not None else build_events(),
+        sections=secs if secs is not None else sections(),
+    )
+    b = make_backend("select", "heuristic_v1", params or {})
+    out = tmp_path / "sel"
+    out.mkdir(parents=True, exist_ok=True)
+    return b.select(inp, out), inp, json.loads((out / "selection.json").read_text())
+
+
+def doc_for(charts, inp):
+    doc = json.loads((ROOT / "spec" / "example.chart.json").read_text())
+    doc["audio"] = {
+        **doc["audio"],
+        "sample_rate": SR,
+        "channels": 1,
+        "num_samples": inp.audio.num_samples,
+    }
+    doc["tempo_map"] = inp.tempo_map
+    doc["sections"] = inp.sections
+    doc["events"] = inp.events
+    doc["charts"] = charts
+    doc["provenance"]["models"] = {
+        "events.test": {"name": "test", "version": "0", "role": "events", "license": "MIT"},
+        "select.heuristic_v1": {"name": "h", "version": "1", "role": "select", "license": "MIT"},
+    }
+    return doc
+
+
+def note_beats(chart, events):
+    by_id = {e["id"]: e for e in events}
+    return [beat_to_fraction(by_id[n["event"]]["beat"]) for n in chart["notes"]]
+
+
+@pytest.fixture(scope="module")
+def selected(tmp_path_factory):
+    return run_selector(tmp_path_factory.mktemp("sel"))
+
+
+def test_charts_validate(selected):
+    charts, inp, _ = selected
+    assert validate(doc_for(charts, inp), strict=True) == []
+
+
+def test_tiers_are_strict_subsets(selected):
+    charts, _, _ = selected
+    by_level = sorted(charts, key=lambda c: c["level"])
+    for easier, harder in zip(by_level, by_level[1:], strict=False):
+        a = {n["event"] for n in easier["notes"]}
+        b = {n["event"] for n in harder["notes"]}
+        assert a < b, (easier["id"], harder["id"])
+
+
+def test_finest_subdivision(selected):
+    charts, inp, _ = selected
+    for c in charts:
+        d = c["stats"]["max_divisor"]
+        if d is None:
+            continue
+        beats = sorted(note_beats(c, inp.events))
+        assert all(b.denominator <= d for b in beats), c["id"]
+        assert all(y - x >= Fraction(1, d) for x, y in zip(beats, beats[1:], strict=False))
+
+
+def test_ineligible_events_never_selected(selected):
+    charts, inp, _ = selected
+    by_id = {e["id"]: e for e in inp.events}
+    for c in charts:
+        for n in c["notes"]:
+            e = by_id[n["event"]]
+            assert e["on_grid"] and e["timing_confidence"] >= 0.1
+
+
+def test_density_meets_target_where_material_allows(selected):
+    charts, _, _ = selected
+    for c in charts:
+        if c["id"] in ("easy", "normal", "hard"):
+            s = c["stats"]
+            assert abs(s["notes"] / s["span_s"] - s["target_nps"]) / s["target_nps"] < 0.1
+
+
+def test_intensity_paces_density(selected):
+    charts, inp, _ = selected
+    hard = next(c for c in charts if c["id"] == "hard")
+    beats = note_beats(hard, inp.events)
+    in_a = sum(1 for b in beats if (b // 16) % 2 == 0)
+    in_b = len(beats) - in_a
+    assert in_b > 1.3 * in_a
+
+
+def test_layer_per_phrase(selected):
+    charts, inp, diag = selected
+    layers = {(r["section"], r["k"]): r["layer"] for r in diag["phrases"]}
+    assert layers[("s0", 0)] == "vocals" and layers[("s1", 0)] == "drums"
+    # In a vocal phrase the vocal event represents a slot it shares with the kick.
+    by_id = {e["id"]: e for e in inp.events}
+    easy = next(c for c in charts if c["id"] == "easy")
+    first = by_id[easy["notes"][0]["event"]]
+    assert first["beat"] == [0, 0, 1] and first["stem"] == "vocals"
+
+
+def test_repeats_share_selection(selected):
+    charts, inp, diag = selected
+    assert sorted(map(sorted, diag["repeat_groups"])) == [["s0", "s2"], ["s1", "s3"]]
+    for c in charts:
+        beats = note_beats(c, inp.events)
+
+        def rel(lo, hi, beats=beats):
+            return {b - lo for b in beats if lo <= b < hi}
+
+        assert rel(16, 32) == rel(48, 64), c["id"]
+        # A and A' differ only where the music differs (the crash at beat 33).
+        assert rel(0, 16) ^ rel(32, 48) <= {Fraction(1)}, c["id"]
+
+
+def test_holds_follow_long_pitched_events(selected):
+    charts, inp, _ = selected
+    by_id = {e["id"]: e for e in inp.events}
+    easy = next(c for c in charts if c["id"] == "easy")
+    holds = [n for n in easy["notes"] if n["type"] == "hold"]
+    assert holds
+    beats = note_beats(easy, inp.events)
+    for i, n in enumerate(easy["notes"]):
+        if n["type"] != "hold":
+            continue
+        e = by_id[n["event"]]
+        assert e["stem"] == "vocals" and n["end_beat"] == e["end_beat"]
+        if i + 1 < len(beats):
+            assert beat_to_fraction(n["end_beat"]) <= beats[i + 1]
+
+
+def test_silence_gets_no_notes(tmp_path):
+    charts, inp, _ = run_selector(tmp_path, secs=sections(silence_last=True))
+    for c in charts:
+        assert all(b < 48 for b in note_beats(c, inp.events))
+
+
+def test_repeatable(tmp_path):
+    a, _, _ = run_selector(tmp_path / "a")
+    b, _, _ = run_selector(tmp_path / "b")
+    assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+
+
+def test_no_events_gives_empty_tiers(tmp_path):
+    charts, _, _ = run_selector(tmp_path, events=[])
+    assert [len(c["notes"]) for c in charts] == [0, 0, 0, 0]
+
+
+# ------------------------------------------------------------------------------------ #
+# Chart metrics react to their corruptions
+# ------------------------------------------------------------------------------------ #
+
+
+@pytest.fixture(scope="module")
+def table(selected):
+    charts, inp, _ = selected
+    doc = doc_for(charts, inp)
+    # An onset envelope with a 2 ms spike at every event (1 ms hop).
+    hop = SR // 1000
+    values = np.zeros(inp.audio.num_samples // hop + 1)
+    for e in inp.events:
+        values[e["sample"] // hop : e["sample"] // hop + 2] = 1.0
+    env = Envelope(values, hop, 0)
+    return cm.corruption_table(doc, env, inp.events)
+
+
+def test_shift_moves_offset_precision_and_support(table):
+    for shift in (15, 30, 60):
+        row = table[f"shift_{shift}ms"]["hard"]
+        orig = table["original"]["hard"]
+        assert abs(row["anchored_offset_ms"] - orig["anchored_offset_ms"] - shift) < 1.5
+        assert row["note_precision_10ms"] == 0.0 and orig["note_precision_10ms"] == 1.0
+        assert row["onset_support_10ms"] < 0.5 * orig["onset_support_10ms"]
+
+
+def test_dropped_downbeats_move_coverage_and_subset(table):
+    assert table["drop_downbeats_expert"]["expert"]["downbeat_coverage"] == 0.0
+    assert table["original"]["expert"]["downbeat_coverage"] > 0.9
+    assert (
+        table["drop_downbeats_expert"]["hard"]["subset_consistency"]
+        < table["original"]["hard"]["subset_consistency"]
+    )
+
+
+def test_thinned_repeat_moves_repeat_consistency(table):
+    for tier in ("easy", "hard"):
+        assert table["original"][tier]["repeat_consistency"] > 0.9
+        assert table["thin_repeats"][tier]["repeat_consistency"] < 0.8
+
+
+def test_unsupported_moves_supported_notes(table):
+    assert table["original"]["hard"]["supported_notes"] == 1.0
+    assert table["unsupported"]["hard"]["supported_notes"] <= 0.5
+
+
+def test_loop_moves_density_and_precision(table):
+    orig, loop = table["original"]["hard"], table["loop_bar"]["hard"]
+    assert loop["density_err"] != orig["density_err"]
+    assert loop["note_precision_10ms"] < orig["note_precision_10ms"]
+
+
+def test_ref_f1_agreement():
+    a = np.array([0, 1000, 2000, 3000], dtype=float)
+    assert cm.ref_f1(a, a, SR) == 1.0
+    assert cm.ref_f1(a, a + 0.03 * SR, SR) == 0.0  # 30 ms off at 25 ms tolerance
+    assert cm.ref_f1(a, a[:2], SR) == pytest.approx(2 / 3)
+
+
+def test_downbeat_coverage_counts_bar_lines():
+    bars = BarGrid(tempo_map()["time_signatures"])
+    assert bars.is_bar_line(Fraction(4)) and not bars.is_bar_line(Fraction(2))
+    doc_chart = {"notes": [{"event": "a"}, {"event": "b"}, {"event": "c"}]}
+    by_id = {"a": {"beat": [0, 0, 1]}, "b": {"beat": [2, 0, 1]}, "c": {"beat": [8, 0, 1]}}
+    # Bar lines 0, 4, 8; notes on 0 and 8.
+    assert cm.downbeat_coverage(doc_chart, by_id, tempo_map()) == pytest.approx(2 / 3)
+
+
+def test_corruptions_do_not_touch_the_original(selected):
+    charts, inp, _ = selected
+    doc = doc_for(charts, inp)
+    before = copy.deepcopy(doc)
+    cm.corruption_table(doc, None, None)
+    assert doc == before

@@ -1,0 +1,5 @@
+# Track C baseline selector on the dsp_only chain. Use with --oracle to test selection alone.
+name: c_heuristic
+extends: dsp_only
+description: dsp_only analysis with the heuristic_v1 selector (layer per phrase, intensity pacing, subset tiers, repeats).
+select: heuristic_v1
