@@ -317,9 +317,12 @@ Reading:
 
   (Five calibration songs, from the same candidates; a scratch computation with the
   harness's functions, not a result file.) The failure is the envelope on an isolated bass
-  signal. The 512-sample window (11.6 ms) is shorter than a bass note's period, so flux on
-  a clean bass stem fires a train of peaks, about 8 ms apart, that grow through the attack,
-  and the largest within +-30 ms is often not the first. Why the full mixture escapes it
+  signal. Tier A's bass notes are at 87-262 Hz (median about 115 Hz, period 8-9 ms), so the
+  512-sample window (11.6 ms) spans only one to two periods and the magnitude spectrum
+  ripples with the waveform's phase: flux on the true bass stem shows a median of 3 peaks
+  within +-30 ms of a note, a median 9.0 ms apart (one per period), and the largest is the
+  first in only 103 of 193 notes (`song_44`, `song_pickup`). On the mixture the same
+  envelope has one peak there, the first, in 193 of 193. Why the full mixture escapes it
   is not tested; a likely reason is that the other instruments fill those bins, so the
   bass's periodic modulation is a small log-magnitude change and the attack's broadband
   step wins. Separation cannot fix
