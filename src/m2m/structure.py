@@ -75,6 +75,14 @@ def bar_grid(tempo_map: dict, num_samples: int) -> Bars:
     return Bars(lines, bounds, beats, tm)
 
 
+def tail_line(bars: Bars, num_samples: int) -> set[int]:
+    """{n - 1} when the audio ends inside the last bar (a tail of decay after the final bar
+    line), else empty: a boundary there would make a section of reverb."""
+    if bars.n >= 2 and bars.tm.grid_sample(bars.lines[-1]) > num_samples:
+        return {bars.n - 1}
+    return set()
+
+
 def step_bounds(bars: Bars, i: int, steps_per_beat: int = STEPS_PER_BEAT) -> np.ndarray:
     """Sample positions of the 1/steps_per_beat grid inside bar i (len beats*spb + 1)."""
     a, b = bars.lines[i], bars.lines[i + 1]
@@ -132,14 +140,13 @@ def frame_features(x: np.ndarray, sr: int) -> FrameFeatures:
     n_fft_c = 8192 if sr <= 48000 else 16384
     hop_c = n_fft_c // 4
     fc = np.fft.rfftfreq(n_fft_c, 1.0 / sr)
-    ok = (fc >= 55.0) & (fc <= 5000.0)
+    ok = (fc >= 55.0) & (fc <= 2000.0)  # harmonic range; cymbals and hats live above
     pc = np.zeros(len(fc), dtype=int)
     pc[ok] = (np.round(12 * np.log2(fc[ok] / 440.0)).astype(int) + 69) % 12
     chroma = []
     for _, mag in _stft_chunks(x, n_fft_c, hop_c, chunk=256):
-        m = mag[:, ok]
-        c = np.stack([m[:, pc[ok] == k].sum(axis=1) for k in range(12)], axis=1)
-        chroma.append(np.log1p(10.0 * c))
+        m = mag[:, ok] ** 2
+        chroma.append(np.stack([m[:, pc[ok] == k].sum(axis=1) for k in range(12)], axis=1))
     return FrameFeatures(hop, np.vstack(bands), np.vstack(flux), hop_c, np.vstack(chroma))
 
 
@@ -202,6 +209,9 @@ def bar_features(
                 for k in range(len(bt) - 1)
             ]
         )
+        # Remove the flat floor (broadband noise, drums) so the pitch classes that stand out
+        # decide: per beat, subtract the median pitch-class power, then compress.
+        c = np.sqrt(np.maximum(c - np.median(c, axis=1, keepdims=True), 0.0))
         norms = np.linalg.norm(c, axis=1, keepdims=True)
         chroma.append(np.where(norms > 1e-6, c / np.maximum(norms, 1e-12), 0.0))
     scale = np.percentile(np.vstack(rhythm), 95, axis=0) + 1e-9
@@ -256,7 +266,10 @@ def _gauss_sim(X: np.ndarray) -> np.ndarray:
 
 def similarity(f: BarFeatures, weights: dict[str, float] | None = None) -> dict[str, np.ndarray]:
     """Bar by bar similarities in [0, 1]: rhythm, harmony, timbre, energy and the mean."""
-    w = {"rhythm": 1.0, "harmony": 1.0, "timbre": 1.0, "energy": 1.0, **(weights or {})}
+    # Harmony at half weight: sections often share one chord progression (most 4-chord pop,
+    # loop-based hip-hop), and position-aligned chroma then pulls different sections
+    # together. On the synthetic sets weight 1.0 lost 0.12 aligned-repeat F, 0.5 lost none.
+    w = {"rhythm": 1.0, "harmony": 0.5, "timbre": 1.0, "energy": 1.0, **(weights or {})}
     n = len(f.rhythm)
     R = np.eye(n)
     H = np.eye(n)
@@ -270,7 +283,12 @@ def similarity(f: BarFeatures, weights: dict[str, float] | None = None) -> dict[
                 h = _cos_rows(f.chroma[i].mean(axis=0), f.chroma[j].mean(axis=0))
             R[i, j] = R[j, i] = r
             H[i, j] = H[j, i] = h
-    zt = (f.timbre - f.timbre.mean(axis=0)) / (f.timbre.std(axis=0) + 1e-9)
+    # Timbre: DCT coefficients 1..8 of the 24 log band energies (an MFCC-like envelope;
+    # c0, the loudness, belongs to intensity), z-scored per coefficient.
+    k = np.arange(24)
+    dct = np.cos(np.pi / 24 * (k[None, :] + 0.5) * np.arange(1, 9)[:, None])
+    mf = f.timbre @ dct.T
+    zt = (mf - mf.mean(axis=0)) / (mf.std(axis=0) + 1e-9)
     T = _gauss_sim(zt)
     out = {"rhythm": R, "harmony": H, "timbre": T}
     if f.stem_db:
@@ -498,12 +516,13 @@ def segment(
     return cuts[::-1]
 
 
-def snap_to_bars(bars: Bars, samples: list[int]) -> list[int]:
-    """Bar-line indices nearest to boundary samples (duplicates and the ends removed)."""
+def snap_to_bars(bars: Bars, samples: list[int], forbidden: set[int] | None = None) -> list[int]:
+    """Bar-line indices nearest to boundary samples (duplicates, the ends and `forbidden`
+    lines removed)."""
     out = set()
     for s in samples:
         k = int(np.argmin(np.abs(bars.bounds - s)))
-        if 0 < k < bars.n:
+        if 0 < k < bars.n and k not in (forbidden or set()):
             out.add(k)
     return [0, *sorted(out), bars.n]
 
@@ -682,18 +701,28 @@ def label_sections(
     labels = [""] * k
     silent = [bool(f.silent[a:b].mean() > 0.5) for a, b in segs]
 
-    # Drop or chorus: a drop starts with a jump in low-end energy after a thinner section.
-    low = f.stem_db.get("bass", f.low_db)
-    drums = f.stem_db.get("drums", f.low_db)
+    # Drop or chorus. A drop is the release after a build: the section before it has had
+    # its low end taken out (kick or bass at least 10 dB below the drop itself) and the low
+    # end comes back with a jump at the drop's first bar. It must hold for at least half of
+    # the peak cluster's occurrences, and the section before may not be the first one (an
+    # intro going into a loud hook is how a lot of pop and hip-hop starts, not a drop).
+    low = np.maximum(f.stem_db.get("bass", f.low_db), -90.0)
+    drums = np.maximum(f.stem_db.get("drums", f.low_db), -90.0)
     is_drop = []
     for i in range(k):
-        if peak is None or clusters[i] != peak or i == 0:
+        if peak is None or clusters[i] != peak:
+            continue
+        if i < 2:
+            is_drop.append(False)
             continue
         a, b = segs[i]
         pa, pb = segs[i - 1]
-        jump_low = np.mean(low[a : min(b, a + 2)]) - np.mean(low[max(pa, pb - 2) : pb])
-        jump_drm = np.mean(drums[a : min(b, a + 2)]) - np.mean(drums[max(pa, pb - 2) : pb])
-        is_drop.append(max(jump_low, jump_drm) > 6.0)
+        ok = False
+        for curve in (low, drums):
+            thin = float(np.mean(curve[pa:pb])) < float(np.mean(curve[a:b])) - 10.0
+            jump = float(np.mean(curve[a : min(b, a + 2)]) - np.mean(curve[max(pa, pb - 2) : pb]))
+            ok = ok or (thin and jump > 6.0)
+        is_drop.append(ok)
     peak_label = "drop" if is_drop and np.mean(is_drop) >= 0.5 else "chorus"
 
     for i in range(k):
@@ -703,11 +732,20 @@ def label_sections(
             labels[i] = peak_label
     # Quiet, unrepeated segments at either end are intro / outro (a reverb tail after the
     # last bar line often forms its own short segment; the one before it is still outro).
+    # A cluster found only at the two ends (an outro built from the intro's material, common
+    # in DJ-friendly electronic music) still counts as intro / outro.
+    live_idx = [i for i in range(k) if not silent[i]]
+    ends = {live_idx[0], live_idx[-1]} if live_idx else set()
+
+    def end_only(c: int) -> bool:
+        return all(j in ends for j in range(k) if clusters[j] == c)
+
     for order, name in ((range(k), "intro"), (range(k - 1, -1, -1), "outro")):
         for i in order:
             if labels[i] == "silence":
                 continue
-            if labels[i] or counts[clusters[i]] >= 2 or inten[i] >= med:
+            repeated_inside = counts[clusters[i]] >= 2 and not end_only(clusters[i])
+            if labels[i] or repeated_inside or inten[i] >= med:
                 break
             labels[i] = name
     for i in range(k):
