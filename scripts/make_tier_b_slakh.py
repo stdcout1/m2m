@@ -14,7 +14,9 @@ Writes <out>/index.json and <out>/<track>/truth.chart.json in the Tier A layout,
   (songs with a fractional bar length, e.g. 7/8, are left out);
 - beat 0 is the first bar line at or after the first note-on of any instrument;
 - anchors at beat 0, at every tempo change after it, and at the last beat in the audio;
-  anchor samples are exact MIDI times rounded to the nearest sample.
+  anchor samples are exact MIDI times rounded to the nearest sample;
+- a song is `soft` (reported, not gated) when its performance does not follow the MIDI grid
+  (grid_stats: on_grid < 0.6) or when it sits on a triplet grid (triplet_only >= 0.25).
 
 Usage: scripts/make_tier_b_slakh.py SRC_DIR OUT_DIR   (SRC_DIR = extracted babyslakh_16k)
 """
@@ -30,7 +32,9 @@ from pathlib import Path
 
 import soundfile as sf
 
-GENERATOR_VERSION = "0.1.0"
+GENERATOR_VERSION = "0.2.0"
+ON_GRID_MIN = 0.6  # below this the song is soft (not gated): its truth is loose
+TRIPLET_MAX = 0.25  # at or above this the song is soft: quarter vs dotted quarter is open
 
 
 def _vlq(data: bytes, i: int) -> tuple[int, int]:
@@ -142,6 +146,35 @@ def bar_lines(sigs, division: int, last_tick: int) -> tuple[list[int], list[tupl
     return lines, entries
 
 
+def grid_stats(midi: dict, tempos: list[tuple[int, int]]) -> dict:
+    """How closely the performance follows the MIDI grid. Many Lakh MIDI files are played
+    freely against a nominal tempo map; their grid is not a millisecond truth.
+
+    on_grid: share of note-ons within max(5 ms, 1 tick) of a 16th or 16th-triplet position;
+    triplet_only: share on the 16th-triplet grid but off the 16th grid (shuffle and 12/8
+    feel, where the beat level is ambiguous); median_off_ms: median distance to that grid."""
+    div = midi["division"]
+    notes = midi["notes"]
+    if not notes:
+        return {"on_grid": 0.0, "triplet_only": 0.0, "median_off_ms": None}
+    on, trip, offs = 0, 0, []
+    for tick in notes:
+        us = next(u for t, u in reversed(tempos) if t <= tick) if tempos else 500000
+        ms_per_tick = us / 1000.0 / div
+        tol = max(5.0, ms_per_tick)
+        d16 = abs(tick - round(tick * 4 / div) * div / 4) * ms_per_tick
+        d12 = abs(tick - round(tick * 6 / div) * div / 6) * ms_per_tick
+        offs.append(min(d16, d12))
+        on += min(d16, d12) <= tol
+        trip += d12 <= tol < d16
+    offs.sort()
+    return {
+        "on_grid": round(on / len(notes), 3),
+        "triplet_only": round(trip / len(notes), 3),
+        "median_off_ms": round(offs[len(offs) // 2], 2),
+    }
+
+
 def beat_list(fr: Fraction) -> list[int]:
     whole = fr.numerator // fr.denominator
     rest = fr - whole
@@ -207,6 +240,7 @@ def make_truth(track_dir: Path) -> dict:
             "beats_per_bar": [e[1] for e in entries],
             "first_note_s": float(sec(first_note)),
             "beat0_s": float(sec(b0_tick)),
+            **grid_stats(midi, tempos),
         },
     }
 
@@ -222,7 +256,14 @@ def main(src: Path, out: Path) -> None:
             continue
         (out / td.name).mkdir(exist_ok=True)
         (out / td.name / "truth.chart.json").write_text(json.dumps(truth, indent=1) + "\n")
-        cases[td.name] = {"kind": "song", "soft": False, **truth["case"]}
+        c = truth["case"]
+        reasons = []
+        if c["on_grid"] < ON_GRID_MIN:
+            reasons.append(f"performance off the MIDI grid (on_grid {c['on_grid']:.2f})")
+        if c["triplet_only"] >= TRIPLET_MAX:
+            reasons.append(f"triplet grid, beat level ambiguous ({c['triplet_only']:.2f})")
+        soft = bool(reasons)
+        cases[td.name] = {"kind": "song", "soft": soft, "soft_reason": "; ".join(reasons), **c}
         rel = Path("..") / src.name / td.name / "mix.wav"
         items.append(
             {
@@ -232,7 +273,7 @@ def main(src: Path, out: Path) -> None:
                 "file": str(rel),
                 "truth": f"{td.name}/truth.chart.json",
                 "kind": "song",
-                "soft": False,
+                "soft": soft,
             }
         )
     ids = sorted(i["id"] for i in items)

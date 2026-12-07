@@ -54,12 +54,13 @@ def test_fit_segments_splits_only_at_a_real_tempo_change():
     assert tempofit.fit_segments(k, const, SR, p).knots == []
 
 
-def _fit_clicks(bpm: str, n_beats=64, **overrides):
-    x, times, period = click_track(bpm, n_beats)
+def _fit_clicks(bpm: str, n_beats=64, lead_s=0.5, **overrides):
+    x, times, period = click_track(bpm, n_beats, lead_s=lead_s)
     rng = np.random.default_rng(1)
     # detector beats: 20 ms frames, a constant 12 ms lag, one spurious beat before the music
     beats = np.round((times + 0.012 * SR) / (0.02 * SR)) * (0.02 * SR)
     beats = np.concatenate([[times[0] - period], beats]) + rng.normal(0, 30, len(beats) + 1)
+    beats = beats[beats >= 0]
     env = tempofit.flux_envelope(x, SR)
     loud = tempofit.loudness_db(x, SR)
     p = {**tempofit.FIT_DEFAULTS, "accent_weight": 1.5, "accent_margin_db": 3.0, **overrides}
@@ -91,6 +92,30 @@ def test_downbeat_from_the_accent_and_beat0_on_the_first_click():
     T = TempoMap(tm["anchors"])
     assert tm["time_signatures"][0]["numerator"] == 4
     assert abs(T.grid_sample(Fraction(0)) - times[0]) < 0.006 * SR  # beat 0 = first click
+
+
+def test_music_starting_at_sample_zero_keeps_its_first_downbeat():
+    # the envelope sees the first click about 4 ms before sample 0: it must still be beat 0
+    diag, tm, times, period = _fit_clicks("120", lead_s=0.0)
+    T = TempoMap(tm["anchors"])
+    assert times[0] == 0
+    assert abs(T.grid_sample(Fraction(0)) - times[0]) < 0.006 * SR
+
+
+def test_same_bpm_neighbours_merge_but_a_phase_jump_stays():
+    P = 60 * SR / 120
+    m = int(0.03 * SR)
+    click = np.sin(2 * np.pi * 1500.0 * np.arange(m) / SR) * np.exp(-np.arange(m) / SR / 0.006)
+    for jump, merged in ((0.0, True), (0.25 * P, False)):
+        times = [int(round(0.5 * SR + k * P + (jump if k >= 40 else 0.0))) for k in range(80)]
+        x = np.zeros(times[-1] + SR)
+        for t in times:
+            x[t : t + m] += click
+        env = tempofit.flux_envelope(x, SR)
+        a = tempofit.Segment(0, 39, 19.5, times[0] + 19.5 * P, P, None, Fraction(120))
+        b = tempofit.Segment(40, 79, 59.5, times[40] + 19.5 * P, P, None, Fraction(120))
+        segs, log = tempofit.merge_snapped([a, b], env, SR, dict(tempofit.FIT_DEFAULTS))
+        assert (len(segs) == 1) == merged, (jump, log)
 
 
 def test_without_refinement_the_fit_follows_the_detector():
@@ -176,3 +201,17 @@ def test_dsp_comb_on_clicks(tmp_path):
     T = TempoMap(tm["anchors"])
     assert raw["fit"]["segments"][0]["exact_bpm"] == "187/2"
     assert abs(T.grid_sample(Fraction(0)) - times[0] + 0.004 * SR) < 0.001 * SR
+
+
+def test_envelope_drift_tells_a_followed_map_from_one_the_music_leaves():
+    x, times, period = click_track("120", 64)
+    env = tempofit.flux_envelope(x, SR)
+    p = dict(tempofit.FIT_DEFAULTS)
+    P = float(period)
+    on = tempofit.Segment(0, 63, 31.5, float(times[0]) + 31.5 * P, P)
+    d_on, _ = tempofit.envelope_drift_ms([on], env, SR, 0, 63, p)
+    assert d_on <= 1.5
+    # a map at 120.5 BPM centred on the song: the clicks drift +-16 ms against it
+    off = tempofit.Segment(0, 63, 31.5, float(times[0]) + 31.5 * P, 60 * SR / 120.5)
+    d_off, shifts = tempofit.envelope_drift_ms([off], env, SR, 0, 63, p)
+    assert d_off > p["max_drift_ms"], shifts

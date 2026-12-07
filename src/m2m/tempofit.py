@@ -42,7 +42,9 @@ FIT_DEFAULTS: dict = {
     "sigma_floor_ms": 6.0,  # floor of the per-beat jitter (20 ms frames: 20 / sqrt(12) ms)
     "outlier_ms": 25.0,  # beats further than max(this, 4 sigma) from the fit are dropped
     "max_segments_per_minute": 2.0,  # more than this: no piecewise-constant fit holds
-    "max_fit_rms_ms": 20.0,  # residual RMS above this after segmentation: same
+    "max_drift_ms": 8.0,  # music drifting more than this from the map: same (envelope_drift_ms)
+    "drift_window_beats": 8,
+    "max_fit_rms_ms": 20.0,  # detector residual RMS at which the confidence reaches 0
     # envelope refinement: (smoothing sigma ms, half range ms, step ms) per level
     "refine": True,
     "refine_levels": [[6.0, 35.0, 1.0], [2.0, 4.0, 0.2], [0.75, 0.8, 0.05]],
@@ -56,7 +58,7 @@ FIT_DEFAULTS: dict = {
     "snap_steps": ["1", "1/2"],  # integer, then half-integer
     "snap_max_bpm": 0.25,  # hypotheses further than this from the refined BPM are skipped
     "snap_dev_ms": 2.0,  # accept when the grids differ by at most this anywhere in the segment
-    "snap_score_tol": 0.0,  # or when the score loss is at most this fraction (0: off)
+    "snap_score_tol": 0.0,  # or when the score loss is at most this (0: scores as well; None: off)
     # metre and downbeat
     "meters": [3, 4],
     "meter_prior": {"4": 0.05},  # added to a metre's score (common metre wins near-ties)
@@ -327,8 +329,6 @@ def fit_segments(k: np.ndarray, t: np.ndarray, sr: int, p: dict) -> FitResult:
     holds, reason = True, ""
     if len(segments) - 1 > p["max_segments_per_minute"] * max(minutes, 0.5):
         holds, reason = False, f"{len(segments)} tempo segments in {minutes:.1f} min"
-    elif rms > p["max_fit_rms_ms"] * ms:
-        holds, reason = False, f"beat residual RMS {rms / ms:.1f} ms after segmentation"
     return FitResult(
         segments, knots, coef, sigma, rms, int(use.sum()), int((~use).sum()), holds, reason
     )
@@ -409,7 +409,8 @@ def phase_only(seg: Segment, env_fine: Envelope, period: float, sr: int, p: dict
 def snap_bpm(seg: Segment, env: Envelope, sr: int, p: dict, ks=None) -> Segment:
     """Try integer, then half-integer BPM. Keep the first hypothesis whose grid differs from
     the refined one by at most snap_dev_ms over the segment, or whose envelope score is
-    within snap_score_tol of the refined score."""
+    within snap_score_tol of the refined score (by default: at least as good; on loosely
+    played music the refined line can sit in a local optimum of the envelope score)."""
     ms = sr / 1000.0
     ks = np.arange(seg.k0, seg.k1 + 1) if ks is None else np.asarray(ks)
     half = max(1.0, float(np.max(np.abs(ks - seg.kc))))
@@ -429,7 +430,8 @@ def snap_bpm(seg: Segment, env: Envelope, sr: int, p: dict, ks=None) -> Segment:
         dev_ms = abs(period - seg.period) * half / ms
         tc, score = phase_only(seg, env_fine, period, sr, p, ks)
         loss = 1.0 - score / ref_score if ref_score > 0 else 1.0
-        ok = dev_ms <= p["snap_dev_ms"] or (p["snap_score_tol"] > 0 and loss <= p["snap_score_tol"])
+        tol = p["snap_score_tol"]
+        ok = dev_ms <= p["snap_dev_ms"] or (tol is not None and loss <= tol)
         tried.append({"bpm": str(hyp), "dev_ms": dev_ms, "score_loss": loss, "accepted": ok})
         if ok:
             out = Segment(seg.k0, seg.k1, seg.kc, tc, period, score, hyp, dict(seg.info))
@@ -746,6 +748,60 @@ def merge_segments(
     return segs, log
 
 
+def merge_snapped(
+    segs: list[Segment], env: Envelope, sr: int, p: dict
+) -> tuple[list[Segment], list[dict]]:
+    """Neighbours that snapped to the same exact BPM become one segment at that BPM when one
+    phase serves both: on each part's beats, the union grid loses at most merge_score_tol of
+    the part's own envelope score. A pause or a dropped beat at the same tempo shifts the
+    phase and fails the test, so it stays a knot."""
+    ms = sr / 1000.0
+    e2 = _smoothed(env, p["refine_levels"][1][0], sr)
+    e_fine = _smoothed(env, p["refine_levels"][-1][0], sr)
+    log = []
+    i = 0
+    while i < len(segs) - 1:
+        a, b = segs[i], segs[i + 1]
+        if a.bpm_exact is None or a.bpm_exact != b.bpm_exact:
+            i += 1
+            continue
+        kc = 0.5 * (a.k0 + b.k1)
+        wa, wb = a.k1 - a.k0, b.k1 - b.k0
+        ta, tb = float(a.time(kc)), float(b.time(kc))
+        tc0 = (wa * ta + wb * tb) / max(wa + wb, 1)
+        u = Segment(a.k0, b.k1, kc, tc0, a.period, None, a.bpm_exact, dict(a.info))
+        merged = segs[:i] + [u] + segs[i + 2 :]
+        ks = _refine_ks(merged, i, p)
+        n_t = int(np.ceil((abs(ta - tb) / ms + 4.0) / 0.2))
+        tcs = tc0 + np.arange(-n_t, n_t + 1) * 0.2 * ms
+        sc = _score_grid(e2, ks, kc, tcs, np.array([u.period]))[:, 0]
+        u.tc = float(tcs[int(np.argmax(sc))])
+        u.tc, u.score = phase_only(u, e_fine, u.period, sr, p, ks)
+        losses = []
+        for part, j in ((a, i), (b, i + 1)):
+            kp = _refine_ks(segs, j, p)
+            own = float(
+                _score_grid(e2, kp, part.kc, np.array([part.tc]), np.array([part.period]))[0, 0]
+            )
+            one = float(_score_grid(e2, kp, u.kc, np.array([u.tc]), np.array([u.period]))[0, 0])
+            losses.append(1.0 - one / own if own > 0 else 0.0)
+        loss = max(losses)
+        if loss <= p["merge_score_tol"]:
+            log.append(
+                {
+                    "k0": a.k0,
+                    "knot": b.k0,
+                    "k1": b.k1,
+                    "same_bpm": str(a.bpm_exact),
+                    "score_loss": loss,
+                }
+            )
+            segs = merged
+        else:
+            i += 1
+    return segs, log
+
+
 def relocate_knots(segs: list[Segment], env: Envelope, sr: int, p: dict) -> list[Segment]:
     """Move each tempo change to the beat where the two refined lines cross, then refine
     again on the corrected spans (a few rounds; stops when no knot moves)."""
@@ -776,14 +832,64 @@ def relocate_knots(segs: list[Segment], env: Envelope, sr: int, p: dict) -> list
     return segs
 
 
-def piecewise_holds(segs: list[Segment], fit: FitResult, sr: int, p: dict) -> tuple[bool, str]:
+def drift_ms(segs: list[Segment], k: np.ndarray, t: np.ndarray, sr: int, p: dict) -> float:
+    """The smooth part of the detector beats' residual from the final map: the RMS of its
+    moving average over w beats, minus what white jitter of the same RMS leaves after that
+    average (RMS / sqrt(w)). Tracker jitter is white and gives about 0; a tempo the map does
+    not follow (rubato, a missed change) bends the residual over many beats and does not
+    average out. Outliers (beyond max(outlier_ms, 4 robust sigma)) are left out."""
     ms = sr / 1000.0
+    w = int(p["drift_window_beats"])
+    r = (np.asarray(t, dtype=np.float64) - grid_time(segs, k)) / ms
+    r = r - np.median(r)
+    mad = 1.4826 * float(np.median(np.abs(r)))
+    r = r[np.abs(r) <= max(p["outlier_ms"], 4.0 * mad)]
+    if len(r) < 2 * w:
+        return 0.0
+    sm = np.convolve(r, np.ones(w) / w, mode="valid")
+    return float(np.sqrt(max(0.0, float(np.mean(sm**2)) - float(np.mean(r**2)) / w)))
+
+
+def envelope_drift_ms(
+    segs: list[Segment], env: Envelope, sr: int, k_lo: int, k_hi: int, p: dict
+) -> tuple[float, list[float]]:
+    """Does the music follow the map? Over windows of w beats (hop w/2), the shift of the map
+    (within +-40 ms, 1 ms steps) that best aligns it to the onset envelope (6 ms smoothing).
+    Windows whose best score is not clearly above their mean over shifts (quiet or
+    beatless passages) are skipped. Returns the robust spread (1.4826 MAD) of the shifts and
+    the shifts. A map the music follows gives a spread of a few ms; rubato or a missed tempo
+    change bends the shifts. Unlike the detector's residual, this does not count the
+    detector's own wandering (soft attacks) as drift."""
+    ms = sr / 1000.0
+    w = int(p["drift_window_beats"])
+    e = _smoothed(env, p["refine_levels"][0][0], sr)
+    shifts = np.arange(-40, 41) * ms
+    out = []
+    for a in range(k_lo, k_hi - w + 2, max(1, w // 2)):
+        ks = np.arange(a, a + w)
+        base = grid_time(segs, ks)
+        idx = np.clip(
+            np.rint(env.frame_of(base[None, :] + shifts[:, None])).astype(int), 0, len(e.values) - 1
+        )
+        sc = e.values[idx].mean(axis=1)
+        if sc.max() <= 1.2 * sc.mean() or sc.max() <= 0:
+            continue
+        out.append(float(shifts[int(np.argmax(sc))] / ms))
+    if len(out) < 3:
+        return 0.0, out
+    v = np.asarray(out)
+    return float(1.4826 * np.median(np.abs(v - np.median(v)))), out
+
+
+def piecewise_holds(
+    segs: list[Segment], fit: FitResult, sr: int, p: dict, drift: float = 0.0
+) -> tuple[bool, str]:
     minutes = max((segs[-1].time(segs[-1].k1) - segs[0].time(segs[0].k0)) / sr / 60.0, 0.0)
     changes = len(segs) - 1
     if changes > max(2.0, p["max_segments_per_minute"] * minutes):
         return False, f"{changes} tempo changes in {minutes:.1f} min"
-    if fit.rms > p["max_fit_rms_ms"] * ms:
-        return False, f"beat residual RMS {fit.rms / ms:.1f} ms after segmentation"
+    if drift > p["max_drift_ms"]:
+        return False, f"onsets drift {drift:.1f} ms from the map (8-beat windows)"
     return True, ""
 
 
@@ -849,7 +955,13 @@ def fit_tempo_map(
         segs, merges = merge_segments(segs, None, sr, p)
     if p["snap_bpm"]:
         segs = [snap_bpm(s, env, sr, p, _refine_ks(segs, j, p)) for j, s in enumerate(segs)]
-    fit.holds, fit.reason = piecewise_holds(segs, fit, sr, p)
+        if p["refine"]:
+            segs, more = merge_snapped(segs, env, sr, p)
+            merges += more
+    det_drift = drift_ms(segs, k, t, sr, p)
+    k_lo0, k_hi0 = beat_range(segs, n_samples)
+    drift, drift_shifts = envelope_drift_ms(segs, env, sr, k_lo0, k_hi0, p)
+    fit.holds, fit.reason = piecewise_holds(segs, fit, sr, p, drift)
     lsq = _lsq_for(segs, fit)
 
     k_lo, k_hi = beat_range(segs, n_samples, p["start_lead_ms"] * sr / 1000.0)
@@ -902,6 +1014,9 @@ def fit_tempo_map(
         "n_outliers": fit.n_dropped,
         "jitter_sigma_ms": fit.sigma / ms,
         "fit_rms_ms": fit.rms / ms,
+        "drift_ms": drift,
+        "detector_drift_ms": det_drift,
+        "drift_shifts_ms": drift_shifts,
         "piecewise_holds": fit.holds,
         "piecewise_reason": fit.reason,
         "segments": [
