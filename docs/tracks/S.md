@@ -377,7 +377,26 @@ Reading:
 
 ## Open questions
 
-(pending)
+1. **An envelope for pitched stems (lattice owner).** The refinement envelope (SuperFlux,
+   512-sample window, maximum within +-30 ms) fires once per waveform period on an isolated
+   bass signal, so no bass stem, true or separated, gives usable timing with it (p95
+   23-30 ms on Tier A). A period-robust envelope (a longer window on the low bins, or flux
+   smoothed over a period, or the maximum replaced by the first peak above a threshold) was
+   not tried; it is the lattice's rule, not the stems stage's. Until then pitched events are
+   best timed on the full-band mixture.
+2. **The lattice's single refine bias.** `lattice.refine` removes -4.19 ms, measured on click
+   tracks. Drum hits peak 3.4-3.9 ms early in every source and pitched notes elsewhere
+   (`timing_source.json`), and most of `hybrid`'s end-to-end gain came from removing the
+   bias per class. Per-class refine biases need no separator; the lattice owner may want
+   them regardless of this track.
+3. **Licences.** HPSS is MIT (our code, no weights). htdemucs_ft's weights (the MIT tag on
+   them is disputed), BS-RoFormer SW and DrumSep (no licence stated where published) are
+   all recorded `unverified`. A licence-clean pipeline has HPSS and nothing else from this
+   track.
+4. **Pitched timing on real recordings is unmeasured.** Tier A's pitched notes are
+   synthetic with linear attacks; Tier B's backing is synthesized by the same renderer.
+   Only the drums are real. Tier C (the user's song) is audition only.
+5. **GPU cost** is not measured; the machine has none.
 
 ## Notes for the coordinator
 
