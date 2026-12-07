@@ -201,6 +201,18 @@ def test_lattice_timing_source_hook(tmp_path):
         assert max(abs(a - b) for a, b in zip(out[rule], out[None], strict=True)) <= 60
 
 
+def test_clean_song_drops_soft_candidates_too():
+    from m2m.sepeval import clean_song
+
+    truth = [
+        {"sample": 1000, "class": "kick"},
+        {"sample": 5000, "class": "other_pad"},
+    ]
+    pred = [{"sample": 1000, "class": "kick"}, {"sample": 5400, "class": "other_pad"}]
+    tp, fp, fn = clean_song(truth, pred, SR)["counts"][5]
+    assert (tp, fp, fn) == (1, 0, 0)
+
+
 def test_onset_truth_merges_coincident_hits():
     from m2m.sepeval import onset_truth
 

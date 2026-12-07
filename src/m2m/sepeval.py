@@ -496,9 +496,7 @@ def run_matrix(
         truth_events = [{**e, "class": label(e["stem"], e["class"])} for e in it.truth["events"]]
         raw = [{"sample": c["start"], "raw_sample": c["start"], "class": c["label"]} for c in cands]
         raw_songs.append(metrics.events_song(truth_events, raw, sr))
-        raw_clean.append(
-            metrics.events_song(truth_events, raw, sr, exclude_classes=_soft_labels(truth_events))
-        )
+        raw_clean.append(clean_song(truth_events, raw, sr))
         for sep in separators:
             key, params = sep_params.get(sep, (sep, {}))
             out = separate(it, key, params, sep if sep in sep_params else None)
@@ -538,9 +536,7 @@ def run_matrix(
                         c["agree"].append(r.agreement_ms)
                 c["refine_s"] += time.perf_counter() - t0
                 song = metrics.events_song(truth_events, pred, sr)
-                clean = metrics.events_song(
-                    truth_events, pred, sr, exclude_classes=_soft_labels(truth_events)
-                )
+                clean = clean_song(truth_events, pred, sr)
                 c["songs"].append(song)
                 c["clean"].append(clean)
                 for lab, v in errs.items():
@@ -651,6 +647,15 @@ def run_matrix(
 
 def _soft_labels(truth_events: list[dict]) -> frozenset[str]:
     return frozenset(e["class"] for e in truth_events if is_soft(e["class"]))
+
+
+def clean_song(truth_events: list[dict], pred: list[dict], sr: int) -> dict:
+    """Pooled-metric counts without soft classes: their truth and their candidates both go
+    (metrics.events_song drops only the truth, which would count every soft candidate as a
+    false positive)."""
+    soft = _soft_labels(truth_events)
+    kept = [p for p in pred if p["class"] not in soft]
+    return metrics.events_song(truth_events, kept, sr, exclude_classes=soft)
 
 
 # ------------------------------------------------------------------------------------ #
