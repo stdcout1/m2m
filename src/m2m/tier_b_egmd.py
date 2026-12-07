@@ -719,7 +719,7 @@ def build(out: Path, n: int, seed: int, min_s: float, max_s: float, log=print) -
                 }
             )
     index = {
-        "dataset": "tier_b_egmd",
+        "dataset": f"tier_b_egmd@{GENERATOR_VERSION}",  # versioned, like tier_a
         "tier": "B",
         "generator_version": GENERATOR_VERSION,
         "source": {"url": ZIP_URL, "license": LICENSE, "attribution": ATTRIBUTION},
@@ -795,7 +795,7 @@ def build_calibration_tones(out: Path, log=print) -> dict:
         cases[case] = {"kind": kind, "bpm": bpm_s, "n_events": len(events)}
         log(f"  {case}")
     index = {
-        "dataset": "calib_tones",
+        "dataset": f"calib_tones@{CALIB_VERSION}",
         "tier": "A",
         "generator_version": CALIB_VERSION,
         "cases": cases,

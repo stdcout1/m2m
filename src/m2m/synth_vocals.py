@@ -280,7 +280,7 @@ def build(out: Path, log=print) -> dict:
         cases[case] = {"phrasing": phrasing, "bpm": float(bpm), "n_vocal_notes": len(vox_events)}
         log(f"  {case}: {len(vox_events)} vocal notes")
     index = {
-        "dataset": "vocal_proxy",
+        "dataset": f"vocal_proxy@{GENERATOR_VERSION}",
         "tier": "A",
         "generator_version": GENERATOR_VERSION,
         "cases": cases,

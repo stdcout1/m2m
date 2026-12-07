@@ -21,11 +21,11 @@
   },
   "params": "defaults",
   "dataset": {
-    "name": "calib_tones",
+    "name": "calib_tones@0.1.0",
     "generator_version": "0.1.0",
     "cases": ["tones_bass_120", "tones_lead_150"],
     "variant": "flac"
   },
   "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
-  "created_utc": "1980-01-01T00:00:00Z"
+  "created_utc": "2026-12-07T06:10:29Z"
 }
