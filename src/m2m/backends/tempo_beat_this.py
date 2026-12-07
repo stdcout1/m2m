@@ -25,6 +25,8 @@ weights are recorded as unverified.
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -100,11 +102,14 @@ def run_worker(audio_path: Path, out_dir: Path, p: dict) -> dict:
     if p["peaks"] == "dbn":
         cmd.append("--dbn")
     env = {**os.environ, "OMP_NUM_THREADS": str(int(p["threads"]))}
-    lock = shared_dir() / "cache" / "heavy.lock"
-    if p["heavy_lock"]:
-        lock.parent.mkdir(parents=True, exist_ok=True)
-        cmd = ["flock", str(lock), *cmd]
-    r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    with contextlib.ExitStack() as stack:
+        if p["heavy_lock"]:  # the shared heavy-inference lock, held in this process (the
+            # flock binary cannot run under the worker's library path)
+            lock = shared_dir() / "cache" / "heavy.lock"
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            fh = stack.enter_context(open(lock, "a"))  # noqa: SIM115
+            fcntl.flock(fh, fcntl.LOCK_EX)
+        r = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if r.returncode != 0:
         raise RuntimeError(f"beat_this worker failed:\n{r.stderr[-3000:]}")
     meta = json.loads(Path(str(out) + ".json").read_text())
