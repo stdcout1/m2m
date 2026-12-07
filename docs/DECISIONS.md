@@ -68,9 +68,17 @@ cases), `tempo.comb` -16.1 ms but unstable (-21.2 ms at 174 BPM, probably a half
 | E events | aa99678 | ADTOF, Basic Pitch and DSP onset backends; lattice `refine_rule` and `refine_classes` (defaults unchanged); Tier B from E-GMD (`tier_b_egmd@0.2.0`, per-recording offset correction). | Recommends `adtof_bp_selrefine` (drums ADTOF, notes Basic Pitch, refinement only for hi-hat, cymbal, onset, click, vocal). On the old matching it fails the Tier A gate on notes (clean-case p99 23.1 ms); ADTOF drums alone pass (4.07 ms). Not eligible under rule 1 until E's re-run on 135f62d says otherwise. No permissive drum transcriber exists yet. |
 | R structure | b2226bd | `bars_selfsim` 0.3.0 (now the default structure; the Phase 0 one is `bars_phase0`), SongFormer backend, `m2m structsynth`, `structbench`, `structreview`. | Default `bars_selfsim` 0.3.0: on synthetic songs with the true tempo map, 97 to 98% of boundaries on the exact bar line and 98 to 100% of repeated bar pairs. Depends on the tempo map's bars and metre. Labels are display-only. SongFormer kept selectable (non-commercial, 6.4 GB, about 25x slower). |
 
-Open for the human (from track R): on `bladee.mp3`, which section changes and repeats are
-real, and which passage is the high point; and whether to obtain real songs with section
-annotations (Harmonix, SALAMI: annotations are public, audio is copyrighted).
+The human's answers to track R (2026-12-07):
+
+- **`bladee.mp3` by ear.** Section changes at 0:26, 0:38.8, 0:51.6, 0:58, 1:30, 2:08.4 and
+  2:14.8: yes; 2:30.8: not really. 0:00-0:26 and 0:58-1:30 are the same part; so are
+  0:38.8-0:51.6 and 2:14.8-2:30.8. The high point is both 1:30-2:08 and 0:00-0:26. Against
+  this, `bars_selfsim` 0.3.0 on track T's 75 BPM map has 7 of 8 boundaries right and both
+  repeats right; SongFormer shares 4 of its 10 boundaries with it. One song, but it agrees
+  with R's recommendation.
+- **Annotated real songs: get them** from the public sets (Harmonix Set, SALAMI). The audio
+  is copyrighted: it stays in `shared/datasets/`, private, never committed or uploaded.
+  Rule 7's 5 GB limit still applies per download.
 
 ## Contract questions for Phase 2
 
