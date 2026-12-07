@@ -269,6 +269,21 @@ def cmd_sepeval(a) -> int:
             )
             print(f"stems.{key}: bias {rec['bias_ms']:+.3f} ms, stable {rec['stable']}")
         return 0
+    if a.what == "matrix" and a.detector == "flux":
+        res = sepeval.run_detector_matrix(
+            dataset,
+            _csv(a.variants) or ("flac",),
+            _csv(a.cases) or None,
+            _csv(a.separators) or sepeval.SEPARATORS,
+            _csv(a.sources) or ("mixture_full", "stem", "hybrid"),
+            write=not a.dry_run,
+        )
+        for variant, r in res.items():
+            m = r["metrics"]
+            print(
+                f"{variant:<36} f1@5 drums {m.get('f1_5ms.drums')} bass {m.get('f1_5ms.bass')}  p95 {m['timing_p95_ms']}"
+            )
+        return 0
     if a.what == "matrix":
         res = sepeval.run_matrix(
             dataset,
@@ -435,6 +450,9 @@ def main(argv: list[str] | None = None) -> int:
     se.add_argument("--cases")
     se.add_argument("--variants", help="default flac")
     se.add_argument("--jitter-ms", type=float, default=10.0)
+    se.add_argument(
+        "--detector", choices=["oracle", "flux"], default="oracle", help="matrix: fixed detector"
+    )
     se.add_argument("--dry-run", action="store_true")
     se.set_defaults(func=cmd_sepeval)
 

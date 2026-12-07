@@ -900,3 +900,145 @@ def tier_c(song: Path, separators: tuple[str, ...], log=print) -> dict:
         )
     report["created_utc"] = utc_now()
     return report
+
+
+# ------------------------------------------------------------------------------------ #
+# matrix with a real detector: spectral flux on the stem (or the mixture)
+# ------------------------------------------------------------------------------------ #
+
+DETECTOR_GROUPS = ("drums", "bass")
+
+
+def _flux_onsets(x: np.ndarray, sr: int) -> list[int]:
+    """events.flux's detector with its calibrated bias removed (its default parameters)."""
+    from m2m import dsp
+    from m2m.backends.events_flux import FluxOnsets
+    from m2m.stages import load_bias
+
+    p = FluxOnsets().params
+    hop = max(1, round(sr * p["hop_ms"] / 1000.0))
+    env = dsp.spectral_flux(x, p["n_fft"], hop)
+    peaks = dsp.pick_peaks(
+        env,
+        min_distance=max(1, round(p["min_distance_ms"] * sr / 1000 / hop)),
+        mean_radius=max(1, round(p["mean_radius_ms"] * sr / 1000 / hop)),
+        rel_threshold=p["rel_threshold"],
+    )
+    bias = load_bias("events.flux", FluxOnsets.info.version).samples(sr)
+    return [int(round(float(env.sample_of(pk.frame)))) - bias for pk in peaks]
+
+
+def run_detector_matrix(
+    dataset: Path,
+    variants: tuple[str, ...] = ("flac",),
+    cases: tuple[str, ...] | None = None,
+    separators: tuple[str, ...] = SEPARATORS,
+    sources: tuple[str, ...] = ("mixture_full", "stem", "hybrid"),
+    write: bool = True,
+    log=print,
+) -> dict[str, dict]:
+    """events.flux on each separator's drum and bass stems (on the mixture for `none`), each
+    group matched class-agnostically against that stem's true events. Shows detection on a
+    stem against detection on the mixture, then each timing source on the detected events."""
+    dataset = Path(dataset)
+    index, items = dataset_items(dataset, variants, cases)
+    cfg = dict(TS_DEFAULTS)
+    biases = load_source_biases()
+    cells: dict[tuple[str, str], dict] = {}
+    for item in items:
+        it = prepare(dataset, item, work_root())
+        sr = it.inp.audio.sample_rate
+        mix = EnvelopeBank(it.inp.audio.mono(), sr, cfg)
+        mix_onsets = _flux_onsets(it.inp.audio.mono(), sr)
+        for sep in separators:
+            out = separate(it, sep)
+            banks = banks_for(out, sr, cfg)
+            offsets = stem_offsets(sep) if sep not in ("oracle", "none") else {}
+            for group in DETECTOR_GROUPS:
+                truth = [
+                    {"sample": e["sample"], "class": group}
+                    for e in it.truth["events"]
+                    if e["stem"] == group
+                ]
+                if not truth:
+                    continue
+                if sep == "none":
+                    starts = mix_onsets
+                elif group in out.stems:
+                    starts = _flux_onsets(mono(out.stems[group]), sr)
+                else:
+                    continue  # no stem with energy: nothing to detect on
+                for src in sources:
+                    if sep == "none" and src != "mixture_full":
+                        continue
+                    c = cells.setdefault((sep, src), {"songs": [], "rows": [], "n": 0})
+                    pred = []
+                    for s in starts:
+                        r = refine(s, group, "onset", src, mix, banks, biases, cfg, offsets)
+                        pred.append({"sample": r.sample, "raw_sample": s, "class": group})
+                    song = metrics.events_song(truth, pred, sr)
+                    c["songs"].append(song)
+                    agg = metrics.aggregate_events([song])
+                    c["rows"].append(
+                        {
+                            "id": it.id,
+                            "group": group,
+                            "n_pred": len(pred),
+                            "n_true": len(truth),
+                            **{
+                                k: agg[k] for k in ("f1_5ms", "f1_10ms", "f1_50ms", "timing_p95_ms")
+                            },
+                        }
+                    )
+        log(f"  {it.id}: done")
+    results = {}
+    for (sep, src), c in sorted(cells.items()):
+        m = metrics.aggregate_events(c["songs"])
+        variant = f"{sep}+{src}+flux"
+        b = make_backend("stems", sep)
+        result = {
+            "schema": "m2m-bench-result/0.1",
+            "track": "S",
+            "variant": variant,
+            "git_sha": git_sha(),
+            "created_utc": utc_now(),
+            "dataset": {
+                "name": index["dataset"],
+                "tier": index.get("tier", "A"),
+                "n_items": len(items),
+                "items_sha256": items_sha256(i["id"] for i in items),
+            },
+            "metrics": {k: (None if v is None else float(v)) for k, v in m.items()},
+            "cost": {
+                "wall_s_per_audio_min": 0.0,
+                "device": DEVICE,
+                "peak_rss_mb": None,
+                "peak_vram_mb": None,
+                "download_mb": None,
+            },
+            "license_class": b.info.license_class,
+            "components": [
+                {"name": b.model_id, "version": b.info.version, "license": b.info.license},
+                {"name": "events.flux", "version": "0.1.0", "license": "MIT"},
+                {"name": f"timing_source.{src}", "version": SOURCES_VERSION, "license": "MIT"},
+            ],
+            "notes": "Track S matrix with a real detector: events.flux (calibrated bias removed) on the "
+            "separator's drum and bass stems ('none': on the mixture), refined by timing source "
+            f"'{src}'; per-class keys are the groups drums and bass, each matched class-agnostically "
+            "against that stem's true events, so mixture detections of other instruments count as "
+            "false positives. Separation cost is in the oracle-candidate cells of the same separator.",
+        }
+        errors = result_errors(result)
+        if errors:
+            raise RuntimeError(f"{variant}: {errors[:5]}")
+        if write:
+            stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+            path = results_dir() / "S" / variant / f"{stamp}_{git_sha()}.json"
+            write_json(path, result)
+            write_json(
+                path.with_name(path.stem + ".items.json"),
+                {"result": path.name, "variant": variant, "items": c["rows"]},
+            )
+            result["_path"] = str(path)
+        results[variant] = result
+    return results
