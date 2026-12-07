@@ -278,7 +278,7 @@ def main(src: Path, out: Path) -> None:
         )
     ids = sorted(i["id"] for i in items)
     index = {
-        "dataset": "tier_b_babyslakh",
+        "dataset": f"tier_b_babyslakh@{GENERATOR_VERSION}",
         "tier": "B",
         "generator_version": GENERATOR_VERSION,
         "source": "BabySlakh (Zenodo 4603870), CC BY 4.0",
