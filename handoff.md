@@ -75,9 +75,9 @@ inference the report makes from that evidence, not a published result; measure i
 | 6 | Stems decide instrument identity. Whether stems or the mixture decide timing is open; track S measures it. Default until then: hybrid. | Open |
 | 7 | No generative or latent-space separators, and no audio LLMs, anywhere near timing. | E |
 | 8 | Version 1 selector is rule-based and makes easier tiers strict subsets of harder ones. A learned selector comes later. | P |
-| 9 | Licence profiles. `research` (default) may use non-commercial weights, clearly tagged. `permissive_only` must also exist and be benchmarked. | P. Confirm with the human before anything is distributed. |
+| 9 | Licence profiles. `research` (default) may use non-commercial weights, clearly tagged. `permissive_only` must also exist and be benchmarked. | Answered 2026-12-07: the game and charts are private, so non-commercial weights are allowed in the default. See `docs/DECISIONS.md`. |
 | 10 | Python 3.11 for the core. Heavy backends run in their own environments and talk through files. | P |
-| 11 | Offline batch tool. Must run on CPU; GPU optional. | P |
+| 11 | Offline batch tool. Must run on CPU; GPU optional. | Answered 2026-12-07: CPU only (16 threads, 15 GB RAM, no CUDA). |
 | 12 | Four generic tiers with placeholder densities; `lane` is `null`. | P |
 
 ## Rules that hold everything together

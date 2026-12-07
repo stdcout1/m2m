@@ -34,3 +34,19 @@ track file.
    results table (numbers copied from your result files), what you recommend as the
    default and why, what failed, and open questions. Commit everything. Do not merge;
    the coordinator merges.
+
+## Status from the coordinator (2026-12-07)
+
+10. **Memory is the limit.** The machine is CPU only with 15 GB RAM, shared by several track
+    agents. Run any model inference that needs more than about 1 GB under the shared lock,
+    so two heavy jobs never overlap: `flock "$M2M_SHARED/cache/heavy.lock" <command>`. Cap
+    torch at 6 threads (`torch.set_num_threads(6)`). Process songs one at a time.
+11. **Licences.** The game and charts are private (`docs/DECISIONS.md`), so non-commercial
+    weights may be used and may win the default profile. Still record every licence, and
+    still build the permissive variant where your brief asks for one.
+12. **Real music.** `shared/datasets/user_songs/` holds the human's songs (Tier C): use
+    them for audition and qualitative checks; there are no human charts yet. Never commit,
+    copy out of `shared/`, or upload that audio. `docs/DECISIONS.md` has notes per song.
+13. **Phase 0 baseline** for comparison: `m2m bench --profile dsp_only` (and `--oracle tempo`).
+    Result files are already in `shared/results/`.
+
