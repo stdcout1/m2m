@@ -188,28 +188,52 @@ Reading:
 - Wall times were measured while other tracks' heavy jobs shared the CPU (torch capped at
   6 threads); treat them as upper bounds. HPSS's cost is scipy's median filter.
 
-### Energy flags (`stems.json`, every separator run)
+### Energy flags (`m2m.stem_flags`, every separator run)
 
-A stem is kept when its RMS is above -60 dBFS, it is no more than 24 dB under the mixture,
-and it is active in more than 5 % of the mixture's non-silent 100 ms frames (active: within
-12 dB of the mixture in that frame; non-silent: mixture above -50 dBFS). Flagged stems stay on disk and are listed in `stems.json`, but
-later stages do not see them. Tier A 0.1.1, six song cases, flac (`m2m sepeval` cache):
+A stem is kept when its RMS is above -60 dBFS, its *best band* is no more than 24 dB under
+the mixture in that band, and it is active in more than 5 % of the mixture's non-silent
+100 ms frames. Bands: under 150 Hz, 150-2000 Hz, over 2 kHz; a band counts only where the
+mixture puts at least 0.3 % of its power (overall for the level test, within 25 dB of the
+frame's full-band power for the activity test). Active: within 12 dB of the mixture in a
+band that counts; non-silent: mixture above -50 dBFS. Flagged stems stay on disk and in
+`stems.json`; later stages do not see them.
 
-| separator | stems kept | weakest kept stem (dB under mix, active frames) | stems flagged | loudest flagged stem (dB under mix, active frames) |
-|---|---|---|---|---|
-| hpss | 11 | drums, `song_44`: -8.4 dB, 31 % | 1 | drums, `soft_attack`: -23.6 dB, 0 % |
-| htdemucs_ft | 16 | other, `song_pickup`: -18.1 dB, 15 % | 8 | vocals, `song_pickup`: -41.9 dB, 0 % |
-| bs_roformer_sw | 17 | other, `song_44`: -17.1 dB, 17 % | 19 | piano, `song_tempo_change`: -39.6 dB, 0 % |
+**The first rule failed on the real song.** Until 7fb5f92 the level and activity tests were
+full band (`separation.stem_energy`). On bladee, an 808-heavy song, htdemucs puts the 808
+in its bass stem (0.3 dB under the whole mixture), and its drum stem (hi-hats, snares) is
+24.2 dB under the mixture full band and in no frame within 12 dB of it: flagged. But it is
+5.2 dB under the mixture above 2 kHz, has 789 onsets (4.9 per second), and 90 % of them sit
+within 10 ms of an HPSS percussive onset (97 % within 30 ms). A real drum stem, dropped.
+Tier A's drums are loud, so the full-band thresholds had never met this.
 
-- On the neural separators the thresholds sit in a gap of more than 20 dB. Every stem with
-  an instrument in it is at -18 dB or louder, and every bleed-only stem (htdemucs' vocals,
-  RoFormer's vocals, guitar and, on four of six songs, piano) is at -40 dB or quieter and
-  active in no frame. On drumless `soft_attack`, both flag drums and bass.
-- HPSS's percussive stem on `soft_attack` is the close call: -23.6 dB, 0.4 dB inside the
-  level floor, and flagged only because no frame is active. The frame test is what removes
-  it, and with it the 490 false onsets `dsp_only` makes on that case (end-to-end table below).
-- RoFormer's piano stem is kept on `song_44` (-12.8 dB, 26 % of frames): it holds the
-  synth lead, which is why RoFormer's `other` stem misses lead notes (matrix below).
+The band rule, run on every cached stem (Tier A's six songs and Tier B's first four grooves
+for hpss, htdemucs_ft and bs_roformer_sw, plus bladee), changes that one decision and no
+other:
+
+| | best band, dB under the mixture | active frames |
+|---|---|---|
+| weakest kept stem (htdemucs `other`, `song_pickup`) | -12.3 | 57 % |
+| least active kept stem (RoFormer `piano`, `song_44`) | -6.6 | 36 % |
+| bladee, htdemucs drums (now kept) | -5.2 | 47 % |
+| loudest flagged stem (HPSS percussive, drumless `soft_attack`) | -22.9 | 0 % |
+| next loudest flagged (RoFormer `piano`, `song_tempo_change`) | -33.4 | 0 % |
+| most active flagged (htdemucs `vocals`, `song_44`) | -45.6 | 0.6 % |
+
+- On the relative tests alone (ignoring the -60 dBFS floor, which a loud song would not
+  trip), every bleed-only stem is 33 dB or more under its mixture and active in at most
+  0.6 % of frames; every kept stem is within 12.3 dB and active in at least 36 %. On
+  drumless `soft_attack` both neural separators' drum and bass stems are flagged.
+- HPSS's percussive stem on `soft_attack` is the close call on level (-22.9 dB, 1.1 dB inside
+  the floor) and is removed by the activity test alone (0 % of frames), and with it the 490
+  false onsets `dsp_only` makes on that case (end-to-end table below). The band settings
+  were chosen to keep it at 0 %: allowing bands down to 0.1 % of the mixture's power raised
+  it to 4 %, next to the 5 % floor.
+- RoFormer's piano stem is kept on `song_44` (-6.6 dB, 36 % of frames): it holds the synth
+  lead, which is why RoFormer's `other` stem misses lead notes (matrix below).
+- The flags are computed from the cached stems after separation (`Pipeline.run_stems`), so
+  changing them re-runs no separator; the stems stage's key, as later stages see it,
+  includes the flag code and the flags. All runs in this report other than Tier C made the
+  same keep/flag decisions under both rules.
 
 ### End to end (`m2m bench --oracle tempo`, Tier A 0.1.1)
 
