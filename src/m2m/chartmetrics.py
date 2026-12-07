@@ -18,20 +18,27 @@ whole-chart shifts and kind to looping. Track C adds:
   note.
 - ref_f1_25ms: note-onset F-measure between two charts at 25 ms (bench/BENCHMARK.md), here
   also used to measure how far two charts of the same song agree.
+- layer_purity (descriptive): share of each 4-bar phrase's notes on its most common stem,
+  pooled over notes. Says whether a chart follows one layer at a time; not a quality score.
+- pacing_corr (descriptive): Spearman correlation over sections between `intensity` and
+  notes per second. Says whether density follows the song's intensity.
 
 `corruption_table` applies the protocol's corruptions (shift every note by 15, 30, 60 ms;
-loop one bar; delete a tier's downbeats) plus two of its own (thin one section of each repeat
-cluster; mark half the notes' events unsupported) and reports every metric on each, so a
+loop one bar; delete a tier's downbeats) plus four of its own (thin one section of each repeat
+cluster; mark half the notes' events unsupported; move every other note to a co-located event
+of another stem; thin the louder half of the sections) and reports every metric on each, so a
 metric that does not react to its corruption is caught before it is reported.
 """
 
 from __future__ import annotations
 
 import copy
+from bisect import bisect_right
 from collections import defaultdict
 from fractions import Fraction
 
 import numpy as np
+from scipy.stats import spearmanr
 
 from m2m import metrics
 from m2m.dsp import Envelope
@@ -108,6 +115,39 @@ def ref_f1(a: np.ndarray, b: np.ndarray, sample_rate: int, tol_ms: float = 25.0)
     return 2 * p * r / (p + r) if p + r else 0.0
 
 
+def layer_purity(chart: dict, by_id: dict[str, dict], tempo_map: dict, phrase_bars: int = 4):
+    if not chart["notes"]:
+        return None
+    bars = BarGrid(tempo_map["time_signatures"])
+    beats = [beat_to_fraction(by_id[n["event"]]["beat"]) for n in chart["notes"]]
+    lines = bars.bar_lines(bars.bar_start(min(beats)), max(beats))
+    groups: dict[int, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for b, n in zip(beats, chart["notes"], strict=True):
+        k = (bisect_right(lines, b) - 1) // phrase_bars
+        groups[k][by_id[n["event"]]["stem"]] += 1
+    return sum(max(g.values()) for g in groups.values()) / len(chart["notes"])
+
+
+def pacing_corr(
+    chart: dict, by_id: dict[str, dict], sections: list[dict], tempo_map: dict, sr: int
+):
+    tm = TempoMap(tempo_map["anchors"])
+    beats = sorted(beat_to_fraction(by_id[n["event"]]["beat"]) for n in chart["notes"])
+    xs, ys = [], []
+    for s in sections:
+        if s.get("intensity") is None:
+            continue
+        a, z = beat_to_fraction(s["start_beat"]), beat_to_fraction(s["end_beat"])
+        dur = (tm.grid_sample(z) - tm.grid_sample(a)) / sr
+        if dur <= 0:
+            continue
+        xs.append(float(s["intensity"]))
+        ys.append(sum(1 for b in beats if a <= b < z) / dur)
+    if len(xs) < 3 or len(set(xs)) < 2 or len(set(ys)) < 2:
+        return None
+    return float(spearmanr(xs, ys).statistic)
+
+
 def chart_song(
     doc: dict,
     env: Envelope | None,
@@ -135,6 +175,8 @@ def chart_song(
             ),
             "repeat_consistency": metrics.repeat_consistency(c, by_id, doc["sections"]),
             "downbeat_coverage": downbeat_coverage(c, by_id, tm),
+            "layer_purity": layer_purity(c, by_id, tm),
+            "pacing_corr": pacing_corr(c, by_id, doc["sections"], tm, sr),
         }
         if env is not None:
             row["anchored_offset_ms"] = metrics.anchored_offset_ms(t, env, sr) if len(t) else None
@@ -267,6 +309,50 @@ def corrupt_unsupported(doc: dict) -> dict:
     return out
 
 
+def corrupt_swap_layers(doc: dict) -> dict:
+    """Every other note moves to an event of another stem at the same grid position."""
+    out = copy.deepcopy(doc)
+    by_id = {e["id"]: e for e in out["events"]}
+    for c in out["charts"]:
+        for i, n in enumerate(c["notes"]):
+            if i % 2:
+                continue
+            stem = by_id[n["event"]]["stem"]
+            other = [m for m in n.get("merged_events", []) if by_id[m]["stem"] != stem]
+            if other:
+                rest = [m for m in n.get("merged_events", []) if m != other[0]]
+                n["event"], n["merged_events"] = other[0], [*rest, n["event"]]
+                n["type"] = "tap"
+                n.pop("end_beat", None)
+    return out
+
+
+def corrupt_thin_loud(doc: dict) -> dict:
+    """Drop every other note in the sections above the median intensity."""
+    out = copy.deepcopy(doc)
+    by_id = {e["id"]: e for e in out["events"]}
+    vals = [s["intensity"] for s in out["sections"] if s.get("intensity") is not None]
+    if not vals:
+        return out
+    med = float(np.median(vals))
+    spans = [
+        (beat_to_fraction(s["start_beat"]), beat_to_fraction(s["end_beat"]))
+        for s in out["sections"]
+        if s.get("intensity") is not None and s["intensity"] > med
+    ]
+    for c in out["charts"]:
+        keep, k = [], 0
+        for n in c["notes"]:
+            b = beat_to_fraction(by_id[n["event"]]["beat"])
+            if any(a <= b < z for a, z in spans):
+                k += 1
+                if k % 2 == 0:
+                    continue
+            keep.append(n)
+        c["notes"] = keep
+    return out
+
+
 def corruption_table(
     doc: dict, env: Envelope | None, truth_events: list[dict] | None = None
 ) -> dict[str, dict[str, dict]]:
@@ -281,6 +367,8 @@ def corruption_table(
         f"drop_downbeats_{hardest}": corrupt_drop_downbeats(doc, hardest),
         "thin_repeats": corrupt_thin_repeats(doc),
         "unsupported": corrupt_unsupported(doc),
+        "swap_layers": corrupt_swap_layers(doc),
+        "thin_loud": corrupt_thin_loud(doc),
     }
     table = {}
     for name, d in variants.items():
@@ -313,6 +401,8 @@ POOLED_KEYS = (
     "repeat_consistency",
     "supported_notes",
     "downbeat_coverage",
+    "layer_purity",
+    "pacing_corr",
     "anchored_offset_ms",
     *(f"onset_support_{t}ms" for t in SUPPORT_TOLERANCES_MS),
 )
@@ -336,7 +426,12 @@ def aggregate_bench(tier_rows: dict[str, list[dict]]) -> dict[str, float | None]
         out[f"notes.{tier}"] = float(np.mean([r["notes"] for r in rows])) if rows else None
     if all_match:
         out.update(aggregate_onset_match(all_match))
-    for k in ("downbeat_coverage", *(f"onset_support_{t}ms" for t in SUPPORT_TOLERANCES_MS)):
+    for k in (
+        "downbeat_coverage",
+        "layer_purity",
+        "pacing_corr",
+        *(f"onset_support_{t}ms" for t in SUPPORT_TOLERANCES_MS),
+    ):
         vals = [r[k] for rows in tier_rows.values() for r in rows if r.get(k) is not None]
         out[k] = float(np.mean(vals)) if vals else None
     return out

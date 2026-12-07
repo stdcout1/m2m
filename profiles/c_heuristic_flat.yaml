@@ -1,0 +1,7 @@
+# Track C ablation on oracle inputs: heuristic_v1 with no intensity pacing (every phrase weighted by duration only).
+name: c_heuristic_flat
+extends: c_heuristic
+select:
+  backend: heuristic_v1
+  params:
+    intensity_floor: 1.0
