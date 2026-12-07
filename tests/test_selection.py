@@ -351,3 +351,13 @@ def test_corruptions_do_not_touch_the_original(selected):
     before = copy.deepcopy(doc)
     cm.corruption_table(doc, None, None)
     assert doc == before
+
+
+def test_swapped_layers_move_layer_purity(table):
+    for tier in ("easy", "hard"):
+        assert table["swap_layers"][tier]["layer_purity"] < table["original"][tier]["layer_purity"]
+
+
+def test_thinned_loud_sections_move_pacing(table):
+    assert table["original"]["hard"]["pacing_corr"] > 0.5
+    assert table["thin_loud"]["hard"]["pacing_corr"] < table["original"]["hard"]["pacing_corr"]

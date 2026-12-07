@@ -249,6 +249,8 @@ def cmd_chartcheck(a) -> int:
         "repeat_consistency",
         "downbeat_coverage",
         "supported_notes",
+        "layer_purity",
+        "pacing_corr",
     ]
     tiers = [c["id"] for c in sorted(doc["charts"], key=lambda c: c["level"])]
     for tier in [a.tier] if a.tier else tiers:
