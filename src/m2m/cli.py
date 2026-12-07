@@ -282,7 +282,7 @@ def cmd_sepeval(a) -> int:
     if a.what == "repeat":
         for key in _csv(a.separators):
             for case in _csv(a.cases) or ("song_44",):
-                doc = sepeval.repeat_check(key, dataset, case)
+                doc = sepeval.repeat_check(key, dataset, case, shift_s=a.shift_s)
                 print(sepeval.write_diagnostic(f"repeat_{key}_{case}", doc), doc["deterministic"])
         return 0
     return 2
@@ -391,6 +391,9 @@ def main(argv: list[str] | None = None) -> int:
     se.add_argument("--substem-bases", help="matrix: separators DrumSep splits (source substem)")
     se.add_argument(
         "--detector", choices=["oracle", "flux"], default="oracle", help="matrix: fixed detector"
+    )
+    se.add_argument(
+        "--shift-s", type=float, default=1.2345, help="repeat: delay for the shift test (0: skip)"
     )
     se.add_argument("--dry-run", action="store_true")
     se.set_defaults(func=cmd_sepeval)
