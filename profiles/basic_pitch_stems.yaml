@@ -1,0 +1,7 @@
+# Track E challenger: Basic Pitch (Apache-2.0) notes on the pitched stems (the mixture without
+# separation), refined by the lattice.
+name: basic_pitch_stems
+extends: dsp_only
+description: Basic Pitch notes on pitched stems, max-peak refinement.
+events:
+  - backend: basic_pitch_stems

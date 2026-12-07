@@ -20,10 +20,22 @@ Each sequence becomes two benchmark cases in the Tier A layout (m2m.synth), so `
 Truth: MIDI note-ons on the GMD drum channel, mapped to kick, snare, tom, hihat, cymbal with
 the GMD documentation's Roland TD-11 table (https://magenta.tensorflow.org/datasets/groove);
 same-class notes closer than MERGE_MS are merged (the earlier time, the larger velocity).
-MIDI time 0 is taken as audio sample 0; the page states the alignment precision, not the
-origin, so `m2m.tier_b_egmd check` measures it with a detector before anything is trusted.
+Alignment. The E-GMD page states that the audio is aligned within 2 ms of the MIDI, but
+measured recording by recording the offset between MIDI time and the audio is constant
+within a recording and differs between recordings: 18 of 43 lie within 4 ms (mostly
+1.5 to 4 ms early), the others at -70 to +68 ms, sometimes different for two kits of the
+same performance. So each recording's offset is measured and applied (`estimate_offset`):
+coarse, the lag (within +-150 ms, 1 ms steps) that best lines the MIDI onsets up with the
+rise of a 1 ms log peak envelope of the audio; fine, for each isolated hit, the first
+sample whose |x| crosses 10% of the way from the preceding background to the attack peak
+(the chart's attack_start convention), median over hits. Neither step is a detector under
+test; the per-hit spread (MAD) is about 0.3 ms, and the result is recorded in case.json
+("alignment"). Drum truth, the tempo map and the backing all move by the same offset, so
+Tier B measures timing spread and detection against attack starts; absolute bias comes
+from the Tier A calibration.
 The truth tempo map is the MIDI tempo (the drummers played to a metronome at that tempo)
-with beat 0 at MIDI tick 0.
+with beat 0 at MIDI tick 0 plus the offset; anchors sit on beats 1 and N so that every
+anchor sample is inside the audio.
 
 Usage:
     python -m m2m.tier_b_egmd build [--n 43] [--seed 0] [--out shared/datasets/tier_b_egmd]
@@ -58,7 +70,7 @@ BASE_URL = "https://storage.googleapis.com/magentadata/datasets/e-gmd/v1.0.0/"
 ZIP_URL = BASE_URL + "e-gmd-v1.0.0.zip"
 CSV_URL = BASE_URL + "e-gmd-v1.0.0.csv"
 ZIP_ROOT = "e-gmd-v1.0.0/"
-GENERATOR_VERSION = "0.1.0"
+GENERATOR_VERSION = "0.2.0"
 GENERATED_UTC = "2026-12-07T00:00:00Z"
 USER_AGENT = "m2m-tier-b-builder/0.1"
 MERGE_MS = 10.0
@@ -323,9 +335,9 @@ def _tone(pitch: int, dur: int, sr: int, attack_s: float, release_s: float, kind
     return out * env
 
 
-def backing(tempo_bpm: Fraction, n_beats: int, length: int, sr: int, seed: int):
+def backing(tempo_bpm: Fraction, n_beats: int, length: int, sr: int, seed: int, origin: int = 0):
     """Bass (quarters/eighths), lead (random eighths) and pad (one chord per bar) at the
-    given tempo. Returns ({stem: mono float}, truth notes)."""
+    given tempo, beat 0 at sample `origin`. Returns ({stem: mono float}, truth notes)."""
     rng = np.random.default_rng(seed)
     spb = 60 * Fraction(sr) / tempo_bpm
     stems = {"bass": np.zeros(length), "other": np.zeros(length)}
@@ -338,10 +350,10 @@ def backing(tempo_bpm: Fraction, n_beats: int, length: int, sr: int, seed: int):
         b = Fraction(0)
         while b < 4:
             beat = bar * 4 + b
-            s = round(beat * spb)
+            s = origin + round(beat * spb)
             dur = round(step * Fraction(9, 10) * spb)
             pitch = root + (12 if b % 1 else 0)
-            if s + 10 < length:
+            if 0 <= s and s + 10 < length:
                 x = _tone(pitch, dur, sr, 0.004, 0.04, "bass", rng) * 0.3
                 e = min(length, s + len(x))
                 stems["bass"][s:e] += x[: e - s]
@@ -350,18 +362,18 @@ def backing(tempo_bpm: Fraction, n_beats: int, length: int, sr: int, seed: int):
         for _ in range(3):
             b = Fraction(int(rng.integers(0, 8)), 2)
             beat = bar * 4 + b
-            s = round(beat * spb)
+            s = origin + round(beat * spb)
             dur = round(Fraction(1, 2) * spb)
             pitch = int(rng.choice(SCALE))
-            if s + 10 < length and not any(n[1] == s and n[2] == "other" for n in notes):
+            if 0 <= s and s + 10 < length and not any(n[1] == s and n[2] == "other" for n in notes):
                 x = _tone(pitch, dur, sr, 0.010, 0.06, "lead", rng) * 0.25
                 e = min(length, s + len(x))
                 stems["other"][s:e] += x[: e - s]
                 notes.append((beat, s, "other", "note", pitch, dur, 0.7))
-        s = round(bar * 4 * spb)
+        s = origin + round(bar * 4 * spb)
         dur = round(4 * spb)
         for p in (root + 24, root + 27, root + 31):
-            if s + 10 < length:
+            if 0 <= s and s + 10 < length:
                 x = _tone(p, dur, sr, 0.35, 0.5, "pad", rng) * 0.06
                 e = min(length, s + len(x))
                 stems["other"][s:e] += x[: e - s]
@@ -428,8 +440,8 @@ def truth_chart(
         "sync_convention": {
             "reference": "attack_start",
             "bias_ms": 0,
-            "note": "Drums: E-GMD MIDI note-on times (audio aligned within 2 ms). Backing: the "
-            "first sample of each synthesized sound.",
+            "note": "Drums: E-GMD MIDI note-on times plus the recording's measured offset "
+            "(case.json alignment). Backing: the first sample of each synthesized sound.",
         },
         "tempo_map": tempo_map,
         "sections": [],
@@ -454,13 +466,68 @@ def truth_chart(
     }
 
 
-def drum_events(midi: dict, sr: int, num_samples: int) -> list[dict]:
+ALIGN = {"search_ms": 150.0, "iso_before_ms": 60.0, "iso_after_ms": 25.0, "frac": 0.1}
+
+
+def estimate_offset(x: np.ndarray, sr: int, times) -> dict:
+    """Offset (audio minus MIDI) of one recording, from the audio itself; see the module
+    docstring. x: (n, channels) float; times: MIDI onset samples."""
+    a = np.abs(x).max(axis=1)
+    hop = max(1, round(sr / 1000))
+    nf = len(a) // hop
+    le = np.log(a[: nf * hop].reshape(nf, hop).max(axis=1) + 1e-4)
+    rise = np.maximum(0.0, np.diff(le, prepend=le[0]))
+    t = np.unique(np.asarray(times, dtype=np.int64))
+    tf = t // hop
+    span = int(ALIGN["search_ms"])
+    scores = []
+    for lag in range(-span, span + 1):
+        idx = tf + lag
+        idx = idx[(idx >= 1) & (idx < nf - 1)]
+        scores.append(float(np.maximum(np.maximum(rise[idx - 1], rise[idx]), rise[idx + 1]).sum()))
+    scores = np.array(scores)
+    coarse = (int(np.argmax(scores)) - span) * hop
+    ms = sr / 1000.0
+    before = np.diff(t, prepend=-(10**12))
+    after = np.diff(t, append=10**12)
+    iso = t[(before >= ALIGN["iso_before_ms"] * ms) & (after >= ALIGN["iso_after_ms"] * ms)]
+    errs = []
+    for s in iso:
+        c = int(s + coarse)
+        b0, b1, p0, p1 = c - int(35 * ms), c - int(12 * ms), c - int(12 * ms), c + int(30 * ms)
+        if b0 < 0 or p1 > len(a):
+            continue
+        floor = float(np.percentile(a[b0:b1], 95))
+        seg = a[p0:p1]
+        k = int(np.argmax(seg))
+        if seg[k] <= 0 or seg[k] < 4 * floor:
+            continue
+        thr = floor + ALIGN["frac"] * (seg[k] - floor)
+        errs.append(int(np.flatnonzero(seg[: k + 1] >= thr)[0]) + p0 - int(s))
+    e = np.array(errs, dtype=float)
+    fine = float(np.median(e)) if len(e) else float(coarse)
+    mad = float(np.median(np.abs(e - fine))) if len(e) else None
+    return {
+        "method": "max |x| across channels; coarse 1 ms log-envelope rise cross-correlation, "
+        "fine first 10% threshold crossing on isolated hits, median",
+        "params": dict(ALIGN),
+        "coarse_ms": coarse / ms,
+        "offset_ms": fine / ms,
+        "applied_samples": int(round(fine)),
+        "mad_ms": None if mad is None else mad / ms,
+        "n_hits": len(e),
+        "n_isolated": len(iso),
+        "reliable": bool(len(e) >= 10 and mad is not None and mad / ms <= 1.5),
+    }
+
+
+def drum_events(midi: dict, sr: int, num_samples: int, origin: int = 0) -> list[dict]:
     rows = []
     for tick, _ch, pitch, vel in midi["notes"]:
         cls = DRUM_CLASS.get(pitch)
         if cls is None:
             continue
-        s = round(tick_to_seconds(tick, midi["tempos"], midi["division"]) * sr)
+        s = origin + round(tick_to_seconds(tick, midi["tempos"], midi["division"]) * sr)
         if 0 <= s < num_samples:
             rows.append({"sample": s, "cls": cls, "vel": vel})
     rows.sort(key=lambda r: (r["cls"], r["sample"]))
@@ -499,23 +566,28 @@ def build_case(
     bpm = Fraction(60_000_000, midi["tempos"][0][1])
     n = x.shape[0]
     spb = 60 * Fraction(sr) / bpm
-    n_beats = int(Fraction(n) / spb)
+    align = estimate_offset(x, sr, [e["sample"] for e in drum_events(midi, sr, n)])
+    off = align["applied_samples"]
+    if not align["reliable"]:
+        log(f"  warning {case}: alignment spread {align['mad_ms']} ms over {align['n_hits']} hits")
+    n_beats = int(Fraction(n - max(0, off)) / spb)
     if n_beats < 8:
         log(f"  skip {case}: too short")
         return None
     tempo_map = {
         "kind": "piecewise_constant",
         "anchors": [
-            {"beat": [0, 0, 1], "sample": 0, "display_bpm": f"{float(bpm):.3f}"},
-            {"beat": [n_beats, 0, 1], "sample": round(n_beats * spb)},
+            {"beat": [1, 0, 1], "sample": off + round(spb), "display_bpm": f"{float(bpm):.3f}"},
+            {"beat": [n_beats, 0, 1], "sample": off + round(n_beats * spb)},
         ],
         "time_signatures": [{"beat": [0, 0, 1], "numerator": 4, "denominator": 4}],
         "confidence": 1.0,
         "warnings": [],
     }
-    drums = drum_events(midi, sr, n)
+    drums = drum_events(midi, sr, n, origin=off)
     meta = {
         "egmd": {k: row[k] for k in row},
+        "alignment": align,
         "bpm": float(bpm),
         "sample_rate": sr,
         "channels": int(x.shape[1]),
@@ -535,7 +607,7 @@ def build_case(
         events = list(drums)
         stems = {"drums": drum_audio}
         if variant == "mix":
-            back, notes = backing(bpm, n_beats, n, sr, seed=int(rng.integers(1 << 30)))
+            back, notes = backing(bpm, n_beats, n, sr, seed=int(rng.integers(1 << 30)), origin=off)
             gain_db = float(rng.uniform(-3.0, 3.0))  # backing level relative to drums
             drum_rms = float(np.sqrt(np.mean(drum_audio**2)))
             back_rms = float(np.sqrt(np.mean((back["bass"] + back["other"]) ** 2))) or 1.0
@@ -608,6 +680,8 @@ def build(out: Path, n: int, seed: int, min_s: float, max_s: float, log=print) -
             "style": row["style"],
             "bpm": meta["bpm"],
             "duration_s": meta["duration_s"],
+            "offset_ms": round(meta["alignment"]["offset_ms"], 3),
+            "alignment_reliable": meta["alignment"]["reliable"],
         }
         for variant in ("drums", "mix"):
             items.append(
@@ -638,6 +712,74 @@ def build(out: Path, n: int, seed: int, min_s: float, max_s: float, log=print) -
     return index
 
 
+CALIB_VERSION = "0.1.0"  # the calibration tones; independent of the E-GMD cases
+CALIB_CASES = (("tones_bass_120", "bass", "120", 41), ("tones_lead_150", "lead", "150", 57))
+
+
+def build_calibration_tones(out: Path, log=print) -> dict:
+    """Pitched calibration cases for note detectors (they ignore Tier A's sine clicks): one
+    note per beat, half a beat long, cycling through a scale, rendered with the backing's
+    smooth envelopes. Not benchmark items; `m2m calibrate MODEL --dataset <out> --cases ...`."""
+    out.mkdir(parents=True, exist_ok=True)
+    sr = 44100
+    cases = {}
+    for case, kind, bpm_s, base in CALIB_CASES:
+        bpm = Fraction(bpm_s)
+        spb = 60 * Fraction(sr) / bpm
+        n_beats = 64
+        lead_in = round(0.6 * sr)
+        length = lead_in + round(n_beats * spb) + sr
+        x = np.zeros(length)
+        events = []
+        rng = np.random.default_rng(7)
+        for k in range(n_beats):
+            pitch = base + (0, 2, 3, 5, 7, 8, 10, 12)[k % 8]
+            s = lead_in + round(k * spb)
+            dur = round(spb / 2)
+            attack, release = (0.004, 0.04) if kind == "bass" else (0.010, 0.06)
+            tone = _tone(pitch, dur, sr, attack, release, kind, rng) * 0.5
+            x[s : s + len(tone)] += tone[: length - s]
+            events.append(
+                {
+                    "sample": s,
+                    "stem": "other",
+                    "class": "note",
+                    "pitch": pitch,
+                    "strength": 0.8,
+                    "duration": dur,
+                }
+            )
+        d = out / case
+        d.mkdir(parents=True, exist_ok=True)
+        audio_io.write_flac16(d / "mix.flac", x[:, None] * (0.8 / np.abs(x).max()), sr)
+        pcm, _ = audio_io.read_pcm16(d / "mix.flac")
+        tempo_map = {
+            "kind": "piecewise_constant",
+            "anchors": [
+                {"beat": [0, 0, 1], "sample": lead_in},
+                {"beat": [n_beats, 0, 1], "sample": lead_in + round(n_beats * spb)},
+            ],
+            "time_signatures": [{"beat": [0, 0, 1], "numerator": 4, "denominator": 4}],
+        }
+        truth = truth_chart(events, tempo_map, pcm, sr, f"Calibration tones {case}.", "synth")
+        truth["audio"]["source"]["sha256"] = sha256_file(d / "mix.flac")
+        errors = validate(truth, strict=True, snap_tolerance_ms=TAU_MS)
+        if errors:
+            raise AssertionError(f"truth for {case} does not validate: {errors[:3]}")
+        write_json(d / "truth.chart.json", truth)
+        cases[case] = {"kind": kind, "bpm": bpm_s, "n_events": len(events)}
+        log(f"  {case}")
+    index = {
+        "dataset": "calib_tones",
+        "tier": "A",
+        "generator_version": CALIB_VERSION,
+        "cases": cases,
+        "items": [],
+    }
+    write_json(out / "index.json", index)
+    return index
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m m2m.tier_b_egmd")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -647,9 +789,13 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--seed", type=int, default=0)
     b.add_argument("--min-s", type=float, default=20.0)
     b.add_argument("--max-s", type=float, default=60.0)
+    c = sub.add_parser("calib", help="pitched calibration tones for note detectors")
+    c.add_argument("--out", default=str(datasets_dir() / "calib_tones"))
     a = ap.parse_args(argv)
     if a.cmd == "build":
         build(Path(a.out), a.n, a.seed, a.min_s, a.max_s)
+    elif a.cmd == "calib":
+        build_calibration_tones(Path(a.out))
     return 0
 
 

@@ -1,0 +1,31 @@
+{
+  "model_id": "events.basic_pitch_stems",
+  "version": "0.1.0",
+  "bias_ms": -0.793651,
+  "bias_samples_at_44100": -35,
+  "n": 128,
+  "mad_ms": 3.24263,
+  "spread_between_cases_ms": 0.861678,
+  "stable": true,
+  "per_case": {
+    "tones_bass_120": {
+      "n": 64,
+      "median_ms": -0.952381,
+      "mad_ms": 3.0839
+    },
+    "tones_lead_150": {
+      "n": 64,
+      "median_ms": -0.090703,
+      "mad_ms": 3.628118
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "calib_tones",
+    "generator_version": "0.1.0",
+    "cases": ["tones_bass_120", "tones_lead_150"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "1980-01-01T00:00:00Z"
+}

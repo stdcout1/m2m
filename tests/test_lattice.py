@@ -87,3 +87,52 @@ def test_refinement_lands_on_true_attack():
     errors_ms = [(e["sample"] - s) * 1000 / SR for e, s in zip(events, sorted(truth), strict=True)]
     assert max(abs(x) for x in errors_ms) < 1.0, errors_ms  # calibrated refine bias applied
     assert all(e["timing_source"] == "mixture" and e["on_grid"] for e in events)
+
+
+def _click_case():
+    spec = synth.CaseSpec("t", "click", ((0, "120"),), click_beats=8, seed=7)
+    r = synth.render(spec)
+    pcm = np.round(np.clip(r.mix, -1, 32767 / 32768) * 32768).astype(np.int16)
+    return r, CanonicalAudio(None, pcm, SR), sorted(n.sample for n in r.notes)
+
+
+def test_every_refinement_rule_lands_on_true_attack():
+    r, audio, truth = _click_case()
+    for rule in lattice.REFINE_RULES:
+        cands = [
+            {
+                "sample": s + off,
+                "stem": "mix",
+                "class": "onset",
+                "strength": 1.0,
+                "confidence": 1.0,
+                "source": "events.test",
+            }
+            for s, off in zip(truth, [7 * 44, -9 * 44, 3, -150] * 2, strict=True)
+        ]
+        cfg = lattice.settings({"refine_rule": rule})
+        events, stats = lattice.build(audio, r.tempo_map, cands, {}, cfg)
+        assert stats["refine_bias"]["model_id"] == lattice.refine_model_id(cfg)
+        errors_ms = [(e["sample"] - s) * 1000 / SR for e, s in zip(events, truth, strict=True)]
+        assert max(abs(x) for x in errors_ms) < 1.5, (rule, errors_ms)
+
+
+def test_merged_duplicates_keep_both_sources():
+    r, audio, truth = _click_case()
+    cands = []
+    for s in truth:
+        for src, off in (("events.a", 5 * 44), ("events.b", -6 * 44)):
+            cands.append(
+                {
+                    "sample": s + off,
+                    "stem": "drums",
+                    "class": "kick",
+                    "strength": 0.8,
+                    "confidence": 0.9,
+                    "source": src,
+                }
+            )
+    events, stats = lattice.build(audio, r.tempo_map, cands, {}, lattice.settings(None))
+    assert len(events) == len(truth)
+    assert {e["source"] for e in events} == {"events.a+events.b"}
+    assert stats["merged_models"] == {"events.a+events.b": ["events.a", "events.b"]}

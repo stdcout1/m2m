@@ -1,0 +1,7 @@
+# Track E: ADTOF drums on the mixture plus Basic Pitch notes on the pitched stems.
+name: adtof_bp
+extends: dsp_only
+description: ADTOF drums on the mixture, Basic Pitch notes on pitched stems, max-peak refinement.
+events:
+  - backend: adtof_mix
+  - backend: basic_pitch_stems
