@@ -488,6 +488,14 @@ def run_matrix(
         )
 
     raw_songs, raw_clean = [], []
+    # Per-item partial results, so a stopped run keeps the items it finished.
+    partial_dir = (
+        shared_dir()
+        / "cache"
+        / "track_s"
+        / "partial"
+        / time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    )
     for item in items:
         it = prepare(dataset, item, work_root())
         sr = it.inp.audio.sample_rate
@@ -572,6 +580,15 @@ def run_matrix(
                     and cells[(sep, src)]["rows"][-1]["id"] == it.id
                 )
             )
+        if write:
+            done = {
+                f"{sep}+{src}": c["rows"][-1]
+                for (sep, src), c in sorted(cells.items())
+                if c["rows"] and c["rows"][-1]["id"] == it.id
+            }
+            path = partial_dir / f"{it.id.replace('/', '_')}.json"
+            write_json(path, {"dataset": index.get("dataset"), "item": it.id, "cells": done})
+            log(f"  partial: {path}")
 
     results = {}
     raw_m = metrics.aggregate_events(raw_clean, prefix="raw_")
@@ -666,8 +683,9 @@ def clean_song(truth_events: list[dict], pred: list[dict], sr: int) -> dict:
 def repeat_check(
     sep_key: str, dataset: Path, case: str, shift_s: float = 1.2345, log=print
 ) -> dict:
-    """Two fresh runs must give identical PCM. Then the same audio delayed by shift_s: event
-    times measured on its stems, minus the delay, must match the undelayed run's."""
+    """Two fresh runs must give identical PCM. Then (unless shift_s is 0) the same audio
+    delayed by shift_s: event times measured on its stems, minus the delay, must match the
+    undelayed run's (a check on the separator's segment boundaries)."""
     from m2m import dsp
 
     dataset = Path(dataset)
@@ -677,7 +695,7 @@ def repeat_check(
     with tempfile.TemporaryDirectory(dir=shared_dir() / "cache") as tmp:
         tmp = Path(tmp)
         runs = []
-        for k, delay in enumerate((0, 0, shift_s)):
+        for k, delay in enumerate((0, 0, shift_s) if shift_s else (0, 0)):
             d = tmp / f"run{k}"
             pcm, sr = audio_io.read_pcm16(src)
             n_delay = int(round(delay * sr))
@@ -712,8 +730,8 @@ def repeat_check(
             for n in runs[0]["stems"]
         }
         shift = {}
-        nd = runs[2]["delay"]
-        for n, a in runs[0]["stems"].items():
+        nd = runs[2]["delay"] if len(runs) > 2 else 0
+        for n, a in runs[0]["stems"].items() if len(runs) > 2 else ():
             b2 = runs[2]["stems"][n][nd : nd + a.shape[0]]
             xa, xb = a.astype(np.float64).mean(1) / 32768, b2.astype(np.float64).mean(1) / 32768
             if not np.any(xa):
@@ -852,13 +870,16 @@ def summary_markdown(dataset_name: str, items_sha: str | None = None) -> str:
 def tier_c(song: Path, separators: tuple[str, ...], log=print) -> dict:
     """Qualitative checks on a real song (no ground truth; no audio leaves shared/).
 
-    Candidates are spectral-flux onsets detected on each separator's drum stem. For each:
-    the stem peak and the full-band mixture peak (both bias-corrected), and the drum-stem
-    peak of every other separator for the same onset. Agreement between two separators
-    bounds the timing noise either adds; agreement with the mixture shows how often
-    `hybrid` would take the mixture."""
+    Separators run one at a time (each under the heavy-job lock; stems are cached, so a stop
+    loses only the separator in flight). Per separator: cost and every stem's energy record.
+    Then per (separator, stem with energy): spectral-flux onsets detected on that stem
+    (events.flux, its bias removed); for each onset, the stem's peak and the full-band
+    mixture's peak (each corrected by its timing-source bias for that stem), and the peak on
+    every other separator's stem of the same name. Agreement between two separators bounds
+    the timing noise either adds; agreement with the mixture shows how often `hybrid` would
+    take the mixture, and where a stem's peak cannot be trusted."""
     from m2m import dsp
-    from m2m.backends.events_flux import FluxOnsets
+    from m2m.timing_source import bias_label
 
     cfg = dict(TS_DEFAULTS)
     biases = load_source_biases()
@@ -871,14 +892,12 @@ def tier_c(song: Path, separators: tuple[str, ...], log=print) -> dict:
     sr = audio.sample_rate
     inp = StageInputs(audio=audio, audio_meta=meta, work_dir=work)
     it = Item(song.name, song.stem, "source", song, {"events": []}, inp, meta["cache_key"], pipe)
-    mix = EnvelopeBank(audio.mono(), sr, cfg)
+    mix = EnvelopeBank(audio.mono(), sr, cfg).envelope(None)
     radius = cfg["window_ms"] * sr / 1000
-    outs, drum_env, report = (
-        {},
-        {},
-        {"song_id": sha[:16], "sample_rate": sr, "duration_s": audio.duration_s},
-    )
+    report: dict = {"song_id": sha[:16], "sample_rate": sr, "duration_s": audio.duration_s}
     report["loudness"] = meta.get("loudness")
+    outs: dict[str, SepOut] = {}
+    envs: dict[tuple[str, str], dsp.Envelope] = {}
     for key in separators:
         out = separate(it, key)
         outs[key] = out
@@ -890,55 +909,47 @@ def tier_c(song: Path, separators: tuple[str, ...], log=print) -> dict:
             },
             "separator": {k: v for k, v in out.meta.get("separator", {}).items() if k != "runner"},
         }
-        if "drums" in out.all_stems:
-            drum_env[key] = EnvelopeBank(mono(out.all_stems["drums"]), sr, cfg)
+        for n, path in out.stems.items():
+            envs[(key, n)] = EnvelopeBank(mono(path), sr, cfg).envelope(None)
         log(f"  {key}: {report['separators'][key]['stems']}")
-    flux = FluxOnsets()
-    from m2m.stages import load_bias
 
-    fb = load_bias("events.flux", flux.info.version).samples(sr)
-    for key, bank in drum_env.items():
-        x = mono(outs[key].all_stems["drums"])
-        env = dsp.spectral_flux(
-            x, flux.params["n_fft"], max(1, round(sr * flux.params["hop_ms"] / 1000))
-        )
-        peaks = dsp.pick_peaks(
-            env,
-            min_distance=max(1, round(flux.params["min_distance_ms"] * sr / 1000 / env.hop)),
-            mean_radius=max(1, round(flux.params["mean_radius_ms"] * sr / 1000 / env.hop)),
-            rel_threshold=flux.params["rel_threshold"],
-        )
-        starts = [int(round(float(env.sample_of(p.frame)))) - fb for p in peaks]
-        b_stem = biases.get("stem", "onset") * sr / 1000
-        b_mix = biases.get("mixture_full", "onset") * sr / 1000
+    def agree(v: list[float]) -> dict:
+        a = np.abs(np.asarray(v))
+        return {f"within_{t}ms": float(np.mean(a <= t)) if len(a) else None for t in (1, 3, 5, 10)}
+
+    for (key, n), env in envs.items():
+        lab = "onset" if n == "drums" else bias_label(n, "note")  # drums: the pooled bias
+        b_stem = biases.get("stem", lab) * sr / 1000
+        b_mix = biases.get("mixture_full", lab) * sr / 1000
         vs_mix, vs_other = [], defaultdict(list)
-        own = []
-        for s in starts:
-            a = dsp.refine_peak(bank.envelope(None), s + b_stem, radius)
+        n_onsets = n_peak = 0
+        for s0 in _flux_onsets(mono(outs[key].stems[n]), sr):
+            n_onsets += 1
+            a = dsp.refine_peak(env, s0 + b_stem, radius)
             if a is None:
                 continue
+            n_peak += 1
             t = a[0] - b_stem
-            own.append(t)
-            m = dsp.refine_peak(mix.envelope(None), s + b_mix, radius)
+            m = dsp.refine_peak(mix, s0 + b_mix, radius)
             if m is not None:
                 vs_mix.append((m[0] - b_mix - t) * 1000 / sr)
-            for other, ob in drum_env.items():
-                if other == key:
-                    continue
-                o = dsp.refine_peak(ob.envelope(None), s + b_stem, radius)
-                if o is not None:
-                    vs_other[other].append((o[0] - b_stem - t) * 1000 / sr)
-        report.setdefault("drum_onsets", {})[key] = {
-            "n": len(own),
+            for other in separators:
+                if other != key and (other, n) in envs:
+                    o = dsp.refine_peak(envs[(other, n)], s0 + b_stem, radius)
+                    if o is not None:
+                        vs_other[other].append((o[0] - b_stem - t) * 1000 / sr)
+        report.setdefault("stem_onsets", {}).setdefault(key, {})[n] = {
+            "onsets": n_onsets,
+            "with_peak": n_peak,
+            "onsets_per_s": n_onsets / audio.duration_s,
             "mixture_minus_stem_ms": _dist(vs_mix),
-            "share_within_agree_ms": float(np.mean(np.abs(vs_mix) <= cfg["agree_ms"]))
-            if vs_mix
-            else None,
+            "mixture_agreement": agree(vs_mix),
             "other_separator_minus_this_ms": {o: _dist(v) for o, v in vs_other.items()},
+            "other_separator_agreement": {o: agree(v) for o, v in vs_other.items()},
         }
         log(
-            f"  {key} drum onsets: n={len(own)}, mixture agrees within {cfg['agree_ms']} ms for "
-            f"{report['drum_onsets'][key]['share_within_agree_ms']}"
+            f"  {key}/{n}: {n_onsets} onsets, mixture within 3 ms "
+            f"{report['stem_onsets'][key][n]['mixture_agreement']['within_3ms']}"
         )
     report["created_utc"] = utc_now()
     return report
