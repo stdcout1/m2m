@@ -1,0 +1,67 @@
+{
+  "model_id": "timing_source.substem",
+  "drumsep": "0.1.0",
+  "settings": {
+    "n_fft": 512,
+    "hop_ms": 1.0,
+    "window_ms": 30.0,
+    "agree_ms": 3.0
+  },
+  "biases_ms": {
+    "hihat": -3.072562,
+    "kick": -3.605442,
+    "snare": -3.356009,
+    "*": -3.174603
+  },
+  "n": {
+    "hihat": 858,
+    "kick": 254,
+    "snare": 178
+  },
+  "mad_ms": {
+    "hihat": 0.21542,
+    "kick": 0.204082,
+    "snare": 0.136054
+  },
+  "p95_abs_dev_ms": {
+    "hihat": 1.371882,
+    "kick": 2.336735,
+    "snare": 1.325397
+  },
+  "missing": {},
+  "per_case_median_ms": {
+    "song_44/flac": {
+      "hihat": -2.902494,
+      "kick": -3.560091,
+      "snare": -3.29932
+    },
+    "song_tempo_change/flac": {
+      "hihat": -3.287982,
+      "kick": -3.673469,
+      "snare": -3.356009
+    },
+    "song_34/flac": {
+      "hihat": -3.038549,
+      "kick": -3.571429,
+      "snare": -3.253968
+    },
+    "song_swing/flac": {
+      "hihat": -3.197279,
+      "kick": -3.514739,
+      "snare": -3.367347
+    },
+    "song_pickup/flac": {
+      "snare": -3.424036,
+      "hihat": -2.970522,
+      "kick": -3.718821
+    }
+  },
+  "dataset": {
+    "name": "tier_a@0.1.1",
+    "cases": ["song_44", "song_tempo_change", "song_34", "song_swing", "song_pickup"],
+    "variant": "flac",
+    "stems": "DrumSep on the true drum stem"
+  },
+  "method": "DrumSep (MDX23C) on the true drum stem; each drum event refined from its true time on its own sub-stem (kick, snare, hh, toms, ride+crash) with no bias; median of (peak - true attack) per class",
+  "created_utc": "2026-12-07T10:10:14Z"
+}
