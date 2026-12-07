@@ -158,7 +158,40 @@ Reading:
 - Wall times were measured while other tracks' heavy jobs shared the CPU (torch capped at
   6 threads); treat them as upper bounds. HPSS's cost is scipy's median filter.
 
-(matrix: pending)
+### End to end (`m2m bench --oracle tempo`, Tier A 0.1.1)
+
+Tempo from truth, so only stems, events and timing differ. Result files under
+`shared/results/S/e2e_*_oracletempo{,_songs}/`. All 33 items (11 cases x flac, mp3 320, mp3 128):
+
+| profile | f1 5 / 10 / 20 / 50 ms | precision 5 ms | recall 5 ms | timing p95 / p99 ms | gate p99 ms | gates | s per audio min |
+|---|---|---|---|---|---|---|---|
+| dsp_only | 0.764 / 0.766 / 0.769 / 0.773 | 0.694 | 0.849 | 1.96 / 25.4 | 4.03 | pass | 11.1 |
+| s_hpss (flux on both HPSS stems) | 0.545 / 0.547 / 0.552 / 0.564 | 0.391 | 0.897 | 32.4 / 46.1 | 46.2 | fail | 23.6 |
+| s_hpss_hybrid | 0.515 / 0.530 / 0.552 / 0.561 | 0.370 | 0.850 | 23.9 / 46.4 | 46.6 | fail | 22.5 |
+| s_hpss_drums (percussive stem only) | 0.910 / 0.910 / 0.910 / 0.910 | 0.986 | 0.846 | 1.25 / 4.03 | 4.03 | pass | 17.7 |
+| s_hpss_drums_hybrid | 0.910 / 0.910 / 0.910 / 0.910 | 0.986 | 0.846 | 1.27 / 4.00 | 4.00 | pass | 23.6 |
+
+Most of `s_hpss_drums`' lead comes from one case. On the drumless `soft_attack`, `dsp_only`
+emits about 490 mixture onsets at f1 0.03, and the energy flag silences HPSS's percussive
+stem (active in 0 % of frames), so `s_hpss_drums` emits nothing. On the five song cases
+only (15 items):
+
+| profile | f1 5 / 10 / 20 / 50 ms | precision 5 ms | recall 5 ms | timing bias ms | timing MAD / p95 / p99 ms | s per audio min |
+|---|---|---|---|---|---|---|
+| dsp_only | 0.872 / 0.872 / 0.872 / 0.872 | 0.945 | 0.810 | +1.17 | 0.32 / 1.34 / 4.25 | 11.9 |
+| s_hpss_drums | 0.887 / 0.887 / 0.887 / 0.887 | 0.980 | 0.811 | +1.21 | 0.31 / 1.35 / 4.06 | 38.1 |
+| s_hpss_drums_hybrid | 0.887 / 0.887 / 0.887 / 0.887 | 0.980 | 0.811 | +0.26 | 0.33 / 1.33 / 4.14 | 60.0 |
+
+With drums present, the percussive stem removes false onsets (precision 0.945 -> 0.980)
+and leaves timing where it was. `hybrid` takes the residual constant off (+1.2 -> +0.3 ms)
+because its biases are per class and measured on drum sounds. The lattice's single refine
+bias (-4.19 ms) was measured on click tracks, while drum sounds peak 3.4-3.9 ms early. Costs
+here are wall times under contention: the songs-only runs shared the CPU with the separator
+matrix.
+
+### Matrix, oracle candidates, Tier A 0.1.1 (song cases, flac)
+
+(pending)
 
 ## What failed, and caveats
 
