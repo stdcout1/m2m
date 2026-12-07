@@ -42,7 +42,7 @@ from m2m.pipeline import BackendSpec, Pipeline, git_sha, load_profile
 from m2m.stages import STAGE_DIRS, StageInputs, calibration_path, make_backend
 from m2m.synth import items_sha256
 from m2m.timing_source import DEFAULTS as TS_DEFAULTS
-from m2m.timing_source import SOURCES, BiasTable, EnvelopeBank, refine
+from m2m.timing_source import SOURCES, BiasTable, EnvelopeBank, bias_label, refine
 from m2m.validate import result_errors
 
 SONG_CASES = ("song_44", "song_tempo_change", "song_34", "song_swing", "song_pickup", "soft_attack")
@@ -61,7 +61,7 @@ def work_root() -> Path:
 
 
 def label(stem: str, cls: str) -> str:
-    return cls if stem == "drums" else f"{stem}_{cls}"
+    return bias_label(stem, cls)
 
 
 def is_soft(lab: str) -> bool:
@@ -971,13 +971,18 @@ def run_detector_matrix(
                 for src in sources:
                     if sep == "none" and src != "mixture_full":
                         continue
-                    c = cells.setdefault((sep, src), {"songs": [], "rows": [], "n": 0})
+                    c = cells.setdefault(
+                        (sep, src),
+                        {"songs": [], "rows": [], "n": 0, "group_err": defaultdict(list)},
+                    )
                     pred = []
+                    cls = "onset" if group == "drums" else "note"
                     for s in starts:
-                        r = refine(s, group, "onset", src, mix, banks, biases, cfg, offsets)
+                        r = refine(s, group, cls, src, mix, banks, biases, cfg, offsets)
                         pred.append({"sample": r.sample, "raw_sample": s, "class": group})
                     song = metrics.events_song(truth, pred, sr)
                     c["songs"].append(song)
+                    c["group_err"][group] += song["errors_ms"]
                     agg = metrics.aggregate_events([song])
                     c["rows"].append(
                         {
@@ -994,6 +999,9 @@ def run_detector_matrix(
     results = {}
     for (sep, src), c in sorted(cells.items()):
         m = metrics.aggregate_events(c["songs"])
+        for group, errs in c["group_err"].items():
+            for k, v in metrics.timing_stats(errs).items():
+                m[f"{k}.{group}"] = v
         variant = f"{sep}+{src}+flux"
         b = make_backend("stems", sep)
         result = {
