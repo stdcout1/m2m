@@ -6,6 +6,10 @@ and the inverse STFT is sample-exact with the forward one (scipy, Hann, 75 % ove
 zero-padded boundaries), so the stems are aligned with the canonical audio by construction.
 
 Stems: percussive -> "drums", harmonic -> "other". HPSS has no notion of bass or vocals.
+`emit` chooses which are written. Time nothing on the harmonic stem: its mask needs
+continuity along time (a median over kernel_h frames, about 360 ms), so the first frames of
+every note go to the percussive stem and the harmonic onset builds up late (track S measured
+flux onsets on it a median 33 ms late; docs/tracks/S.md).
 HPSS is scale-invariant (the masks are ratios of median-filtered magnitudes), so loudness
 normalisation of the input would change nothing and is not done.
 """
@@ -66,6 +70,7 @@ class HPSSStems(StemsBackend):
         "kernel_p": 31,
         "power": 2.0,
         "margin": 1.0,
+        "emit": ["drums", "other"],
     }
 
     def separate(self, inp: StageInputs, out_dir: Path) -> dict[str, str]:
@@ -83,18 +88,19 @@ class HPSSStems(StemsBackend):
                 p["power"],
                 p["margin"],
             )
-        write_flac16(out_dir / "drums.flac", perc, inp.audio.sample_rate)
-        write_flac16(out_dir / "other.flac", harm, inp.audio.sample_rate)
+        signals = {"drums": perc, "other": harm}
+        emit = list(p["emit"])
+        if not emit or set(emit) - set(signals):
+            raise ValueError(f"stems.hpss: emit must be a non-empty subset of {sorted(signals)}")
+        for name in emit:
+            write_flac16(out_dir / f"{name}.flac", signals[name], inp.audio.sample_rate)
         write_json(
             out_dir / "separation.json",
             {
                 "separator": {
                     "input_gain_db": 0.0,
-                    "clipped_samples": {
-                        "drums": int(np.sum(np.abs(perc) >= 1.0)),
-                        "other": int(np.sum(np.abs(harm) >= 1.0)),
-                    },
+                    "clipped_samples": {n: int(np.sum(np.abs(signals[n]) >= 1.0)) for n in emit},
                 }
             },
         )
-        return {"drums": "drums.flac", "other": "other.flac"}
+        return {name: f"{name}.flac" for name in emit}

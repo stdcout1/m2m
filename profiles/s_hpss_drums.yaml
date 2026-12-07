@@ -1,0 +1,11 @@
+# Track S: HPSS, percussive stem only, flux onsets on it. The harmonic stem is not timed
+# (stems_hpss.py docstring), so it is not written.
+name: s_hpss_drums
+extends: dsp_only
+description: HPSS percussive stem only; flux on it, each event timed against it.
+stems:
+  backend: hpss
+  params: {emit: [drums]}
+events:
+  - backend: flux
+    params: {"on": [stems]}
