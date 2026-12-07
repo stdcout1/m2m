@@ -1,0 +1,14 @@
+# Track E eligible default: ADTOF drums on the mixture with the selective `nearest`
+# refinement of adtof_bp_selrefine, and no pitched notes. Basic Pitch notes fail the Tier A
+# timing gate (docs/tracks/E.md); add them with adtof_bp_selrefine.
+name: adtof_mix_selrefine
+extends: adtof_mix
+description: ADTOF drums on the mixture; nearest-peak refinement of hihat, cymbal, onset, click only.
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  refine_rule: nearest
+  refine_classes: [hihat, cymbal, onset, click, vocal_note]
