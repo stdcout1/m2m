@@ -800,3 +800,103 @@ def summary_markdown(dataset_name: str, items_sha: str | None = None) -> str:
             f"| {v} | " + " | ".join("-" if x is None else f"{x:.3f}" for x in vals) + " |"
         )
     return "\n".join(lines) + "\n"
+
+
+# ------------------------------------------------------------------------------------ #
+# Tier C: real songs, no truth
+# ------------------------------------------------------------------------------------ #
+
+
+def tier_c(song: Path, separators: tuple[str, ...], log=print) -> dict:
+    """Qualitative checks on a real song (no ground truth; no audio leaves shared/).
+
+    Candidates are spectral-flux onsets detected on each separator's drum stem. For each:
+    the stem peak and the full-band mixture peak (both bias-corrected), and the drum-stem
+    peak of every other separator for the same onset. Agreement between two separators
+    bounds the timing noise either adds; agreement with the mixture shows how often
+    `hybrid` would take the mixture."""
+    from m2m import dsp
+    from m2m.backends.events_flux import FluxOnsets
+
+    cfg = dict(TS_DEFAULTS)
+    biases = load_source_biases()
+    song = Path(song)
+    pipe = Pipeline(load_profile("dsp_only"), work_root())
+    sha = sha256_file(song)
+    work = work_root() / sha[:16]
+    meta = stage0.run(song, work / STAGE_DIRS["audio"], sha)
+    audio = audio_io.load(work / STAGE_DIRS["audio"] / stage0.CANONICAL_NAME)
+    sr = audio.sample_rate
+    inp = StageInputs(audio=audio, audio_meta=meta, work_dir=work)
+    it = Item(song.name, song.stem, "source", song, {"events": []}, inp, meta["cache_key"], pipe)
+    mix = EnvelopeBank(audio.mono(), sr, cfg)
+    radius = cfg["window_ms"] * sr / 1000
+    outs, drum_env, report = (
+        {},
+        {},
+        {"song_id": sha[:16], "sample_rate": sr, "duration_s": audio.duration_s},
+    )
+    report["loudness"] = meta.get("loudness")
+    for key in separators:
+        out = separate(it, key)
+        outs[key] = out
+        report.setdefault("separators", {})[key] = {
+            "wall_s_per_audio_min": (out.wall_s / (audio.duration_s / 60)) if out.wall_s else None,
+            "stems": {
+                n: {k: s[k] for k in ("rms_dbfs", "rel_db", "active_fraction", "energy")}
+                for n, s in out.meta["stems"].items()
+            },
+            "separator": {k: v for k, v in out.meta.get("separator", {}).items() if k != "runner"},
+        }
+        if "drums" in out.all_stems:
+            drum_env[key] = EnvelopeBank(mono(out.all_stems["drums"]), sr, cfg)
+        log(f"  {key}: {report['separators'][key]['stems']}")
+    flux = FluxOnsets()
+    from m2m.stages import load_bias
+
+    fb = load_bias("events.flux", flux.info.version).samples(sr)
+    for key, bank in drum_env.items():
+        x = mono(outs[key].all_stems["drums"])
+        env = dsp.spectral_flux(
+            x, flux.params["n_fft"], max(1, round(sr * flux.params["hop_ms"] / 1000))
+        )
+        peaks = dsp.pick_peaks(
+            env,
+            min_distance=max(1, round(flux.params["min_distance_ms"] * sr / 1000 / env.hop)),
+            mean_radius=max(1, round(flux.params["mean_radius_ms"] * sr / 1000 / env.hop)),
+            rel_threshold=flux.params["rel_threshold"],
+        )
+        starts = [int(round(float(env.sample_of(p.frame)))) - fb for p in peaks]
+        b_stem = biases.get("stem", "onset") * sr / 1000
+        b_mix = biases.get("mixture_full", "onset") * sr / 1000
+        vs_mix, vs_other = [], defaultdict(list)
+        own = []
+        for s in starts:
+            a = dsp.refine_peak(bank.envelope(None), s + b_stem, radius)
+            if a is None:
+                continue
+            t = a[0] - b_stem
+            own.append(t)
+            m = dsp.refine_peak(mix.envelope(None), s + b_mix, radius)
+            if m is not None:
+                vs_mix.append((m[0] - b_mix - t) * 1000 / sr)
+            for other, ob in drum_env.items():
+                if other == key:
+                    continue
+                o = dsp.refine_peak(ob.envelope(None), s + b_stem, radius)
+                if o is not None:
+                    vs_other[other].append((o[0] - b_stem - t) * 1000 / sr)
+        report.setdefault("drum_onsets", {})[key] = {
+            "n": len(own),
+            "mixture_minus_stem_ms": _dist(vs_mix),
+            "share_within_agree_ms": float(np.mean(np.abs(vs_mix) <= cfg["agree_ms"]))
+            if vs_mix
+            else None,
+            "other_separator_minus_this_ms": {o: _dist(v) for o, v in vs_other.items()},
+        }
+        log(
+            f"  {key} drum onsets: n={len(own)}, mixture agrees within {cfg['agree_ms']} ms for "
+            f"{report['drum_onsets'][key]['share_within_agree_ms']}"
+        )
+    report["created_utc"] = utc_now()
+    return report
