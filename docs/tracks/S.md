@@ -94,6 +94,11 @@ signal and nothing else.
   - Three grooves (6 cases) whose drum onsets scatter more than 3 ms (MAD) around the MIDI
     even after the offset are excluded, by a rule fixed before any separator was run.
     26 cases remain.
+  - Scope, cut for cost while every track shared the heavy-job lock (about an hour per
+    groove): the plain matrix runs every separator and source on all 13 plain grooves.
+    DrumSep sub-stems (on the true drum stem), the limited mixes (`_lim`, without RoFormer)
+    and the loudness test run on the first seven grooves in index order (`egmd01`-`egmd08`,
+    `egmd04` excluded), a rule fixed before their results were seen.
 
 ## Results
 
