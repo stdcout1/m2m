@@ -11,6 +11,12 @@ Sources (read 2026-12-07):
   mel power spectrograms of the original audio (22050 Hz, 80 mels, n_fft 2048, hop 1024).
   Their own licence (LICENSE in the archive) forbids modifying or reverse engineering them;
   they are only read, as the reference each download is aligned to.
+- Selection: only the 200 songs outside SongFormDB-HX (CC-BY-4.0,
+  huggingface.co/datasets/ASLP-lab/SongFormDB at 4fc4b47, data/HX/SongFormDB-HX.jsonl,
+  kept in shared/datasets/songformdb_hx/), the 712 Harmonix songs SongFormer was trained
+  and validated on. The 200 are SongFormBench's HarmonixSet part (checked against
+  SongFormBench.jsonl: same ids, no overlap). A seeded draw per genre group (QUOTAS),
+  songs up to MAX_DURATION_S.
 - Audio: the recordings themselves are not distributed. Each one is fetched from YouTube
   with yt-dlp (shared/envs/ytdlp): first the set's own URL, then, when that upload does not
   align (music videos are often edited), up to four search results for the same artist and
@@ -74,7 +80,7 @@ from m2m.synth import items_sha256
 from m2m.timebase import fraction_to_beat
 from m2m.validate import validate
 
-GENERATOR_VERSION = "0.1.0"
+GENERATOR_VERSION = "0.2.0"  # 0.2.0: only songs SongFormer never trained on
 GENERATED_UTC = "2026-12-07T00:00:00Z"
 REPO_URL = "https://github.com/urinieto/harmonixset"
 REPO_COMMIT = "64abeb509429e73d74559fb98e621dac866efea1"
@@ -99,9 +105,16 @@ QUOTAS = (
     ("Hip-Hop", ("Hip-Hop",), 8),
     ("Pop", ("Pop",), 8),
     ("R&B", ("R&B",), 2),
-    ("Rock", ("Rock", "Alternative", "Metal"), 4),
+    ("Rock", ("Rock", "Alternative", "Metal", "Grunge", "Classic Rock", "Pop-Rock", "Prog"), 4),
     ("Country", ("Country",), 2),
 )
+# SongFormer (track R's challenger) was trained on 712 Harmonix songs: SongFormDB-HX,
+# 512 train + 200 val. Only the other 200 (SongFormBench's HarmonixSet part) are eligible.
+SONGFORMDB_HX_URL = (
+    "https://huggingface.co/datasets/ASLP-lab/SongFormDB/resolve/"
+    "4fc4b4709ceb020616431b3e9ebce84519a37326/data/HX/SongFormDB-HX.jsonl"
+)
+SONGFORMDB_HX_SHA256 = "7e67a866c440d36fe4f6bffe823dfeeb7ac14256dd8791d000413212ca392eb5"
 MAX_DURATION_S = 300.0  # SongFormer runs at about 1.5x real time on this machine
 MAX_TRIES_PER_SLOT = 3  # candidate songs tried per accepted song
 SEARCH_RESULTS = 4  # extra uploads tried per song when the set's own URL does not align
@@ -719,14 +732,28 @@ def load_set(raw: Path) -> list[dict]:
     return rows
 
 
-def candidates(rows: list[dict], seed: int) -> dict[str, list[dict]]:
+def songformer_trained(path: Path) -> set[str]:
+    """Harmonix song ids in SongFormDB-HX (SongFormer's train and validation songs)."""
+    if sha256_file(path) != SONGFORMDB_HX_SHA256:
+        raise RuntimeError(f"{path} does not match its recorded hash")
+    ids = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            ids.add(json.loads(line)["id"].removeprefix("HX_"))
+    return ids
+
+
+def candidates(rows: list[dict], seed: int, exclude: set[str]) -> dict[str, list[dict]]:
     rng = np.random.default_rng(seed)
     out = {}
     for name, genres, _n in QUOTAS:
         pool = [
             r
             for r in rows
-            if r["Genre"] in genres and r["url"] and float(r["Duration"]) <= MAX_DURATION_S
+            if r["Genre"] in genres
+            and r["url"]
+            and float(r["Duration"]) <= MAX_DURATION_S
+            and r["File"] not in exclude
         ]
         out[name] = [pool[i] for i in rng.permutation(len(pool))]
     return out
@@ -971,7 +998,8 @@ def build(out: Path, seed: int, log=print) -> dict:
         raise RuntimeError("reference spectrogram archive does not match its recorded hash")
     out.mkdir(parents=True, exist_ok=True)
     rows = load_set(raw)
-    cands = candidates(rows, seed)
+    trained = songformer_trained(datasets_dir() / "songformdb_hx" / "SongFormDB-HX.jsonl")
+    cands = candidates(rows, seed, trained)
     cases, items, rejected = {}, [], {}
     old = read_json(out / "index.json") if (out / "index.json").exists() else None
     for name, _genres, quota in QUOTAS:
@@ -1020,7 +1048,14 @@ def build(out: Path, seed: int, log=print) -> dict:
 
 
 def _index(seed: int, cases: dict, items: list, rejected: dict) -> dict:
-    config = {"seed": seed, "quotas": QUOTAS, "max_duration_s": MAX_DURATION_S, "align": ALIGN}
+    config = {
+        "seed": seed,
+        "quotas": QUOTAS,
+        "max_duration_s": MAX_DURATION_S,
+        "align": ALIGN,
+        "pieces": PIECES,
+        "exclude": {"songformdb_hx": SONGFORMDB_HX_URL, "sha256": SONGFORMDB_HX_SHA256},
+    }
     return {
         "dataset": f"tier_b_harmonix@{GENERATOR_VERSION}",
         "tier": "B",
