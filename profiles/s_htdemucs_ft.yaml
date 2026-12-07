@@ -1,0 +1,9 @@
+# Track S: Demucs v4 fine-tuned (audio-separator; weights licence unverified), flux on the stems.
+# Needs shared/envs/audio-separator (see src/m2m/backends/stems_audio_separator.py).
+name: s_htdemucs_ft
+extends: dsp_only
+description: htdemucs_ft stems (drums, bass, other, vocals); flux on the stems.
+stems: htdemucs_ft
+events:
+  - backend: flux
+    params: {"on": [stems]}

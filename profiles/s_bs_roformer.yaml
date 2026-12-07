@@ -1,0 +1,9 @@
+# Track S: BS-RoFormer SW, six stems (audio-separator; weights licence unverified), flux on the
+# stems. About 7 minutes of CPU per minute of audio.
+name: s_bs_roformer
+extends: dsp_only
+description: BS-RoFormer SW stems (vocals, drums, bass, guitar, piano, other); flux on the stems.
+stems: bs_roformer_sw
+events:
+  - backend: flux
+    params: {"on": [stems]}
