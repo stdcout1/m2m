@@ -18,6 +18,9 @@ Pipeline of `bars_selfsim` (m2m.backends.structure_selfsim), each step a functio
    Serra et al.'s structure features), and the change of intensity.
 5. `segment`: dynamic programming over bar lines: sum of novelty minus a per-boundary cost,
    plus a phrase-length prior that prefers sections of 4, 8 and 16 bars (8 and 16 most).
+   On short bars (under 1.75 s) whose bar-level segmentation cuts sections into
+   back-to-back copies of themselves (loops), steps 4 and 5 count in bar pairs: wider
+   kernels, the prior's lengths in pairs (`structure_selfsim.phrase_scale`, `loop_runs`).
 6. `cluster`: segments are compared bar against aligned bar (start-aligned diagonals of
    the matrix) and grouped by average linkage on a song-relative similarity scale.
 7. `intensity`: robust z-scores of loudness, low-band (or drum and bass) energy, onset
@@ -424,6 +427,7 @@ def novelty(
     silent: np.ndarray | None = None,
     weights: tuple[float, float, float] = (1.0, 1.0, 0.5),
     break_bonus: float | None = 0.5,
+    scale: int = 1,
 ) -> dict[str, np.ndarray]:
     """Boundary evidence per bar line, each source on its own song-relative scale, summed.
 
@@ -441,9 +445,9 @@ def novelty(
     ib = np.asarray(intensity_bar, dtype=float).copy()
     for i in np.flatnonzero(brk > 0):
         ib[i] = (1 - brk[i]) * ib[i] + brk[i] * ib[i - 1]
-    homog = _peak_scale(np.mean([checkerboard(T, h) for h in (2, 4, 8)], axis=0), valid)
-    rep = _peak_scale(lag_novelty(T), valid)
-    inten = np.clip(step_novelty(ib), 0.0, 3.0)  # robust-z units, not rescaled
+    homog = _peak_scale(np.mean([checkerboard(T, h * scale) for h in (2, 4, 8)], axis=0), valid)
+    rep = _peak_scale(lag_novelty(T, 2 * scale), valid)
+    inten = np.clip(step_novelty(ib, 2 * scale), 0.0, 3.0)  # robust-z units, not rescaled
     wh, wr, wi = weights
     total = wh * homog + wr * rep + wi * inten
     if break_bonus:
@@ -492,14 +496,27 @@ def segment(
     prior: dict | None = None,
     forbidden: set[int] | None = None,
     min_bars: int = 1,
+    scale: int = 1,
 ) -> list[int]:
-    """Bar lines (0 and n included) maximising sum(nov[b] - cost) + sum(length prior)."""
+    """Bar lines (0 and n included) maximising sum(nov[b] - cost) + sum(length prior).
+
+    With scale k > 1 the prior counts lengths in k-bar units (a length that is not a
+    multiple of k scores as odd) and min_bars is in units too."""
     prior = {**DEFAULT_PRIOR, **(prior or {})}
     n = len(nov) - 1
     best = np.full(n + 1, -np.inf)
     back = np.zeros(n + 1, dtype=int)
     best[0] = 0.0
-    hard_max = max(prior["max_bars"] * 2, 8)
+    hard_max = max(prior["max_bars"] * 2, 8) * scale
+    min_bars *= scale
+
+    def lp(length: int) -> float:
+        if scale == 1:
+            return length_prior(length, prior)
+        if length % scale:
+            return -prior["odd"] + min(0.0, length_prior(max(length // scale, 1), prior))
+        return length_prior(length // scale, prior)
+
     for j in range(1, n + 1):
         if forbidden and j in forbidden and j != n:
             continue
@@ -507,7 +524,7 @@ def segment(
         for i in range(max(0, j - hard_max), j):
             if best[i] == -np.inf or j - i < min_bars and not (i == 0 or j == n):
                 continue
-            v = best[i] + length_prior(j - i, prior) + gain
+            v = best[i] + lp(j - i) + gain
             if v > best[j] + 1e-12:
                 best[j], back[j] = v, i
     cuts = [n]

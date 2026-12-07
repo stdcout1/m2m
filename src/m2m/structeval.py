@@ -307,6 +307,7 @@ def run_structbench(
     notes: str = "",
     write: bool = True,
     log=print,
+    bpm: str | None = None,
 ) -> tuple[Path | None, dict, list[dict]]:
     """Run a profile over the song cases of a dataset and score its sections.
 
@@ -314,7 +315,9 @@ def run_structbench(
     counting each song three times would narrow the bootstrap interval for nothing.
     Stages are cached in `work` (default shared/cache/track_r/work), so re-running after a
     structure change only recomputes the structure stage. `perturb` replaces the tempo map
-    with a perturbed copy of the true one (implies no tempo oracle).
+    with a perturbed copy of the true one, and `bpm` with the user override (`m2m run
+    --bpm`: that exact BPM, phase and bar lines found in the audio); both imply no tempo
+    oracle.
     """
     from m2m.bench import profile_license_class
     from m2m.metrics import bootstrap_ci
@@ -336,12 +339,17 @@ def run_structbench(
     work = Path(work or shared_dir() / "cache" / "track_r" / "work")
     tm_dir = work.parent / "tempo_maps"
     base = load_profile(profile_name)
-    if perturb:
+    if perturb and bpm:
+        raise ValueError("perturb and bpm both replace the tempo map: give one")
+    if perturb or bpm:
         oracle = tuple(s for s in oracle if s != "tempo")
-    profile_for_license = with_overrides(base, oracle=oracle)
+    profile_for_license = with_overrides(base, bpm=bpm, oracle=oracle)
     license_class, components, has_weights = profile_license_class(profile_for_license)
     name = variant or (
-        base.name + "".join(f"+oracle_{s}" for s in oracle) + (f"+{perturb}" if perturb else "")
+        base.name
+        + "".join(f"+oracle_{s}" for s in oracle)
+        + (f"+{perturb}" if perturb else "")
+        + (f"+bpm{bpm}" if bpm else "")
     )
 
     rows: list[dict] = []
@@ -353,7 +361,9 @@ def run_structbench(
         if perturb:
             tm_file = tm_dir / item["case"] / f"{perturb}.json"
             write_json(tm_file, perturb_tempo_map(truth["tempo_map"], perturb))
-        profile = with_overrides(base, tempo_map=str(tm_file) if tm_file else None, oracle=oracle)
+        profile = with_overrides(
+            base, bpm=bpm, tempo_map=str(tm_file) if tm_file else None, oracle=oracle
+        )
         t0 = time.perf_counter()
         res = Pipeline(profile, work, truth=truth_path).run(dataset / item["file"])
         wall += time.perf_counter() - t0
@@ -419,6 +429,7 @@ def run_structbench(
                 notes,
                 f"oracle: {','.join(oracle) or 'none'}",
                 f"tempo map perturbed: {perturb}" if perturb else "",
+                f"tempo: user override --bpm {bpm}" if bpm else "",
                 "wall time includes cached upstream stages",
             ]
             if x

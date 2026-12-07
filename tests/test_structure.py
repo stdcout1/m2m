@@ -3,6 +3,7 @@ bars_selfsim backend on a small synthetic song, the review image and the structu
 
 import copy
 from fractions import Fraction as F
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -10,7 +11,7 @@ import pytest
 from m2m import structeval
 from m2m import structure as st
 from m2m.audio import write_flac16
-from m2m.backends.structure_selfsim import BarsSelfSim
+from m2m.backends.structure_selfsim import BarsSelfSim, loop_runs, phrase_scale
 from m2m.stages import StageInputs
 from m2m.timebase import TempoMap, fraction_to_beat
 from m2m.validate import validate
@@ -157,6 +158,36 @@ def test_segment_picks_strong_lines_only():
     nov[[8, 16, 24]] = 2.0
     nov[[3, 12, 20]] = 0.4  # phrase-level noise below the boundary cost
     assert st.segment(nov, 1.0) == [0, 8, 16, 24, 32]
+
+
+def test_short_bars_count_phrases_in_bar_pairs():
+    # lines every 4 bars just above the cost: on 1.6 s bars these are loops inside a section
+    nov = np.zeros(33)
+    nov[4::4] = 1.2
+    nov[16] = 3.0
+    assert st.segment(nov, 1.0, min_bars=2) == [0, 4, 8, 12, 16, 20, 24, 28, 32]
+    assert st.segment(nov, 1.0, min_bars=2, scale=2) == [0, 8, 16, 24, 32]
+    nov[9] = 3.0  # a strong line on an odd bar (a phrase after a pickup bar) still cuts
+    assert st.segment(nov, 1.0, min_bars=2, scale=2) == [0, 9, 16, 24, 32]
+    p = BarsSelfSim.defaults
+    assert phrase_scale(st.bar_grid(tempo_map(64), 64 * SPB + SR), SR, p) == 1  # 2.0 s bars
+    fast = tempo_map(64)
+    fast["anchors"][1]["sample"] = SR // 2 + 64 * (SR * 60 // 150)  # 150 BPM: 1.6 s bars
+    assert phrase_scale(st.bar_grid(fast, 64 * SR // 2), SR, p) == 2
+    assert phrase_scale(st.bar_grid(fast, 64 * SR // 2), SR, {**p, "phrase_scale": 1}) == 1
+
+
+def test_loop_runs_tell_loops_from_short_sections():
+    # 16 bars; with cuts every 4 bars: A A B B (a section cut into its loops) has 2 runs,
+    # A B A B (real 4-bar sections, Tier A's song_34) has none
+    def sims(pattern):
+        lab = np.repeat(list(pattern), 4)
+        S = np.where(lab[:, None] == lab[None, :], 0.95, 0.3)
+        return {"sims": {"all": S}, "features": SimpleNamespace(silent=np.zeros(16, bool))}
+
+    p = BarsSelfSim.defaults
+    assert loop_runs(sims("AABB"), [0, 4, 8, 12, 16], p) == 2
+    assert loop_runs(sims("ABAB"), [0, 4, 8, 12, 16], p) == 0
 
 
 def test_split_repeats_splits_doubled_section():
@@ -332,3 +363,36 @@ def test_structure_case_truth_validates(tmp_path):
         "drop",
     ]
     assert validate(truth, strict=True, snap_tolerance_ms=12.0) == []
+
+
+# ------------------------------------------------------------------------------------ #
+# Tier C references from the human's answers
+# ------------------------------------------------------------------------------------ #
+
+
+def test_tierc_reference_from_answers():
+    from m2m.tierc_struct import build_truth
+
+    tm = tempo_map(80)  # bar = 2 s, bar 0 at 0.5 s; 20 bars of audio
+    ref = {
+        "boundaries_s": [4.5, 12.5, 20.5, 28.5],
+        "rejected_s": [36.5],
+        "same_part": [[[4.5, 12.5], [20.5, 28.5]]],
+        "high_points": [[4.5, 12.5]],
+        "answered": "test",
+        "tempo_map_source": "test",
+    }
+    truth = build_truth(ref, tm, int(40.5 * SR), SR)
+    secs = truth["sections"]
+    assert [s["start_beat"][0] for s in secs] == [0, 8, 24, 40, 56]
+    assert secs[-1]["end_beat"][0] == 80
+    assert [s["repeat_cluster"] for s in secs] == [None, "A", None, "A", None]
+    # the high point's cluster carries the peak label to its repeat
+    assert [s["label"] for s in secs] == ["section", "chorus", "section", "chorus", "section"]
+    # the reference scores perfectly against itself on what it defines
+    m = structeval.structure_song(truth, truth, SR)
+    assert m["boundary_f_bar0"] == 1.0 and m["repeat_aligned_f"] == 1.0 and m["peak_f"] == 1.0
+    with pytest.raises(ValueError, match="not on a bar line"):
+        build_truth({**ref, "boundaries_s": [5.5]}, tm, int(40.5 * SR), SR)
+    with pytest.raises(ValueError, match="also a confirmed"):
+        build_truth({**ref, "rejected_s": [12.5]}, tm, int(40.5 * SR), SR)

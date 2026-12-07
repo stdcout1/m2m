@@ -125,6 +125,7 @@ class SongFormerSnap(StructureBackend):
         **{k: v for k, v in ss.BarsSelfSim.defaults.items() if k.startswith("cluster")},
         "use_stems": True,
         "use_events": True,
+        "phrase_scale": 1,  # novelty only feeds confidence here: keep it per bar
         "novelty_weights": [1.0, 1.0, 0.5],
         "break_bonus": 0.5,
         "sim_weights": None,

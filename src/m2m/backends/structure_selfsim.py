@@ -41,10 +41,53 @@ def analyse(inp: StageInputs, params: dict) -> dict:
     f = st.bar_features(bars, inp.audio.mono(), sr, events, stems)
     sims = st.similarity(f, params.get("sim_weights"))
     bar_int = st.bar_intensity(f)
-    nov = st.novelty(
-        sims["all"], bar_int, f.silent, tuple(params["novelty_weights"]), params["break_bonus"]
+    k = phrase_scale(bars, sr, params)
+    a = {"bars": bars, "features": f, "sims": sims, "bar_int": bar_int}
+    return {**a, "novelty": bar_novelty(a, params, k), "scale": k}
+
+
+def bar_novelty(a: dict, params: dict, scale: int) -> dict[str, np.ndarray]:
+    return st.novelty(
+        a["sims"]["all"],
+        a["bar_int"],
+        a["features"].silent,
+        tuple(params["novelty_weights"]),
+        params["break_bonus"],
+        scale=scale,
     )
-    return {"bars": bars, "features": f, "sims": sims, "bar_int": bar_int, "novelty": nov}
+
+
+def phrase_scale(bars: st.Bars, sr: int, params: dict) -> int:
+    """Bars per phrase unit to try: 2 when the median bar is shorter than short_bar_s.
+
+    The novelty kernels, the length prior and min_bars were set for bars of about 2 s.
+    On a map at a fast beat level (bladee.mp3 at 150 BPM: 1.6 s bars) the 4-bar loops
+    inside a section then looked like sections. With 2 the kernels widen and the prior
+    counts in bar pairs; boundaries stay on any bar line (an odd one pays the odd-length
+    prior), so a phrase that starts on an odd bar is still found. BarsSelfSim.segment
+    keeps 2 only when the bar-level segmentation shows loops (`loop_runs`).
+    """
+    k = params.get("phrase_scale", "auto")
+    if k != "auto":
+        return int(k)
+    if bars.n < 2:
+        return 1
+    bar_s = float(np.median(np.diff(bars.bounds))) / sr
+    return 2 if bar_s < float(params.get("short_bar_s", 1.75)) else 1
+
+
+def loop_runs(a: dict, cuts: list[int], params: dict) -> int:
+    """Adjacent segments in the same repeat cluster: a section cut into copies of itself.
+
+    Short bars alone do not mean long phrases: Tier A's song_34 (1.3 s bars) has real
+    4-bar sections, which alternate A B A B. Bladee at 150 BPM cut every 4-bar loop, and
+    the loops of one section cluster together, so its segments repeat back to back.
+    """
+    segs = [(cuts[i], cuts[i + 1]) for i in range(len(cuts) - 1)]
+    clusters, _ = st.cluster(
+        a["sims"]["all"], segs, params["cluster_frac"], params["cluster_min"], a["features"].silent
+    )
+    return sum(clusters[i] == clusters[i + 1] for i in range(len(clusters) - 1))
 
 
 def finish(
@@ -86,6 +129,7 @@ def finish(
     sections = st.build_sections(bars, cuts, clusters, inten, labels, conf, raw_samples)
     detail = {
         "n_bars": bars.n,
+        "phrase_scale": a.get("scale", 1),
         "bar_lines": [st.fraction_to_beat(b) for b in bars.lines],
         "bar_samples": bars.bounds.tolist(),
         "cuts": cuts,
@@ -109,7 +153,7 @@ class BarsSelfSim(StructureBackend):
     key = "bars_selfsim"
     info = BackendInfo(
         name="bar-level self-similarity (track R)",
-        version="0.3.0",
+        version="0.4.1",  # 0.4: phrase scale (bar pairs when bars are short and loop)
         role="sections, repeats, intensity",
         license="MIT",
         license_class="permissive",
@@ -127,6 +171,9 @@ class BarsSelfSim(StructureBackend):
         "split_repeats": True,
         "use_stems": True,
         "use_events": True,
+        "phrase_scale": "auto",  # or 1 or 2 bars per phrase unit, no loop check
+        "short_bar_s": 1.75,
+        "loop_min": 2,  # bar-level loop runs needed to keep bar pairs
     }
 
     def code_files(self) -> list[Path]:
@@ -137,11 +184,23 @@ class BarsSelfSim(StructureBackend):
         a = analyse(inp, p)
         if a["bars"].n < 1:
             return []
-        cuts = st.segment(
-            a["novelty"]["all"],
-            p["boundary_cost"],
-            p["prior"],
-            forbidden=st.tail_line(a["bars"], inp.audio.num_samples),
-            min_bars=int(p["min_bars"]),
-        )
-        return finish(a, cuts, p, out_dir)
+        forbidden = st.tail_line(a["bars"], inp.audio.num_samples)
+
+        def cut(a: dict) -> list[int]:
+            return st.segment(
+                a["novelty"]["all"],
+                p["boundary_cost"],
+                p["prior"],
+                forbidden=forbidden,
+                min_bars=int(p["min_bars"]),
+                scale=a["scale"],
+            )
+
+        extra = {}
+        if a["scale"] > 1 and p["phrase_scale"] == "auto":
+            a1 = {**a, "novelty": bar_novelty(a, p, 1), "scale": 1}
+            runs = loop_runs(a1, cut(a1), p)
+            extra["loop_runs_at_bar_level"] = runs
+            if runs < int(p["loop_min"]):
+                a = a1
+        return finish(a, cut(a), p, out_dir, extra=extra)
