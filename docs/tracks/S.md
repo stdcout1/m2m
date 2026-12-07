@@ -92,7 +92,73 @@ signal and nothing else.
 
 ## Results
 
-(pending)
+### Calibration: timing sources (`calibration/timing_source.json`)
+
+Median of (envelope peak - true attack), ms, refining from the true time with the true
+stems, Tier A 0.1.1, five song cases. This is the constant each source's times are
+corrected by.
+
+| source | kick | snare | hihat | bass_note | other_note | pooled |
+|---|---|---|---|---|---|---|
+| mixture_full | -3.48 | -3.63 | -3.36 | -3.47 | -3.15 | -3.40 |
+| mixture (band) | -2.63 | -3.63 | -3.38 | -2.76 | -1.34 | -3.27 |
+| stem | -3.61 | -3.81 | -3.36 | +1.36 | +7.40 | -3.27 |
+| stem_band | -3.88 | -3.99 | -3.38 | +1.27 | +2.17 | -3.38 |
+
+Drums peak 3.4-3.9 ms before the attack in every source: the 512-sample window sees the
+attack before its centre reaches it, and the difference between sources is at most 0.5 ms.
+Pitched notes split. On their own stem, a lead note's 10 ms linear attack puts the flux
+peak 7.4 ms late; in the mixture the coincident drum hit sets the peak, so the same note
+reads -3.2 ms. That is the first sign of what the matrix shows: in a mixture, a pitched
+event's timing usually comes from the drum hit it sits on.
+
+### Calibration: separators against true stems (`calibration/stems.<key>.json`)
+
+Per true event: the separated stem's envelope peak minus the true stem's (same envelope, so
+its own bias cancels). Tier A 0.1.1, five song cases, flac. `bias_ms` (stored with the
+backend) is the drum median. "p95/p99" are of |deviation from the median|.
+
+| separator | stem | n | median ms | MAD ms | p95 ms | p99 ms | >1 ms | >5 ms | no peak |
+|---|---|---|---|---|---|---|---|---|---|
+| hpss | drums | 1290 | +0.088 | 0.087 | 0.36 | 0.55 | 0.3 % | 0 | 0 |
+| hpss | other | 79 | -8.91 | 0.29 | 22.6 | 27.9 | 94 % | 92 % | 1 |
+| htdemucs_ft | drums | 1290 | +0.145 | 0.085 | 0.40 | 0.53 | 0.2 % | 0 | 0 |
+| htdemucs_ft | bass | 423 | +0.30 | 4.09 | 28.9 | 31.1 | 69 % | 44 % | 2 |
+| htdemucs_ft | other | 80 | -8.49 | 0.58 | 7.0 | 17.9 | 99 % | 93 % | 0 |
+| bs_roformer_sw | drums | 1290 | +0.035 | 0.043 | 0.28 | 0.42 | 0.3 % | 0 | 0 |
+| bs_roformer_sw | bass | 393 | +0.56 | 4.95 | 25.4 | 30.4 | 56 % | 51 % | 32 |
+| bs_roformer_sw | other | 79 | -5.17 | 2.54 | 28.1 | 29.6 | 91 % | 61 % | 1 |
+
+| separator | drum bias ms | spread between songs ms | stable | SDR drums / bass / other dB | wall s per audio min |
+|---|---|---|---|---|---|
+| hpss | +0.088 | 0.083 | yes | 3.1 / - / -12.5 | 37.6 |
+| htdemucs_ft | +0.145 | 0.119 | yes | 22.9 / 14.9 / 5.0 | 405 |
+| bs_roformer_sw | +0.035 | 0.064 | yes | 26.0 / 15.0 / 9.7 | 839 |
+
+Per drum class (median, p99 ms): hpss kick +0.10/0.52, snare +0.16/0.76, hihat +0.06/0.56;
+htdemucs_ft kick +0.18/0.41, snare +0.24/0.52, hihat +0.12/0.50; bs_roformer_sw kick
++0.08/0.37, snare +0.11/0.61, hihat +0.01/0.41.
+
+Reading:
+
+- **Drums: no separator moves an attack.** Every drum stem's peaks sit within 0.15 ms of
+  the true stem's at the median and within 0.8 ms at p99, for HPSS (SDR 3 dB) as much as
+  for RoFormer (SDR 26 dB). For timing, drum separation quality hardly matters; for
+  identity it does (SDR).
+- **Bass: separated bass stems are not a timing source.** The medians are near zero, but
+  half the notes are more than 5 ms off and the p95 is 25-29 ms. The separators put the
+  pluck transient of a bass note into the drums or other stem and leave the bass stem
+  a smoother onset, whose flux peak lands anywhere in the attack, or on drum bleed.
+  RoFormer leaves 32 of 393 notes without any peak within 30 ms.
+- **Other: the median is the bleed, not the instrument.** The pads' 350 ms attacks have no
+  sharp peak, so the nearest drum-bleed transient wins: -5 to -9 ms, varying by song.
+  The per-stem medians are stored (`per_stem`) and removed by the lattice hook, as the
+  pipeline does for every measured bias; for non-drum stems they correct an average and
+  not the individual note.
+- Wall times were measured while other tracks' heavy jobs shared the CPU (torch capped at
+  6 threads); treat them as upper bounds. HPSS's cost is scipy's median filter.
+
+(matrix: pending)
 
 ## What failed, and caveats
 
