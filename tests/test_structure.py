@@ -10,7 +10,7 @@ import pytest
 from m2m import structeval
 from m2m import structure as st
 from m2m.audio import write_flac16
-from m2m.backends.structure_selfsim import BarsSelfSim
+from m2m.backends.structure_selfsim import BarsSelfSim, phrase_scale
 from m2m.stages import StageInputs
 from m2m.timebase import TempoMap, fraction_to_beat
 from m2m.validate import validate
@@ -157,6 +157,23 @@ def test_segment_picks_strong_lines_only():
     nov[[8, 16, 24]] = 2.0
     nov[[3, 12, 20]] = 0.4  # phrase-level noise below the boundary cost
     assert st.segment(nov, 1.0) == [0, 8, 16, 24, 32]
+
+
+def test_short_bars_count_phrases_in_bar_pairs():
+    # lines every 4 bars just above the cost: on 1.6 s bars these are loops inside a section
+    nov = np.zeros(33)
+    nov[4::4] = 1.2
+    nov[16] = 3.0
+    assert st.segment(nov, 1.0, min_bars=2) == [0, 4, 8, 12, 16, 20, 24, 28, 32]
+    assert st.segment(nov, 1.0, min_bars=2, scale=2) == [0, 8, 16, 24, 32]
+    nov[9] = 3.0  # a strong line on an odd bar (a phrase after a pickup bar) still cuts
+    assert st.segment(nov, 1.0, min_bars=2, scale=2) == [0, 9, 16, 24, 32]
+    p = BarsSelfSim.defaults
+    assert phrase_scale(st.bar_grid(tempo_map(64), 64 * SPB + SR), SR, p) == 1  # 2.0 s bars
+    fast = tempo_map(64)
+    fast["anchors"][1]["sample"] = SR // 2 + 64 * (SR * 60 // 150)  # 150 BPM: 1.6 s bars
+    assert phrase_scale(st.bar_grid(fast, 64 * SR // 2), SR, p) == 2
+    assert phrase_scale(st.bar_grid(fast, 64 * SR // 2), SR, {**p, "phrase_scale": 1}) == 1
 
 
 def test_split_repeats_splits_doubled_section():
