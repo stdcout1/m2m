@@ -32,6 +32,11 @@ tempo backend.
   calibration: their bias moves by 14.4 ms between tempos, because Beat This! works in
   20 ms frames.
 
+On 32 real songs with human beats (Harmonix, "Follow-up" below), the recommendation holds:
+- the level matches on 32 of 32;
+- the grid runs parallel to the annotations (within-song MAD 0.04 ms);
+- bar lines are right on 27 of 32, and the misses are 6/8, 4 + 7 and 5-beat bars.
+
 The licence of the Beat This! checkpoint is not stated: the code is MIT, the weights are
 recorded as `unverified`. DECISIONS.md item 1 allows that for the private default profile.
 
@@ -339,8 +344,10 @@ lattice does not snap (track E's question, not a tempo error).
 
 ### What is each detector's constant bias against human sync, and is it stable across songs?
 
-No human taps or charts exist for any song yet, so "human sync" has two proxies: the
-attacks in the audio (what charters line up with), and E-GMD drummers against their click.
+No human taps or charts exist for any song yet. "Human sync" therefore has two proxies
+here: the attacks in the audio (what charters line up with), and E-GMD drummers against
+their click. The Harmonix follow-up below adds human beat annotations on 32 songs, which
+sit 20 ms before the maps on median, with a per-song spread that the annotators set.
 
 - **After refinement every detector has the same bias, the envelope's:** −3.95 to −3.99 ms
   on Tier A clicks (spread at most 0.07 ms across 120, 150 and 174 BPM), and a −3.94 ms lag
@@ -447,6 +454,157 @@ The pipeline should ask for an override when its own warnings fire:
 - a tempo level that disagrees with `dsp_comb`. That is a cheap octave check: on Tier C,
   Beat This! says 75 and `dsp_comb` says 150.
 
+## Follow-up: real songs with human beats (Harmonix)
+
+Track R's `tier_b_harmonix@0.2.0` has 32 studio songs annotated between 65.7 and 154 BPM:
+8 Dance/Electronic, 8 Hip-Hop, 8 Pop, 2 R&B, 4 Rock/Alternative/Metal, 2 Country. Each has
+the Harmonix Set's human beats, downbeats and metre, and audio aligned to the set's
+reference spectrograms.
+
+The benches ran at `b5e80db`, with `--keep-work` so that each song's predicted chart
+stays readable. `m2m bench` compares beat k of one map with beat k of the other (see the
+coordinator notes), so `scripts/tempo_vs_annotated_beats.py` (at `975683e`) matches beats
+by time instead. Every number below comes from these files:
+
+| backend | bench result | analysis |
+|---|---|---|
+| `beat_this` | `T/beat_this+lsq+comb/20261207T204908Z_b5e80db.json` | `T/harmonix/tempo_vs_annotated_20261207T212422Z_975683e.json` |
+| `beat_this_dbn` | `T/beat_this+coherent_decoder/20261207T210636Z_b5e80db.json` | same file |
+| `dsp_comb` | `T/dsp_comb/20261207T212050Z_b5e80db.json` | same file |
+
+**Beat This! has seen these songs.** Its data loader lists `harmonix/` among its training
+sets, and the default checkpoint `final0` is trained on everything except GTZAN.
+
+- Affected: beat level, downbeat phase and metre for `beat_this` and `beat_this_dbn` are
+  measured on training data, so they are upper bounds.
+- Not affected:
+  - timing, because refinement puts the beats on the onset envelope, which never saw the
+    annotations;
+  - `dsp_comb`, which has no training.
+
+### Beat level
+
+| backend | annotated level | double | half | 4:3 |
+|---|---|---|---|---|
+| `beat_this` | 32 | 0 | 0 | 0 |
+| `beat_this_dbn` | 32 | 0 | 0 | 0 |
+| `dsp_comb` | 27 | 1 (72 → 144) | 1 (132 → 66) | 3 (90 → 120 twice, 65.7 → 88) |
+
+- **Beat This! matches the annotators across the whole range.** That includes the 4 songs
+  annotated at 143 to 154 BPM and the 4 at 65.7 to 80 BPM.
+- **No support for a general level rule for bladee.** Nothing here backs a rule such as
+  "prefer the faster level near 150 BPM" (bladee: Beat This! said 75, the human chose
+  150): the model already agrees with the annotators at both ends.
+  - The agreement may be learned from these very annotations.
+  - Bladee stays a per-song decision: `--bpm 150`.
+- **The octave cross-check would be a warning, not a switch.** The check proposed above
+  (warn when `dsp_comb` and Beat This! pick different levels) fires on 5 of these 32 songs,
+  where Beat This! is right, and it fires on bladee.
+
+### Timing at the annotated level
+
+Signed error = predicted beat − annotated beat, at the nearest predicted beat. "Constant
+removed" subtracts one offset for all songs; "per-song constant removed" subtracts each
+song's own median.
+
+| backend | songs | pooled median | per-song median p10 / p25 / p50 / p75 / p90 | within-song MAD | within 5 / 10 / 20 / 50 ms: raw | constant removed | per-song constant removed |
+|---|---|---|---|---|---|---|---|
+| `beat_this` | 32 | +20.4 ms | +6.3 / +11.4 / +20.1 / +27.1 / +31.0 | 0.04 ms | 0.08 / 0.18 / 0.47 / 0.97 | 0.38 / 0.64 / 0.87 / 0.99 | 0.88 / 0.94 / 0.97 / 0.99 |
+| `beat_this_dbn` | 32 | +20.6 ms | +6.3 / +12.8 / +20.1 / +26.4 / +31.1 | 0.04 ms | 0.08 / 0.18 / 0.47 / 0.97 | 0.38 / 0.67 / 0.86 / 0.99 | 0.88 / 0.93 / 0.97 / 0.99 |
+| `dsp_comb` | 29 | +17.2 ms | −43.7 / +8.1 / +17.2 / +21.4 / +28.7 | 1.04 ms | 0.07 / 0.25 / 0.45 / 0.82 | 0.31 / 0.51 / 0.77 / 0.85 | 0.75 / 0.84 / 0.92 / 0.94 |
+
+- **The constant is the annotators' convention, and it varies by song.** The maps sit a
+  pooled 20.4 ms after the annotated beats, with an interquartile range of 11.4 to 27.1 ms
+  across songs.
+  - Track R measured independently where the annotated beats sit relative to the
+    spectral-flux onset peaks (`case.json` `beat_onset_lag_ms`). Our per-song offset
+    correlates with that at r = 0.98.
+  - Against those onset peaks, our maps sit at +6.3 ms, with an interquartile range of 5.5
+    to 6.9 ms over the 32 songs.
+  - So our position relative to the sound is constant to about ±0.7 ms. The ±8 ms spread
+    is where the annotators put their beats.
+- **Within a song, our grid runs parallel to the annotated one.** The median within-song
+  MAD is 0.04 ms.
+- **The 3 ms target cannot be scored against these annotations.** Only 8 % of beats are
+  within 5 ms raw, and 38 % after removing one constant. After removing each song's own
+  constant it is 88 % within 5 ms and 94 % within 10 ms.
+- **The human chose the audible attack, and the maps follow it.** Harmonix's beats are 20 ms
+  earlier on average and not consistent from song to song, so they are not a convention to
+  copy.
+- **Drift is in the annotations, not the maps.** On 20 of 32 songs the offset changes by at
+  most 1 ms between the first and last third; on 21, by at most 2 ms. The other 11 drift 3 to
+  11 ms against the annotations.
+  - Six of them were checked with `m2m.tempo_check`: technologic, comeongethigher,
+    allaroundme, venus, alligator and nohands. On these our lag to the song's own onsets
+    varies by only 0.3 to 3.5 ms across thirds.
+  - The alignment's own drift is at most 2.8 ms.
+  - So the annotated grid is slightly off the recording there. The annotations are not
+    always a constant grid either: only 18 of 32 songs have every annotated interval
+    within 1 % of their median period.
+- **The DBN equals the default** to within 0.2 ms on every summary number.
+- **`dsp_comb`:**
+  - On 3 songs its beats sit on the off-beat, 209 to 304 ms out.
+  - After octave correction, its 2 octave songs sit where the default does: 0517
+    (half-level) at +6.0 ms against +6.1, and 0374 (double-level) at +26.1 ms against
+    +25.3.
+- **Spurious tempo changes cost no timing.** The default's maps report a tempo change on 8
+  songs, the DBN's on 13. Inside the annotated part, the default's within-song MAD stays at
+  most 3.5 ms on those songs. The exception is 0233 (6.8 ms), the alternating 4 + 7 song,
+  which fell back to per-bar anchors.
+
+### Downbeat phase and metre
+
+Bar lines are matched to annotated downbeats within 70 ms. "Right" means recall and
+precision are both at least 0.9.
+
+| backend | bars right | partly | other bar length | shifted 1 or 2 beats | median downbeat recall / precision |
+|---|---|---|---|---|---|
+| `beat_this` | 27 | 4 | 1 (3 against 6) | 0 | 1.00 / 1.00 |
+| `beat_this_dbn` | 28 | 3 | 1 (3 against 6) | 0 | 1.00 / 1.00 |
+| `dsp_comb` | 10 | 5 | 6 | 11 | 0.13 / 0.10 |
+
+Every song the default misses has a metre the vote cannot express:
+
+- **0782 lifeafteryou:** annotated 6 beats per bar (154 BPM in eighths). The vote chose 3;
+  it only considers 3 and 4. It finds every annotated bar line (recall 1.00), but half of
+  its own are mid-bar.
+- **0233 rocknrollnightmare and 0142 indestructible:** bars alternate between 4 and 7
+  beats; recall is 0.41 and 0.50. The DBN gets 0233 right (recall 0.97): after the per-bar
+  fallback, the anchors follow its bar lines.
+- **0474 pleasedontgo:** a single 5-beat bar. After it, our bars are one beat off (recall
+  0.80).
+- **0724 hotmessdj:** recall 0.90, precision 0.91 (one section shifted).
+
+`dsp_comb` has no downbeat model and shifts the bar by 1 or 2 beats on 11 songs.
+
+### What Tier A could not show
+
+- **Beat level on real music.** Tier A fixes one level per case. On real songs Beat This!
+  agrees with human annotators 32 of 32 times (seen data), and `dsp_comb` 27 times.
+- **The convention between human beat marks and the sound.** Annotated beats sit about
+  20 ms before our attack-aligned maps, with an interquartile range of 16 ms across songs.
+  The annotators set it (r = 0.98), not the maps.
+- **Real metres.** Tier A has 3/4 and 4/4; BabySlakh adds inserted 2/4 bars. Here 5 of 32
+  songs have a 6/8 bar, alternating 4 + 7 bars or a single 5-beat bar, and the global vote
+  over 3 and 4 gets all five at least partly wrong.
+- **Whole studio songs against a human grid.** Our grid stays parallel to it (median MAD
+  0.04 ms). Where the two drift, the measurements point to the annotation.
+
+### Does anything change the recommendation?
+
+No: `beat_this` stays the default.
+
+- **The DBN is still not worth switching to.** It equals the default on level and timing,
+  and gets one more song's bars right. But it reports more spurious tempo changes here (13
+  maps against 8), and it fails Tier A's tempo-change song.
+- **Two priorities change.**
+  1. **Metre per segment, with 2 to 7 beats per bar,** is now the largest measured tempo
+     gap on real songs (5 of 32). It was a BabySlakh-only issue before.
+  2. **Beat level:** keep the override for bladee and add no level rule. Add the
+     `dsp_comb` disagreement as a warning.
+- **The level and bar results for Beat This! are upper bounds** (training data). An unseen
+  test needs GTZAN, its held-out set, or new annotations.
+
 ## What failed or was not built
 
 - **No refinement.** Beat This! peaks, even sub-frame interpolated, give a bias that moves
@@ -527,14 +685,30 @@ The pipeline should ask for an override when its own warnings fire:
     flac`).
   - Either the alignment check should allow the decoder's padding, or the oracle should
     trim it.
-- **Real-music beat truth.** DECISIONS.md now says to get the Harmonix Set and SALAMI for
-  track R. Harmonix Set's beat and downbeat annotations are human-placed. Track T could use
-  them for the missing numbers: a detector's bias against human placement across many real
-  songs, and metre and phase on real music. I did not download anything for this.
+- **Real-music beat truth.** Done with track R's `tier_b_harmonix@0.2.0`; see "Follow-up"
+  above. Beat This! was trained on the Harmonix Set, so an unseen real-music test still
+  needs GTZAN or new annotations.
 - **Human taps for Tier C.** The sync question that remains needs ears. A few people
   tapping along to the Tier C songs, or a charter syncing them, would give the human-sync
   offset; `python -m m2m.tempo_check --click` renders the map's metronome over the audio for
   a by-ear check.
+- **`m2m bench` on real songs (Harmonix).**
+  - **`soft` flag:** the bench stopped with `KeyError: 'soft'`, because the Harmonix index
+    has no `soft` key. `b5e80db` reads a missing flag as gated (`bench.py`, two lines).
+  - **Beat numbering:** the bench's tempo metrics compare beat k of the prediction with
+    beat k of the truth: `offset_err_ms`, `grid_err_*` and `grid_hit_*`. On real uploads
+    the numbering rarely agrees. 0483's video has 16 s before the annotated audio, and our
+    beat 0 is the first downbeat of the whole upload. So the default reads
+    `grid_hit_{5,10,20,50}ms` = 0.07 / 0.13 / 0.29 / 0.66, although its grid is within
+    0.04 ms (MAD) of the annotations.
+  - **`bpm_abs_err`** averages over every annotated interval, so one irregular interval
+    dominates: 0483's first annotated interval is 113 BPM in a 90 BPM song.
+  - **Proposal:** time-matched hit rates and a median BPM, as in
+    `scripts/tempo_vs_annotated_beats.py`.
+- **Harmonix work directories.** `shared/cache/track_t/harmonix_work/` (2.6 GB) holds the
+  kept per-song work for the three runs. That includes each song's canonical audio, inside
+  `shared/` as the rules require. The analysis reads only `chart.json`, so the
+  `00_audio/audio.flac` files can be deleted when space is needed.
 - **Licences.** The Beat This! checkpoint `final0` (sha256 `8c328b45…8331`) is
   `unverified`; the code is MIT. madmom (DBN variant only) is BSD for code; its CC BY-NC-SA
   data and model files are not used. BabySlakh is CC BY 4.0 (Zenodo 4603870): 757 MB
