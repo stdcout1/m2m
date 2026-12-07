@@ -222,3 +222,35 @@ def test_backbeat_accents_do_not_vote_for_bar_lines():
     backbeat = np.tile([0.0, 1.0, 0.0, 1.0], 8)
     assert np.array_equal(tempofit.cancel_backbeat(bar_accent)[2:-2], bar_accent[2:-2])
     assert np.all(tempofit.cancel_backbeat(backbeat)[2:-2] == 0.0)
+
+
+def _madmom_in_env() -> bool:
+    import subprocess
+
+    py = env_python()
+    if not py.exists():
+        return False
+    r = subprocess.run([str(py), "-I", "-c", "import madmom"], capture_output=True, check=False)
+    return r.returncode == 0
+
+
+@pytest.mark.skipif(not _madmom_in_env(), reason="madmom not installed in shared/envs/beat_this")
+def test_beat_this_dbn_backend_end_to_end(tmp_path):
+    from m2m.stages import make_backend
+
+    inp, times = _click_inputs(tmp_path, "120")
+    raw, tm = make_backend("tempo", "beat_this_dbn").estimate(inp, tmp_path)
+    T = TempoMap(tm["anchors"])
+    assert raw["tracker"]["peaks"] == "dbn" and raw["tracker"]["downbeats"] == "dbn"
+    assert raw["tracker"]["madmom"]["commit"]
+    assert T.segment_bpm(0, SR) == 120
+    assert abs(T.grid_sample(Fraction(0)) - times[0]) < 0.006 * SR
+    assert raw["fit"]["meter"]["beats_per_bar"] == 4
+
+
+def test_bar_line_lookup_marks_beats_near_a_bar_line():
+    from m2m.backends.tempo_beat_this import bar_line_lookup
+
+    f = bar_line_lookup(np.array([1.0, 3.0]), SR)
+    t = np.array([0.5, 0.98, 1.05, 2.0, 3.02]) * SR
+    assert f(t).tolist() == [0.0, 1.0, 0.0, 0.0, 1.0]

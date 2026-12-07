@@ -23,6 +23,23 @@ import time
 import numpy as np
 
 
+def madmom_provenance() -> dict | None:
+    """madmom's version and, for a git install, the commit it was built from."""
+    from importlib.metadata import PackageNotFoundError, distribution
+
+    try:
+        dist = distribution("madmom")
+    except PackageNotFoundError:
+        return None
+    out = {"version": dist.version}
+    direct = dist.read_text("direct_url.json")
+    if direct:
+        info = json.loads(direct)
+        out["url"] = info.get("url")
+        out["commit"] = info.get("vcs_info", {}).get("commit_id")
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--audio", required=True)
@@ -76,6 +93,8 @@ def main() -> None:
         "peak_rss_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024.0,
         "dbn_error": dbn_error,
     }
+    if a.dbn:
+        meta["madmom"] = madmom_provenance()
     with open(a.out + ".json", "w") as f:
         json.dump(meta, f, indent=1, sort_keys=True)
 

@@ -17,10 +17,13 @@ Variants (each its own key, so each has its own calibration file):
 | beat_this_nosnap | minimal peaks | yes | no | model + accent |
 | beat_this_noaccent | minimal peaks | yes | yes | model only |
 | beat_this_drums | minimal peaks | yes, on the drum stem | yes | model + accent |
+| beat_this_dbn | madmom DBN (beats and bars decoded jointly) | yes | yes | DBN bar lines + accent |
 
 Licences: beat-this code is MIT (its PyPI metadata and repository). Its README states no
 separate licence for the checkpoints, which are served from cloud.cp.jku.at, so the
-weights are recorded as unverified.
+weights are recorded as unverified. The DBN variant also runs madmom (installed from git,
+MADMOM_PIN): its source code is BSD; its data and model files are CC BY-NC-SA 4.0, and the
+DBN uses none of them (madmom's LICENSE file).
 """
 
 from __future__ import annotations
@@ -52,6 +55,12 @@ LICENSE_NOTE = (
     "licence not stated in the README (weights from cloud.cp.jku.at): unverified."
 )
 FPS = 50.0
+# Beat This!'s README: the PyPI madmom (0.16.1) supports only Python < 3.10; install from git.
+MADMOM_PIN = "27f032e8947204902c675e5e341a3faf5dc86dae"
+MADMOM_NOTE = (
+    f"madmom 0.17.dev0 (git {MADMOM_PIN[:7]}): source code BSD; its data/model files are "
+    "CC BY-NC-SA 4.0 and are not used by the DBN (madmom LICENSE)."
+)
 
 
 def env_python() -> Path:
@@ -83,7 +92,8 @@ def run_worker(audio_path: Path, out_dir: Path, p: dict) -> dict:
             "uv pip install --python shared/envs/beat_this/bin/python --index-url "
             "https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple "
             "--index-strategy unsafe-best-match torch==2.11.0+cpu torchaudio==2.11.0+cpu "
-            "beat-this==1.1.0 soundfile"
+            "beat-this==1.1.0 soundfile; for the DBN variant also (numpy pinned to the env's): "
+            f"'madmom @ git+https://github.com/CPJKU/madmom.git@{MADMOM_PIN}'"
         )
     out = out_dir / "beat_this_activations.npz"
     cmd = [
@@ -99,7 +109,7 @@ def run_worker(audio_path: Path, out_dir: Path, p: dict) -> dict:
         "--threads",
         str(int(p["threads"])),
     ]
-    if p["peaks"] == "dbn":
+    if p["peaks"] == "dbn" or p["downbeats"] == "dbn":
         cmd.append("--dbn")
     env = {**os.environ, "OMP_NUM_THREADS": str(int(p["threads"]))}
     with contextlib.ExitStack() as stack:
@@ -163,6 +173,24 @@ def downbeat_lookup(downbeat_logits: np.ndarray, sr: int, fps: float):
     return f
 
 
+def bar_line_lookup(downbeats_s: np.ndarray, sr: int, tol_s: float = 0.03):
+    """Downbeat evidence from a decoder's bar lines: 1 for a beat within tol_s of one."""
+    d = np.sort(np.asarray(downbeats_s, dtype=np.float64)) * sr
+    tol = tol_s * sr
+
+    def f(times: np.ndarray) -> np.ndarray:
+        t = np.asarray(times, dtype=np.float64)
+        if len(d) == 0:
+            return np.zeros(len(t))
+        i = np.clip(np.searchsorted(d, t), 1, len(d) - 1)
+        near = np.minimum(np.abs(t - d[i - 1]), np.abs(t - d[i]))
+        if len(d) == 1:
+            near = np.abs(t - d[0])
+        return (near <= tol).astype(np.float64)
+
+    return f
+
+
 def plain(obj):
     """JSON-safe copy: numpy to Python, Fractions to strings."""
     if isinstance(obj, dict):
@@ -197,6 +225,7 @@ BT_DEFAULTS = {
     "threads": 6,
     "heavy_lock": False,  # peak RSS is about 0.6 GB for a 3-minute song (under the 1 GB rule)
     "peaks": "minimal",  # minimal | subframe | dbn
+    "downbeats": "model",  # model (framewise probability) | dbn (the DBN's bar lines)
     "tracker_source": "mix",  # mix | drums: what Beat This! listens to
     "envelope_source": "mix",  # mix | drums: what the refinement aligns to
     "envelope_hop_ms": 1.0,
@@ -231,6 +260,18 @@ class _BeatThisBase(TempoBackend):
             beats_s = arr["dbn_beats_s"]
         else:
             raise ValueError(f"unknown peaks mode {p['peaks']!r}")
+        if p["downbeats"] == "model":
+            downbeat_prob = downbeat_lookup(arr["downbeat_logits"], sr, fps)
+            downbeats_s = arr["minimal_downbeats_s"]
+        elif p["downbeats"] == "dbn":
+            if "dbn_downbeats_s" not in arr:
+                raise RuntimeError(
+                    f"DBN unavailable in the beat_this env: {res['meta']['dbn_error']}"
+                )
+            downbeat_prob = bar_line_lookup(arr["dbn_downbeats_s"], sr)
+            downbeats_s = arr["dbn_downbeats_s"]
+        else:
+            raise ValueError(f"unknown downbeats mode {p['downbeats']!r}")
         x, env_on = envelope_signal(inp, p["envelope_source"])
         env = tempofit.flux_envelope(x, sr, p["envelope_hop_ms"], p["envelope_win_ms"])
         loud = tempofit.loudness_db(inp.audio.mono(), sr)
@@ -241,7 +282,7 @@ class _BeatThisBase(TempoBackend):
             n,
             env,
             fit_p,
-            downbeat_prob=downbeat_lookup(arr["downbeat_logits"], sr, fps),
+            downbeat_prob=downbeat_prob,
             loud=loud,
         )
         meta = {k: v for k, v in res["meta"].items() if k not in ("seconds", "peak_rss_mb")}
@@ -250,6 +291,7 @@ class _BeatThisBase(TempoBackend):
                 "model": f"beat_this {p['checkpoint']}",
                 "input": tracker_on,
                 "peaks": p["peaks"],
+                "downbeats": p["downbeats"],
                 **meta,
             },
             "envelope": {
@@ -259,7 +301,7 @@ class _BeatThisBase(TempoBackend):
                 "win_ms": p["envelope_win_ms"],
             },
             "beats_s": [float(b) for b in beats_s],
-            "downbeats_s": [float(b) for b in arr["minimal_downbeats_s"]],
+            "downbeats_s": [float(b) for b in downbeats_s],
             "fit": diag,
         }
         return plain(raw), tm
@@ -327,3 +369,17 @@ class BeatThisDrums(_BeatThisBase):
     key = "beat_this_drums"
     info = _info("Beat This! + LSQ + refinement against the drum stem's onset envelope")
     defaults = {**BT_DEFAULTS, "envelope_source": "drums"}
+
+
+@register
+class BeatThisDbn(_BeatThisBase):
+    """beat_this+coherent_decoder: madmom's DBN (via beat_this's Postprocessor("dbn"))
+    decodes beats and bar lines jointly from the same activations; its bar lines replace
+    the framewise downbeat probability in the metre vote (the accent term stays)."""
+
+    key = "beat_this_dbn"
+    info = _info(
+        "Beat This! + madmom DBN beats and bar lines + piecewise LSQ + envelope refinement",
+        notes=MADMOM_NOTE,
+    )
+    defaults = {**BT_DEFAULTS, "peaks": "dbn", "downbeats": "dbn"}
