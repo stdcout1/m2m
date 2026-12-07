@@ -244,6 +244,20 @@ def cmd_chartcheck(a) -> int:
     return 0
 
 
+def cmd_chartplot(a) -> int:
+    from m2m import chartplot
+
+    out = chartplot.render(
+        Path(a.chart),
+        Path(a.out) if a.out else None,
+        Path(a.selection) if a.selection else None,
+        _csv(a.sections) or None,
+        a.px_per_s,
+    )
+    print(out)
+    return 0
+
+
 def cmd_audition(a) -> int:
     from m2m import audition
 
@@ -376,6 +390,16 @@ def main(argv: list[str] | None = None) -> int:
     ck.add_argument("--truth", help="ground-truth chart: adds note precision against true onsets")
     ck.add_argument("--tier", help="one tier (default: all)")
     ck.set_defaults(func=cmd_chartcheck)
+
+    cp = sub.add_parser(
+        "chartplot", help="track C: lattice and tier notes over the onset envelope, per section"
+    )
+    cp.add_argument("chart", help="a chart.json beside its canonical audio")
+    cp.add_argument("--out", help="HTML file (default: chartplot.html beside the chart)")
+    cp.add_argument("--selection", help="the selector's selection.json, to label phrase layers")
+    cp.add_argument("--sections", help="comma-separated section ids (default: all)")
+    cp.add_argument("--px-per-s", type=float, default=60.0)
+    cp.set_defaults(func=cmd_chartplot)
 
     bk = sub.add_parser("backends", help="list registered backends with licence and bias")
     bk.add_argument(

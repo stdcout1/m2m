@@ -1,0 +1,5 @@
+# Track C reference: the Phase 0 density selector, named so its results file under track C.
+name: c_density
+extends: dsp_only
+description: dsp_only analysis with the Phase 0 density selector.
+select: density
