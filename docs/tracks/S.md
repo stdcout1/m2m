@@ -160,6 +160,9 @@ Reading:
 
 ### End to end (`m2m bench --oracle tempo`, Tier A 0.1.1)
 
+(Re-running after main's matching change, 135f62d; the tables below are from before it and
+will be replaced.)
+
 Tempo from truth, so only stems, events and timing differ. Result files under
 `shared/results/S/e2e_*_oracletempo{,_songs}/`. All 33 items (11 cases x flac, mp3 320, mp3 128):
 
@@ -237,7 +240,15 @@ Changes outside the stems stage, all needed for it; please review them at merge:
   timing-source code and calibration join the lattice cache key.
 - `lattice.py`: new settings `timing_source` (default `None`, which keeps the current rule
   exactly) and `timing_agree_ms`; new optional argument `stem_offset_ms` to `build`; new
-  stats `timing_source_rule` and `stem_offset_ms`.
+  stats `timing_source_rule` and `stem_offset_ms`. Merged with track E's `refine_rule`,
+  `refine_on` and `refine_classes` (rebase onto 135f62d): `refine_classes` gates both
+  paths; `timing_source` chooses its own signal and peak, so `settings()` rejects it
+  together with a non-default `refine_rule` or `refine_on` rather than half-applying
+  either. `substem` is not accepted there (the chart has no sub-stems).
+- Stale result files: `shared/results/S/` still holds 30 result files from before the
+  rebase onto 135f62d (old matching), with git shas 0685ac3, 83a1b18, b3b2d15, e8f1184 and
+  f72b966 in their names. A safety check stopped track S from deleting them; every table
+  here comes from the re-runs, and they can be deleted.
 - `calibrate.py`: `m2m calibrate stems.<key>` is routed to `sepeval.calibrate_separator`
   (separated against true stems), since a separator's bias is not measured on click
   tracks. `--all` includes the stems stage.
