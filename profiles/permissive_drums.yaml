@@ -1,6 +1,7 @@
-# Track E: the permissive events stage (for permissive_only). No permissively licensed drum
-# transcription weights were found, so drums come from dsp_onsets' band classes on the drum
-# stem (MIT) and pitched notes from Basic Pitch (Apache-2.0).
+# Track E: the permissive events stage (for permissive_only). Track E has no permissively
+# licensed drum transcriber (none searched for or trained; docs/tracks/E.md), so drums come
+# from dsp_onsets' band classes on the drum stem (MIT) and pitched notes from Basic Pitch
+# (Apache-2.0).
 name: permissive_drums
 extends: dsp_only
 description: dsp_onsets drums on the drum stem plus Basic Pitch notes; permissive only.
