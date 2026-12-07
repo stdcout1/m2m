@@ -240,9 +240,99 @@ truth: `dsp_only` p99 25.4 -> 7.34 ms and gate p99 4.03 -> 1.68 ms, `s_hpss_drum
 4.03 -> 1.68 ms, `s_hpss` p95 32.4 -> 2.38 ms. `s_hpss` still fails its gate (p99 33.2 ms):
 the harmonic stem's late onsets are real errors, not pairing artefacts.
 
-### Matrix, oracle candidates, Tier A 0.1.1 (song cases, flac)
+### Matrix, oracle candidates, Tier A 0.1.1 (six song cases, flac)
 
-(pending)
+One run, commit 1179bb8: `shared/results/S/<cell>/20261207T10474[67]Z_1179bb8.json` (the
+stamp's second differs between cells of the same run; `m2m sepeval summary` lists each
+file). The floor, the jittered candidates themselves: f1 0.503 / 1.000 / 1.000 / 1.000,
+p95 9.48 ms. Pooled rows exclude the soft classes (pad, bowed); `bias` is pooled, and
+per-class p95 has each class's own bias removed. Cost is the separator's wall time
+(contended; DrumSep's for `substem`). `hpss` has no bass stem, so its `stem` and
+`stem_band` cells time bass on the full-band mixture, and its `hybrid` on the band-limited
+one. The earlier run at d48a453 (same directories) predates the fix to pooled precision
+(1179bb8: soft-class candidates counted as false positives); its per-class keys are
+identical, its pooled rows are not.
+
+| cell | f1 5 / 10 / 20 / 50 ms | bias ms | MAD / p95 / p99 ms | sep s per audio min |
+|---|---|---|---|---|
+| none+mixture_full | 0.993 / 0.997 / 1.000 / 1.000 | 0.07 | 0.25 / 2.12 / 4.61 | 0 |
+| none+mixture | 0.935 / 0.951 / 0.979 / 1.000 | -0.38 | 0.52 / 9.52 / 24.95 | 0 |
+| hpss+stem | 0.987 / 0.994 / 0.996 / 1.000 | 0.02 | 0.25 / 2.29 / 5.35 | 19 |
+| hpss+stem_band | 0.895 / 0.928 / 0.964 / 1.000 | -0.78 | 0.98 / 13.55 / 27.18 | 19 |
+| hpss+hybrid | 0.931 / 0.950 / 0.977 / 1.000 | -0.42 | 0.56 / 9.80 / 26.90 | 18 |
+| htdemucs_ft+stem | 0.935 / 0.959 / 0.982 / 1.000 | 0.35 | 0.46 / 5.96 / 26.16 | 404 |
+| htdemucs_ft+stem_band | 0.878 / 0.926 / 0.965 / 1.000 | 0.01 | 0.35 / 15.68 / 29.36 | 404 |
+| htdemucs_ft+hybrid | 0.936 / 0.959 / 0.982 / 1.000 | 0.35 | 0.53 / 5.96 / 26.16 | 404 |
+| bs_roformer_sw+stem | 0.864 / 0.890 / 0.945 / 1.000 | 1.78 | 1.85 / 20.76 / 32.59 | 943 |
+| bs_roformer_sw+stem_band | 0.863 / 0.908 / 0.955 / 1.000 | 0.15 | 0.51 / 17.55 / 29.63 | 942 |
+| bs_roformer_sw+hybrid | 0.864 / 0.887 / 0.944 / 1.000 | 1.72 | 1.83 / 20.86 / 32.92 | 942 |
+| oracle+stem | 0.965 / 0.976 / 0.986 / 1.000 | 0.56 | 0.60 / 4.97 / 26.70 | 1 |
+| oracle+stem_band | 0.896 / 0.914 / 0.955 / 1.000 | 0.47 | 0.58 / 17.79 / 31.11 | 1 |
+| oracle+hybrid | 0.965 / 0.976 / 0.986 / 1.000 | 0.56 | 0.63 / 4.89 / 26.70 | 0 |
+| oracle+substem | 0.965 / 0.973 / 0.983 / 1.000 | 0.64 | 0.71 / 5.05 / 26.66 | 627 |
+
+Per class, p95 ms (own bias removed) and f1 at 5 / 10 ms:
+
+| cell | kick | snare | hihat | bass_note | other_note |
+|---|---|---|---|---|---|
+| none+mixture_full | 3.51 (0.98/1.00) | 2.54 (0.99/1.00) | 0.82 (1.00/1.00) | 2.62 (1.00/1.00) | 9.67 (0.91/0.93) |
+| none+mixture | 1.81 (0.98/0.98) | 1.43 (1.00/1.00) | 0.78 (1.00/1.00) | 23.40 (0.76/0.81) | 15.34 (0.88/0.94) |
+| hpss+stem | 3.47 (0.98/1.00) | 2.53 (0.99/1.00) | 0.75 (1.00/1.00) | 2.62 (1.00/1.00) | 27.73 (0.79/0.86) |
+| hpss+stem_band | 19.81 (0.54/0.67) | 1.31 (1.00/1.00) | 0.76 (1.00/1.00) | 2.62 (1.00/1.00) | 30.85 (0.12/0.44) |
+| hpss+hybrid | 3.02 (0.98/1.00) | 2.45 (0.99/1.00) | 0.78 (1.00/1.00) | 23.40 (0.76/0.81) | 27.53 (0.80/0.86) |
+| htdemucs_ft+stem | 3.50 (0.98/1.00) | 2.49 (0.99/1.00) | 0.70 (1.00/1.00) | 25.08 (0.75/0.83) | 5.95 (0.94/0.96) |
+| htdemucs_ft+stem_band | 1.25 (0.98/0.98) | 1.15 (1.00/1.00) | 0.70 (1.00/1.00) | 27.92 (0.66/0.75) | 23.24 (0.12/0.72) |
+| htdemucs_ft+hybrid | 3.02 (0.98/1.00) | 2.46 (0.99/1.00) | 0.78 (1.00/1.00) | 24.97 (0.76/0.83) | 5.43 (0.94/0.96) |
+| bs_roformer_sw+stem | 3.50 (0.98/1.00) | 2.53 (0.99/1.00) | 0.79 (1.00/1.00) | 26.90 (0.49/0.56) | 23.07 (0.72/0.84) |
+| bs_roformer_sw+stem_band | 1.75 (0.97/0.98) | 1.38 (1.00/1.00) | 0.77 (1.00/1.00) | 29.29 (0.57/0.68) | 27.28 (0.29/0.71) |
+| bs_roformer_sw+hybrid | 3.01 (0.98/1.00) | 2.47 (0.99/1.00) | 0.78 (1.00/1.00) | 27.83 (0.49/0.55) | 23.28 (0.72/0.84) |
+| oracle+stem | 3.57 (0.98/1.00) | 2.37 (1.00/1.00) | 0.86 (1.00/1.00) | 23.44 (0.86/0.90) | 0.18 (1.00/1.00) |
+| oracle+stem_band | 2.09 (0.98/0.98) | 1.72 (1.00/1.00) | 0.78 (1.00/1.00) | 30.21 (0.59/0.66) | 6.84 (0.89/0.96) |
+| oracle+hybrid | 3.00 (0.98/1.00) | 2.46 (1.00/1.00) | 0.78 (1.00/1.00) | 23.46 (0.86/0.90) | 2.81 (1.00/1.00) |
+| oracle+substem | 2.24 (0.98/0.98) | 1.28 (1.00/1.00) | 1.22 (1.00/1.00) | 23.44 (0.86/0.90) | 0.18 (1.00/1.00) |
+
+Reading:
+
+- **Drums: the separator does not matter.** Kick, snare and hi-hat land at p95 0.7-3.6 ms
+  and f1 at 5 ms of at least 0.97 for every separator and source, true stems included, with
+  one exception: HPSS `stem_band` loses kicks (p95 19.8 ms, f1 at 5 ms 0.54), because the
+  kick's tonal body goes to HPSS's harmonic stem and the percussive stem has almost nothing
+  under 250 Hz. Band-limited signals are best on kick and snare (1.2-2.1 ms against 3.5),
+  for every separator *and for the mixture* (`none+mixture` 1.81 / 1.43 ms): on Tier A a
+  hi-hat sits on most kicks, and the band keeps them apart. DrumSep sub-stems do the same
+  (2.24 / 1.28 ms) and cost 627 s per audio minute on top of the separator.
+- **Bass: time it on the full-band mixture.** `mixture_full` gives p95 2.62 ms and f1 at
+  5 ms of 1.00. Every source built on a bass signal is at 23-30 ms: the true stem (23.44 ms,
+  f1 at 5 ms 0.86), every separator's stem, and the band-limited mixture (23.40 ms). On Tier A
+  most bass notes coincide with a drum hit, so the drum transient could be what the mixture
+  times; it is not. The 42 bass notes in `song_pickup` that are off any drum hit give:
+
+  | cell | bass notes | n | median ms | p95 \|dev\| ms | within 5 ms |
+  |---|---|---|---|---|---|
+  | oracle+mixture_full | off a drum hit | 42 | -0.05 | 4.48 | 98 % |
+  | oracle+mixture_full | on a drum hit | 383 | +0.00 | 1.08 | 100 % |
+  | oracle+stem (true bass stem) | off a drum hit | 42 | -0.29 | 27.54 | 81 % |
+  | oracle+stem (true bass stem) | on a drum hit | 383 | +0.00 | 25.07 | 87 % |
+  | htdemucs_ft+stem | off a drum hit | 42 | -0.01 | 25.84 | 76 % |
+
+  (Five calibration songs, from the same candidates; a scratch computation with the
+  harness's functions, not a result file.) The failure is the envelope on an isolated bass
+  signal. The 512-sample window (11.6 ms) is shorter than a bass note's period, so flux on
+  a clean bass stem fires a train of peaks, about 8 ms apart, that grow through the attack,
+  and the largest within +-30 ms is often not the first. In the full mixture the other
+  instruments fill those bins and the attack's broadband step wins. Separation cannot fix
+  this; a period-robust envelope for pitched stems might (Open questions).
+- **Lead notes: the separator matters, and only one helps.** On the true stem a lead note
+  is timed at p95 0.18 ms; on the full mixture 9.67 ms. htdemucs' `other` stem gets 5.95 ms
+  (5.43 with `hybrid`). RoFormer's `other` is at 23 ms because RoFormer puts the synth
+  lead in its piano stem (kept on `song_44`, energy section). HPSS's harmonic stem is at
+  27.7 ms (late onsets, What failed). Tier A's lead has a synthetic 10 ms linear attack.
+- **`hybrid` is not a matrix winner.** With oracle candidates it equals `stem` on drums
+  and bass, and is worse on lead (2.81 against 0.18 ms) when it takes the mixture's peak.
+  Its end-to-end gain (above) came from its per-class drum biases, which the matrix applies
+  to every source.
+- **Pooled, the best cell is the cheapest**: `none+mixture_full`, f1 0.993 / 0.997 / 1.000 /
+  1.000, p99 4.61 ms. The true stems (`oracle+stem`) reach p99 26.7 ms, all of it bass.
 
 ## What failed, and caveats
 
