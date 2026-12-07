@@ -1,0 +1,4 @@
+# Track T variant: tempo.dsp_comb (no neural model) on the dsp_only pipeline.
+name: t_dsp_comb
+extends: dsp_only
+tempo: dsp_comb

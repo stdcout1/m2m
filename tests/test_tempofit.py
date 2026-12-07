@@ -1,0 +1,178 @@
+"""Track T: the tempo-map fitting steps in m2m.tempofit, on synthetic beats and clicks."""
+
+from fractions import Fraction
+
+import numpy as np
+import pytest
+
+from m2m import tempofit
+from m2m.backends.tempo_beat_this import env_python, subframe_peaks
+from m2m.backends.tempo_dsp_comb import dp_beats
+from m2m.timebase import TempoMap
+
+SR = 44100
+
+
+def click_track(bpm: str, n_beats: int, lead_s: float = 0.5, accent_every: int = 4, sr=SR):
+    """Clicks whose first sample is the beat time; accented clicks are louder and higher."""
+    period = 60 * Fraction(sr) / Fraction(bpm)
+    s0 = round(Fraction(str(lead_s)) * sr)
+    times = [s0 + round(k * period) for k in range(n_beats)]
+    n = times[-1] + sr
+    x = np.zeros(n)
+    m = int(0.03 * sr)
+    t = np.arange(m) / sr
+    for k, s in enumerate(times):
+        acc = k % accent_every == 0
+        f, a = (2000.0, 1.0) if acc else (1500.0, 0.6)
+        x[s : s + m] += a * np.sin(2 * np.pi * f * t) * np.exp(-t / 0.006)
+    return x, np.array(times, dtype=float), period
+
+
+def test_index_beats_tolerates_missed_and_extra_beats():
+    period = 22050.0
+    t = 1000 + period * np.arange(40)
+    t = np.delete(t, [7, 20, 21])  # missed beats
+    t = np.sort(np.append(t, [t[10] + 0.3 * period]))  # an extra beat
+    idx, keep = tempofit.index_beats(t)
+    k = idx[keep]
+    assert np.all(np.diff(k) > 0)
+    assert np.allclose(t[keep], 1000 + period * k)
+    assert keep.sum() == len(t) - 1
+
+
+def test_fit_segments_splits_only_at_a_real_tempo_change():
+    rng = np.random.default_rng(0)
+    p = dict(tempofit.FIT_DEFAULTS)
+    k = np.arange(120)
+    p1, p2 = 60 * SR / 120, 60 * SR / 132
+    t = np.where(k < 56, 5000 + k * p1, 5000 + 56 * p1 + (k - 56) * p2)
+    jitter = rng.normal(0, 0.006 * SR, len(k))
+    fit = tempofit.fit_segments(k, t + jitter, SR, p)
+    assert fit.knots and abs(fit.knots[0] - 56) <= 2
+    const = 5000 + k * p1 + jitter
+    assert tempofit.fit_segments(k, const, SR, p).knots == []
+
+
+def _fit_clicks(bpm: str, n_beats=64, **overrides):
+    x, times, period = click_track(bpm, n_beats)
+    rng = np.random.default_rng(1)
+    # detector beats: 20 ms frames, a constant 12 ms lag, one spurious beat before the music
+    beats = np.round((times + 0.012 * SR) / (0.02 * SR)) * (0.02 * SR)
+    beats = np.concatenate([[times[0] - period], beats]) + rng.normal(0, 30, len(beats) + 1)
+    env = tempofit.flux_envelope(x, SR)
+    loud = tempofit.loudness_db(x, SR)
+    p = {**tempofit.FIT_DEFAULTS, "accent_weight": 1.5, "accent_margin_db": 3.0, **overrides}
+    diag, tm = tempofit.fit_tempo_map(beats, SR, len(x), env, p, loud=loud)
+    return diag, tm, times, period
+
+
+def test_refined_map_lands_on_the_clicks_with_a_constant_envelope_bias():
+    diag, tm, times, period = _fit_clicks("128.37")
+    T = TempoMap(tm["anchors"])
+    assert tm["kind"] == "piecewise_constant"
+    assert diag["segments"][0]["exact_bpm"] is None  # 128 and 128.5 are rejected
+    errs = np.array([T.grid_sample(Fraction(k)) - s for k, s in enumerate(times)]) / SR * 1000
+    assert abs(float(np.median(errs)) - (-4.0)) < 1.0  # the spectral-flux peak bias
+    assert float(np.ptp(errs)) < 0.2  # no drift: the period is right to the sample
+    assert abs(float(T.segment_bpm(0, SR)) - 128.37) < 0.001
+
+
+def test_simple_bpm_is_preferred_and_derived_bpm_is_exact():
+    diag, tm, times, period = _fit_clicks("120")
+    assert diag["segments"][0]["exact_bpm"] == "120"
+    T = TempoMap(tm["anchors"])
+    assert T.segment_bpm(0, SR) == 120
+    assert tm["anchors"][0]["beat"] == [0, 0, 1]
+
+
+def test_downbeat_from_the_accent_and_beat0_on_the_first_click():
+    diag, tm, times, period = _fit_clicks("150")
+    T = TempoMap(tm["anchors"])
+    assert tm["time_signatures"][0]["numerator"] == 4
+    assert abs(T.grid_sample(Fraction(0)) - times[0]) < 0.006 * SR  # beat 0 = first click
+
+
+def test_without_refinement_the_fit_follows_the_detector():
+    diag, tm, times, period = _fit_clicks("120", refine=False, snap_bpm=False)
+    T = TempoMap(tm["anchors"])
+    err = (T.grid_sample(Fraction(10)) - times[10]) / SR * 1000
+    assert 0 < err < 25  # the detector's lag and frame quantisation stay in the map
+
+
+def test_subframe_peaks_interpolate_between_frames():
+    fps = 50.0
+    true_s = np.array([1.013, 1.513, 2.007])
+    f = np.arange(200)
+    logits = np.full(200, -5.0)
+    for ts in true_s:
+        logits = np.maximum(logits, 6.0 - 40.0 * (f / fps - ts) ** 2 * fps)
+    est = subframe_peaks(logits, fps)
+    assert len(est) == 3
+    assert np.max(np.abs(est - true_s)) < 0.004
+
+
+def test_dp_beats_follow_a_pulse_train():
+    o = np.zeros(3000)
+    o[50::50] = 1.0
+    beats = dp_beats(o, 50.0, 100.0)
+    assert np.all(np.isin(beats[1:-1], np.arange(50, 3000, 50)))
+
+
+@pytest.mark.skipif(not env_python().exists(), reason="shared/envs/beat_this not installed")
+def test_beat_this_backend_end_to_end(tmp_path):
+    from m2m import audio as audio_io
+    from m2m.stages import StageInputs, make_backend
+
+    x, times, period = click_track("150", 48)
+    path = tmp_path / "clicks.flac"
+    audio_io.write_flac16(path, np.stack([x, x], axis=1) * 0.5, SR)
+    au = audio_io.load(path)
+    b = make_backend("tempo", "beat_this")
+    raw, tm = b.estimate(StageInputs(audio=au, audio_meta={}, work_dir=tmp_path), tmp_path)
+    T = TempoMap(tm["anchors"])
+    assert T.segment_bpm(0, SR) == 150
+    assert abs(T.grid_sample(Fraction(0)) - times[0]) < 0.006 * SR
+    assert raw["fit"]["meter"]["beats_per_bar"] == 4
+
+
+def _click_inputs(tmp_path, bpm: str, n_beats: int = 48):
+    from m2m import audio as audio_io
+    from m2m.stages import StageInputs
+
+    x, times, period = click_track(bpm, n_beats)
+    path = tmp_path / "clicks.flac"
+    audio_io.write_flac16(path, np.stack([x, x], axis=1) * 0.5, SR)
+    au = audio_io.load(path)
+    return StageInputs(audio=au, audio_meta={}, work_dir=tmp_path), times
+
+
+def test_override_bpm_only_finds_phase_and_downbeat(tmp_path):
+    from m2m.stages import make_backend
+
+    inp, times = _click_inputs(tmp_path, "128")
+    _info, tm = make_backend("tempo", "override", {"bpm": "128"}).estimate(inp, tmp_path)
+    T = TempoMap(tm["anchors"])
+    assert T.segment_bpm(0, SR) == 128
+    assert abs(T.grid_sample(Fraction(0)) - times[0]) <= 0.001 * SR  # bias removed
+
+
+def test_override_offset_only_finds_the_period(tmp_path):
+    from m2m.stages import make_backend
+
+    inp, times = _click_inputs(tmp_path, "120")
+    params = {"offset_sample": int(times[0])}
+    _info, tm = make_backend("tempo", "override", params).estimate(inp, tmp_path)
+    T = TempoMap(tm["anchors"])
+    assert tm["anchors"][0]["sample"] == int(times[0])
+    assert T.segment_bpm(0, SR) == 120
+
+
+def test_dsp_comb_on_clicks(tmp_path):
+    from m2m.stages import make_backend
+
+    inp, times = _click_inputs(tmp_path, "93.5")
+    raw, tm = make_backend("tempo", "dsp_comb").estimate(inp, tmp_path)
+    T = TempoMap(tm["anchors"])
+    assert raw["fit"]["segments"][0]["exact_bpm"] == "187/2"
+    assert abs(T.grid_sample(Fraction(0)) - times[0] + 0.004 * SR) < 0.001 * SR

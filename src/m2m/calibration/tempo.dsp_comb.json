@@ -1,0 +1,36 @@
+{
+  "model_id": "tempo.dsp_comb",
+  "version": "0.1.0",
+  "bias_ms": -3.99093,
+  "bias_samples_at_44100": -176,
+  "n": 204,
+  "mad_ms": 0.0,
+  "spread_between_cases_ms": 0.045351,
+  "stable": true,
+  "per_case": {
+    "click_120": {
+      "n": 68,
+      "median_ms": -3.945578,
+      "mad_ms": 0.0
+    },
+    "click_150": {
+      "n": 85,
+      "median_ms": -3.99093,
+      "mad_ms": 0.0
+    },
+    "click_174": {
+      "n": 51,
+      "median_ms": -3.99093,
+      "mad_ms": 0.0
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "tier_a",
+    "generator_version": "0.1.0",
+    "cases": ["click_120", "click_150", "click_174"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "1980-01-01T00:00:00Z"
+}
