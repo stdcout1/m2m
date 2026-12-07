@@ -15,7 +15,8 @@ to the generated timing. Environment shared/envs/mapperatorinator (Python 3.11, 
 2.10 CPU, the repository's requirements without its GUI extras). On CPU it runs in
 fp32 with SDPA attention (its own fallbacks).
 
-How it runs: the repository's own CLI (`inference.py`, Hydra config v32), once per tier
+How it runs: the repository's own CLI (`inference.py`, Hydra config v32, through
+m2m/mapperatorinator_launch.py, which fixes one local-path bug), once per tier
 with that tier's star rating, on a 16-bit WAV of the canonical PCM, so osu! time 0 is
 canonical sample 0 (pydub reads the WAV and resamples it to 16 kHz inside the generator; the
 calibrated bias covers that). Each run generates its own timing points first, then the hit
@@ -62,7 +63,13 @@ REPO_COMMIT = "d31a634710945d74eb8efb72d54c0ea85a6d60c2"
 WEIGHTS_REVISION = "74f22583400d259bf424819e11027c17933efe54"
 WEIGHTS_SHA256 = "a79fd39a72f2ae814b397f8b4c991fac0b5faa9fbaca3f8f0df91289b23b9707"  # root
 WEIGHTS_SHA256_GAMEMODE0 = "dc60cf15609a1e93bf2280b360f00ba30b833c8e95d088db21babe44e1c4d6e9"
-RUNNER_VERSION = "1"
+# The model's config builds its backbone from these Whisper configs on the Hub (config.json
+# only, Apache-2.0); kept in shared/models/hf_cache so runs are offline.
+WHISPER_CONFIGS = {
+    "whisper-small": "973afd24965f72e36ca33b3055d56a652f456b4d",
+    "whisper-base": "e37978b90ca9030d5170a5c07aadb050351a65bb",
+}
+RUNNER_VERSION = "2"  # 2: through m2m/mapperatorinator_launch.py
 
 # Star ratings per tier: chosen so the generator's density lands near the placeholder
 # targets (docs/tracks/C.md has the measurement). `nps` is the placeholder target, for
@@ -94,6 +101,13 @@ INFO = dict(
     notes="code d31a634 MIT; weights OliBomby/Mapperatorinator-v32@74f2258 MIT (model card); "
     f"gamemode=0 weights sha256 {WEIGHTS_SHA256_GAMEMODE0}",
 )
+
+
+LAUNCHER = Path(__file__).resolve().parents[1] / "mapperatorinator_launch.py"
+
+
+def hf_cache_dir() -> Path:
+    return shared_dir() / "models" / "hf_cache"
 
 
 def repo_dir() -> Path:
@@ -160,7 +174,15 @@ def generate(inp: StageInputs, params: dict, log=None) -> tuple[dict[str, Path],
         rec = read_json(done)
         return {t: d / f for t, f in rec["files"].items()}, rec
     py = env_python()
-    for need in (py, repo_dir() / "inference.py", weights_dir() / "model.safetensors"):
+    for need in (
+        py,
+        repo_dir() / "inference.py",
+        weights_dir() / "model.safetensors",
+        *(
+            hf_cache_dir() / f"models--openai--{m}" / "snapshots" / r / "config.json"
+            for m, r in WHISPER_CONFIGS.items()
+        ),
+    ):
         if not need.exists():
             raise FileNotFoundError(f"{need} missing (docs/tracks/C.md, 'Mapperatorinator setup')")
     d.mkdir(parents=True, exist_ok=True)
@@ -171,6 +193,7 @@ def generate(inp: StageInputs, params: dict, log=None) -> tuple[dict[str, Path],
     env.update(
         OMP_NUM_THREADS=threads,
         MKL_NUM_THREADS=threads,
+        HF_HUB_CACHE=str(hf_cache_dir()),
         HF_HUB_OFFLINE="1",
         TRANSFORMERS_OFFLINE="1",
         WANDB_MODE="disabled",
@@ -182,7 +205,7 @@ def generate(inp: StageInputs, params: dict, log=None) -> tuple[dict[str, Path],
             shutil.rmtree(tdir, ignore_errors=True)
             cmd = [
                 str(py),
-                "inference.py",
+                str(LAUNCHER),
                 f"audio_path={wav}",
                 f"output_path={tdir}",
                 f"gamemode={params['gamemode']}",
@@ -221,7 +244,7 @@ def generate(inp: StageInputs, params: dict, log=None) -> tuple[dict[str, Path],
         "runs": runs,
         "audio_s": inp.audio.num_samples / inp.audio.sample_rate,
         "threads": params["threads"],
-        "command": "python inference.py audio_path=... output_path=... gamemode= difficulty= "
+        "command": "python m2m/mapperatorinator_launch.py audio_path=... output_path=... gamemode= difficulty= "
         "year= seed= device=cpu model_path=shared/models/mapperatorinator-v32",
     }
     write_json(done, rec)
