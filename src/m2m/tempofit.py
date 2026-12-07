@@ -48,7 +48,9 @@ FIT_DEFAULTS: dict = {
     "refine_levels": [[6.0, 35.0, 1.0], [2.0, 4.0, 0.2], [0.75, 0.8, 0.05]],
     "refine_drift_ms": 15.0,  # half range of the end-to-end drift searched at level 1
     "merge_dev_ms": 3.0,  # neighbours whose lines stay this close over both are one segment
+    "merge_score_tol": 0.2,  # or whose merged line loses at most this envelope score on each
     "knot_margin_beats": 2,  # beats next to a tempo change left out of refinement
+    "knot_move_beats": 3,  # how far the line crossing may move a tempo change
     # simple-BPM prior
     "snap_bpm": True,
     "snap_steps": ["1", "1/2"],  # integer, then half-integer
@@ -62,6 +64,7 @@ FIT_DEFAULTS: dict = {
     "accent_margin_db": 2.0,  # a beat louder than both neighbours by this counts fully
     # beat 0: first downbeat at or after the first beat where music is present
     "beat0_rule": "presence",  # presence (audible level) | onset (onset strength)
+    "start_lead_ms": 15.0,  # beats this far before sample 0 (detector time) still count
     "presence_db": 30.0,  # audible: within this of the song's 95th-percentile level
     "onset_rel_threshold": 0.25,  # onset rule: strength >= this * p75
     "onset_window_ms": 20.0,
@@ -93,11 +96,17 @@ class Segment:
 # ------------------------------------------------------------------------------------ #
 
 
-def flux_envelope(x: np.ndarray, sr: int, hop_ms: float = 1.0, win_ms: float = 11.6) -> Envelope:
+def flux_envelope(
+    x: np.ndarray,
+    sr: int,
+    hop_ms: float = 1.0,
+    win_ms: float = 11.6,
+    band_hz: tuple[float, float] | None = None,
+) -> Envelope:
     """SuperFlux-style onset strength at a high frame rate, computed in blocks so a long
     song never holds the whole spectrogram (same formula as m2m.dsp.spectral_flux: log
     magnitude, max filter over 3 bins on the previous frame, half-wave rectified sum).
-    Frame i is centred on sample i * hop."""
+    Frame i is centred on sample i * hop. `band_hz` limits the sum to a frequency band."""
     hop = max(1, round(sr * hop_ms / 1000.0))
     n_fft = max(64, int(round(sr * win_ms / 1000.0)))
     n_fft += n_fft % 2
@@ -106,11 +115,15 @@ def flux_envelope(x: np.ndarray, sr: int, hop_ms: float = 1.0, win_ms: float = 1
     n_frames = 1 + len(x) // hop
     view = sliding_window_view(xp, n_fft)[::hop][:n_frames]
     window = np.hanning(n_fft + 1)[:-1]
+    lo_bin, hi_bin = 0, n_fft // 2 + 1
+    if band_hz is not None:
+        lo_bin = max(0, int(round(band_hz[0] * n_fft / sr)))
+        hi_bin = min(hi_bin, max(lo_bin + 2, int(round(band_hz[1] * n_fft / sr))))
     out = np.zeros(n_frames, dtype=np.float64)
     prev_ref = None
     block = 4096
     for start in range(0, n_frames, block):
-        mag = np.abs(np.fft.rfft(view[start : start + block] * window, axis=1))
+        mag = np.abs(np.fft.rfft(view[start : start + block] * window, axis=1))[:, lo_bin:hi_bin]
         s = np.log1p(100.0 * mag)
         ref = maximum_filter1d(s, size=3, axis=1)
         diff = np.empty_like(s)
@@ -546,11 +559,15 @@ def grid_time(segments: list[Segment], k) -> np.ndarray:
 
 
 def knot_times(segments: list[Segment]) -> list[tuple[int, float]]:
-    """(beat index, time) at every interior knot: the mean of the two segments' lines."""
+    """(beat index, time) at every interior knot: the two segments' lines at the knot,
+    averaged with weights by length (a segment with an exact BPM counts double), so a short,
+    poorly constrained segment cannot tilt a long one."""
     out = []
     for a, b in zip(segments[:-1], segments[1:], strict=True):
         k = b.k0
-        out.append((k, 0.5 * (float(a.time(k)) + float(b.time(k)))))
+        wa = (a.k1 - a.k0) * (2.0 if a.bpm_exact is not None else 1.0)
+        wb = (b.k1 - b.k0) * (2.0 if b.bpm_exact is not None else 1.0)
+        out.append((k, (wa * float(a.time(k)) + wb * float(b.time(k))) / max(wa + wb, 1e-9)))
     return out
 
 
@@ -639,13 +656,15 @@ def emit_per_bar(
 # ------------------------------------------------------------------------------------ #
 
 
-def beat_range(segments: list[Segment], n_samples: int) -> tuple[int, int]:
-    """First and last beat index whose grid time lies inside the audio."""
+def beat_range(segments: list[Segment], n_samples: int, lead: float = 0.0) -> tuple[int, int]:
+    """First and last beat index whose grid time lies inside the audio. `lead` (samples)
+    admits beats just before sample 0: the detector sees a sound a few ms early (its bias),
+    so a song whose first beat is at sample 0 has its first detected beat before it."""
     s0, s1 = segments[0], segments[-1]
-    k_lo = s0.k0 - int(np.floor(float(s0.time(s0.k0)) / s0.period))
-    while float(grid_time(segments, k_lo)[0]) < 0:
+    k_lo = s0.k0 - int(np.floor((float(s0.time(s0.k0)) + lead) / s0.period))
+    while float(grid_time(segments, k_lo)[0]) < -lead:
         k_lo += 1
-    while k_lo - 1 >= s0.k0 - 10_000 and float(grid_time(segments, k_lo - 1)[0]) >= 0:
+    while k_lo - 1 >= s0.k0 - 10_000 and float(grid_time(segments, k_lo - 1)[0]) >= -lead:
         k_lo -= 1
     k_hi = s1.k1 + int(np.floor((n_samples - 1 - float(s1.time(s1.k1))) / s1.period))
     while float(grid_time(segments, k_hi)[0]) > n_samples - 1:
@@ -684,11 +703,14 @@ def merge_segments(
     segs: list[Segment], env: Envelope | None, sr: int, p: dict
 ) -> tuple[list[Segment], list[dict]]:
     """Merge neighbours that one line explains: the merged (and refined) line stays within
-    merge_dev_ms of each segment's own line over that segment's own beats. Frame-quantised
-    detector beats otherwise split a constant tempo where the quantisation pattern changes.
-    Neighbours are tried in order of increasing deviation, one merge at a time."""
+    merge_dev_ms of each segment's own line over that segment's own beats, or loses at most
+    merge_score_tol of the envelope score on either segment's beats (a short segment with
+    weak onsets refines poorly, so its own line cannot be trusted to the millisecond).
+    Frame-quantised detector beats otherwise split a constant tempo where the quantisation
+    pattern changes. One merge at a time, smallest deviation first."""
     ms = sr / 1000.0
     log = []
+    e2 = _smoothed(env, p["refine_levels"][1][0], sr) if env is not None else None
     while len(segs) > 1:
         best = None
         for i in range(len(segs) - 1):
@@ -698,20 +720,28 @@ def merge_segments(
             if env is not None:
                 u = refine_segment(u, env, sr, p, _refine_ks(merged, i, p))
             ka, kb = np.arange(a.k0, a.k1 + 1), np.arange(b.k0, b.k1 + 1)
-            dev = (
-                max(
-                    float(np.max(np.abs(u.time(ka) - a.time(ka)))),
-                    float(np.max(np.abs(u.time(kb) - b.time(kb)))),
-                )
-                / ms
+            dev = max(
+                float(np.max(np.abs(u.time(ka) - a.time(ka)))),
+                float(np.max(np.abs(u.time(kb) - b.time(kb)))),
             )
-            if best is None or dev < best[0]:
-                best = (dev, i, u)
-        dev, i, u = best
-        if dev > p["merge_dev_ms"]:
+            dev /= ms
+            loss = 1.0
+            if e2 is not None and p["merge_score_tol"] > 0:
+                losses = []
+                for part, kp in ((a, ka), (b, kb)):
+                    own = _score_grid(e2, kp, part.kc, np.array([part.tc]), np.array([part.period]))
+                    one = _score_grid(e2, kp, u.kc, np.array([u.tc]), np.array([u.period]))
+                    o = float(own[0, 0])
+                    losses.append(1.0 - float(one[0, 0]) / o if o > 0 else 0.0)
+                loss = max(losses)
+            ok = dev <= p["merge_dev_ms"] or loss <= p["merge_score_tol"]
+            if best is None or (not ok, dev) < best[0]:
+                best = ((not ok, dev), i, u, dev, loss, ok)
+        _, i, u, dev, loss, ok = best
+        if not ok:
             break
         a, b = segs[i], segs[i + 1]
-        log.append({"k0": a.k0, "knot": b.k0, "k1": b.k1, "dev_ms": dev})
+        log.append({"k0": a.k0, "knot": b.k0, "k1": b.k1, "dev_ms": dev, "score_loss": loss})
         segs = segs[:i] + [u] + segs[i + 2 :]
     return segs, log
 
@@ -719,6 +749,7 @@ def merge_segments(
 def relocate_knots(segs: list[Segment], env: Envelope, sr: int, p: dict) -> list[Segment]:
     """Move each tempo change to the beat where the two refined lines cross, then refine
     again on the corrected spans (a few rounds; stops when no knot moves)."""
+    orig = [s.k0 for s in segs[1:]]
     for _ in range(3):
         moved = False
         for i in range(len(segs) - 1):
@@ -726,8 +757,10 @@ def relocate_knots(segs: list[Segment], env: Envelope, sr: int, p: dict) -> list
             if abs(a.period - b.period) < 1e-9:
                 continue
             kx = (b.tc - a.tc - b.kc * b.period + a.kc * a.period) / (a.period - b.period)
-            lo = a.k0 + p["min_segment_beats"] // 2
-            hi = b.k1 - p["min_segment_beats"] // 2
+            # stay within knot_move_beats of the segmentation's knot, and keep both sides
+            # at least half the minimum segment length
+            lo = max(a.k0 + p["min_segment_beats"] // 2, orig[i] - p["knot_move_beats"])
+            hi = min(b.k1 - p["min_segment_beats"] // 2, orig[i] + p["knot_move_beats"])
             if not np.isfinite(kx) or lo >= hi:
                 continue
             kn = int(np.clip(round(kx), lo, hi))
@@ -793,9 +826,11 @@ def fit_tempo_map(
     p: dict,
     downbeat_prob=None,
     loud: Envelope | None = None,
+    extra_evidence: list | None = None,
 ) -> tuple[dict, dict]:
     """Detector beats (samples) -> (diagnostics, tempo_map). `downbeat_prob(times)` gives the
-    model's downbeat probability at grid times; `loud` enables the accent evidence."""
+    model's downbeat probability at grid times; `loud` enables the accent evidence;
+    `extra_evidence` is a list of (weight, f(times) -> per-beat values in [0, 1])."""
     ms = sr / 1000.0
     beat_t = np.sort(np.asarray(beat_t, dtype=np.float64))
     idx, keep = index_beats(beat_t)
@@ -808,6 +843,8 @@ def fit_tempo_map(
         segs = refine_all(segs, env, sr, p)
         segs, merges = merge_segments(segs, env, sr, p)
         segs = relocate_knots(segs, env, sr, p)
+        segs, more = merge_segments(segs, env, sr, p)
+        merges += more
     else:
         segs, merges = merge_segments(segs, None, sr, p)
     if p["snap_bpm"]:
@@ -815,7 +852,7 @@ def fit_tempo_map(
     fit.holds, fit.reason = piecewise_holds(segs, fit, sr, p)
     lsq = _lsq_for(segs, fit)
 
-    k_lo, k_hi = beat_range(segs, n_samples)
+    k_lo, k_hi = beat_range(segs, n_samples, p["start_lead_ms"] * sr / 1000.0)
     ks = np.arange(k_lo, k_hi + 1)
     times = grid_time(segs, ks)
     evidence = []
@@ -825,6 +862,8 @@ def fit_tempo_map(
         evidence.append(
             (p["accent_weight"], accent_evidence(loud, times, sr, p["accent_margin_db"]))
         )
+    for w, f in extra_evidence or []:
+        evidence.append((w, np.asarray(f(times), dtype=np.float64)))
     if not evidence:
         evidence.append((1.0, beat_strengths(env, times, sr, p["onset_window_ms"])))
     meter = vote_meter(ks, evidence, p)
@@ -886,3 +925,53 @@ def fit_tempo_map(
         "beat0_sample_detector": float(grid_time(segs, k_beat0)[0]),
     }
     return diag, tm
+
+
+# ------------------------------------------------------------------------------------ #
+# Partial user input (the tempo override): fixed period or fixed beat 0
+# ------------------------------------------------------------------------------------ #
+
+
+def phase_for_period(env: Envelope, sr: int, n_samples: int, period: float, p: dict) -> Segment:
+    """Best grid at a fixed period over the whole audio: the phase searched over one full
+    period on the coarsest envelope, then the finer levels (phase only)."""
+    ms = sr / 1000.0
+    k_hi = int((n_samples - 1) // period)
+    ks = np.arange(0, k_hi + 1)
+    kc = 0.5 * k_hi
+    sigma, _rng, step = p["refine_levels"][0]
+    e = _smoothed(env, sigma, sr)
+    tcs = kc * period + np.arange(0.0, period, step * ms)
+    sc = _score_grid(e, ks, kc, tcs, np.array([period]))[:, 0]
+    tc = float(tcs[int(np.argmax(sc))])
+    score = float(sc.max())
+    for sigma, rng, step in p["refine_levels"][1:]:
+        e = _smoothed(env, sigma, sr)
+        n_t = int(round(rng / step))
+        tcs = tc + np.arange(-n_t, n_t + 1) * step * ms
+        sc = _score_grid(e, ks, kc, tcs, np.array([period]))[:, 0]
+        tc, score = float(tcs[int(np.argmax(sc))]), float(sc.max())
+    return Segment(0, k_hi, kc, tc, period, score)
+
+
+def period_for_beat0(
+    env: Envelope, sr: int, n_samples: int, beat0: float, period0: float, p: dict
+) -> float:
+    """Best period with beat 0 pinned (grid t_k = beat0 + k * period), searched within 2 %
+    of period0, coarse to fine."""
+    ms = sr / 1000.0
+    period = float(period0)
+    k_lo = -int(beat0 // period)
+    k_hi = int((n_samples - 1 - beat0) // period)
+    ks = np.arange(k_lo, k_hi + 1)
+    span = max(abs(k_lo), abs(k_hi), 1)
+    rel = 0.02 * period
+    for sigma, _rng, step in p["refine_levels"]:
+        e = _smoothed(env, sigma, sr)
+        d = step * ms / span  # one step of drift at the far end of the song
+        n_p = int(min(2000, np.ceil(rel / d)))
+        periods = period + np.arange(-n_p, n_p + 1) * d
+        sc = _score_grid(e, ks, 0.0, np.array([beat0]), periods)[0]
+        period = float(periods[int(np.argmax(sc))])
+        rel = 3 * d
+    return period

@@ -1,0 +1,36 @@
+{
+  "model_id": "tempo.beat_this_lsq",
+  "version": "0.1.0",
+  "bias_ms": 1.043084,
+  "bias_samples_at_44100": 46,
+  "n": 255,
+  "mad_ms": 1.836735,
+  "spread_between_cases_ms": 14.433107,
+  "stable": false,
+  "per_case": {
+    "click_120": {
+      "n": 68,
+      "median_ms": 0.498866,
+      "mad_ms": 1.133787
+    },
+    "click_150": {
+      "n": 85,
+      "median_ms": 0.204082,
+      "mad_ms": 0.385488
+    },
+    "click_174": {
+      "n": 102,
+      "median_ms": 14.637188,
+      "mad_ms": 1.972789
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "tier_a",
+    "generator_version": "0.1.0",
+    "cases": ["click_120", "click_150", "click_174"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "1980-01-01T00:00:00Z"
+}

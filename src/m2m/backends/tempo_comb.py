@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import uniform_filter1d
 
-from m2m import dsp
+from m2m import dsp, tempofit
 from m2m.jsonio import read_json
 from m2m.stages import BackendInfo, StageInputs, TempoBackend, load_bias, register
 from m2m.timebase import fraction_to_beat
@@ -188,15 +188,20 @@ class OverrideTempo(TempoBackend):
 
     - tempo_map: path to a tempo_map object or to a chart document; used as is.
     - bpm and offset: an exact constant grid (bpm is parsed as an exact decimal).
-    - bpm only: the comb backend finds the phase at that period; comb's calibrated bias is
-      subtracted here, because the pipeline treats user values as exact.
-    - offset only: the comb backend finds the period; beat 0 is at the offset.
+    - bpm only: the phase is the one that best aligns the 1 ms onset envelope to that exact
+      period (m2m.tempofit.phase_for_period); bar lines from the loudness accent and low-band
+      onsets (beats_per_bar fixed); beat 0 on the first downbeat after the music starts.
+    - offset only: beat 0 is at the offset; the period comes from tempo.dsp_comb and is
+      refined against the envelope with beat 0 pinned, then tested against integer and
+      half-integer BPM.
+    The envelope's calibrated bias (tempo.dsp_comb, the same refinement) is subtracted from
+    every time computed here, because the pipeline treats this backend's output as exact.
     """
 
     key = "override"
     info = BackendInfo(
         name="user-supplied tempo",
-        version="0.1.0",
+        version="0.2.0",
         role="tempo map (manual override)",
         license="MIT",
         license_class="permissive",
@@ -208,10 +213,19 @@ class OverrideTempo(TempoBackend):
         "offset_ms": None,
         "offset_sample": None,
         "beats_per_bar": 4,
-        "comb": {},
+        "fit": {},
     }
 
+    def code_files(self) -> list[Path]:
+        from m2m.backends import tempo_dsp_comb
+
+        return sorted(
+            {*super().code_files(), Path(tempofit.__file__), Path(tempo_dsp_comb.__file__)}
+        )
+
     def estimate(self, inp: StageInputs, out_dir: Path) -> tuple[dict, dict]:
+        from m2m.backends.tempo_dsp_comb import DspCombTempo
+
         p = self.params
         sr, n = inp.audio.sample_rate, inp.audio.num_samples
         if p["tempo_map"]:
@@ -223,27 +237,70 @@ class OverrideTempo(TempoBackend):
             offset = Fraction(int(p["offset_sample"]))
         elif p["offset_ms"] is not None:
             offset = Fraction(str(p["offset_ms"])) * sr / 1000
-        period = 60 * sr / Fraction(str(p["bpm"])) if p["bpm"] is not None else None
+        bpm = Fraction(str(p["bpm"])) if p["bpm"] is not None else None
         bpb = int(p["beats_per_bar"])
         info: dict = {"bpm": p["bpm"], "offset_sample": None if offset is None else float(offset)}
-        if period is None or offset is None:
-            comb_params = {**COMB_DEFAULTS, **p["comb"], "beats_per_bar": bpb}
-            est = comb_estimate(
-                inp.audio.mono(),
-                sr,
-                comb_params,
-                fixed_period=None if period is None else float(period),
-                fixed_beat0=None if offset is None else float(offset),
+        if bpm is not None and offset is not None:
+            period = 60 * sr / bpm
+            n_beats = int((n - 1 - offset) // period)
+            return info, tempo_map_from_grid(offset, period, n_beats, bpb, 1.0, [], sr)
+
+        fp = {**DspCombTempo.defaults, **p["fit"], "meters": [bpb]}
+        fit_p = {k: fp[k] for k in tempofit.FIT_DEFAULTS}
+        bias = load_bias("tempo.dsp_comb", DspCombTempo.info.version)
+        bias_n = bias.samples(sr)
+        info["envelope_bias_ms"] = bias.bias_ms
+        x = inp.audio.mono()
+        env = tempofit.flux_envelope(x, sr, fp["envelope_hop_ms"], fp["envelope_win_ms"])
+        if bpm is not None:  # bpm only: find the phase and the bar lines
+            seg = tempofit.phase_for_period(env, sr, n, float(60 * sr / bpm), fit_p)
+            seg.bpm_exact = bpm
+            loud = tempofit.loudness_db(x, sr)
+            low = tempofit.flux_envelope(
+                x, sr, 1.0, fp["dp_win_ms"], band_hz=tuple(fp["lowband_hz"])
             )
-            info["comb"] = est
-            if period is None:
-                period = Fraction(est["period_samples"])
-            if offset is None:
-                bias = load_bias("tempo.comb", CombTempo.info.version)
-                offset = Fraction(est["beat0_sample"]) - bias.samples(sr)
-                info["comb_bias_ms"] = bias.bias_ms
-        n_beats = int((n - 1 - offset) // period)
-        tm = tempo_map_from_grid(offset, period, n_beats, bpb, 1.0, [], sr)
+            ks = np.arange(seg.k0, seg.k1 + 1)
+            times = seg.time(ks)
+            s_low = tempofit.beat_strengths(low, times, sr, fp["onset_window_ms"])
+            s_low = np.clip(s_low / max(float(np.percentile(s_low, 95)), 1e-12), 0.0, 1.0)
+            evidence = [
+                (
+                    fp["accent_weight"],
+                    tempofit.accent_evidence(loud, times, sr, fp["accent_margin_db"]),
+                ),
+                (fp["lowband_weight"], s_low),
+            ]
+            meter = tempofit.vote_meter(ks, evidence, fit_p)
+            present = tempofit.presence(loud, times, seg.period, sr, fp["presence_db"])
+            k_first = tempofit.first_present_beat(ks, present)
+            k_beat0 = tempofit.first_downbeat(k_first, bpb, int(meter["phase"]))
+            seg.k0 = min(seg.k0, k_beat0)
+            tm = tempofit.emit_piecewise([seg], k_beat0, seg.k1, bpb, sr, 1.0, [])
+            info["phase_search"] = {"score": seg.score, "meter_margin": meter["margin"]}
+        else:  # offset only: find the period with beat 0 pinned
+            est_raw, est_tm = DspCombTempo(p["fit"] or None).estimate(inp, out_dir)
+            a0, a1 = est_tm["anchors"][0], est_tm["anchors"][1]
+            db = Fraction(a1["beat"][0]) + Fraction(a1["beat"][1], a1["beat"][2])
+            db -= Fraction(a0["beat"][0]) + Fraction(a0["beat"][1], a0["beat"][2])
+            period0 = (a1["sample"] - a0["sample"]) / float(db)
+            beat0_env = float(offset) + bias_n  # where the envelope sees beat 0
+            period = tempofit.period_for_beat0(env, sr, n, beat0_env, period0, fit_p)
+            seg = tempofit.Segment(0, int((n - 1 - beat0_env) // period), 0.0, beat0_env, period)
+            span = max(seg.k1, 1)
+            for step in fp["snap_steps"]:
+                q = Fraction(step)
+                hyp = Fraction(round(Fraction(60 * sr / period) / q)) * q
+                dev_ms = abs(float(60 * sr / hyp) - period) * span * 1000 / sr
+                if dev_ms <= fp["snap_dev_ms"]:
+                    seg.period, seg.bpm_exact = float(60 * sr / hyp), hyp
+                    break
+            tm = tempofit.emit_piecewise([seg], 0, seg.k1, bpb, sr, 1.0, [])
+            info["period_search"] = {"dsp_bpm": 60 * sr / period0, "bpm": 60 * sr / seg.period}
+            info["dsp_comb"] = est_raw.get("tempo")
+        tm["anchors"] = [{**a, "sample": int(a["sample"]) - bias_n} for a in tm["anchors"]]
+        if offset is not None:  # the user's beat 0 is exact: undo rounding drift
+            shift = int(round(offset)) - tm["anchors"][0]["sample"]
+            tm["anchors"] = [{**a, "sample": a["sample"] + shift} for a in tm["anchors"]]
         return info, tm
 
 

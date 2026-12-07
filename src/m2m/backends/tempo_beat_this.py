@@ -260,7 +260,7 @@ class _BeatThisBase(TempoBackend):
         return plain(raw), tm
 
 
-def _info(name: str, version: str = "0.1.0", notes: str = "") -> BackendInfo:
+def _info(name: str, version: str = "0.2.0", notes: str = "") -> BackendInfo:
     return BackendInfo(
         name=name,
         version=version,
