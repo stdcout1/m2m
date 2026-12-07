@@ -110,7 +110,7 @@ class DspCombTempo(TempoBackend):
     key = "dsp_comb"
     info = BackendInfo(
         name="DSP tempo: enhanced autocorrelation + DP beats + piecewise LSQ + envelope refinement",
-        version="0.1.0",
+        version="0.2.0",
         role="tempo map",
         license="MIT",
         license_class="permissive",
