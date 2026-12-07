@@ -69,7 +69,12 @@ def render(results: list[tuple[Path, dict]], root: Path) -> str:
         ds = doc["dataset"]
         key = (doc["track"], ds["name"], ds["tier"], ds["items_sha256"], ds["n_items"])
         latest = groups[key].get(doc["variant"])
-        if latest is None or doc["created_utc"] > latest[1]["created_utc"]:
+        # The file name starts with the real UTC stamp; it breaks ties between results whose
+        # created_utc was pinned (the Nix shell once stamped all of them 1980-01-01).
+        if latest is None or (doc["created_utc"], path.name) > (
+            latest[1]["created_utc"],
+            latest[0].name,
+        ):
             groups[key][doc["variant"]] = (path, doc)
 
     lines = [

@@ -130,10 +130,12 @@ def read_jsonl(path: str | Path) -> list[dict]:
 
 
 def utc_now() -> str:
-    """Creation timestamp. M2M_CREATED_UTC or SOURCE_DATE_EPOCH pin it for reproducible runs."""
+    """Creation timestamp from the real clock; M2M_CREATED_UTC pins it for byte-identical runs.
+
+    SOURCE_DATE_EPOCH is deliberately ignored: the Nix dev shell always sets it to 1980-01-01
+    for reproducible builds, which stamped every result and chart with that date.
+    """
     pinned = os.environ.get("M2M_CREATED_UTC")
     if pinned:
         return pinned
-    epoch = os.environ.get("SOURCE_DATE_EPOCH")
-    when = datetime.fromtimestamp(int(epoch), UTC) if epoch else datetime.now(UTC)
-    return when.strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

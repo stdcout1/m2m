@@ -42,8 +42,9 @@ and results on different versions never rank together.
 | `dsp_only` | fail | `shared/results/P/dsp_only/20261207T060200Z_6a949be.json` | Comb tempo: downbeat phase right on 4 of 11 songs, bpm error 14.8. |
 | `dsp_only` + oracle tempo | pass | `shared/results/E/dsp_only+oracle_tempo/20261207T060501Z_6a949be.json` | Event timing p95 1.96 ms, clean-case p99 4.03 ms, f1_10ms 0.766. Refinement and snapping are sound. |
 
-On 0.1.0 the oracle-tempo run gave p95 2.22 ms, p99 5.28 ms, f1_10ms 0.784: the note-off step
-sometimes landed on the next tied note and helped recall.
+On 0.1.0 the same run gave p95 2.22 ms, p99 5.28 ms, f1_10ms 0.769
+(`shared/results/E/dsp_only+oracle_tempo/20261207T043145Z_e45d123.json`): the fix tightened
+timing and left F1 essentially unchanged.
 
 Measured biases: `events.flux` -16.0 ms, `lattice.refine` -4.19 ms (stable to 0.001 ms across
 cases), `tempo.comb` -16.1 ms but unstable (-21.2 ms at 174 BPM, probably a half-tempo pick).
