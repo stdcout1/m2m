@@ -1,0 +1,8 @@
+# Track C ablation: heuristic_v1 on track E's events without the confidence floor (1.0.0's
+# default, min_confidence 0).
+name: c_heuristic_adtof_bp_noconf
+extends: c_heuristic_adtof_bp
+select:
+  backend: heuristic_v1
+  params:
+    min_confidence: 0.0

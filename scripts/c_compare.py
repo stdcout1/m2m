@@ -21,6 +21,8 @@ KEYS = (
     "repeat_consistency",
     "subset_consistency",
     "supported_notes",
+    "layer_purity",
+    "pacing_corr",
     "anchored_offset_ms",
 )
 
@@ -33,8 +35,10 @@ def main() -> None:
     keys = a.keys.split(",") if a.keys else KEYS
     docs = [json.loads(p.read_text()) for p in a.results]
     for d, p in zip(docs, a.results, strict=True):
-        print(f"[{docs.index(d)}] {d['variant']} on {d['dataset']['name']} "
-              f"({d['dataset']['n_items']} items) {p.name}")
+        print(
+            f"[{docs.index(d)}] {d['variant']} on {d['dataset']['name']} "
+            f"({d['dataset']['n_items']} items) {p.name}"
+        )
     for k in keys:
         print(f"\n{k}")
         print(f"  {'tier':<8}" + "".join(f"{f'[{i}]':>10}" for i in range(len(docs))))

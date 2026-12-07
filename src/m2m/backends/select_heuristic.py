@@ -3,7 +3,9 @@
 Stands in for a learned selector until charts exist in this project's own format. It only
 chooses among lattice events; it never creates or moves a time (CLAUDE.md, invariant 2).
 
-1. Eligible events: `on_grid`, `timing_confidence` and `confidence` at least their minimum.
+1. Eligible events: `on_grid`, `timing_confidence` at least 0.1 and `confidence` at least 0.5
+   (the support threshold: on track E's events, expert notes on less confident events were
+   2% true onsets; 1.1.0, was 0.0 in 1.0.0).
    Events inside a section labelled `silence` are dropped (track R: "silence" is measured,
    not guessed).
 2. Slots: eligible events grouped by exact grid position (`beat`). Each slot is scored from
@@ -142,7 +144,7 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
-        version="1.0.0",
+        version="1.1.0",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -151,7 +153,7 @@ class HeuristicSelector(SelectorBackend):
         "tiers": DEFAULT_TIERS,
         "time_basis": "grid",
         "min_timing_confidence": 0.1,
-        "min_confidence": 0.0,
+        "min_confidence": 0.5,  # = support_threshold; see docs/tracks/C.md
         "support_threshold": 0.5,
         "instrument_weights": DEFAULT_INSTRUMENT_WEIGHTS,
         "metric_weights": DEFAULT_METRIC_WEIGHTS,

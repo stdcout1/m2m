@@ -1,0 +1,7 @@
+# Track C ablation on oracle inputs: heuristic_v1 with no score sharing across repeats.
+name: c_heuristic_norepeat
+extends: c_heuristic
+select:
+  backend: heuristic_v1
+  params:
+    share_repeats: false
