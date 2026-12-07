@@ -1,0 +1,8 @@
+# Track C: the whole modular pipeline with no truth: track T's tempo (tempo.beat_this),
+# track E's events (adtof_bp_selrefine), track R's structure (bars_selfsim), heuristic_v1.
+# The modular counterpart of e2e_reference. Run it under the heavy lock (ADTOF); beat_this
+# does not take the lock itself by default.
+name: c_heuristic_full
+extends: c_heuristic_adtof_bp
+description: beat_this tempo (track T) + ADTOF drums + Basic Pitch notes (track E), bars_selfsim (track R), heuristic_v1.
+tempo: beat_this
