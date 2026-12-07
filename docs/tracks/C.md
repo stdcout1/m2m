@@ -2,7 +2,34 @@
 
 Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
 
-<!-- SUMMARY -->
+## Summary
+
+- **Recommendation: `heuristic_v1` 1.1.0** (rule-based, MIT, no weights) as the selector, with its
+  defaults (`grid` time basis, confidence floor 0.5). On true events (struct) it meets easy,
+  normal and hard's densities within 1.2%, every tier is a strict subset of the next, and
+  repeat consistency is 0.998, layer purity 1.0 and pacing correlation 0.97, against Phase 0's
+  `density` selector's 0.903, 0.83 and 0.80. On detected events 97.6% of its notes (struct) are
+  within 10 ms of a true onset and all of them are on supported events.
+- **Its detected-event results use ineligible notes.** They ran on `adtof_bp_selrefine`, whose
+  Basic Pitch notes track E has since found to fail the timing gate. The selector's rules
+  hold on true events without them; the size of the confidence floor's gain, every precision
+  number on detected events, holds and the whole-pipeline comparison depend on them ("What
+  depends on the Basic Pitch notes"). Phase 2 reruns them on eligible events.
+- **End-to-end reference: Mapperatorinator v32**, converted to the canonical format, bias
+  -25.0 ms calibrated. On the true tempo map its notes are about as close to true onsets as
+  `heuristic_v1`'s (struct, 0.979 against 0.976 at 10 ms). But its tiers are independent
+  (27% to 37% of a tier's notes are in the next harder one), repeats are charted differently
+  (0.46 struct), it reaches 2.8 notes per second at 6 stars against expert's 7.5, and it costs
+  50 to 100 times the modular pipeline (10 to 20 times real time on CPU). Kept as the
+  benchmark's `e2e_reference`, not a candidate.
+- **Stretch variants:** `hybrid_teacher` (Mapperatorinator's notes as a prior over lattice
+  slots) changes no metric by more than 0.007 except one, by 0.02; not recommended as it is.
+  `learned_selector` not attempted.
+- **Failures:** no holds when drums lead the phrase; expert short of material; the loop
+  corruption is weakly detected on loop-built songs.
+- **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
+  Easy and normal hit their densities, hard and expert are short of eligible material, and
+  only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
 
 ## What was built
 
@@ -14,13 +41,14 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
 | `.osu` importer | `src/m2m/osu.py` | osu! beatmaps (generated or human) into the canonical timebase: red lines to anchors, hit objects to samples, slider and spinner ends to durations. |
 | `e2e_reference` | `src/m2m/backends/e2e_mapperatorinator.py`, `profiles/e2e_reference.yaml` | Mapperatorinator v32 run on the canonical audio, one star rating per tier; its timing points, hit objects and notes in the canonical format. |
 | `m2m chartplot` | `src/m2m/chartplot.py` | HTML page per chart: the lattice (one row per stem and class) and every tier's notes over the onset envelope, one panel per section, with the phrase layer the selector followed. |
-| `m2m audition` | `src/m2m/audition.py` (Phase 0) | Click overlay of one tier. Unchanged; used for the Tier C listening notes. |
+| `m2m audition` | `src/m2m/audition.py` (Phase 0) | Click overlay of one tier. Unchanged; renders the human's song's overlays (section 4). |
 | Profiles | `profiles/c_*.yaml`, `profiles/e2e_reference.yaml` | One per variant below. |
+| Calibration | `src/m2m/calibration/{events,tempo}.mapperatorinator.json` | Mapperatorinator's timing bias, measured on five Tier A songs (section 3). |
 | Tests | `tests/test_selection.py`, `tests/test_osu.py` | Selector rules on a hand-built lattice, metric corruption checks, importer, the Mapperatorinator conversion with fixed `.osu` files. |
 | Comparison script | `scripts/c_compare.py` | Per-tier chart metrics of several result files side by side. |
 
 Nothing in `spec/`, `bench/BENCHMARK.md` or another stage changed. Shared files touched:
-`src/m2m/bench.py` (seven added lines: track C's chart metrics per tier) and `src/m2m/cli.py`
+`src/m2m/bench.py` (seven added lines, one changed: track C's chart metrics per tier) and `src/m2m/cli.py`
 (`chartcheck`, `chartplot`).
 
 ## `heuristic_v1`: how it works
@@ -58,7 +86,437 @@ The module docstring has the rules; in short:
 It writes `selection.json` beside `charts.json`: the layer, its competitors' salience,
 budgets and note counts per phrase, and the repeat groups.
 
-<!-- RESULTS -->
+## Results
+
+All result files are in `shared/results/C/<variant>/`; the tables below are printed from them
+(per-tier keys are `<metric>.<tier>`; a key without a tier is pooled over the four tiers).
+Sections 1 and 2 ran at commit `a6cf062` (clean), which is `2203ad3` after the rebase onto main
+(T merged); the rebase changed no file these runs use, and `heuristic_adtof_bp` was rerun after
+it as a check (section 2). Sections 3 and 4 and the reruns in section 2 ran after it, at `39408cb` (clean), which is
+`3339682` after the second rebase (S, R and E merged); the human's song was charted again
+after that one (section 4). Structure is track R's `bars_selfsim` 0.3.0 in every bench result
+and 0.4.1 in the human's song's final charts. Tier A is `tier_a@0.1.1`, six songs
+(`song_44`, `song_34`, `song_pickup`, `song_swing`, `song_tempo_change`, `soft_attack`), FLAC;
+"struct" is track R's `tier_a_struct@0.2.0`, six longer songs with sections and repeats (70 to
+140 s), FLAC. Note precision is reported at 5, 10, 20 and 50 ms (rule 6).
+
+### 1. Selection alone: every upstream stage from the truth
+
+`--oracle tempo,stems,events,structure`. The events are the true onsets, so this isolates
+what the selector does with perfect material. `density` is Phase 0's selector.
+
+**struct**
+
+| Metric | `density` | `heuristic_v1` | `measured` | `no_layer` | `no_repeat` | `flat` |
+|---|---|---|---|---|---|---|
+| notes.easy | 156.3 | 156.7 | 156.7 | 156.7 | 156.7 | 157.8 |
+| notes.normal | 312.7 | 311.5 | 311.5 | 311.5 | 311.5 | 314.8 |
+| notes.hard | 519.2 | 519.5 | 519.5 | 519.5 | 519.5 | 515.7 |
+| notes.expert | 658.2 | 633.5 | 633.5 | 633.5 | 633.5 | 635.8 |
+| density_err.easy | 0.001 | 0.012 | 0.012 | 0.012 | 0.012 | 0.025 |
+| density_err.normal | 0.001 | 0.007 | 0.007 | 0.007 | 0.007 | 0.007 |
+| density_err.hard | 0.004 | 0.006 | 0.006 | 0.006 | 0.006 | 0.014 |
+| density_err.expert | 0.158 | 0.182 | 0.182 | 0.182 | 0.182 | 0.180 |
+| note_precision_5ms | 0.983 | 0.994 | 1.000 | 0.994 | 0.994 | 0.993 |
+| note_precision_10ms | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| note_precision_20ms | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| note_precision_50ms | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| note_timing_p95_ms | 0.591 | 0.156 | 0.000 | 0.156 | 0.157 | 0.341 |
+| onset_support_10ms | 0.928 | 0.942 | 0.942 | 0.942 | 0.942 | 0.935 |
+| supported_notes | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| repeat_consistency | 0.903 | 0.998 | 0.998 | 0.998 | 0.991 | 0.996 |
+| downbeat_coverage | 0.990 | 0.999 | 0.999 | 0.999 | 0.999 | 1.000 |
+| layer_purity | 0.832 | 1.000 | 1.000 | 0.849 | 1.000 | 1.000 |
+| pacing_corr | 0.797 | 0.971 | 0.971 | 0.971 | 0.971 | 0.702 |
+| subset_consistency | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| anchored_offset_ms | -1.045 | -1.049 | -1.008 | -1.049 | -1.050 | -1.050 |
+
+Files: `density` `tier_a_struct@0.2.0` 20261207T105606Z_a6cf062.json; `heuristic_v1` `tier_a_struct@0.2.0` 20261207T105759Z_a6cf062.json; `measured` `tier_a_struct@0.2.0` 20261207T105952Z_a6cf062.json; `no_layer` `tier_a_struct@0.2.0` 20261207T110121Z_a6cf062.json; `no_repeat` `tier_a_struct@0.2.0` 20261207T110246Z_a6cf062.json; `flat` `tier_a_struct@0.2.0` 20261207T110400Z_a6cf062.json
+
+**Tier A**
+
+| Metric | `density` | `heuristic_v1` | `measured` | `no_layer` | `no_repeat` | `flat` |
+|---|---|---|---|---|---|---|
+| notes.easy | 48.8 | 49.2 | 49.2 | 49.2 | 49.2 | 48.5 |
+| notes.normal | 84.2 | 84.3 | 84.3 | 84.3 | 84.3 | 84.7 |
+| notes.hard | 138.2 | 136.8 | 136.8 | 136.8 | 136.8 | 136.5 |
+| notes.expert | 148.0 | 148.0 | 148.0 | 148.0 | 148.0 | 148.0 |
+| density_err.easy | 0.099 | 0.106 | 0.106 | 0.106 | 0.106 | 0.114 |
+| density_err.normal | 0.204 | 0.205 | 0.205 | 0.205 | 0.205 | 0.208 |
+| density_err.hard | 0.230 | 0.236 | 0.236 | 0.236 | 0.236 | 0.238 |
+| density_err.expert | 0.451 | 0.451 | 0.451 | 0.451 | 0.451 | 0.451 |
+| note_precision_5ms | 0.998 | 0.998 | 1.000 | 0.998 | 0.998 | 0.998 |
+| note_precision_10ms | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| note_precision_20ms | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| note_precision_50ms | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| note_timing_p95_ms | 0.950 | 0.942 | 0.000 | 0.942 | 0.942 | 1.011 |
+| onset_support_10ms | 0.947 | 0.944 | 0.944 | 0.944 | 0.944 | 0.949 |
+| supported_notes | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| repeat_consistency | 0.910 | 0.992 | 0.992 | 0.992 | 0.992 | 0.994 |
+| downbeat_coverage | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| layer_purity | 0.860 | 0.987 | 0.987 | 0.888 | 0.987 | 0.992 |
+| pacing_corr | 0.897 | 0.904 | 0.904 | 0.904 | 0.904 | 0.793 |
+| subset_consistency | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| anchored_offset_ms | 3.890 | 3.880 | 3.948 | 3.880 | 3.880 | 3.884 |
+
+Files: `density` `tier_a@0.1.1` 20261207T105446Z_a6cf062.json; `heuristic_v1` `tier_a@0.1.1` 20261207T105632Z_a6cf062.json; `measured` `tier_a@0.1.1` 20261207T105827Z_a6cf062.json; `no_layer` `tier_a@0.1.1` 20261207T110019Z_a6cf062.json; `no_repeat` `tier_a@0.1.1` 20261207T110149Z_a6cf062.json; `flat` `tier_a@0.1.1` 20261207T110305Z_a6cf062.json
+
+- `heuristic_v1` against `density`: repeat consistency 0.998 against 0.903, layer purity 1.0
+  against 0.83, pacing correlation 0.97 against 0.80 (struct). Densities are on target for
+  easy, normal and hard in both (error at most 0.012 on struct); expert is short of material
+  in both (the true onsets do not reach 7.5 per second on the grid).
+- The ablations each move only the metric that their rule targets: no layer, layer purity 1.0
+  to 0.85; no intensity pacing, pacing correlation 0.97 to 0.70; no repeat sharing,
+  repeat consistency 0.998 to 0.991. The last is small because the synthetic repeats are
+  identical, so the greedy choice repeats itself anyway; section 2 has it on real events.
+- Time basis: with true events, `measured` times are exact (p95 0.0 ms) and `grid` times are
+  off by up to 0.16 ms p95 (the true onsets sit up to a fraction of a millisecond off the grid).
+
+### 2. Selection on detected events: track E's events (`adtof_bp_selrefine`)
+
+`adtof_bp_selrefine`'s events (ADTOF drums on the mix, Basic Pitch notes on the stems, track R's
+`bars_selfsim`), with `--oracle tempo,stems`: track E's recommended events when these runs
+started, so this is the selector on detected events, apart from the tempo map. Track E has since
+found the Basic Pitch notes ineligible; see "What depends on the Basic Pitch notes".
+
+**struct**
+
+| Metric | `density` | `no_conf_floor` | `heuristic_v1` | `measured` |
+|---|---|---|---|---|
+| notes.easy | 157.2 | 157.7 | 154.8 | 154.8 |
+| notes.normal | 311.5 | 313.0 | 308.8 | 308.8 |
+| notes.hard | 524.2 | 524.0 | 516.2 | 516.2 |
+| notes.expert | 734.5 | 733.0 | 630.8 | 630.8 |
+| density_err.easy | 0.002 | 0.014 | 0.010 | 0.010 |
+| density_err.normal | 0.008 | 0.005 | 0.006 | 0.006 |
+| density_err.hard | 0.001 | 0.002 | 0.004 | 0.004 |
+| density_err.expert | 0.056 | 0.058 | 0.176 | 0.176 |
+| note_precision_5ms | 0.921 | 0.915 | 0.976 | 0.971 |
+| note_precision_10ms | 0.922 | 0.915 | 0.976 | 0.976 |
+| note_precision_20ms | 0.922 | 0.915 | 0.976 | 0.976 |
+| note_precision_50ms | 0.924 | 0.917 | 0.977 | 0.977 |
+| note_precision_10ms.expert | 0.822 | 0.822 | 0.947 | 0.947 |
+| note_timing_p95_ms | 0.050 | 0.103 | 0.043 | 2.304 |
+| onset_support_10ms | 0.927 | 0.914 | 0.951 | 0.951 |
+| supported_notes | 0.964 | 0.945 | 1.000 | 1.000 |
+| supported_notes.expert | 0.861 | 0.855 | 1.000 | 1.000 |
+| repeat_consistency | 0.850 | 0.944 | 0.964 | 0.964 |
+| downbeat_coverage | 0.960 | 0.959 | 0.958 | 0.958 |
+| layer_purity | 0.687 | 0.951 | 0.985 | 0.985 |
+| pacing_corr | 0.809 | 0.934 | 0.931 | 0.931 |
+| anchored_offset_ms | -1.051 | -1.042 | -1.041 | 0.033 |
+
+Files: `density` `tier_a_struct@0.2.0` 20261207T103833Z_a6cf062.json; `no_conf_floor` `tier_a_struct@0.2.0` 20261207T105355Z_a6cf062.json; `heuristic_v1` `tier_a_struct@0.2.0` 20261207T104416Z_a6cf062.json; `measured` `tier_a_struct@0.2.0` 20261207T104902Z_a6cf062.json
+
+**Tier A**
+
+| Metric | `density` | `no_conf_floor` | `heuristic_v1` | `measured` |
+|---|---|---|---|---|
+| notes.easy | 48.8 | 49.2 | 48.2 | 48.2 |
+| notes.normal | 84.8 | 83.2 | 82.0 | 82.0 |
+| notes.hard | 144.5 | 141.3 | 136.0 | 136.0 |
+| notes.expert | 200.0 | 200.0 | 152.7 | 152.7 |
+| density_err.easy | 0.105 | 0.111 | 0.126 | 0.126 |
+| density_err.normal | 0.203 | 0.216 | 0.225 | 0.225 |
+| density_err.hard | 0.191 | 0.211 | 0.242 | 0.242 |
+| density_err.expert | 0.255 | 0.255 | 0.434 | 0.434 |
+| note_precision_5ms | 0.866 | 0.864 | 0.981 | 0.973 |
+| note_precision_10ms | 0.867 | 0.866 | 0.983 | 0.983 |
+| note_precision_20ms | 0.867 | 0.866 | 0.983 | 0.983 |
+| note_precision_50ms | 0.876 | 0.874 | 0.983 | 0.983 |
+| note_precision_10ms.expert | 0.734 | 0.734 | 0.960 | 0.960 |
+| note_timing_p95_ms | 1.281 | 1.310 | 1.010 | 2.991 |
+| onset_support_10ms | 0.863 | 0.869 | 0.945 | 0.943 |
+| supported_notes | 0.867 | 0.862 | 1.000 | 1.000 |
+| supported_notes.expert | 0.701 | 0.695 | 1.000 | 1.000 |
+| repeat_consistency | 0.855 | 0.930 | 0.980 | 0.980 |
+| downbeat_coverage | 0.940 | 0.938 | 0.944 | 0.944 |
+| layer_purity | 0.774 | 0.936 | 0.990 | 0.990 |
+| pacing_corr | 0.496 | 0.597 | 0.801 | 0.801 |
+| anchored_offset_ms | -4.408 | -4.411 | -2.877 | -2.378 |
+
+Files: `density` `tier_a@0.1.1` 20261207T103421Z_a6cf062.json; `no_conf_floor` `tier_a@0.1.1` 20261207T105032Z_a6cf062.json; `heuristic_v1` `tier_a@0.1.1` 20261207T103954Z_a6cf062.json; `measured` `tier_a@0.1.1` 20261207T104537Z_a6cf062.json
+
+The ablations and the hybrid on the same events, after the rebase (`39408cb`, which is
+`3339682` after the second rebase). `heuristic_v1` here is the rerun: every metric in it is
+identical to the `a6cf062` file above (only track T's new `grid_hit_*` keys were added), so
+the first rebase changed nothing the selector sees.
+
+**struct**
+
+| Metric | `heuristic_v1` | `no_repeat` | `no_layer` | `hybrid` |
+|---|---|---|---|---|
+| density_err.easy | 0.010 | 0.010 | 0.010 | 0.010 |
+| density_err.expert | 0.176 | 0.176 | 0.176 | 0.176 |
+| note_precision_10ms | 0.976 | 0.976 | 0.975 | 0.976 |
+| note_precision_10ms.expert | 0.947 | 0.947 | 0.947 | 0.947 |
+| onset_support_10ms | 0.951 | 0.951 | 0.950 | 0.949 |
+| repeat_consistency | 0.964 | 0.906 | 0.963 | 0.963 |
+| repeat_consistency.easy | 0.963 | 0.889 | 0.963 | 0.958 |
+| repeat_consistency.expert | 0.942 | 0.942 | 0.942 | 0.942 |
+| layer_purity | 0.985 | 0.986 | 0.691 | 0.985 |
+| pacing_corr | 0.931 | 0.932 | 0.931 | 0.931 |
+| downbeat_coverage | 0.958 | 0.956 | 0.959 | 0.964 |
+
+Files: `heuristic_v1` `tier_a_struct@0.2.0` 20261207T232819Z_39408cb.json; `no_repeat` `tier_a_struct@0.2.0` 20261207T233116Z_39408cb.json; `no_layer` `tier_a_struct@0.2.0` 20261207T233244Z_39408cb.json; `hybrid` `tier_a_struct@0.2.0` 20261207T232947Z_39408cb.json
+
+**Tier A**
+
+| Metric | `heuristic_v1` | `no_repeat` | `no_layer` | `hybrid` |
+|---|---|---|---|---|
+| density_err.easy | 0.126 | 0.126 | 0.126 | 0.126 |
+| density_err.expert | 0.434 | 0.434 | 0.434 | 0.434 |
+| note_precision_10ms | 0.983 | 0.983 | 0.983 | 0.983 |
+| note_precision_10ms.expert | 0.960 | 0.960 | 0.960 | 0.960 |
+| onset_support_10ms | 0.945 | 0.945 | 0.938 | 0.938 |
+| repeat_consistency | 0.980 | 0.927 | 0.976 | 0.980 |
+| repeat_consistency.easy | 0.993 | 0.875 | 0.993 | 0.993 |
+| repeat_consistency.expert | 0.955 | 0.955 | 0.955 | 0.955 |
+| layer_purity | 0.990 | 0.990 | 0.900 | 0.983 |
+| pacing_corr | 0.801 | 0.801 | 0.822 | 0.823 |
+| downbeat_coverage | 0.944 | 0.944 | 0.944 | 0.944 |
+
+Files: `heuristic_v1` `tier_a@0.1.1` 20261207T232400Z_39408cb.json; `no_repeat` `tier_a@0.1.1` 20261207T232518Z_39408cb.json; `no_layer` `tier_a@0.1.1` 20261207T232556Z_39408cb.json; `hybrid` `tier_a@0.1.1` 20261207T232439Z_39408cb.json
+
+- **The rules hold on detected events.** No repeat sharing: repeat consistency 0.964 to 0.906
+  (struct; easy 0.963 to 0.889) and 0.980 to 0.927 (Tier A). No layer: layer purity 0.985 to
+  0.691 (struct) and 0.990 to 0.900 (Tier A). Nothing else moves by more than 0.01, except Tier A's
+  pacing correlation without the layer rule (0.80 to 0.82).
+- **The hybrid changes almost nothing.** With `teacher_bonus` 0.3 (a slot gets 0.3 times the
+  share of tiers whose generated notes fall within 30 ms of it), every metric is within 0.007
+  of `heuristic_v1` except Tier A's pacing correlation (0.80 to 0.82). The prior is too weak against the slot scores to change a greedy choice
+  that the budget, the layer and the subdivision limit mostly decide; it was not tuned, and it
+  costs a full Mapperatorinator generation (section 3).
+- **The confidence floor is the main result.** Without it (`no_conf_floor`, which is what
+  1.0.0 did), expert's notes are 82% true onsets (struct) and 73% (Tier A), because the
+  selector reaches for weak events (confidence below 0.5) to meet 7.5 per second: on `pop_long`, expert
+  notes on events with confidence below 0.5 were 2% true onsets, against 97% above it. With
+  events below 0.5 ineligible, note precision at 10 ms is 0.976 (struct) and 0.983 (Tier A),
+  every note is supported, repeat consistency and layer purity rise. The price is density:
+  expert's error goes from 0.06 to 0.18 (struct) and 0.26 to 0.43 (Tier A). An expert tier
+  that is short of notes is better than one with notes on nothing.
+- **`heuristic_v1` against `density` on the same events**: repeat consistency 0.964 against
+  0.850, layer purity 0.985 against 0.687, pacing correlation 0.93 against 0.81 (struct).
+- **Grid against measured times.** On these songs the grid wins (p95 0.04 ms against 2.3 ms)
+  because the synthetic onsets are on the grid and the detectors are not exact. `measured`
+  moves `anchored_offset_ms` from -1.0 to 0.0, so the 1 ms is the onset envelope's own lag,
+  not a chart error. Which is right for humanised real music needs Tier B or C (open
+  question).
+
+### 3. The end-to-end reference: Mapperatorinator v32
+
+`e2e_reference` is Mapperatorinator's whole output: its tempo map (red lines), its note
+times and its notes, one generation per tier at star ratings 2.0, 3.0, 4.5 and 6.0, converted
+by `m2m.osu`, its calibrated bias removed (-25.0 ms, below). `e2e_reference+oracle_tempo` keeps
+its notes but snaps them to the true tempo map. `heuristic_full` is the modular pipeline with
+nothing from the truth (T's `beat_this`, E's events, R's structure, `heuristic_v1`): the fair
+whole-pipeline comparison. `heuristic_v1` (`+oracle_tempo+oracle_stems`) is section 2's row.
+
+**Calibration.** The bias is measured on five of the six Tier A songs (click tracks are
+outside Mapperatorinator's training distribution: it places almost no objects on them, so
+the brief's click-track cases gave n = 1). Events: -25.0 ms (n = 690, MAD 0.6 ms),
+tempo: -25.0 ms (n = 404); per song -23.9 to -25.5 ms, a spread of 1.6 ms, so
+the calibration marks it unstable (the rule is 1 ms) and every run warns. Its objects
+are 25 ms early on every song; `song_pickup` is the 1.2 ms outlier. Reported, not tuned.
+Because five of the six Tier A songs are the calibration songs, its Tier A timing is
+in-sample for the bias; `soft_attack` and the struct songs are not.
+
+**Tier A**
+
+| Metric | `e2e` | `e2e+oracle_tempo` | `heuristic_full` | `heuristic_v1+oracle_tempo` | `hybrid+oracle_tempo` |
+|---|---|---|---|---|---|
+| notes.easy | 58.3 | 58.3 | 45.7 | 48.2 | 48.2 |
+| notes.normal | 67.0 | 67.0 | 79.7 | 82.0 | 83.0 |
+| notes.hard | 87.5 | 87.5 | 133.3 | 136.0 | 136.0 |
+| notes.expert | 102.5 | 102.5 | 158.5 | 152.7 | 152.7 |
+| density_err.easy | 0.347 | 0.347 | 0.183 | 0.126 | 0.126 |
+| density_err.normal | 0.394 | 0.394 | 0.252 | 0.225 | 0.218 |
+| density_err.hard | 0.529 | 0.529 | 0.258 | 0.242 | 0.242 |
+| density_err.expert | 0.628 | 0.628 | 0.413 | 0.434 | 0.434 |
+| note_precision_5ms | 0.862 | 0.924 | 0.967 | 0.981 | 0.981 |
+| note_precision_10ms | 0.921 | 0.925 | 0.969 | 0.983 | 0.983 |
+| note_precision_20ms | 0.924 | 0.925 | 0.972 | 0.983 | 0.983 |
+| note_precision_50ms | 0.930 | 0.930 | 0.973 | 0.983 | 0.983 |
+| note_precision_10ms.easy | 0.974 | 0.974 | 1.000 | 1.000 | 1.000 |
+| note_precision_10ms.expert | 0.849 | 0.857 | 0.920 | 0.960 | 0.960 |
+| note_timing_bias_ms | 0.869 | 0.012 | 0.545 | -0.011 | -0.006 |
+| note_timing_p95_ms | 9.108 | 0.101 | 1.230 | 1.010 | 1.007 |
+| onset_support_10ms | 0.878 | 0.881 | 0.965 | 0.945 | 0.938 |
+| supported_notes | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| repeat_consistency | 0.715 | 0.715 | 0.971 | 0.980 | 0.980 |
+| downbeat_coverage | 0.780 | 0.816 | 0.952 | 0.944 | 0.944 |
+| layer_purity | 1.000 | 1.000 | 0.982 | 0.990 | 0.983 |
+| pacing_corr | 0.555 | 0.740 | 0.872 | 0.801 | 0.823 |
+| subset_consistency | 0.370 | 0.370 | 1.000 | 1.000 | 1.000 |
+| anchored_offset_ms | 3.913 | -3.741 | -0.945 | -2.877 | -2.901 |
+| bpm_abs_err | 2.976 | 0.000 | 0.000 | 0.000 | 0.000 |
+| offset_err_ms | -309.0 | 0.000 | 22.4 | 0.000 | 0.000 |
+| downbeat_phase_ok | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| meter_ok | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| grid_hit_10ms | 0.699 | 1.000 | 0.888 | 1.000 | 1.000 |
+
+Files: `e2e` `tier_a@0.1.1` 20261207T143256Z_39408cb.json; `e2e+oracle_tempo` `tier_a@0.1.1` 20261207T143326Z_39408cb.json; `heuristic_full` `tier_a@0.1.1` 20261207T232650Z_39408cb.json; `heuristic_v1+oracle_tempo` `tier_a@0.1.1` 20261207T232400Z_39408cb.json; `hybrid+oracle_tempo` `tier_a@0.1.1` 20261207T232439Z_39408cb.json
+
+**struct**
+
+| Metric | `e2e` | `e2e+oracle_tempo` | `heuristic_full` | `heuristic_v1+oracle_tempo` | `hybrid+oracle_tempo` |
+|---|---|---|---|---|---|
+| notes.easy | 162.8 | 162.8 | 155.5 | 154.8 | 154.8 |
+| notes.normal | 209.8 | 209.8 | 313.0 | 308.8 | 308.8 |
+| notes.hard | 273.3 | 273.3 | 520.3 | 516.2 | 516.2 |
+| notes.expert | 306.7 | 306.7 | 683.8 | 630.8 | 630.8 |
+| density_err.easy | 0.225 | 0.225 | 0.012 | 0.010 | 0.010 |
+| density_err.normal | 0.246 | 0.246 | 0.003 | 0.006 | 0.006 |
+| density_err.hard | 0.405 | 0.405 | 0.002 | 0.004 | 0.004 |
+| density_err.expert | 0.560 | 0.560 | 0.119 | 0.176 | 0.176 |
+| note_precision_5ms | 0.766 | 0.979 | 0.845 | 0.976 | 0.976 |
+| note_precision_10ms | 0.962 | 0.979 | 0.943 | 0.976 | 0.976 |
+| note_precision_20ms | 0.979 | 0.979 | 0.945 | 0.976 | 0.976 |
+| note_precision_50ms | 0.979 | 0.979 | 0.948 | 0.977 | 0.977 |
+| note_precision_10ms.easy | 0.981 | 0.994 | 0.997 | 0.999 | 0.999 |
+| note_precision_10ms.expert | 0.956 | 0.975 | 0.870 | 0.947 | 0.947 |
+| note_timing_bias_ms | -0.586 | 0.007 | 0.574 | 0.005 | 0.004 |
+| note_timing_p95_ms | 8.666 | 0.007 | 6.833 | 0.043 | 0.045 |
+| onset_support_10ms | 0.929 | 0.937 | 0.930 | 0.951 | 0.949 |
+| supported_notes | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| repeat_consistency | 0.464 | 0.465 | 0.842 | 0.964 | 0.963 |
+| downbeat_coverage | 0.937 | 0.942 | 0.946 | 0.958 | 0.964 |
+| layer_purity | 1.000 | 1.000 | 0.967 | 0.985 | 0.985 |
+| pacing_corr | 0.784 | 0.815 | 0.895 | 0.931 | 0.931 |
+| subset_consistency | 0.274 | 0.274 | 1.000 | 1.000 | 1.000 |
+| anchored_offset_ms | -1.042 | -1.045 | -1.361 | -1.041 | -1.049 |
+| bpm_abs_err | 0.003 | 0.000 | 0.891 | 0.000 | 0.000 |
+| offset_err_ms | 796.7 | 0.000 | 0.877 | 0.000 | 0.000 |
+| downbeat_phase_ok | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| meter_ok | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 |
+| grid_hit_10ms | 0.840 | 1.000 | 0.902 | 1.000 | 1.000 |
+
+Files: `e2e` `tier_a_struct@0.2.0` 20261207T223957Z_39408cb.json; `e2e+oracle_tempo` `tier_a_struct@0.2.0` 20261207T224023Z_39408cb.json; `heuristic_full` `tier_a_struct@0.2.0` 20261207T233429Z_39408cb.json; `heuristic_v1+oracle_tempo` `tier_a_struct@0.2.0` 20261207T232819Z_39408cb.json; `hybrid+oracle_tempo` `tier_a_struct@0.2.0` 20261207T232947Z_39408cb.json
+
+- **Note timing is comparable; everything structural is not.** On the true tempo map,
+  Mapperatorinator's notes are as close to true onsets as `heuristic_v1`'s on struct (0.979
+  against 0.976 at 10 ms) and less close on Tier A (0.925 against 0.983). But its tiers are
+  four independent generations: 27% (struct) and 37% (Tier A) of a tier's notes are in the
+  next harder one, against 100% (BENCHMARK.md asks for strict subsets). Repeated sections are
+  charted differently (repeat consistency 0.46 struct, 0.72 Tier A, against 0.96 and 0.98),
+  and density follows section intensity less (pacing correlation 0.78 against 0.93 on struct).
+- **Its star ratings do not reach the tier densities.** On struct its tiers average 1.5, 1.9,
+  2.5 and 2.8 notes per second at 2.0 to 6.0 stars against the placeholders 1.5, 3, 5 and 7.5;
+  expert's density error is 0.56. From 2 to 6 stars the rate less than doubles; osu!'s star
+  rating also counts cursor movement between objects, which this format does not have.
+- **Its own tempo map is good on steady songs and fails on `soft_attack`.** BPM within 0.003 on
+  struct and on five Tier A songs, phase and metre right everywhere, the grid within 10 ms of
+  the true beats for 84% (struct) and 70% (Tier A) of them, because its red lines are whole
+  milliseconds (note precision at 5 ms 0.77 on struct, 0.98 with the true map). `offset_err_ms`
+  is large (797 ms struct, -1874 ms on `song_pickup`) only because its first red line starts a
+  bar away from the truth's beat 0; the bar lines are right. On `soft_attack` (bowed notes,
+  slow attacks) it writes 16 tempo segments at 1.21 times the tempo and its onset F at 10 ms
+  is 0.06: the one Tier A song outside its calibration set.
+- **Holds.** Mapperatorinator makes many sliders, so its charts have holds (on the human's
+  song, 173 to 227 per tier); `heuristic_v1` has almost none (failures, below).
+- `layer_purity` and `supported_notes` are 1.0 for it by construction (its notes are its own
+  events, all of one class and one stem); compare `onset_support_10ms` instead: 0.93 against
+  0.95 (struct), 0.88 against 0.95 (Tier A).
+- **Whole pipeline against whole pipeline, nothing from the truth** (`heuristic_full` against
+  `e2e`): on struct, note precision 0.943 against 0.962 at 10 ms and 0.845 against 0.766 at
+  5 ms; expert 0.870 against 0.956. `heuristic_full` is 0.03 below section 2's oracle-tempo
+  row: `beat_this` is right on five of the six struct songs (BPM exact, beat 0 within 1.2 ms)
+  but reads `trap` at 1.037 times the tempo, and the `grid` time basis carries a map's error
+  into every note (note timing p95 6.8 ms against 0.04). Densities, subsets, repeats and
+  pacing are all `heuristic_full`'s. Its events include Basic Pitch notes, which track E has
+  since ruled ineligible (below); Phase 2 reruns this comparison with eligible events.
+
+**Cost.** Mapperatorinator on CPU (6 threads, shared machine) takes 10 to 20 times the
+audio's length for four tiers (median 14): 5.7 minutes for `song_34` (28 s), 33 minutes for `edm` (139 s),
+43 minutes for the human's song (160 s); 4.3 hours for the 14 songs generated here (18
+minutes of audio), measured inside the generation (`done.json`, `runs[tier].wall_s`; waiting for
+the heavy lock is not counted, but other jobs shared the CPU). Peak RSS 2.9 GB. Result files
+understate it: generations are cached by audio and settings, so a bench reads the cache. The
+whole modular pipeline (`heuristic_full`: ADTOF, Basic Pitch, `beat_this`, structure, selection)
+took 7 to 19 s per song on the same songs, 0.1 to 0.25 times the audio's length: 50 to 100
+times cheaper.
+
+### 4. Tier C: the human's song
+
+`bladee.mp3` (160 s, `shared/datasets/user_songs/`). Charts, chartplot pages and audition
+files are in `shared/cache/track_c/bladee_*/`; nothing from it is committed or copied out of
+`shared/`.
+
+**The human's answers that apply (docs/DECISIONS.md, 2026-12-07):**
+
+- **Beat level: 150 BPM.** Track T's `tempo.beat_this` reads 75 BPM and `dsp_comb` 150, both
+  with beat 0 at 0.356 s; the human chose 150. The modular chart therefore uses `--bpm 150`
+  (T's override keeps the detected beat 0 and votes metre and phase), not T's 75 BPM map. The
+  beat level matters to the selector beyond the bar length: every tier's finest subdivision
+  is in beats, so at 150 BPM easy's half-beat limit is 200 ms between notes and hard's
+  quarter-beat limit 100 ms; on the 75 BPM map they would be 400 ms and 200 ms, and hard
+  could not exceed 5 notes per second anywhere. Phrases (4 bars) are 6.4 s at 150 BPM.
+- **Notes follow the audible attack, not the note start.** Where they differ (slow attacks),
+  the attack is right. The selector never moves a time, so this is decided upstream (track
+  E's refinement toward the attack); for track C it means (a) Tier A's `soft_attack` truth is
+  the note start, so note precision there under-rates a chart that follows the attack; it
+  stays in the Tier A tables but is not evidence against a variant; (b) with the
+  `grid` time basis an attack only stays where it is if it lands within the lattice's tau
+  (12 ms) of an allowed grid line. One that lands nowhere near a line is off-grid and, under
+  the brief's eligibility rule, never charted; one that lands near a finer line is charted
+  on that line, a subdivision the music does not play. The rule and the basis were set before
+  this answer; how slow-attack notes should be timed (`measured`, or eligible off the grid)
+  is an open question.
+
+**Runs** (final charts at `3339682`, structure `bars_selfsim` 0.4.1; `m2m run`):
+
+- `heuristic_v1, 150 BPM`: `c_heuristic_adtof_bp --bpm 150` (ADTOF drums, Basic Pitch notes on
+  the mixture, `heuristic_v1`), under the heavy lock.
+- `e2e, 150 BPM`: `e2e_reference --bpm 150`, Mapperatorinator's notes snapped to the human's
+  150 BPM map.
+- `e2e, its own tempo`: `e2e_reference`. Mapperatorinator chose 150 BPM by itself, with beat 0
+  at 0.350 s, 6.3 ms before T's 0.356 s; `anchored_offset_ms` shows the same 6.3 ms.
+- The last column is the first modular chart, before the rebase (`39408cb`, `bars_selfsim`
+  0.3.0: 23 sections in four repeat clusters, against 0.4.1's nine: intro, three build and
+  drop pairs, a bridge and an outro, the three drops in one cluster). Its notes are almost the
+  same; repeat consistency and pacing are measured against each chart's own sections, so
+  those two rows do not compare across structure versions.
+
+There is no truth for this song, so the metrics are the truth-free ones.
+
+Each cell: easy / normal / hard / expert.
+
+| Metric | `heuristic_v1, 150 BPM` | `e2e, 150 BPM` | `e2e, its own tempo` | `heuristic_v1, 150 BPM, bars_selfsim 0.3.0` |
+|---|---|---|---|---|
+| notes | 239 / 449 / 511 / 634 | 306 / 441 / 683 / 739 | 306 / 441 / 683 / 739 | 237 / 448 / 511 / 634 |
+| holds | 1 / 1 / 1 / 7 | 192 / 225 / 227 / 173 | 192 / 225 / 227 / 173 | 0 / 0 / 0 / 6 |
+| density_err | 0.00 / 0.06 / 0.36 / 0.47 | 0.28 / 0.08 / 0.15 / 0.38 | 0.28 / 0.08 / 0.15 / 0.38 | 0.01 / 0.06 / 0.36 / 0.47 |
+| onset_support_10ms | 0.88 / 0.87 / 0.84 / 0.76 | 0.82 / 0.79 / 0.79 / 0.77 | 0.80 / 0.76 / 0.77 / 0.74 | 0.87 / 0.87 / 0.84 / 0.76 |
+| onset_support_20ms | 0.89 / 0.88 / 0.85 / 0.80 | 0.85 / 0.82 / 0.82 / 0.80 | 0.84 / 0.81 / 0.81 / 0.79 | 0.89 / 0.88 / 0.85 / 0.80 |
+| downbeat_coverage | 0.42 / 0.60 / 0.59 / 0.59 | 0.83 / 0.84 / 0.93 / 0.98 | 0.83 / 0.84 / 0.93 / 0.98 | 0.46 / 0.60 / 0.59 / 0.59 |
+| repeat_consistency | 0.91 / 0.83 / 0.81 / 0.69 | 0.53 / 0.64 / 0.83 / 0.80 | 0.53 / 0.64 / 0.83 / 0.80 | 0.76 / 0.61 / 0.54 / 0.46 |
+| pacing_corr | 0.91 / 0.82 / 0.82 / 0.78 | 0.74 / 0.60 / 0.83 / 0.74 | 0.81 / 0.67 / 0.88 / 0.74 | 0.88 / 0.70 / 0.69 / 0.69 |
+| layer_purity | 0.98 / 0.97 / 0.96 / 0.82 | 1.00 / 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 / 1.00 | 0.98 / 0.97 / 0.96 / 0.81 |
+| subset_consistency | 1.00 / 1.00 / 1.00 | 0.39 / 0.30 / 0.40 | 0.39 / 0.30 / 0.40 | 1.00 / 1.00 / 1.00 |
+| anchored_offset_ms | -0.0 / -0.0 / -0.1 / -0.1 | -0.1 / -0.1 / -0.1 / -0.1 | -6.3 / -6.3 / -6.3 / -6.3 | -0.0 / -0.0 / -0.1 / -0.1 |
+
+Files: `shared/cache/track_c/<column>/chart.json` and `chartcheck.txt`: `heuristic_v1, 150 BPM` bladee_heuristic_bpm150_s041; `e2e, 150 BPM` bladee_e2e_reference_bpm150_s041; `e2e, its own tempo` bladee_e2e_reference_s041; `heuristic_v1, 150 BPM, bars_selfsim 0.3.0` bladee_heuristic_bpm150.
+
+- **Selection.** `heuristic_v1` meets easy's and normal's densities (error 0.00 and 0.06),
+  keeps strict subsets, and its notes sit on stronger onsets than Mapperatorinator's at easy
+  to hard (`onset_support_10ms` 0.88 / 0.87 / 0.84 against 0.82 / 0.79 / 0.79; equal at
+  expert). With 0.4.1's sections it repeats the drops more consistently at easy and normal
+  (0.91 and 0.83 against 0.53 and 0.64) and less at hard and expert (0.81 and 0.69 against
+  0.83 and 0.80).
+- **Hard and expert are short of material** (3.2 and 4.0 notes per second against 5 and 7.5).
+  Of 1,399 events, 860 are eligible (on the grid, confidence at least 0.5). 213 are off the
+  grid: 171 of Basic Pitch's 444 notes (39%), 42 hi-hats, no kick or snare.
+- **Downbeats: the 150 BPM bar is half the kick's.** The kick lands on the downbeat of 66% of
+  even-numbered bars and of no odd-numbered bar: the drums repeat every two of the human's
+  bars. Only 59% of bar lines carry an eligible event, which is exactly hard's and expert's
+  `downbeat_coverage`. Mapperatorinator places notes on 83% to 98% of bar lines, because it
+  puts its own notes on any sound there. A downbeat rule for the selector cannot fix this:
+  the selector never creates a time, so a bar line without a detected event stays empty.
+- **Holds:** 1 per tier (7 in expert) against 173 to 227 in Mapperatorinator's; the drums
+  lead every phrase (failures).
+- **Listening:** not done (it needs a listener). The click overlays for every tier and chart
+  are `shared/cache/track_c/<run>/audition_<tier>.flac`, and the plots of the lattice and
+  tiers over the onset envelope, per section, are `chartplot.html` beside them.
 
 ## Chart metrics and their corruption checks
 
@@ -129,3 +587,103 @@ loop-built synthetic songs a looped bar still lands mostly on real onsets (easy 
       -r <requirements.txt minus pywebview, pyqtwebengine, flask, torch_tb_profiler> \
       wandb==0.24.2 tensorboard==2.20.0
   ```
+
+## What depends on the Basic Pitch notes
+
+Every detected-event result here (sections 2 to 4) uses `adtof_bp_selrefine`, track E's
+recommended events when these runs started: ADTOF drums on the mixture plus Basic Pitch notes.
+Track E has since found that Basic Pitch notes fail the Tier A timing gate in every
+configuration (docs/tracks/E.md, merged at `38e970b`), so those events are **not eligible**;
+the events default is now `adtof_mix_selrefine` (ADTOF drums only), and `adtof_dsp_selrefine`
+(ADTOF drums plus SuperFlux notes on the stems) is eligible. Nothing was rerun for this.
+
+Does not depend on them (shown with the true events, section 1):
+
+- one layer per phrase raises layer purity, intensity pacing raises pacing correlation, repeat
+  sharing raises repeat consistency, each tier is a strict subset of the next, and densities
+  meet their targets wherever the material allows;
+- Tier A's expert tier is short of material even on the true onsets;
+- the `grid` time basis inherits the tempo map's error (`trap`, section 3);
+- Mapperatorinator's properties (independent tiers, inconsistent repeats, densities, cost).
+
+Depends on them:
+
+- **the size of the confidence floor's gain.** It was measured on events that include Basic
+  Pitch notes. It does not act on them alone: on the human's song it removes 150 of 444 Basic
+  Pitch notes but also 198 of 667 ADTOF hi-hats and 49 of 286 kicks and snares. Its effect on
+  eligible events, and whether 0.5 is the right floor there, is unmeasured. It stays the
+  default (a floor at the support threshold removes only unsupported material), to be measured
+  again on eligible events.
+- **every note-precision and onset-support number on detected events**, and the whole-pipeline
+  comparison with Mapperatorinator (`heuristic_full` against `e2e`). Phase 2 reruns it.
+- **the layer rule on detected events.** With `adtof_mix_selrefine` every event is on one
+  stem, so the layer rule has nothing to choose between and `layer_purity` is 1.0 by
+  construction; with `adtof_dsp_selrefine` it has drums against the pitched stems again.
+- **holds**, which come only from long pitched or vocal events; with drums-only events there
+  are none (failures).
+- **density on the human's song**, where the hard and expert tiers are already short of
+  eligible material with the Basic Pitch notes included.
+
+## Recommendation
+
+`heuristic_v1` 1.1.0 as the selector, with its defaults: `time_basis: grid`, confidence floor
+0.5, phrases of 4 bars, repeat sharing on, the placeholder tiers. It is the only variant
+that gives strict subsets, consistent repeats and paced density together, it is rule-based
+(MIT, no weights) and it costs nothing next to the analysis stages. Keep `e2e_reference` as
+the benchmark's end-to-end profile, not as a candidate. Do not adopt `hybrid_teacher` as it
+is. Rerun section 2 and the whole-pipeline comparison on eligible events
+(`adtof_mix_selrefine`, `adtof_dsp_selrefine`) before fixing the confidence floor.
+
+## Failures
+
+- **No holds when drums lead.** Holds come from the phrase's notes only, and the layer is
+  drums in most phrases: on `pop_long` drums lead 16 of 17 phrases and every tier has 0 holds
+  although the lattice has 1,106 long pitched events; with the layer rule off, easy has 10.
+  On the human's song only expert has holds (6), against 173 to 227 per tier in
+  Mapperatorinator's charts. The selector was not changed for this (open questions).
+- **Expert is short of material.** With the confidence floor, expert's density error is 0.18
+  (struct) and 0.43 (Tier A); on the human's song hard and expert reach 3.2 and 4.0 notes per
+  second against 5 and 7.5. An expert tier with fewer notes was preferred to notes on nothing.
+- **The loop corruption is weakly detected on loop-built songs**, and `repeat_consistency`
+  rises under it (a looped chart is perfectly repetitive); see the corruption table.
+- **Mapperatorinator cannot be calibrated on click tracks** (it places almost no objects on
+  them). It was calibrated on five Tier A songs instead, a deviation from the brief; its bias
+  is flagged unstable (1.6 ms between songs against the 1 ms rule), and its Tier A timing is
+  in-sample for that bias.
+- **`hybrid_teacher` has no measurable effect** at its default weight.
+- **`learned_selector` was not attempted**: there is no training data whose terms are known
+  to allow it (open questions), and the heuristic's results left little for it to show on
+  Tier A.
+
+## Open questions
+
+1. **Holds and the layer.** Options: choose the layer per tier with that tier's own budget
+   as K (easy can follow a sparse pitched layer that cannot carry expert); allow holds from a
+   sustained event co-located with a layer note; or a hold budget per tier. Which does the
+   human want a chart to feel like?
+2. **Time basis and slow attacks.** `grid` wins on synthetic songs and on drums; with a real
+   tempo map it carries the map's error into every note (`trap`), and under the human's
+   audible-attack answer a slow attack is either off-grid (never charted) or moved to a grid
+   line. Should slow-attack or off-grid events be eligible with their measured time?
+3. **Tier densities.** The placeholders (1.5, 3, 5, 7.5 notes per second, half-beat to any
+   subdivision) are unreached at expert on most songs. Lower expert, or let it exceed the
+   finest subdivision?
+4. **`ref_f1_25ms`** needs human charts for Tier C and their sync convention (osu! charts carry
+   an audio-lead offset of their own); none exist yet.
+5. **Training data for `learned_selector`.** Mapperatorinator's weights are MIT, but its
+   training data (`project-riz/osu-beatmaps`, community beatmaps) has no stated licence for
+   training another model. May a selector of ours be trained on human osu! charts, and which?
+6. **Mapperatorinator's bias** is stable within a song (MAD at most 0.75 ms) but spreads 1.6
+   ms between songs. Accept it as measured, or does the 1 ms rule exclude the profile?
+7. **Beat level in the pipeline.** The human chose 150 BPM for their song, and Mapperatorinator
+   chose 150 BPM by itself (beat 0 6.3 ms from T's). Track T's `beat_this` reads 75. Until the
+   pipeline has a beat-level preference, the selector's subdivision limits (in beats) change
+   with it.
+
+## Commits
+
+Results name the commit they ran at. The branch was rebased twice: onto main after track T
+merged (`463a188` became `5eebc8c`; `a6cf062` became `2203ad3`), and onto main after S, R and E
+merged (`39408cb` became `3339682`). Neither rebase changed a file the selector benches use;
+the `heuristic_adtof_bp` rerun after the first is identical to the run before it. The human's
+song's final charts ran at `3339682`.
