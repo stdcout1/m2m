@@ -113,6 +113,20 @@ peak 7.4 ms late; in the mixture the coincident drum hit sets the peak, so the s
 reads -3.2 ms. That is the first sign of what the matrix shows: in a mixture, a pitched
 event's timing usually comes from the drum hit it sits on.
 
+### Calibration: drum sub-stems (`calibration/timing_source.substem.json`)
+
+DrumSep (MDX23C) run on the true drum stem of the same five songs; each drum event refined
+from its true time on its own sub-stem, no bias. Median (peak - attack), ms:
+
+| class | n | median | MAD | p95 \|dev\| | per-song medians |
+|---|---|---|---|---|---|
+| kick | 254 | -3.61 | 0.20 | 2.34 | -3.51 to -3.72 |
+| snare | 178 | -3.36 | 0.14 | 1.33 | -3.25 to -3.42 |
+| hihat | 858 | -3.07 | 0.22 | 1.37 | -2.90 to -3.29 |
+
+The same 3-4 ms early peak as every other source: DrumSep does not move drum attacks
+either. Stable across songs (spread at most 0.39 ms).
+
 ### Calibration: separators against true stems (`calibration/stems.<key>.json`)
 
 Per true event: the separated stem's envelope peak minus the true stem's (same envelope, so
