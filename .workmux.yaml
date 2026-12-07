@@ -4,14 +4,16 @@
 # starts with '<global>' so it adds to your global list instead of replacing it.
 # Panes and the agent are deliberately not set here, so your own layout is used.
 #
-# Keys were checked against the workmux 0.1.286 source (2026-12-01) but not run
-# against your installed version.
+# Keys were checked against the workmux 0.1.286 source (2026-12-01), and that version is
+# what flake.lock pins in the dev shell.
 #
 # The Claude Code status hooks workmux needs are in .claude/settings.json, so they
 # apply in this project only.
 
 main_branch: main
 base_branch: auto          # new worktrees branch from main, not from the current branch
+worktree_dir: .worktrees   # inside the repo, gitignored
+window_prefix: m2m-
 
 files:
   symlink:
@@ -21,7 +23,7 @@ files:
 
 post_create:
   - '<global>'
-  - bash scripts/worktree_setup.sh
+  - bash scripts/worktree_setup.sh   # direnv allow, build the dev shell, re-point shared/
 
 pre_merge:
   - '<global>'

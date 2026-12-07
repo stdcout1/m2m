@@ -3,13 +3,21 @@
 # work is called done. Phase 0 extends this as the code base grows.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+here="$(pwd -P)"
+
+# Run inside this checkout's own dev shell. workmux runs pre_merge in the branch's worktree
+# but with the environment of the shell it was started from, whose venv has the main
+# checkout's m2m installed; checking that would test the wrong code.
+devenv_root="$(cd "${DEVENV_ROOT:-/nonexistent}" 2>/dev/null && pwd -P || true)"
+if [ "$devenv_root" != "$here" ] && [ -z "${M2M_CHECK_REEXEC:-}" ] && [ -f .envrc ] \
+   && command -v direnv >/dev/null 2>&1; then
+  export M2M_CHECK_REEXEC=1
+  exec direnv exec "$here" bash "$here/scripts/check.sh" "$@"
+fi
 
 py=python3
-[ -x .venv/bin/python ] && py=.venv/bin/python
 ruff_cmd=()
-if [ -x .venv/bin/ruff ]; then ruff_cmd=(.venv/bin/ruff)
-elif command -v ruff >/dev/null 2>&1; then ruff_cmd=(ruff)
-fi
+if command -v ruff >/dev/null 2>&1; then ruff_cmd=(ruff); fi
 
 # The shared contract changes only on the main branch (handoff.md, "Parallel work").
 target="${WM_TARGET_BRANCH:-main}"

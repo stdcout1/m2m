@@ -1,34 +1,28 @@
 #!/usr/bin/env bash
 # workmux post_create hook: runs inside a new worktree before its agent starts.
-# Safe to run by hand and safe to run twice.
+# Safe to run by hand from a worktree root, and safe to run twice.
 set -euo pipefail
 
-main="${WM_PROJECT_ROOT:-}"
+here="${WM_WORKTREE_PATH:-$(pwd)}"
+cd "$here"
+root="${WM_PROJECT_ROOT:-$(git worktree list --porcelain | sed -n '1s/^worktree //p')}"
 
-# shared/ lives in the main worktree and is linked into every other worktree.
-if [ -n "$main" ]; then
-  mkdir -p "$main"/shared/{datasets,models,results,envs,cache}
-  if [ ! -e shared ] && [ "$(pwd -P)" != "$(cd "$main" && pwd -P)" ]; then
-    ln -s "$main/shared" shared
-  fi
-else
-  mkdir -p shared/{datasets,models,results,envs,cache}
+# shared/ is a real folder in the main checkout and a link to it in every worktree. workmux's
+# files.symlink links it to whichever checkout `workmux add` ran in; point it at the main
+# checkout instead, so removing an older worktree never breaks the chain.
+mkdir -p "$root"/shared/{datasets,models,results,envs,cache}
+if [ "$(pwd -P)" != "$(cd "$root" && pwd -P)" ] && { [ -L shared ] || [ ! -e shared ]; }; then
+  ln -sfn "$root/shared" shared
 fi
 
-# Keep model downloads in the shared folder so each worktree does not fetch its own copy.
-shared_dir="$(cd shared && pwd -P)"
-cat > .env.m2m <<ENV
-export M2M_SHARED="$shared_dir"
-export HF_HOME="$shared_dir/models/huggingface"
-export TORCH_HOME="$shared_dir/models/torch"
-ENV
-
-# Core environment. Phase 0 creates pyproject.toml; before that there is nothing to install.
-if [ -f pyproject.toml ]; then
-  if command -v uv >/dev/null 2>&1; then
-    uv sync --quiet || echo "worktree_setup: uv sync failed; run it by hand" >&2
-  else
-    python3 -m venv .venv
-    .venv/bin/pip install --quiet -e ".[dev]" || echo "worktree_setup: pip install failed; run it by hand" >&2
+# Development shell (flake.nix + devenv.nix + .envrc). Allow this checkout's .envrc and build
+# the shell now, so the agent starts with its own venv synced (uv sync runs on shell entry and
+# installs this worktree's m2m, not the main checkout's).
+if command -v direnv >/dev/null 2>&1; then
+  direnv allow .
+  if ! direnv exec . true >/dev/null; then
+    echo "worktree_setup: building the dev shell failed; run 'direnv exec . true' here" >&2
   fi
+else
+  echo "worktree_setup: direnv not found; enter the shell with 'nix develop --no-pure-eval'" >&2
 fi
