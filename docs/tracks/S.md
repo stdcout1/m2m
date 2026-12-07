@@ -354,6 +354,62 @@ Reading:
 - **Pooled, the best cell is the cheapest**: `none+mixture_full`, f1 0.993 / 0.997 / 1.000 /
   1.000, p99 4.61 ms. The true stems (`oracle+stem`) reach p99 26.7 ms, all of it bass.
 
+### Matrix, fixed real detector, Tier A 0.1.1 (six song cases, flac)
+
+`events.flux` (default parameters, its bias removed) detects onsets on each separator's drum
+and bass stems (`none`: the mixture, full band for drums, 30-400 Hz for bass); each source
+then refines them. Matched per group, class-agnostically, against that stem's true onsets
+(hits within 5 ms merged). One run, `shared/results/S/<cell>+flux/20261207T134038Z_06acae5.json`
+(code 99ba466; the file's commit is a report-only commit on top of it).
+
+Drums:
+
+| cell | P / R @5 | f1 5 / 10 / 20 / 50 ms | bias | MAD / p95 / p99 ms |
+|---|---|---|---|---|
+| bs_roformer_sw+hybrid+flux | 0.938 / 0.993 | 0.965 / 0.965 / 0.965 / 0.965 | 0.05 | 0.27 / 0.82 / 2.82 |
+| bs_roformer_sw+mixture_full+flux | 0.937 / 0.992 | 0.964 / 0.965 / 0.965 / 0.965 | 0.17 | 0.27 / 0.82 / 2.82 |
+| bs_roformer_sw+stem+flux | 0.938 / 0.993 | 0.965 / 0.965 / 0.965 / 0.965 | 0.02 | 0.27 / 0.82 / 2.79 |
+| hpss+hybrid+flux | 0.981 / 0.993 | 0.987 / 0.987 / 0.987 / 0.987 | 0.05 | 0.27 / 0.82 / 2.82 |
+| hpss+mixture_full+flux | 0.979 / 0.992 | 0.986 / 0.987 / 0.987 / 0.987 | 0.17 | 0.27 / 0.82 / 2.82 |
+| hpss+stem+flux | 0.981 / 0.993 | 0.987 / 0.987 / 0.987 / 0.987 | 0.02 | 0.27 / 0.81 / 2.79 |
+| htdemucs_ft+hybrid+flux | 0.992 / 0.993 | 0.992 / 0.992 / 0.992 / 0.992 | 0.05 | 0.27 / 0.82 / 2.82 |
+| htdemucs_ft+mixture_full+flux | 0.991 / 0.992 | 0.991 / 0.992 / 0.992 / 0.992 | 0.17 | 0.27 / 0.82 / 2.82 |
+| htdemucs_ft+stem+flux | 0.992 / 0.993 | 0.992 / 0.992 / 0.992 / 0.992 | 0.02 | 0.25 / 0.75 / 2.78 |
+| none+mixture_full+flux | 0.944 / 0.992 | 0.967 / 0.968 / 0.968 / 0.968 | 0.17 | 0.27 / 0.82 / 2.82 |
+| oracle+hybrid+flux | 0.920 / 0.993 | 0.955 / 0.955 / 0.955 / 0.955 | 0.05 | 0.27 / 0.82 / 2.82 |
+| oracle+mixture_full+flux | 0.919 / 0.992 | 0.954 / 0.955 / 0.955 / 0.955 | 0.17 | 0.27 / 0.82 / 2.82 |
+| oracle+stem+flux | 0.920 / 0.993 | 0.955 / 0.955 / 0.955 / 0.955 | 0.02 | 0.29 / 0.89 / 2.81 |
+
+Bass:
+
+| cell | P / R @5 | f1 5 / 10 / 20 / 50 ms | bias | MAD / p95 / p99 ms |
+|---|---|---|---|---|
+| bs_roformer_sw+hybrid+flux | 0.473 / 0.499 | 0.486 / 0.554 / 0.696 / 0.962 | 10.31 | 11.24 / 29.81 / 30.53 |
+| bs_roformer_sw+mixture_full+flux | 0.935 / 0.986 | 0.960 / 0.962 / 0.962 / 0.962 | 0.03 | 0.27 / 2.62 / 4.14 |
+| bs_roformer_sw+stem+flux | 0.464 / 0.489 | 0.477 / 0.550 / 0.699 / 0.962 | 10.72 | 11.57 / 29.40 / 30.09 |
+| htdemucs_ft+hybrid+flux | 0.364 / 0.769 | 0.494 / 0.541 / 0.585 / 0.642 | 2.42 | 5.91 / 27.19 / 33.97 |
+| htdemucs_ft+mixture_full+flux | 0.472 / 0.998 | 0.641 / 0.642 / 0.642 / 0.642 | 0.03 | 0.28 / 2.62 / 4.14 |
+| htdemucs_ft+stem+flux | 0.360 / 0.760 | 0.488 / 0.537 / 0.587 / 0.642 | 2.34 | 6.02 / 26.88 / 34.04 |
+| none+mixture_full+flux | 0.551 / 0.986 | 0.707 / 0.708 / 0.708 / 0.708 | 0.04 | 0.29 / 2.63 / 4.15 |
+| oracle+hybrid+flux | 0.856 / 0.856 | 0.856 / 0.892 / 0.906 / 1.000 | 2.87 | 3.03 / 24.52 / 32.85 |
+| oracle+mixture_full+flux | 0.998 / 0.998 | 0.998 / 1.000 / 1.000 / 1.000 | 0.03 | 0.28 / 2.62 / 4.14 |
+| oracle+stem+flux | 0.854 / 0.854 | 0.854 / 0.889 / 0.906 / 1.000 | 2.92 | 2.99 / 24.47 / 32.80 |
+
+Reading:
+
+- **Drum timing does not depend on the separator or the source.** p95 0.75-0.89 ms and p99
+  2.8 ms in every cell, the bare mixture included. The stem changes what is *detected*:
+  precision at 5 ms is 0.992 on htdemucs' drum stem, 0.981 on HPSS's percussive stem, 0.944
+  on the mixture and 0.938 on RoFormer's drum stem, with recall 0.99 everywhere. Flux on the
+  true drum stem is the least precise (0.920): a clean drum stem shows decays and ghost
+  transients a mixture masks. Tier A's synthetic drums, though; Tier B is the real test.
+- **Bass: detect on a stem, time on the mixture.** With `mixture_full` timing, every
+  separator's bass onsets land at p95 2.62 ms; with `stem` or `hybrid` timing at 24-30 ms
+  (the envelope, Tier A matrix above). What the stem decides is detection: RoFormer's bass
+  stem gives precision 0.935 and recall 0.986, the true stem 0.998 / 0.998, htdemucs' only
+  0.472 / 0.998 (about two detections per note), the 30-400 Hz band of the mixture 0.551 /
+  0.986. HPSS has no bass stem.
+
 ## What failed, and caveats
 
 - **A generic onset detector on every stem.** `s_hpss` (flux on HPSS's percussive and
