@@ -102,3 +102,64 @@ def test_red_line_on_bar_line_changes_metre():
 def test_needs_a_red_line():
     with pytest.raises(ValueError):
         osu.tempo_map(osu.parse("[TimingPoints]\n0,-100,4,2,0,60,0,0\n"), SR, SR)
+
+
+# ------------------------------------------------------------------------------------ #
+# Mapperatorinator backends, with the generator replaced by fixed .osu files
+# ------------------------------------------------------------------------------------ #
+
+
+def _tier_osu(objects: str) -> str:
+    head = OSU.split("[TimingPoints]")[0]
+    return head + "[TimingPoints]\n1000,500,4,2,0,60,1,0\n\n[HitObjects]\n" + objects
+
+
+def test_mapperatorinator_conversion(tmp_path, monkeypatch):
+    import numpy as np
+
+    from m2m import lattice
+    from m2m.audio import CanonicalAudio
+    from m2m.backends import e2e_mapperatorinator as e2e
+    from m2m.stages import StageInputs, make_backend
+
+    easy = "256,192,1000,1,0,0:0:0:0:\n256,192,3000,2,0,B|300:200,1,140,0|0,0:0|0:0,0:0:0:0:\n"
+    hard = easy + "256,192,1500,1,0,0:0:0:0:\n256,192,2000,1,0,0:0:0:0:\n"
+    files = {}
+    for tier, text in (("easy", easy), ("hard", hard)):
+        files[tier] = tmp_path / f"{tier}.osu"
+        files[tier].write_text(_tier_osu(text))
+    monkeypatch.setattr(
+        e2e,
+        "generate",
+        lambda inp, params, log=None: (files, {"key": "x", "runs": {}, "audio_s": 6.0}),
+    )
+    params = {
+        "tiers": [
+            {"tier": "easy", "level": 2, "difficulty": 2.0, "nps": 1.5},
+            {"tier": "hard", "level": 7, "difficulty": 4.5, "nps": 5.0},
+        ]
+    }
+    audio = CanonicalAudio(tmp_path / "a.flac", np.zeros((6 * SR, 1), dtype=np.int16), SR)
+    inp = StageInputs(audio=audio, audio_meta={}, work_dir=tmp_path)
+    _raw, tm = make_backend("tempo", "mapperatorinator", params).estimate(inp, tmp_path)
+    assert tm["anchors"][0] == {"beat": [0, 0, 1], "sample": 48000, "display_bpm": "120.000"}
+    inp.tempo_map = tm
+
+    bias = 24  # pretend the calibrated bias is half a millisecond
+    cands = make_backend("events", "mapperatorinator", params).detect(inp, tmp_path)
+    assert [c["sample"] for c in cands] == [48000, 72000, 96000, 144000]  # union, deduplicated
+    assert cands[0]["strength"] == 1.0 and cands[1]["strength"] == 0.5
+    cands = [
+        {**c, "sample": c["sample"] - bias, "source": "events.mapperatorinator"} for c in cands
+    ]
+    events, _ = lattice.build(audio, tm, cands, {}, lattice.settings(None))
+    inp.events = events
+    charts = make_backend("select", "mapperatorinator", params).select(inp, tmp_path)
+    easy_c, hard_c = charts
+    assert [n["type"] for n in easy_c["notes"]] == ["tap", "hold"]
+    assert len(hard_c["notes"]) == 4
+    by_id = {e["id"]: e for e in events}
+    hold = easy_c["notes"][1]
+    assert hold["end_beat"] == by_id[hold["event"]]["end_beat"] == [5, 0, 1]
+    # Easy's notes are the same events as hard's at the same times.
+    assert {n["event"] for n in easy_c["notes"]} <= {n["event"] for n in hard_c["notes"]}
