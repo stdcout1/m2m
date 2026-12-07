@@ -69,6 +69,11 @@ def is_soft(lab: str) -> bool:
     return lab.split("_")[-1] in metrics.SOFT_CLASSES
 
 
+def tier_a_name() -> str:
+    """Tier A's versioned dataset name (tier_a@<generator version>), from its index."""
+    return read_json(tier_a_dir() / "index.json")["dataset"]
+
+
 def load_source_biases() -> BiasTable:
     p = calibration_dir() / SOURCES_FILE
     return BiasTable.from_json(read_json(p)["biases"]) if p.exists() else BiasTable()
@@ -248,7 +253,7 @@ def calibrate_sources(
         },
         "per_case_median_ms": per_case,
         "dataset": {
-            "name": "tier_a",
+            "name": tier_a_name(),
             "cases": list(cases),
             "variant": "flac",
             "stems": "oracle (true)",
