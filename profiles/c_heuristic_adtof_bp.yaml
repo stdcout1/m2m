@@ -1,0 +1,5 @@
+# Track C: the heuristic_v1 selector on track E's recommended events (adtof_bp_selrefine).
+name: c_heuristic_adtof_bp
+extends: adtof_bp_selrefine
+description: ADTOF drums + Basic Pitch notes with selective refinement (track E), bars_selfsim structure (track R), heuristic_v1 selector.
+select: heuristic_v1
