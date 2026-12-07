@@ -59,3 +59,64 @@ It writes `selection.json` beside `charts.json`: the layer, its competitors' sal
 budgets and note counts per phrase, and the repeat groups.
 
 <!-- RESULTS -->
+
+## Chart metrics and their corruption checks
+
+`m2m bench` adds these per tier (`<metric>.<tier>`) and pooled over tiers; `m2m chartcheck
+CHART --truth T` prints the corruption table for one chart.
+
+| Metric | Meaning | Needs truth |
+|---|---|---|
+| `note_precision_{5,10,20,50}ms` | Share of notes within the tolerance of a true onset (one-to-one, `metrics._match`). | yes |
+| `note_timing_bias_ms`, `note_timing_p95_ms` | Signed mean and 95th percentile of the matched notes' error at 50 ms. | yes |
+| `onset_support_{10,20}ms` | Mean over notes of the onset envelope's maximum within the tolerance, divided by the song's 99th percentile, clipped at 1. | no |
+| `downbeat_coverage` | Share of bar lines inside the chart's span that carry a note. | no |
+| `layer_purity` | Share of each 4-bar phrase's notes on its most common stem, pooled over notes. Descriptive: says whether a chart follows one layer at a time. | no |
+| `pacing_corr` | Spearman correlation over sections between `intensity` and notes per second. Descriptive. | no |
+| `subset_consistency` | Share of a tier's notes also in the next harder tier (BENCHMARK.md's `subset_of_next`). | no |
+| stage 6's `density_err`, `supported_notes`, `repeat_consistency`, `anchored_offset_ms` | Unchanged; reported per tier. | no |
+| `ref_f1_25ms` | Note-onset F at 25 ms against a human chart (`chartmetrics.ref_f1`). No Tier C human charts exist yet, so it stays `null`. | human chart |
+
+Each metric must react to a corruption injected into a real chart (BENCHMARK.md's three plus
+four of track C's). On `pop_long` with track E's events (`m2m chartcheck`, hardest tier
+unless noted):
+
+| Corruption | What moves |
+|---|---|
+| shift 15 / 30 / 60 ms | `anchored_offset_ms` reads +15.0 / +30.0 / +60.0 ms exactly (from -1.0); note precision drops to 0 at every tolerance below the shift; `onset_support_10ms` 0.77 to 0.21 at 15 ms. |
+| loop one bar over the song | `note_precision_*` 0.78 to 0.43, `onset_support_10ms` 0.77 to 0.44, `density_err` 0.18 to 0.51, `supported_notes` 0.81 to 0.70. `repeat_consistency` *rises* (0.84 to 1.0): a looped chart is perfectly repetitive. |
+| delete expert's downbeats | `downbeat_coverage` 1.0 to 0.0; the next easier tier's `subset_consistency` drops. |
+| thin one section per repeat cluster | `repeat_consistency` 0.84 to 0.53 (easy 1.0 to 0.63). |
+| mark half the notes' events unsupported | `supported_notes` 0.81 to 0.11 (easy 0.995 to 0.05). |
+| move every other note to a co-located event of another stem | `layer_purity` falls (unit test). |
+| thin every other note in the louder half of the sections | `pacing_corr` falls (unit test). |
+
+The loop corruption is detected only where the music changes from bar to bar. On Tier A's
+loop-built synthetic songs a looped bar still lands mostly on real onsets (easy precision
+0.92 on `song_44`); on real songs it should be stronger, untested.
+
+## Mapperatorinator: setup, licence, cost
+
+- **Code:** github.com/OliBomby/Mapperatorinator, commit `d31a634`, MIT. Cloned to
+  `shared/models/mapperatorinator`.
+- **Weights:** huggingface.co/OliBomby/Mapperatorinator-v32, revision `74f2258`, MIT (model
+  card). 219M parameters. Only the root model and the osu!standard (`gamemode=0`)
+  fine-tune are downloaded: 1.7 GB in `shared/models/mapperatorinator-v32`, SHA-256s in the
+  backend.
+- **Training data:** `project-riz/osu-beatmaps`, community osu! beatmaps. The weights' MIT
+  licence covers our use of the model; whether a selector of ours may be *trained* on that
+  data is a separate question (see open questions).
+- **Environment:** `shared/envs/mapperatorinator`, 1.6 GB, Python 3.11, torch and torchaudio 2.10.0+cpu,
+  transformers 4.57.3, `slider` at `ea28c48`, the repository's `requirements.txt` without
+  its GUI packages (pywebview, pyqtwebengine, flask). wandb and tensorboard are needed at
+  import time; the backend sets `WANDB_MODE=disabled`, `HF_HUB_OFFLINE=1`,
+  `TRANSFORMERS_OFFLINE=1`, so a run makes no network calls. To rebuild:
+
+  ```sh
+  uv venv --python 3.11 shared/envs/mapperatorinator
+  uv pip install --python shared/envs/mapperatorinator/bin/python \
+      --index-url https://download.pytorch.org/whl/cpu torch==2.10.0 torchaudio==2.10.0
+  uv pip install --python shared/envs/mapperatorinator/bin/python \
+      -r <requirements.txt minus pywebview, pyqtwebengine, flask, torch_tb_profiler> \
+      wandb==0.24.2 tensorboard==2.20.0
+  ```
