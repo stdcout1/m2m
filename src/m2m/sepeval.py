@@ -751,9 +751,11 @@ def latest_results(dataset_name: str, items_sha: str | None = None) -> dict[str,
         ds = doc["dataset"]
         if ds["name"] != dataset_name or (items_sha and ds["items_sha256"] != items_sha):
             continue
+        # The filename stamp, not created_utc: SOURCE_DATE_EPOCH (set by the Nix shell) pins
+        # created_utc to 1980 in every result file.
         prev = out.get(doc["variant"])
-        if prev is None or doc["created_utc"] >= prev[0]:
-            out[doc["variant"]] = (doc["created_utc"], {**doc, "_path": str(path)})
+        if prev is None or Path(path).name >= prev[0]:
+            out[doc["variant"]] = (Path(path).name, {**doc, "_path": str(path)})
     return {k: v[1] for k, v in sorted(out.items())}
 
 
