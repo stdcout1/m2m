@@ -43,6 +43,7 @@ from m2m.stages import STAGE_DIRS, StageInputs, calibration_path, make_backend
 from m2m.synth import items_sha256
 from m2m.timing_source import BANDS_HZ, SOURCES, BiasTable, EnvelopeBank, bias_label, refine
 from m2m.timing_source import DEFAULTS as TS_DEFAULTS
+from m2m.timing_source import stem_offsets as ts_stem_offsets
 from m2m.validate import result_errors
 
 SONG_CASES = ("song_44", "song_tempo_change", "song_34", "song_swing", "song_pickup", "soft_attack")
@@ -74,16 +75,9 @@ def load_source_biases() -> BiasTable:
 
 
 def stem_offsets(sep_key: str) -> dict[str, float]:
-    """A separator's measured per-stem shift (separated minus true), from its calibration."""
-    p = calibration_path(f"stems.{sep_key}")
-    if not p.exists():
-        return {}
-    rec = read_json(p)
-    return {
-        s: v["median_ms"]
-        for s, v in rec.get("per_stem", {}).items()
-        if v.get("median_ms") is not None
-    }
+    """A separator's measured per-stem shift (separated minus true), from its calibration.
+    `sep_key` is the backend key (a named instance shares its backend's calibration)."""
+    return ts_stem_offsets(f"stems.{sep_key}")
 
 
 # ------------------------------------------------------------------------------------ #
@@ -492,7 +486,7 @@ def run_matrix(
             key, params = sep_params.get(sep, (sep, {}))
             out = separate(it, key, params, sep if sep in sep_params else None)
             banks = banks_for(out, sr, cfg)
-            offsets = stem_offsets(sep) if sep not in ("oracle", "none") else {}
+            offsets = stem_offsets(key) if key not in ("oracle", "none") else {}
             for src in sources:
                 if sep == "none" and src not in ("mixture_full", "mixture"):
                     continue
