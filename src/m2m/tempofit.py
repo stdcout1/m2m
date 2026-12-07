@@ -64,9 +64,11 @@ FIT_DEFAULTS: dict = {
     "meter_prior": {"4": 0.05},  # added to a metre's score (common metre wins near-ties)
     "accent_weight": 0.0,  # weight of the loudness-accent evidence against the model's
     "accent_margin_db": 2.0,  # a beat louder than both neighbours by this counts fully
+    "accent_cancel_backbeat": True,  # drop accents that repeat every 2 beats (cancel_backbeat)
     # beat 0: first downbeat at or after the first beat where music is present
     "beat0_rule": "presence",  # presence (audible level) | onset (onset strength)
-    "start_lead_ms": 15.0,  # beats this far before sample 0 (detector time) still count
+    "start_lead_ms": 40.0,  # beats this far before sample 0 (detector time) still count:
+    # the envelope bias (~4 ms) plus a drummer ahead of the beat where a clip starts on it
     "presence_db": 30.0,  # audible: within this of the song's 95th-percentile level
     "onset_rel_threshold": 0.25,  # onset rule: strength >= this * p75
     "onset_window_ms": 20.0,
@@ -460,6 +462,25 @@ def accent_evidence(loud: Envelope, times: np.ndarray, sr: int, margin_db: float
     nb = np.full(len(times), np.inf)
     nb[1:-1] = np.maximum(level[:-2], level[2:])
     return np.clip((level - nb) / margin_db, 0.0, 1.0)
+
+
+def accent_for_vote(loud: Envelope, times: np.ndarray, sr: int, p: dict) -> np.ndarray:
+    acc = accent_evidence(loud, times, sr, p["accent_margin_db"])
+    return cancel_backbeat(acc) if p["accent_cancel_backbeat"] else acc
+
+
+def cancel_backbeat(acc: np.ndarray) -> np.ndarray:
+    """Remove the part of the accent that repeats every 2 beats. A backbeat (snare on 2 and
+    4, louder than the kick on 1 and 3) accents every other beat and says nothing about the
+    bar line; a bar accent (beat 1 only) has no accent 2 beats away and passes unchanged."""
+    acc = np.asarray(acc, dtype=np.float64)
+    nb = np.zeros(len(acc))
+    cnt = np.zeros(len(acc))
+    nb[2:] += acc[:-2]
+    cnt[2:] += 1
+    nb[:-2] += acc[2:]
+    cnt[:-2] += 1
+    return np.clip(acc - nb / np.maximum(cnt, 1), 0.0, 1.0)
 
 
 def vote_meter(ks: np.ndarray, evidence: list[tuple[float, np.ndarray]], p: dict) -> dict:
@@ -971,9 +992,7 @@ def fit_tempo_map(
     if downbeat_prob is not None:
         evidence.append((1.0, np.asarray(downbeat_prob(times), dtype=np.float64)))
     if loud is not None and p["accent_weight"] > 0:
-        evidence.append(
-            (p["accent_weight"], accent_evidence(loud, times, sr, p["accent_margin_db"]))
-        )
+        evidence.append((p["accent_weight"], accent_for_vote(loud, times, sr, p)))
     for w, f in extra_evidence or []:
         evidence.append((w, np.asarray(f(times), dtype=np.float64)))
     if not evidence:

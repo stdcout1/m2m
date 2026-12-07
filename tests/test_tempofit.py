@@ -215,3 +215,10 @@ def test_envelope_drift_tells_a_followed_map_from_one_the_music_leaves():
     off = tempofit.Segment(0, 63, 31.5, float(times[0]) + 31.5 * P, 60 * SR / 120.5)
     d_off, shifts = tempofit.envelope_drift_ms([off], env, SR, 0, 63, p)
     assert d_off > p["max_drift_ms"], shifts
+
+
+def test_backbeat_accents_do_not_vote_for_bar_lines():
+    bar_accent = np.tile([1.0, 0.0, 0.0, 0.0], 8)
+    backbeat = np.tile([0.0, 1.0, 0.0, 1.0], 8)
+    assert np.array_equal(tempofit.cancel_backbeat(bar_accent)[2:-2], bar_accent[2:-2])
+    assert np.all(tempofit.cancel_backbeat(backbeat)[2:-2] == 0.0)

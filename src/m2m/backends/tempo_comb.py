@@ -190,7 +190,8 @@ class OverrideTempo(TempoBackend):
     - bpm and offset: an exact constant grid (bpm is parsed as an exact decimal).
     - bpm only: the phase is the one that best aligns the 1 ms onset envelope to that exact
       period (m2m.tempofit.phase_for_period); bar lines from the loudness accent and low-band
-      onsets (beats_per_bar fixed); beat 0 on the first downbeat after the music starts.
+      onsets (metre 3 or 4 voted unless beats_per_bar is given); beat 0 on the first
+      downbeat after the music starts.
     - offset only: beat 0 is at the offset; the period comes from tempo.dsp_comb and is
       refined against the envelope with beat 0 pinned, then tested against integer and
       half-integer BPM.
@@ -201,7 +202,7 @@ class OverrideTempo(TempoBackend):
     key = "override"
     info = BackendInfo(
         name="user-supplied tempo",
-        version="0.2.0",
+        version="0.2.1",
         role="tempo map (manual override)",
         license="MIT",
         license_class="permissive",
@@ -212,7 +213,7 @@ class OverrideTempo(TempoBackend):
         "bpm": None,
         "offset_ms": None,
         "offset_sample": None,
-        "beats_per_bar": 4,
+        "beats_per_bar": None,  # None: 4, except with a BPM alone, where 3 and 4 are voted
         "fit": {},
     }
 
@@ -238,14 +239,16 @@ class OverrideTempo(TempoBackend):
         elif p["offset_ms"] is not None:
             offset = Fraction(str(p["offset_ms"])) * sr / 1000
         bpm = Fraction(str(p["bpm"])) if p["bpm"] is not None else None
-        bpb = int(p["beats_per_bar"])
+        bpb_given = p["beats_per_bar"] is not None
+        bpb = int(p["beats_per_bar"]) if bpb_given else 4
         info: dict = {"bpm": p["bpm"], "offset_sample": None if offset is None else float(offset)}
         if bpm is not None and offset is not None:
             period = 60 * sr / bpm
             n_beats = int((n - 1 - offset) // period)
             return info, tempo_map_from_grid(offset, period, n_beats, bpb, 1.0, [], sr)
 
-        fp = {**DspCombTempo.defaults, **p["fit"], "meters": [bpb]}
+        meters = [bpb] if bpb_given or bpm is None else list(DspCombTempo.defaults["meters"])
+        fp = {**DspCombTempo.defaults, **p["fit"], "meters": meters}
         fit_p = {k: fp[k] for k in tempofit.FIT_DEFAULTS}
         bias = load_bias("tempo.dsp_comb", DspCombTempo.info.version)
         bias_n = bias.samples(sr)
@@ -266,11 +269,12 @@ class OverrideTempo(TempoBackend):
             evidence = [
                 (
                     fp["accent_weight"],
-                    tempofit.accent_evidence(loud, times, sr, fp["accent_margin_db"]),
+                    tempofit.accent_for_vote(loud, times, sr, fp),
                 ),
                 (fp["lowband_weight"], s_low),
             ]
             meter = tempofit.vote_meter(ks, evidence, fit_p)
+            bpb = int(meter["beats_per_bar"])
             present = tempofit.presence(loud, times, seg.period, sr, fp["presence_db"])
             k_first = tempofit.first_present_beat(ks, present)
             k_beat0 = tempofit.first_downbeat(k_first, bpb, int(meter["phase"]))
