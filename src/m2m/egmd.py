@@ -47,7 +47,7 @@ ZIP_URL = f"{BASE_URL}/e-gmd-v1.0.0.zip"
 CSV_URL = f"{BASE_URL}/e-gmd-v1.0.0.csv"
 LICENSE = "CC-BY-4.0"
 USER_AGENT = "m2m-dataset-fetch/0.1"
-BUILDER_VERSION = "0.1.0"
+BUILDER_VERSION = "0.1.1"  # 0.1.1: backing rendered by Tier A synth 0.1.1 (no note-off step)
 SR = 44100
 MAX_SECONDS = 40.0
 
@@ -665,9 +665,11 @@ def build(subset_dir: Path, out_root: Path, log=print) -> dict:
                     row["excluded"] = excluded
                 items.append(row)
     index = {
-        "dataset": "tier_b_egmd_mix",
+        # Versioned like Tier A, so results on different builds never rank together.
+        "dataset": f"tier_b_egmd_mix@{BUILDER_VERSION}",
         "tier": "B",
         "generator_version": BUILDER_VERSION,
+        "synth_version": synth.GENERATOR_VERSION,
         "license": LICENSE,
         "source": manifest["source"],
         "cases": cases,
