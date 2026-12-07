@@ -12,8 +12,10 @@ map's bar lines and metre are right; intensity, yes; functional labels, only as 
   0.00 on Tier A). A doubled tempo doubles the number of sections.
 - **SongFormer + bar snap** works and is wired in, but it is not the default. On the
   synthetic set it is clearly behind (boundary F 0.77, aligned F 0.28, labels 0.32).
-  That set is out of its domain, though, and on the one real song there is no truth to
-  settle it. It is 20 to 30× slower, needs 4 to 6 GB, and its weights are non-commercial.
+  That set is out of its domain, though. On the one real song the human annotated by
+  ear, it is behind as well: 4 of 7 confirmed boundaries against `bars_selfsim`'s 7, and
+  repeat-aligned F 0.20 against 1.00. It is 20 to 30× slower, needs 4 to 6 GB, and its
+  weights are non-commercial.
   Its one measured strength is that its boundaries do not depend on the tempo map.
 - **Labels for the selector:** see "What the selector can trust" below.
 
@@ -309,11 +311,9 @@ bar line, and there are twice as many). Repeat clusters partly agree. The peak l
 moves entirely: at 150 BPM the 1:30-2:08 block splits into 4-bar pieces that cluster with
 each other, so it counts as repeated, and with mean intensity 0.91 against cluster A's
 0.90 it takes "chorus". On a song this flat the peak choice is a coin toss;
-`m2m structreview` now warns when the top two repeated clusters are within 0.1.
-
-For the human, by ear: are 0:26, 0:38.8, 0:51.6, 0:58, 1:30, 2:08.4, 2:14.8 and 2:30.8
-section changes? Do 0:00-0:26 and 0:58-1:30 sound like the same part? And 0:38.8-0:51.6
-with 2:14.8-2:30.8? Is 1:30-2:08 the song's high point, or 0:00-0:26?
+`m2m structreview` now warns when the top two repeated clusters are within 0.1. (The
+human later named both passages as high points, so here the toss was between two right
+answers: see the reference below.)
 
 **SongFormer on the same song** (`tierc/bladee_r_songformer`, `_hybrid`,
 `bladee_r_songformer_x2`; 255 s of inference for 2:40 of audio, 6.4 GB peak memory).
@@ -336,11 +336,60 @@ bar line (a bar is 3.2 s), so snapping moves nothing far.
   into one "chorus", and calls the last 13 s, from a one-bar stop to the fade, "chorus"
   as well. `bars_selfsim` cuts after each stop, as it is built to.
 
-Which of the two is closer to the song is for the human's ear. The data says the names
-disagree completely, and `bars_selfsim`'s also change with the tempo octave, so no name
-should steer the selector on this song. What both methods find independently is the
-safest structure here: the four shared boundaries (0:38.8, 0:51.6, 1:30.0, 2:14.8) and
-the repeat of 0:38.8-0:51.6 at 2:14.8.
+#### Reference from the human's ears
+
+The human listened with `bars_selfsim`'s sections in hand (`docs/DECISIONS.md`, answers
+to track R):
+- Boundaries: section changes at 0:26, 0:38.8, 0:51.6, 0:58, 1:30, 2:08.4 and 2:14.8,
+  yes; at 2:30.8, "not really".
+- Repeats: 0:00-0:26 and 0:58-1:30 are the same part, and so are 0:38.8-0:51.6 and
+  2:14.8-2:30.8.
+- High point: "both" 1:30-2:08 and 0:00-0:26.
+
+`m2m structref` turns these answers into a truth document,
+`shared/datasets/tier_c_struct/bladee/truth.structure.json` (`tier_c_struct@0.1.0`), on
+the 75 BPM map the questions were asked on. Its sections are 0:00 (A, peak), 0:26, 0:38.8
+(B), 0:51.6, 0:58 (A, peak), 1:30 (peak), 2:08.4 and 2:14.8 (B, to the end). The index
+points at the song in `user_songs/`, so nothing is copied. Scoring:
+
+```
+m2m structbench --profile P --dataset shared/datasets/tier_c_struct --variants mp3 --oracle tempo
+```
+
+`--oracle tempo` means the 75 BPM map. The doubled map is `--perturb double_tempo`, and
+"own tempo" is `--oracle ''` (the comb tracker finds 150.04 BPM). Result files are at
+commit `5a6ada1`.
+
+| backend | tempo map | boundary P / R / F (bar line) | sections (ref 8) | repeat pair F | repeat aligned P / R / F | peak P / R / F |
+|---|---|---|---|---|---|---|
+| `bars_phase0` | 75 BPM | 0.67 / 0.29 / 0.40 | 4 | 0.59 | – / 0.00 / 0.00 | – / 0.00 / 0.00 |
+| **`bars_selfsim`** | 75 BPM | 0.88 / **1.00** / **0.93** | 9 | **0.94** | 1.00 / 1.00 / **1.00** | 1.00 / 0.60 / **0.75** |
+| `songformer_snap` (labels) | 75 BPM | 0.40 / 0.57 / 0.47 | 11 | 0.52 | 0.12 / 0.83 / 0.20 | 0.12 / 0.07 / 0.09 |
+| `songformer_snap` (hybrid) | 75 BPM | 0.40 / 0.57 / 0.47 | 11 | 0.56 | 0.33 / 0.67 / 0.44 | 0.12 / 0.07 / 0.09 |
+| `bars_selfsim` | 150 BPM (doubled) | 0.30 / 1.00 / 0.47 | 24 | 0.60 | 0.12 / 0.67 / 0.20 | 1.00 / 0.20 / 0.33 |
+| `bars_selfsim` | own comb tempo | 0.30 / 1.00 / 0.47 | 24 | 0.61 | 0.12 / 0.67 / 0.20 | 1.00 / 0.20 / 0.33 |
+| `songformer_snap` (labels) | 150 BPM (doubled) | 0.40 / 0.57 / 0.47 | 11 | 0.51 | 0.12 / 0.83 / 0.20 | 0.12 / 0.07 / 0.09 |
+| `songformer_snap` (labels) | own comb tempo | 0.40 / 0.57 / 0.47 | 11 | 0.52 | 0.12 / 0.83 / 0.20 | 0.12 / 0.07 / 0.09 |
+
+How to read it:
+
+- **Recall is fair; precision favours `bars_selfsim`.** The reference was built by
+  checking `bars_selfsim`'s boundaries, so it only knows about those. SongFormer's six
+  other boundaries (0:06.8, 0:19.6, 1:04.4, 1:17.2, 1:42.8, 2:27.6) were never asked
+  about. They count as false here but may be real. On recall, which is fair to both,
+  `bars_selfsim` finds all 7 confirmed changes and SongFormer finds 4.
+- **Repeats and peaks do not have that bias**: the human named the passages. With the
+  right map, `bars_selfsim`'s clusters match exactly (aligned F 1.00). Its peak label
+  covers the 0:00 and 0:58 passages but not 1:30-2:08 (peak recall 0.60). SongFormer
+  calls the B passages "chorus" and the high points "verse" (peak F 0.09).
+- **At 150 BPM**, `bars_selfsim` keeps every confirmed boundary but adds 16 more
+  (precision 0.30, 7 of 23). Its peak moves to 1:49-2:08, which lies inside a real high point
+  (precision 1.00, recall 0.20). SongFormer does not move.
+
+One song, and a reference built partly from one method's output. But where the
+reference is unbiased (repeats, high points, boundary recall), `bars_selfsim` on the
+right map is clearly ahead. This agrees with the synthetic results and with the
+recommendation below.
 
 ## What the selector can trust
 
@@ -354,7 +403,7 @@ only what two independent methods agree on.
 | `repeat_cluster` | **Drive** pattern reuse, copying bar *k* of one section to bar *k* of another in the same cluster, only when both have the same bar count | Aligned F 0.98 to 1.00 with stems, 0.72 to 1.00 without (the 0.72 is the longer songs). Falls to 0.00 to 0.50 with a wrong metre. `structure_detail.json` has the segment similarity for a stricter threshold. |
 | `intensity` | **Drive** density pacing, as an order within the song (not across songs) | Spearman 0.93 with stems, 0.74 to 0.93 without. The low end (stops, breaks: intensity near 0) is the most robust. A flat master compresses the rest (Tier C: 0.8 to 1.0 for nearly every section). |
 | `silence` | **Drive**: no notes | From signal level, not a guess. |
-| `chorus` / `drop` (the peak) | **Only with a check**: use it when `m2m structreview` gives no "peak label uncertain" warning (the top two repeated clusters at least 0.1 apart in intensity); otherwise use intensity directly | Peak F 0.83 to 1.00 with oracle inputs, 0.61 to 0.91 without. On the Tier C song it moved to another part when the tempo octave changed. |
+| `chorus` / `drop` (the peak) | **Only with a check**: use it when `m2m structreview` gives no "peak label uncertain" warning (the top two repeated clusters at least 0.1 apart in intensity); otherwise use intensity directly | Peak F 0.83 to 1.00 with oracle inputs, 0.61 to 0.91 without. On the Tier C song it moved to another part when the tempo octave changed. Both parts were real high points, but each run found only one (peak recall 0.60 and 0.20 against the human's reference). |
 | `drop` vs `chorus` | Display | One synthetic EDM song behind the rule. On `trap` without oracle inputs, chorus and verse came out as drop and build (label accuracy 0.12). |
 | `intro`, `outro` | Display (a weak prior at most) | Position plus "quiet and unrepeated". Right on the synthetic songs, unverified on real ones. |
 | `verse`, `pre-chorus`, `bridge`, `breakdown`, `build` | Display only | Heuristic names for "repeated, not the peak" and "unrepeated". Label accuracy 0.65 to 0.75 without oracle inputs, on forms the heuristics were written for. |
@@ -389,19 +438,18 @@ Beyond the dead ends under "How it got there":
 - **Wrong metre and doubled tempo** (sensitivity table). The stage cannot detect either
   by itself.
 - **Real music with a flat master** (Tier C): the peak label moves with the tempo
-  octave, and section names disagree completely with SongFormer's.
+  octave, and it finds only one of the song's two high points either way. Section names
+  disagree completely with SongFormer's. The cut at 2:30.8 is not a section change by
+  ear.
 - **SongFormer on synthetic songs**: under-segments the waltz and the irregular form,
   swaps verse and chorus on `pop_varied`. Setting it up also cost three fixes: a CPU
   torchvision build, msaf's `scipy.inf`, and a Hub config MusicFM reads at load time.
 
 ## Open questions
 
-1. **For the human, by ear** (Tier C questions above): is 1:30-2:08 or 0:00-0:26 the
-   high point of `bladee.mp3`, and which boundary set sounds right?
-2. **Real annotated songs.** The synthetic set catches bugs but cannot choose between
-   `bars_selfsim` and SongFormer. A few real songs with section annotations would.
-   Public annotations exist (Harmonix Set, SALAMI), but their audio is copyrighted, so
-   this needs the human's decision.
+1. **Answered by the human**: `bladee.mp3` by ear (the Tier C reference above).
+2. **Real annotated songs.** The human approved Harmonix Set and SALAMI: see "Real
+   annotated songs" below.
 3. **Tempo confidence as a gate.** Should the selector ignore `repeat_cluster` when the
    tempo map's confidence is below some level? Track T's confidence would need
    calibrating against downbeat and metre errors first.
