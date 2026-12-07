@@ -401,8 +401,8 @@ Reading:
   2.8 ms in every cell, the bare mixture included. The stem changes what is *detected*:
   precision at 5 ms is 0.992 on htdemucs' drum stem, 0.981 on HPSS's percussive stem, 0.944
   on the mixture and 0.938 on RoFormer's drum stem, with recall 0.99 everywhere. Flux on the
-  true drum stem is the least precise (0.920): a clean drum stem shows decays and ghost
-  transients a mixture masks. Tier A's synthetic drums, though; Tier B is the real test.
+  true drum stem is the least precise (0.920); why was not checked (a likely reason: decays
+  and small transients a mixture or a separator's mask hides). Tier A's synthetic drums, though; Tier B is the real test.
 - **Bass: detect on a stem, time on the mixture.** With `mixture_full` timing, every
   separator's bass onsets land at p95 2.62 ms; with `stem` or `hybrid` timing at 24-30 ms
   (the envelope, Tier A matrix above). What the stem decides is detection: RoFormer's bass
