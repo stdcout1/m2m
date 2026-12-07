@@ -293,6 +293,7 @@ def cmd_sepeval(a) -> int:
             _csv(a.sources) or sepeval.SOURCES,
             a.jitter_ms,
             write=not a.dry_run,
+            substem_bases=_csv(a.substem_bases) or None,
         )
         for variant, r in res.items():
             m = r["metrics"]
@@ -459,6 +460,7 @@ def main(argv: list[str] | None = None) -> int:
     se.add_argument("--cases")
     se.add_argument("--variants", help="default flac")
     se.add_argument("--jitter-ms", type=float, default=10.0)
+    se.add_argument("--substem-bases", help="matrix: separators DrumSep splits (source substem)")
     se.add_argument(
         "--detector", choices=["oracle", "flux"], default="oracle", help="matrix: fixed detector"
     )

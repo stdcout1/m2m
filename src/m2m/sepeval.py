@@ -456,8 +456,11 @@ def run_matrix(
     out_root: Path | None = None,
     sep_params: dict[str, tuple[str, dict]] | None = None,
     log=print,
+    substem_bases: tuple[str, ...] | None = None,
 ) -> dict[str, dict]:
-    """sep_params: extra separator instances, {instance name: (backend key, params)}."""
+    """sep_params: extra separator instances, {instance name: (backend key, params)}.
+    substem_bases: the separators whose drum stem DrumSep splits for source `substem`
+    (default: every separator in the run; DrumSep is slow)."""
     dataset = Path(dataset)
     index, items = dataset_items(dataset, variants, cases)
     cfg = dict(TS_DEFAULTS)
@@ -502,11 +505,19 @@ def run_matrix(
             banks = banks_for(out, sr, cfg)
             offsets = stem_offsets(key) if key not in ("oracle", "none") else {}
             substem_wall = 0.0
-            if "substem" in sources and sep not in sep_params and key != "none":
+            use_sub = (
+                "substem" in sources
+                and sep not in sep_params
+                and key != "none"
+                and (substem_bases is None or sep in substem_bases)
+            )
+            if use_sub:
                 subs, substem_wall = drum_substems(it, key, log)
                 for name, path in subs.items():
                     banks[f"drums:{name}"] = EnvelopeBank(mono(path), sr, cfg)
             for src in sources:
+                if src == "substem" and not use_sub:
+                    continue
                 if sep == "none" and src not in ("mixture_full", "mixture"):
                     continue
                 c = cell(sep, src)
