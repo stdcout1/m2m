@@ -96,13 +96,16 @@ signal and nothing else.
 
 ## What failed, and caveats
 
-- **Tier A's pitched notes have envelope corners.** `synth.render_sound` gives a note a
-  linear attack, a step from 1.0 to 0.85 at the end of the attack, and a linear release.
-  On a clean stem, log-compressed flux turns the faint broadband splatter at each corner
-  into a large peak: flux on the true bass stem fires on every note's release corner,
-  43 ms before the next note, as strongly as on its attack. In a mixture the drums mask
-  this. So bass and other-note timing on Tier A (and on Tier B's backing, which uses the
-  same renderer) partly measures the synth, not music. The conclusions below lean on drums.
+- **Tier A 0.1.0's pitched notes clicked at note-off.** The release started from 1.0 after
+  an 0.85 sustain, a 1.4 dB step up at every note-off (found by track E, fixed on main as
+  generator 0.1.1). Track S saw it independently: flux on the true bass stem fired on every
+  note-off, about 43 ms before the next note, as strongly as on the attack; in a mixture the
+  drums mask it. Everything in this report is on Tier A 0.1.1 and on Tier B built with the
+  fixed renderer (builder 0.1.1). Runs that touched 0.1.0 audio were discarded, not reported.
+- **Tier A's pitched notes are still synthetic.** A 4 ms (bass) or 10 ms (lead) linear
+  attack, then a sustain step from 1.0 to 0.85. Pitched-note timing on Tier A measures these
+  envelopes, not real instruments. Tier B's drums are real recordings, so the conclusions
+  lean on drums.
 - **SCNet** is not in audio-separator 0.49.1, so the "roformer or scnet" row is RoFormer.
 - **No GPU.** The machine has no CUDA device, only an Intel iGPU, and the environment's torch
   is the CPU build. Costs are CPU only (16 threads, torch capped at 6, shared with other tracks'
@@ -130,14 +133,10 @@ Changes outside the stems stage, all needed for it; please review them at merge:
   (separated against true stems), since a separator's bias is not measured on click
   tracks. `--all` includes the stems stage.
 - `cli.py`: `m2m sepeval ...` and `m2m egmd ...`.
-- **Tier A synth (`src/m2m/synth.py`)**: pitched notes have envelope corners (above, "What
-  failed"). A raised-cosine attack and release, without the step to 0.85, would make
-  pitched-note timing on clean stems measure the music rather than the synth. Track S did not
-  change it: Tier A belongs to the benchmark.
-- **`created_utc` is 1980-01-01 in every result file**, on every track: the devenv shell
-  exports `SOURCE_DATE_EPOCH=315532800`, and `jsonio.utc_now` honours it. Result filenames
-  use the real clock, so sorting by filename works; anything that sorts by `created_utc`
-  (track S's own summary did, now fixed) picks an arbitrary file.
+- Tier A 0.1.1 and the `created_utc` fix (main fb889d6) are in this branch by rebase; all
+  track S calibration and results were re-run after the rebase. `egmd.BUILDER_VERSION` is
+  0.1.1 and Tier B's index names the dataset `tier_b_egmd_mix@0.1.1`, following Tier A's
+  convention, and records the synth version that rendered the backing.
 - **`dsp_only` and HPSS**: `bench/BENCHMARK.md` lists HPSS in `dsp_only`; the profile still
   has `stems: none`, and track S left it that way because every track compares against it.
   The recommendation above says whether to switch.
