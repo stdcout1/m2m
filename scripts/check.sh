@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks that must pass before a branch is merged (workmux pre_merge) and before any
-# work is called done. Phase 0 extends this as the code base grows.
+# work is called done: the contract is untouched (on branches), the example chart validates,
+# lint and format, every timing backend is calibrated, and the tests pass.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 here="$(pwd -P)"
@@ -34,7 +35,7 @@ if [ -n "$branch" ] && [ "$branch" != "$target" ] && [ "$branch" != "HEAD" ] \
 fi
 
 echo "== format contract"
-"$py" spec/validate_chart.py --snap-tolerance-ms 12 spec/example.chart.json
+"$py" spec/validate_chart.py --strict --snap-tolerance-ms 12 spec/example.chart.json
 
 if [ ${#ruff_cmd[@]} -gt 0 ]; then
   echo "== lint"
@@ -44,12 +45,13 @@ else
   echo "== lint skipped (ruff not installed)"
 fi
 
-if "$py" -c "import pytest" >/dev/null 2>&1; then
-  echo "== tests"
-  "$py" -m pytest -q spec
-  [ -d tests ] && "$py" -m pytest -q tests
-else
-  echo "== tests skipped (pytest not installed)"
-fi
+# Every timing backend has a bias measured for its current version (CLAUDE.md, invariant 5).
+echo "== calibration"
+"$py" -m m2m.cli backends --check
+
+# spec/ pins the contract; tests/ covers the package, including the Phase 0 exit test
+# (a Tier A MP3 runs end to end, validates, repeats byte for byte, and benches).
+echo "== tests"
+"$py" -m pytest -q spec tests
 
 echo "all checks passed"

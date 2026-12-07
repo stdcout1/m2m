@@ -41,12 +41,44 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
 
 | Command | Purpose |
 |---|---|
-| `scripts/check.sh` | Format contract, lint, tests. Must pass before a merge. |
-| `python spec/validate_chart.py FILE` | Validate a chart document. |
-| `pytest spec` | Tests that pin the format and the beat/sample arithmetic. |
-| `scripts/launch_tracks.sh` | Start the parallel tracks with workmux (after Phase 0). |
+| `scripts/check.sh` | Contract unchanged (on branches), example chart, lint, calibration, tests. Must pass before a merge. |
+| `m2m run SONG --out DIR [--profile P]` | The pipeline: writes `audio.flac`, `chart.json`, `validation.json`. Cached per stage under `work/<song_id>/`; `--force` recomputes. |
+| `m2m run ... --bpm 128 [--offset-ms 37.5]` or `--tempo-map FILE` | Bypass tempo detection with a user tempo. |
+| `m2m run ... --truth T --oracle tempo,stems,events,structure` | Feed stages from Tier A ground truth (develop a stage alone). |
+| `m2m synth [--cases ...]` | Generate Tier A into `shared/datasets/tier_a/` (deterministic, about 40 s). |
+| `m2m calibrate MODEL_ID` or `--all` | Measure a timing backend's bias on Tier A click tracks; writes `src/m2m/calibration/<model_id>.json`. |
+| `m2m bench --profile P [--oracle tempo] [--track T --variant NAME]` | Benchmark on Tier A; writes `shared/results/<track>/<variant>/<UTC>_<sha>.json` (+ `.items.json` per-item detail). |
+| `m2m leaderboard [--out docs/LEADERBOARD.md]` | Rank result files on identical item lists. |
+| `m2m audition out/chart.json [--tier hard] [--mode split]` | Click overlay of one tier, to judge sync and selection by ear. |
+| `m2m backends [--check]` | Registered backends with licence and measured bias; `--check` fails on missing or stale calibration. |
+| `m2m validate FILE` / `python spec/validate_chart.py --strict FILE` | Validate a chart document. |
+| `pytest spec tests` | Contract tests and package tests (including the Phase 0 exit test). |
+| `scripts/launch_tracks.sh [TRACK...]` | Start the parallel tracks with workmux, from tmux in the main checkout. |
 
-Phase 0 adds the pipeline commands (`m2m run`, `m2m bench`, ...) to this table.
+## Code layout
+
+- `src/m2m/stages.py`: one abstract backend class per stage, `BackendInfo` metadata, the
+  registry and the bias store. Read its docstring before writing a backend.
+- `src/m2m/backends/`: backends, one module per family; every module there is imported
+  automatically. Oracle backends read Tier A ground truth.
+- `src/m2m/pipeline.py`: profiles (`profiles/*.yaml`), the stage runner, caching by hash,
+  bias removal, provenance, chart assembly. `stage0.py` decodes; `lattice.py` refines,
+  merges and snaps events; `stage6.py` validates.
+- `src/m2m/timebase.py`, `validate.py`: the ported reference arithmetic and validator
+  (`tests/test_timebase_port.py` keeps them identical to `spec/`).
+- `src/m2m/metrics.py`, `bench.py`, `calibrate.py`, `leaderboard.py`: the benchmark
+  protocol. `metrics.py`'s docstring fixes the interpretations `bench/BENCHMARK.md` leaves open.
+- `src/m2m/synth.py`: the Tier A generator (`bench/synth`).
+
+## Adding a backend
+
+1. Subclass the stage's class in a new module under `src/m2m/backends/`; set `key`, `info`
+   (licence from the project's own page, or `unverified`) and `defaults`; decorate with
+   `@register`. Return times as the detector sees them; never subtract a bias yourself.
+2. If `info.measures_time`, run `m2m calibrate <stage>.<key>` and commit the calibration file.
+   An unstable bias is reported, not tuned away.
+3. Add or edit a profile in `profiles/` that uses it, and run `m2m bench` with it.
+4. Bump `info.version` when behaviour changes; that invalidates caches and calibration.
 
 ## Hooks
 

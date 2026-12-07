@@ -1,0 +1,227 @@
+"""Chart validator, ported from spec/validate_chart.py.
+
+The invariant checks (I1 to I9) are the spec's code unchanged, running on the ported
+timebase. The schema is the package copy of spec/canonical-chart.schema.json;
+tests/test_timebase_port.py checks that the copy and the arithmetic match the spec.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from fractions import Fraction
+from functools import cache
+from importlib import resources
+
+from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat, is_canonical_beat
+
+
+@cache
+def chart_schema() -> dict:
+    text = resources.files("m2m.schemas").joinpath("canonical-chart.schema.json").read_text("utf-8")
+    return json.loads(text)
+
+
+@cache
+def result_schema() -> dict:
+    text = resources.files("m2m.schemas").joinpath("result.schema.json").read_text("utf-8")
+    return json.loads(text)
+
+
+def result_errors(doc: dict) -> list[str]:
+    """Errors of a benchmark result document against bench/result.schema.json."""
+    import jsonschema
+
+    validator = jsonschema.Draft202012Validator(result_schema())
+    errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
+    return [f"schema: /{'/'.join(str(p) for p in e.absolute_path)}: {e.message}" for e in errors]
+
+
+def _schema_errors(doc: dict, strict: bool) -> list[str]:
+    try:
+        import jsonschema  # type: ignore
+    except ImportError:
+        if strict:
+            return ["jsonschema is not installed (required by --strict)"]
+        print(
+            "notice: jsonschema not installed; structural check skipped",
+            file=sys.stderr,
+        )
+        return []
+    schema = chart_schema()
+    validator = jsonschema.Draft202012Validator(schema)
+    errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
+    return [f"schema: /{'/'.join(str(p) for p in e.absolute_path)}: {e.message}" for e in errors]
+
+
+def _all_beats(doc: dict):
+    """Yield (json_path, beat) for every beat value in the document."""
+    tm = doc["tempo_map"]
+    for i, a in enumerate(tm["anchors"]):
+        yield f"tempo_map/anchors/{i}/beat", a["beat"]
+    for i, t in enumerate(tm["time_signatures"]):
+        yield f"tempo_map/time_signatures/{i}/beat", t["beat"]
+    for i, s in enumerate(doc["sections"]):
+        yield f"sections/{i}/start_beat", s["start_beat"]
+        yield f"sections/{i}/end_beat", s["end_beat"]
+    for i, e in enumerate(doc["events"]):
+        yield f"events/{i}/beat", e["beat"]
+        if "end_beat" in e:
+            yield f"events/{i}/end_beat", e["end_beat"]
+    for ci, c in enumerate(doc["charts"]):
+        for ni, n in enumerate(c["notes"]):
+            if "end_beat" in n:
+                yield f"charts/{ci}/notes/{ni}/end_beat", n["end_beat"]
+
+
+def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[str]:
+    errors: list[str] = []
+    err = errors.append
+
+    # I1: every beat is in canonical form.
+    for path, beat in _all_beats(doc):
+        if not is_canonical_beat(beat):
+            err(f"I1 {path}: beat {beat} is not canonical")
+    if errors:
+        return errors  # later checks assume well-formed beats
+
+    audio = doc["audio"]
+    sample_rate = audio["sample_rate"]
+    num_samples = audio["num_samples"]
+    tm_doc = doc["tempo_map"]
+
+    # I2: anchors strictly increase in beat and in sample.
+    anchors = tm_doc["anchors"]
+    for i in range(1, len(anchors)):
+        if beat_to_fraction(anchors[i]["beat"]) <= beat_to_fraction(anchors[i - 1]["beat"]):
+            err(f"I2 tempo_map/anchors/{i}: beat does not increase")
+        if anchors[i]["sample"] <= anchors[i - 1]["sample"]:
+            err(f"I2 tempo_map/anchors/{i}: sample does not increase")
+    if errors:
+        return errors
+    tempo = TempoMap(anchors)
+
+    # I3: time signatures start at beat 0, increase, and each starts on a bar line
+    #     of the previous one.
+    sigs = tm_doc["time_signatures"]
+    if beat_to_fraction(sigs[0]["beat"]) != 0:
+        err("I3 tempo_map/time_signatures/0: first time signature must be at beat [0,0,1]")
+    for i in range(1, len(sigs)):
+        prev_start = beat_to_fraction(sigs[i - 1]["beat"])
+        this_start = beat_to_fraction(sigs[i]["beat"])
+        if this_start <= prev_start:
+            err(f"I3 tempo_map/time_signatures/{i}: beat does not increase")
+        elif ((this_start - prev_start) / sigs[i - 1]["numerator"]).denominator != 1:
+            err(f"I3 tempo_map/time_signatures/{i}: does not start on a bar line")
+    if errors:
+        return errors
+    bars = BarGrid(sigs)
+
+    # I4: sections are ordered, non-empty, non-overlapping, on bar lines, unique ids.
+    seen_sections: set[str] = set()
+    prev_end: Fraction | None = None
+    for i, s in enumerate(doc["sections"]):
+        start, end = beat_to_fraction(s["start_beat"]), beat_to_fraction(s["end_beat"])
+        if s["id"] in seen_sections:
+            err(f"I4 sections/{i}: duplicate id {s['id']!r}")
+        seen_sections.add(s["id"])
+        if end <= start:
+            err(f"I4 sections/{i}: end_beat must be after start_beat")
+        if prev_end is not None and start < prev_end:
+            err(f"I4 sections/{i}: overlaps the previous section")
+        prev_end = end
+        for name, value in (("start_beat", start), ("end_beat", end)):
+            if not bars.is_bar_line(value):
+                err(f"I4 sections/{i}/{name}: not on a bar line")
+
+    # I5-I8: events.
+    events_by_id: dict[str, dict] = {}
+    prev_key: tuple[int, str] | None = None
+    models = doc["provenance"]["models"]
+    tolerance_samples = (
+        None if snap_tolerance_ms is None else snap_tolerance_ms * sample_rate / 1000
+    )
+    for i, e in enumerate(doc["events"]):
+        path = f"events/{i}"
+        if e["id"] in events_by_id:
+            err(f"I5 {path}: duplicate id {e['id']!r}")
+        events_by_id[e["id"]] = e
+        key = (e["sample"], e["id"])
+        if prev_key is not None and key < prev_key:
+            err(f"I5 {path}: events must be sorted by (sample, id)")
+        prev_key = key
+        if not (0 <= e["sample"] < num_samples):
+            err(f"I5 {path}: sample {e['sample']} outside the audio")
+        if e["source"] not in models:
+            err(f"I5 {path}: source {e['source']!r} missing from provenance.models")
+
+        beat = beat_to_fraction(e["beat"])
+        divisor = e["snap_divisor"]
+        # I6: beat is a multiple of 1/snap_divisor.
+        if (beat * divisor).denominator != 1:
+            err(f"I6 {path}: beat {e['beat']} is not a multiple of 1/{divisor}")
+            continue
+        # I7: residual matches the tempo map exactly.
+        expected = e["sample"] - tempo.grid_sample(beat)
+        if e["residual_samples"] != expected:
+            err(
+                f"I7 {path}: residual_samples is {e['residual_samples']}, tempo map gives {expected}"
+            )
+        # I8: beat is the nearest grid position at this divisor.
+        step = Fraction(1, divisor)
+        for neighbour in (beat - step, beat + step):
+            if abs(e["sample"] - tempo.grid_sample(neighbour)) < abs(expected):
+                err(
+                    f"I8 {path}: {fraction_to_beat(neighbour)} is nearer than {e['beat']} at divisor {divisor}"
+                )
+                break
+        if tolerance_samples is not None:
+            within = abs(expected) <= tolerance_samples
+            if e["on_grid"] != within:
+                err(
+                    f"I8 {path}: on_grid is {e['on_grid']} but |residual| {abs(expected)} samples vs tolerance {tolerance_samples:.1f}"
+                )
+        if "end_beat" in e and beat_to_fraction(e["end_beat"]) <= beat:
+            err(f"I8 {path}: end_beat must be after beat")
+
+    # I9: charts reference real events; holds have an end; (event, lane) is unique;
+    #     notes are in time order.
+    seen_charts: set[str] = set()
+    for ci, c in enumerate(doc["charts"]):
+        path = f"charts/{ci}"
+        if c["id"] in seen_charts:
+            err(f"I9 {path}: duplicate id {c['id']!r}")
+        seen_charts.add(c["id"])
+        if c["selector"] not in models:
+            err(f"I9 {path}: selector {c['selector']!r} missing from provenance.models")
+        seen_pairs: set[tuple[str, int | None]] = set()
+        prev_sample = -1
+        for ni, n in enumerate(c["notes"]):
+            npath = f"{path}/notes/{ni}"
+            event = events_by_id.get(n["event"])
+            if event is None:
+                err(f"I9 {npath}: unknown event {n['event']!r}")
+                continue
+            for other in n.get("merged_events", []):
+                if other not in events_by_id:
+                    err(f"I9 {npath}: unknown merged event {other!r}")
+            pair = (n["event"], n["lane"])
+            if pair in seen_pairs:
+                err(f"I9 {npath}: duplicate (event, lane) {pair}")
+            seen_pairs.add(pair)
+            if event["sample"] < prev_sample:
+                err(f"I9 {npath}: notes must be in time order")
+            prev_sample = event["sample"]
+            if n["type"] == "hold":
+                if "end_beat" not in n:
+                    err(f"I9 {npath}: hold without end_beat")
+                elif beat_to_fraction(n["end_beat"]) <= beat_to_fraction(event["beat"]):
+                    err(f"I9 {npath}: hold end_beat must be after the event's beat")
+    return errors
+
+
+def validate(doc: dict, strict: bool = False, snap_tolerance_ms: float | None = None) -> list[str]:
+    errors = _schema_errors(doc, strict)
+    if errors:
+        return errors  # invariants assume the structure is right
+    return invariant_errors(doc, snap_tolerance_ms)

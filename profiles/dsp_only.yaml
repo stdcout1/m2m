@@ -1,0 +1,16 @@
+# No neural models. The Phase 0 floor: one trivial DSP backend per stage.
+# bench/BENCHMARK.md's dsp_only also wants HPSS stems; track S adds that backend.
+name: dsp_only
+description: No neural models. Spectral-flux onsets, comb-filter tempo, bar self-similarity, density selector.
+stems: none
+tempo: comb
+events:
+  - backend: flux
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+structure: bars_selfsim
+select: density

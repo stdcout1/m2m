@@ -1,0 +1,3 @@
+# The profile `m2m run` uses when none is named. Phase 2 points it at the winning pipeline.
+name: default
+extends: dsp_only

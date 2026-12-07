@@ -22,6 +22,15 @@ if command -v direnv >/dev/null 2>&1; then
   direnv allow .
   if ! direnv exec . true >/dev/null; then
     echo "worktree_setup: building the dev shell failed; run 'direnv exec . true' here" >&2
+    exit 0
+  fi
+  # Tier A is deterministic and shared by every worktree: generate it once if it is missing.
+  # The lock keeps two worktrees created at the same time from writing it together.
+  if [ ! -f "$root/shared/datasets/tier_a/index.json" ]; then
+    echo "worktree_setup: generating the Tier A dataset in shared/datasets/tier_a"
+    flock "$root/shared/datasets/.tier_a.lock" bash -c \
+      "[ -f '$root/shared/datasets/tier_a/index.json' ] || direnv exec . m2m synth >/dev/null" \
+      || echo "worktree_setup: m2m synth failed; run it by hand" >&2
   fi
 else
   echo "worktree_setup: direnv not found; enter the shell with 'nix develop --no-pure-eval'" >&2

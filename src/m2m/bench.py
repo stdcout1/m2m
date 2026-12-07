@@ -1,0 +1,242 @@
+"""`m2m bench`: run a profile over a dataset and write one result file (bench/BENCHMARK.md).
+
+Results go to shared/results/<track>/<variant>/<UTC timestamp>_<git short sha>.json and
+must match bench/result.schema.json. Every run starts from an empty work directory, so
+timings are honest and nothing is served from cache.
+"""
+
+from __future__ import annotations
+
+import resource
+import shutil
+import tempfile
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+
+from m2m import metrics
+from m2m.jsonio import read_json, utc_now, write_json
+from m2m.paths import results_dir, shared_dir, tier_a_dir
+from m2m.pipeline import Pipeline, git_sha, load_profile, with_overrides
+from m2m.stages import LICENSE_CLASSES, make_backend
+from m2m.synth import items_sha256
+from m2m.validate import result_errors
+
+GATES = {"offset_abs_ms": 3.0, "bpm_abs_err": 0.01, "timing_p99_ms": 12.0}
+
+
+def profile_license_class(profile) -> tuple[str, list[dict], bool]:
+    """Most restrictive licence class, the component list, and whether any backend has weights."""
+    specs = [
+        ("stems", profile.stems),
+        ("tempo", profile.tempo),
+        *[("events", e) for e in profile.events],
+        ("structure", profile.structure),
+        ("select", profile.select),
+    ]
+    worst, components, weights = 0, [], False
+    for stage, spec in specs:
+        b = make_backend(stage, spec.backend, spec.params, spec.name)
+        worst = max(worst, LICENSE_CLASSES.index(b.info.license_class))
+        components.append(
+            {"name": b.model_id, "version": b.info.version, "license": b.info.license}
+        )
+        weights = weights or b.info.weights_sha256 is not None
+    return LICENSE_CLASSES[worst], components, weights
+
+
+def _peak_rss_mb() -> float:
+    self_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    child_kb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    return max(self_kb, child_kb) / 1024.0
+
+
+def run_bench(
+    profile_name: str,
+    dataset: Path | None = None,
+    variants: tuple[str, ...] | None = None,
+    cases: tuple[str, ...] | None = None,
+    track: str = "P",
+    variant: str | None = None,
+    oracle: tuple[str, ...] = (),
+    out_root: Path | None = None,
+    keep_work: Path | None = None,
+    notes: str = "",
+    log=print,
+) -> tuple[Path, dict]:
+    dataset = Path(dataset or tier_a_dir())
+    index = read_json(dataset / "index.json")
+    items = [
+        i
+        for i in index["items"]
+        if (not variants or i["variant"] in variants) and (not cases or i["case"] in cases)
+    ]
+    if not items:
+        raise ValueError("no dataset items match the selection")
+    profile = with_overrides(load_profile(profile_name), oracle=oracle)
+    variant = variant or profile.name + "".join(f"+oracle_{s}" for s in oracle)
+    license_class, components, has_weights = profile_license_class(profile)
+
+    work = (
+        Path(keep_work) if keep_work else Path(tempfile.mkdtemp(prefix="bench-", dir=_cache_dir()))
+    )
+    tempo_songs, ev_songs, raw_songs, clean_songs, chart_rows = [], [], [], [], []
+    per_song_f1, per_song_offset, per_song_bpm, gate_fail = [], [], [], []
+    wall, audio_s = 0.0, 0.0
+    item_rows: list[dict] = []
+    try:
+        for item in items:
+            truth_path = dataset / item["truth"]
+            truth = read_json(truth_path)
+            t0 = time.perf_counter()
+            res = Pipeline(profile, work, force=True, truth=truth_path).run(dataset / item["file"])
+            item_wall = time.perf_counter() - t0
+            wall += item_wall
+            chart = res.chart
+            sr, n = chart["audio"]["sample_rate"], chart["audio"]["num_samples"]
+            audio_s += n / sr
+            if not res.valid:
+                raise RuntimeError(f"{item['id']}: chart does not validate: {res.errors[:3]}")
+
+            t = metrics.tempo_song(chart["tempo_map"], truth["tempo_map"], sr, n)
+            e = metrics.events_song(truth["events"], chart["events"], sr, "sample")
+            r = metrics.events_song(truth["events"], chart["events"], sr, "raw_sample")
+            tempo_songs.append(t)
+            ev_songs.append(e)
+            raw_songs.append(r)
+            per_song_f1.append(metrics.aggregate_events([e])["f1_10ms"])
+            per_song_offset.append(t["offset_err_ms"])
+            per_song_bpm.append(t["bpm_abs_err"])
+            if not item["soft"]:
+                c = metrics.events_song(
+                    truth["events"],
+                    chart["events"],
+                    sr,
+                    "sample",
+                    exclude_classes=metrics.SOFT_CLASSES,
+                )
+                clean_songs.append(c)
+                if abs(t["offset_err_ms"]) > GATES["offset_abs_ms"]:
+                    gate_fail.append(f"{item['id']}: offset {t['offset_err_ms']:.2f} ms")
+                if t["bpm_abs_err"] is not None and t["bpm_abs_err"] > GATES["bpm_abs_err"]:
+                    gate_fail.append(f"{item['id']}: BPM error {t['bpm_abs_err']:.4f}")
+                if not t["downbeat_phase_ok"]:
+                    gate_fail.append(f"{item['id']}: downbeat phase")
+                if not t["meter_ok"]:
+                    gate_fail.append(f"{item['id']}: metre")
+            chart_rows.extend(chart["validation"].get("charts", {}).values())
+            song_events = metrics.aggregate_events([e])
+            item_rows.append(
+                {
+                    "id": item["id"],
+                    "soft": item["soft"],
+                    "wall_s": item_wall,
+                    **{
+                        k: t[k]
+                        for k in (
+                            "offset_err_ms",
+                            "beat_offset_err_ms",
+                            "bpm_abs_err",
+                            "bpm_ratio",
+                            "downbeat_phase_ok",
+                            "meter_ok",
+                            "octave_ok",
+                        )
+                    },
+                    **{
+                        k: song_events[k]
+                        for k in ("f1_10ms", "f1_50ms", "timing_bias_ms", "timing_p95_ms")
+                    },
+                    "n_events": len(chart["events"]),
+                    "warnings": chart["validation"].get("warnings", []),
+                }
+            )
+            log(
+                f"  {item['id']}: offset {t['offset_err_ms']:+.2f} ms, bpm err {t['bpm_abs_err']:.4f}, "
+                f"f1@10ms {per_song_f1[-1] if per_song_f1[-1] is not None else float('nan'):.3f}"
+            )
+    finally:
+        if not keep_work:
+            shutil.rmtree(work, ignore_errors=True)
+
+    m: dict[str, float | None] = {}
+    m.update(metrics.aggregate_tempo(tempo_songs))
+    m.update(metrics.aggregate_events(ev_songs))
+    m.update(metrics.aggregate_events(raw_songs, prefix="raw_"))
+    clean = metrics.aggregate_events(clean_songs) if clean_songs else {}
+    m["gate_timing_p99_ms"] = clean.get("timing_p99_ms")
+
+    def mean_of(key):
+        vals = [row[key] for row in chart_rows if row.get(key) is not None]
+        return float(np.mean(vals)) if vals else None
+
+    m["anchored_offset_ms"] = mean_of("offset_ms")
+    m["density_err"] = mean_of("density_err")
+    m["subset_consistency"] = mean_of("subset_of_next")
+    m["repeat_consistency"] = mean_of("repeat_consistency")
+    m["supported_notes"] = mean_of("supported_notes")
+    m["ref_f1_25ms"] = None
+
+    if m["gate_timing_p99_ms"] is None or m["gate_timing_p99_ms"] >= GATES["timing_p99_ms"]:
+        gate_fail.append(f"clean-case event timing p99 {m['gate_timing_p99_ms']} ms")
+    tier = index.get("tier", "A")
+    gates_passed = not gate_fail if tier == "A" else None
+
+    intervals = {}
+    for key, vals in (
+        ("offset_err_ms", per_song_offset),
+        ("bpm_abs_err", per_song_bpm),
+        ("f1_10ms", per_song_f1),
+    ):
+        ci = metrics.bootstrap_ci(vals)
+        if ci:
+            intervals[key] = ci
+
+    result = {
+        "schema": "m2m-bench-result/0.1",
+        "track": track,
+        "variant": variant,
+        "profile": profile.name,
+        "git_sha": git_sha(),
+        "created_utc": utc_now(),
+        "dataset": {
+            "name": index["dataset"],
+            "tier": tier,
+            "n_items": len(items),
+            "items_sha256": items_sha256(i["id"] for i in items),
+        },
+        "metrics": {k: (None if v is None else float(v)) for k, v in m.items()},
+        "intervals": intervals,
+        "cost": {
+            "wall_s_per_audio_min": wall / (audio_s / 60.0),
+            "device": "cpu",
+            "peak_rss_mb": _peak_rss_mb(),
+            "peak_vram_mb": None,
+            "download_mb": None if has_weights else 0.0,
+        },
+        "license_class": license_class,
+        "components": components,
+        "notes": "; ".join(x for x in [notes, *(f"gate failed: {g}" for g in gate_fail[:20])] if x),
+    }
+    if gates_passed is not None:
+        result["gates_passed"] = gates_passed
+    errors = result_errors(result)
+    if errors:
+        raise RuntimeError(f"result does not match bench/result.schema.json: {errors[:5]}")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    path = Path(out_root or results_dir()) / track / variant / f"{stamp}_{git_sha()}.json"
+    write_json(path, result)
+    # Per-item detail beside the result (the result schema allows aggregates only).
+    write_json(
+        path.with_name(path.stem + ".items.json"),
+        {"result": path.name, "variant": variant, "items": item_rows},
+    )
+    return path, result
+
+
+def _cache_dir() -> Path:
+    d = shared_dir() / "cache"
+    d.mkdir(parents=True, exist_ok=True)
+    return d

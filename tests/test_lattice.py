@@ -1,0 +1,89 @@
+"""Snapping rules (handoff, stage 3) and refinement."""
+
+from fractions import Fraction as F
+
+import numpy as np
+
+from m2m import lattice, synth
+from m2m.audio import CanonicalAudio
+from m2m.timebase import TempoMap
+
+SR = 44100
+
+
+def tempo_map(bpm: str, s0: int = 10000, beats: int = 64, bpb: int = 4) -> dict:
+    period = 60 * F(SR) / F(bpm)
+    return {
+        "kind": "piecewise_constant",
+        "anchors": [
+            {"beat": [0, 0, 1], "sample": s0},
+            {"beat": [beats, 0, 1], "sample": round(s0 + beats * period)},
+        ],
+        "time_signatures": [{"beat": [0, 0, 1], "numerator": bpb, "denominator": 4}],
+    }
+
+
+def snapper(bpm="120", **cfg):
+    return lattice.Snapper(tempo_map(bpm), SR, lattice.settings(cfg)), TempoMap(
+        tempo_map(bpm)["anchors"]
+    )
+
+
+def test_coarsest_divisor_within_tolerance():
+    sn, tm = snapper()
+    beat, d, residual, on_grid = sn.snap_all([tm.grid_sample(F(5, 2)) + 30])[0]
+    assert (beat, d, residual, on_grid) == (F(5, 2), 2, 30, True)
+    beat, d, residual, on_grid = sn.snap_all([tm.grid_sample(F(7)) - 100])[0]
+    assert (beat, d, on_grid) == (F(7), 1, True)
+
+
+def test_three_tau_rule_excludes_fine_grids():
+    # 174 BPM: a 1/12 beat is 28.7 ms < 3 * 12 ms, so 12 and 16 are not candidates.
+    sn, tm = snapper("174")
+    assert sn.candidates(tm.grid_sample(F(3))) == [1, 2, 3, 4, 6, 8]
+    s = tm.grid_sample(F(1, 12) + 8)
+    beat, d, residual, on_grid = sn.snap_all([s])[0]
+    assert d in (1, 2, 4, 8) and not on_grid
+    assert d == 8  # finest candidate of the (binary) bar's family
+    assert residual == s - tm.grid_sample(beat)
+
+
+def test_triplet_feel_is_voted_per_bar():
+    sn, tm = snapper("100")
+    triplets = [tm.grid_sample(F(4) + F(k, 3)) for k in (1, 2, 4, 5)]  # bar 1: triplet 8ths
+    straight = [tm.grid_sample(F(8) + F(k, 2)) for k in (1, 3, 5)]  # bar 2: straight 8ths
+    out = sn.snap_all(triplets + straight)
+    assert [d for _, d, _, _ in out[:4]] == [3, 3, 3, 3]
+    assert [d for _, d, _, _ in out[4:]] == [2, 2, 2]
+    assert all(on for *_, on in out)
+
+
+def test_off_family_event_still_snaps_when_it_fits():
+    sn, tm = snapper("100")
+    samples = [tm.grid_sample(F(k, 2)) for k in (1, 3, 5)] + [tm.grid_sample(F(1, 3))]
+    out = sn.snap_all(samples)
+    assert out[-1][:2] == (F(1, 3), 3) and out[-1][3]
+
+
+def test_refinement_lands_on_true_attack():
+    spec = synth.CaseSpec("t", "click", ((0, "120"),), click_beats=8, seed=7)
+    r = synth.render(spec)
+    pcm = np.round(np.clip(r.mix, -1, 32767 / 32768) * 32768).astype(np.int16)
+    audio = CanonicalAudio(None, pcm, SR)
+    truth = [n.sample for n in r.notes]
+    cands = [
+        {
+            "sample": s + off,
+            "stem": "mix",
+            "class": "onset",
+            "strength": 1.0,
+            "confidence": 1.0,
+            "source": "events.test",
+        }
+        for s, off in zip(truth, [7 * 44, -9 * 44, 3, -150] * 2, strict=True)
+    ]
+    events, stats = lattice.build(audio, r.tempo_map, cands, {}, lattice.settings(None))
+    assert len(events) == len(truth)
+    errors_ms = [(e["sample"] - s) * 1000 / SR for e, s in zip(events, sorted(truth), strict=True)]
+    assert max(abs(x) for x in errors_ms) < 1.0, errors_ms  # calibrated refine bias applied
+    assert all(e["timing_source"] == "mixture" and e["on_grid"] for e in events)

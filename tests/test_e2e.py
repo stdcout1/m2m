@@ -1,0 +1,192 @@
+"""The Phase 0 exit test (handoff, "Phase 0"), on a short Tier A dataset:
+
+- `m2m run` on a Tier A MP3 writes a chart that validates;
+- `m2m bench` writes a result file that validates;
+- a second run is byte-identical (with the timestamp pinned);
+plus stage 0 alignment, overrides, oracles, leaderboard and audition.
+"""
+
+import json
+import subprocess
+import sys
+
+import pytest
+
+from m2m import audio as audio_io
+from m2m import leaderboard, stage0, synth
+from m2m.audition import render as audition
+from m2m.bench import run_bench
+from m2m.jsonio import read_json, sha256_file
+from m2m.pipeline import Pipeline, load_profile, with_overrides
+from m2m.timebase import TempoMap
+from m2m.validate import result_errors, validate
+
+SHORT = (
+    synth.CaseSpec("click_120", "click", ((0, "120"),), click_beats=16, seed=1),
+    synth.CaseSpec(
+        "song_short",
+        "song",
+        ((0, "128"),),
+        form=(("intro", 1), ("verse", 2), ("chorus", 2)),
+        seed=3,
+        reverb=0.1,
+        compress=True,
+    ),
+)
+
+
+@pytest.fixture(scope="module")
+def dataset(tmp_path_factory):
+    root = tmp_path_factory.mktemp("tier_a")
+    synth.generate(root, SHORT, log=lambda m: None)
+    return root
+
+
+def m2m_cli(*args, env=None):
+    return subprocess.run(
+        [sys.executable, "-m", "m2m.cli", *args], capture_output=True, text=True, env=env
+    )
+
+
+def test_synth_is_deterministic(tmp_path, dataset):
+    synth.generate(tmp_path, SHORT[:1], log=lambda m: None)
+    for name in ("mix.flac", "mix.128.mp3", "truth.chart.json", "stems/drums.flac"):
+        assert sha256_file(tmp_path / "click_120" / name) == sha256_file(
+            dataset / "click_120" / name
+        )
+
+
+def test_stage0_decodes_mp3_in_alignment_and_caches(tmp_path, dataset):
+    case = dataset / "song_short"
+    meta = stage0.run(case / "mix.320.mp3", tmp_path / "a")
+    original, _ = audio_io.read_pcm16(case / "mix.flac")
+    decoded, sr = audio_io.read_pcm16(tmp_path / "a" / "audio.flac")
+    assert sr == 44100 and decoded.shape == original.shape
+    assert synth.decode_alignment(original, decoded)["lag_samples"] == 0
+    assert meta["audio"]["pcm_sha256"] == audio_io.pcm_sha256(decoded)
+    assert meta["audio"]["source"]["decoder"].startswith("ffmpeg ")
+    again = stage0.run(case / "mix.320.mp3", tmp_path / "b")
+    assert sha256_file(tmp_path / "a" / "audio.flac") == sha256_file(tmp_path / "b" / "audio.flac")
+    assert again["audio"] == meta["audio"]
+
+
+def test_run_validates_and_repeats_byte_for_byte(tmp_path, dataset, monkeypatch):
+    monkeypatch.setenv("M2M_CREATED_UTC", "2026-12-06T00:00:00Z")
+    song = dataset / "song_short" / "mix.128.mp3"
+    outs = []
+    for i in range(2):
+        out = tmp_path / f"out{i}"
+        res = Pipeline(load_profile("default"), tmp_path / f"work{i}").run(song, out)
+        assert res.valid, res.errors
+        outs.append(out)
+    for name in ("chart.json", "validation.json", "audio.flac"):
+        assert (outs[0] / name).read_bytes() == (outs[1] / name).read_bytes(), name
+    chart = read_json(outs[0] / "chart.json")
+    assert validate(chart, strict=True, snap_tolerance_ms=12) == []
+    spec_check = subprocess.run(
+        [
+            sys.executable,
+            "spec/validate_chart.py",
+            "--strict",
+            "--snap-tolerance-ms",
+            "12",
+            str(outs[0] / "chart.json"),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert spec_check.returncode == 0, spec_check.stderr
+    assert chart["audio"]["canonical_file"] == "audio.flac"
+    assert set(chart["provenance"]["models"]) >= {
+        "audio.ffmpeg",
+        "tempo.comb",
+        "events.flux",
+        "lattice.refine",
+        "select.density",
+    }
+    # Easier tiers are strict subsets of harder ones.
+    tiers = sorted(chart["charts"], key=lambda c: c["level"])
+    for easy, hard in zip(tiers, tiers[1:], strict=False):
+        assert {n["event"] for n in easy["notes"]} <= {n["event"] for n in hard["notes"]}
+
+
+def test_cli_run_with_tempo_override(tmp_path, dataset):
+    truth = read_json(dataset / "song_short" / "truth.chart.json")
+    s0 = truth["tempo_map"]["anchors"][0]["sample"]
+    r = m2m_cli(
+        "run",
+        str(dataset / "song_short" / "mix.flac"),
+        "--out",
+        str(tmp_path / "o"),
+        "--work",
+        str(tmp_path / "w"),
+        "--bpm",
+        "128",
+        "--offset-ms",
+        str(s0 * 1000 / 44100),
+        "-q",
+    )
+    assert r.returncode == 0, r.stderr
+    chart = read_json(tmp_path / "o" / "chart.json")
+    assert chart["provenance"]["models"]["tempo.override"]["role"].startswith("tempo map")
+    P, T = TempoMap(chart["tempo_map"]["anchors"]), TempoMap(truth["tempo_map"]["anchors"])
+    assert P.samples[0] == T.samples[0]
+    assert abs(float(P.segment_bpm(0, 44100)) - 128) < 1e-4
+
+
+def test_oracle_profile_reproduces_truth(tmp_path, dataset):
+    case = dataset / "song_short"
+    profile = with_overrides(
+        load_profile("default"), oracle=("tempo", "events", "structure", "stems")
+    )
+    res = Pipeline(profile, tmp_path / "w", truth=case / "truth.chart.json").run(case / "mix.flac")
+    truth = read_json(case / "truth.chart.json")
+    assert res.valid, res.errors
+    assert res.chart["tempo_map"] == truth["tempo_map"]
+    assert sorted(e["sample"] for e in res.chart["events"]) == sorted(
+        e["sample"] for e in truth["events"]
+    )
+    assert [s["start_beat"] for s in res.chart["sections"]] == [
+        s["start_beat"] for s in truth["sections"]
+    ]
+
+
+def test_bench_writes_a_valid_result_and_leaderboard(tmp_path, dataset):
+    path, result = run_bench(
+        "default",
+        dataset=dataset,
+        variants=("mp3_128",),
+        out_root=tmp_path / "results",
+        log=lambda m: None,
+    )
+    assert result_errors(json.loads(path.read_text())) == []
+    assert path.parent == tmp_path / "results" / "P" / "default"
+    m = result["metrics"]
+    for tol in (5, 10, 20, 50):
+        assert f"f1_{tol}ms" in m and f"raw_f1_{tol}ms" in m
+    assert result["dataset"]["n_items"] == 2 and result["license_class"] == "permissive"
+    assert "gates_passed" in result
+    oracle_path, oracle = run_bench(
+        "default",
+        dataset=dataset,
+        variants=("flac",),
+        oracle=("tempo",),
+        track="E",
+        out_root=tmp_path / "results",
+        log=lambda m: None,
+    )
+    assert oracle["metrics"]["offset_err_ms"] == 0 and oracle["metrics"]["grid_err_ms_p95"] == 0
+    text = leaderboard.generate(tmp_path / "results", tmp_path / "LEADERBOARD.md")
+    assert "Track P" in text and "Track E" in text and "default+oracle_tempo" in text
+
+
+def test_audition_renders_click_overlay(tmp_path, dataset):
+    out = tmp_path / "out"
+    Pipeline(load_profile("default"), tmp_path / "w").run(
+        dataset / "click_120" / "mix.320.mp3", out
+    )
+    rendered = audition(out / "chart.json", "easy")
+    pcm, sr = audio_io.read_pcm16(rendered)
+    canonical, _ = audio_io.read_pcm16(out / "audio.flac")
+    assert rendered.name == "audition_easy.flac" and pcm.shape == canonical.shape and sr == 44100
+    assert not (pcm == canonical).all()

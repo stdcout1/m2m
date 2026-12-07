@@ -1,0 +1,292 @@
+"""Stage 35: merge detector candidates into the event lattice, refine times, snap to the grid.
+
+Detectors decide that an event exists; this stage decides exactly when (handoff, rule 5 and
+"Stage notes", stage 3):
+
+1. Refine: move each candidate to the peak of a high-rate onset envelope (hop about 1 ms)
+   within +-window of its bias-corrected detector time. The envelope's own bias is measured
+   by the calibration harness like any detector's (model id "lattice.refine"). The stem's
+   envelope is used when the event's stem exists, otherwise the mixture's.
+2. Merge: the same (stem, class) reported twice within merge_ms becomes one event, keeping
+   the better timing_confidence.
+3. Snap, with the starting values from the handoff:
+   - allowed divisors per beat: 1, 2, 3, 4, 6, 8, 12, 16; tolerance tau (12 ms);
+   - only divisors whose grid step is at least 3 * tau are candidates;
+   - binary versus triplet feel is decided per bar by vote; each event then takes the
+     coarsest candidate within tau, trying the bar's family first and the other family
+     second (so a triplet fill in a binary bar still lands on its grid);
+   - if none fits, the finest candidate of the bar's family, with on_grid false.
+
+Low-confidence events are kept with their scores; nothing is thresholded away here.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from fractions import Fraction
+from pathlib import Path
+
+import numpy as np
+
+from m2m import dsp
+from m2m.audio import CanonicalAudio, read_pcm16
+from m2m.stages import BackendInfo, Bias, load_bias
+from m2m.timebase import BarGrid, TempoMap, fraction_to_beat
+
+DEFAULTS = {
+    "tau_ms": 12.0,
+    "divisors": [1, 2, 3, 4, 6, 8, 12, 16],
+    "min_step_tau": 3,
+    "merge_ms": 20.0,
+    "refine_window_ms": 30.0,
+    "refine_n_fft": 512,
+    "refine_hop_ms": 1.0,
+}
+
+REFINE_INFO = BackendInfo(
+    name="onset-envelope peak refinement",
+    version="0.1.0",
+    role="event time refinement (high-rate spectral-flux peak)",
+    license="MIT",
+    license_class="permissive",
+    measures_time=True,
+)
+REFINE_MODEL_ID = "lattice.refine"
+
+
+def settings(overrides: dict | None) -> dict:
+    s = {**DEFAULTS, **(overrides or {})}
+    unknown = sorted(set(s) - set(DEFAULTS))
+    if unknown:
+        raise ValueError(f"unknown lattice settings {unknown}")
+    return s
+
+
+def refine_envelope(x: np.ndarray, sample_rate: int, cfg: dict) -> dsp.Envelope:
+    hop = max(1, round(sample_rate * cfg["refine_hop_ms"] / 1000.0))
+    return dsp.spectral_flux(x, cfg["refine_n_fft"], hop)
+
+
+def refine_bias() -> Bias:
+    return load_bias(REFINE_MODEL_ID, REFINE_INFO.version)
+
+
+def is_triplet(d: int) -> bool:
+    return d % 3 == 0
+
+
+class Snapper:
+    """The snapping rules above, against one tempo map."""
+
+    def __init__(self, tempo_map: dict, sample_rate: int, cfg: dict):
+        self.tm = TempoMap(tempo_map["anchors"])
+        self.bars = BarGrid(tempo_map["time_signatures"])
+        self.tau = cfg["tau_ms"] * sample_rate / 1000.0  # float, as the validator compares
+        self.divisors = sorted(set(int(d) for d in cfg["divisors"]))
+        self.min_step = cfg["min_step_tau"] * self.tau
+
+    def candidates(self, sample: int) -> list[int]:
+        spb = self.tm.samples_per_beat_at(sample)
+        allowed = [d for d in self.divisors if spb / d >= self.min_step]
+        return allowed or [self.divisors[0]]
+
+    def fits(self, sample: int) -> dict[int, tuple[Fraction, int]]:
+        """Divisor -> (beat, residual) for every candidate within tau."""
+        out = {}
+        for d in self.candidates(sample):
+            beat, residual = self.tm.snap(sample, d)
+            if abs(residual) <= self.tau:
+                out[d] = (beat, residual)
+        return out
+
+    def vote(self, sample: int) -> str | None:
+        fits = self.fits(sample)
+        if not fits:
+            return None
+        coarsest = min(fits)
+        if coarsest == 1 or Fraction(fits[coarsest][0]).denominator == 1:
+            return None  # on a beat: says nothing about the feel
+        binary = [d for d in fits if not is_triplet(d)]
+        triplet = [d for d in fits if is_triplet(d)]
+        if binary and not triplet:
+            return "binary"
+        if triplet and not binary:
+            return "triplet"
+        return "triplet" if min(triplet) < min(binary) else "binary"
+
+    def bar_of(self, sample: int) -> Fraction:
+        return self.bars.bar_start(self.tm.beat_exact(sample))
+
+    def choose(self, sample: int, feel: str) -> tuple[Fraction, int, int, bool]:
+        """(beat, divisor, residual, on_grid) for one event in a bar of the given feel."""
+        cands = self.candidates(sample)
+        own = [d for d in cands if is_triplet(d) == (feel == "triplet") or d == 1]
+        other = [d for d in cands if d not in own]
+        for d in own + other:
+            beat, residual = self.tm.snap(sample, d)
+            if abs(residual) <= self.tau:
+                return beat, d, residual, True
+        d = max(own) if own else max(cands)
+        beat, residual = self.tm.snap(sample, d)
+        return beat, d, residual, abs(residual) <= self.tau
+
+    def snap_all(self, samples: list[int]) -> list[tuple[Fraction, int, int, bool]]:
+        votes: dict[Fraction, list[str]] = defaultdict(list)
+        bars = [self.bar_of(s) for s in samples]
+        for s, bar in zip(samples, bars, strict=True):
+            v = self.vote(s)
+            if v:
+                votes[bar].append(v)
+        feel = {
+            bar: "triplet" if v.count("triplet") > v.count("binary") else "binary"
+            for bar, v in votes.items()
+        }
+        return [
+            self.choose(s, feel.get(bar, "binary")) for s, bar in zip(samples, bars, strict=True)
+        ]
+
+    def end_beat(self, start_beat: Fraction, end_sample: int, divisor: int) -> Fraction:
+        d = max(divisor, 4)
+        beat, _ = self.tm.snap(end_sample, d)
+        return beat if beat > start_beat else start_beat + Fraction(1, d)
+
+
+def _clamp01(v) -> float:
+    return float(min(1.0, max(0.0, float(v))))
+
+
+def build(
+    audio: CanonicalAudio,
+    tempo_map: dict,
+    candidates: list[dict],
+    stems: dict[str, Path],
+    cfg: dict,
+) -> tuple[list[dict], dict]:
+    """candidates: dicts with sample (bias removed), stem, class, strength, confidence, source;
+    optional timing_confidence, pitch_midi, duration_samples, refine (default True).
+
+    Returns (events, stats)."""
+    sr = audio.sample_rate
+    bias = refine_bias()
+    bias_samples = bias.samples(sr)
+    radius = cfg["refine_window_ms"] * sr / 1000.0
+    merge_window = cfg["merge_ms"] * sr / 1000.0
+
+    envelopes: dict[str, dsp.Envelope] = {}
+
+    def envelope(source: str) -> dsp.Envelope:
+        if source not in envelopes:
+            if source == "mix":
+                x = audio.mono()
+            else:
+                pcm, stem_sr = read_pcm16(stems[source])
+                if stem_sr != sr or pcm.shape[0] != audio.num_samples:
+                    raise ValueError(f"stem {source} is not aligned with the canonical audio")
+                x = pcm.astype(np.float64).mean(axis=1) / 32768.0
+            envelopes[source] = refine_envelope(x, sr, cfg)
+        return envelopes[source]
+
+    refined = []
+    for c in candidates:
+        raw = int(c["sample"])
+        sample, timing_source = raw, "detector"
+        timing_conf = c.get("timing_confidence", 0.3)
+        if c.get("refine", True):
+            env_name = c["stem"] if c["stem"] in stems else "mix"
+            hit = dsp.refine_peak(envelope(env_name), raw + bias_samples, radius)
+            if hit is not None:
+                peak_sample, prominence = hit
+                sample = int(round(peak_sample)) - bias_samples
+                timing_source = "stem" if env_name != "mix" else "mixture"
+                timing_conf = prominence
+        sample = min(max(sample, 0), audio.num_samples - 1)
+        refined.append(
+            {
+                **c,
+                "sample": sample,
+                "raw_sample": raw,
+                "timing_source": timing_source,
+                "timing_confidence": _clamp01(timing_conf),
+            }
+        )
+
+    # Merge duplicates: the same (stem, class, pitch) from two different detectors within
+    # merge_ms. One detector's simultaneous events (a chord) are distinct and stay.
+    refined.sort(
+        key=lambda e: (
+            e["stem"],
+            e["class"],
+            e.get("pitch_midi") or -1,
+            e["sample"],
+            e["source"],
+            e["raw_sample"],
+        )
+    )
+    merged: list[dict] = []
+    merged_sources: list[set[str]] = []
+    n_merged = 0
+    for e in refined:
+        last = merged[-1] if merged else None
+        if (
+            last is not None
+            and last["stem"] == e["stem"]
+            and last["class"] == e["class"]
+            and last.get("pitch_midi") == e.get("pitch_midi")
+            and e["source"] not in merged_sources[-1]
+            and e["sample"] - last["sample"] <= merge_window
+        ):
+            n_merged += 1
+            better = max((last, e), key=lambda x: (x["timing_confidence"], x["confidence"]))
+            merged[-1] = {**better, "confidence": max(last["confidence"], e["confidence"])}
+            merged_sources[-1].add(e["source"])
+            continue
+        merged.append(e)
+        merged_sources.append({e["source"]})
+
+    merged.sort(key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"]))
+    snapper = Snapper(tempo_map, sr, cfg)
+    snaps = snapper.snap_all([e["sample"] for e in merged])
+
+    events = []
+    for i, (e, (beat, d, residual, on_grid)) in enumerate(zip(merged, snaps, strict=True)):
+        ev = {
+            "id": f"e{i:05d}",
+            "sample": e["sample"],
+            "raw_sample": e["raw_sample"],
+            "beat": fraction_to_beat(beat),
+            "snap_divisor": d,
+            "residual_samples": residual,
+            "on_grid": on_grid,
+        }
+        if e.get("duration_samples"):
+            dur = int(e["duration_samples"])
+            ev["duration_samples"] = dur
+            ev["end_beat"] = fraction_to_beat(snapper.end_beat(beat, e["sample"] + dur, d))
+        ev["stem"] = e["stem"]
+        ev["class"] = e["class"]
+        if e.get("pitch_midi") is not None:
+            ev["pitch_midi"] = int(e["pitch_midi"])
+        ev["strength"] = _clamp01(e["strength"])
+        ev["confidence"] = _clamp01(e["confidence"])
+        ev["timing_confidence"] = e["timing_confidence"]
+        ev["timing_source"] = e["timing_source"]
+        ev["source"] = e["source"]
+        events.append(ev)
+
+    stats = {
+        "n_candidates": len(candidates),
+        "n_events": len(events),
+        "n_merged": n_merged,
+        "n_off_grid": sum(1 for e in events if not e["on_grid"]),
+        "timing_source": {
+            k: sum(1 for e in events if e["timing_source"] == k)
+            for k in ("mixture", "stem", "detector")
+        },
+        "refine_bias": {
+            "bias_ms": bias.bias_ms,
+            "status": bias.status,
+            "applied_samples": bias_samples,
+        },
+        "settings": cfg,
+    }
+    return events, stats

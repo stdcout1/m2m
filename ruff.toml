@@ -1,9 +1,9 @@
 # Lint and format settings used by scripts/check.sh.
 # Pinned here so results do not depend on the installed ruff version's defaults.
-# Phase 0 may move this into pyproject.toml.
+# Kept separate from pyproject.toml so the contract check and lint settings stay in one place.
 line-length = 100
-extend-exclude = ["research", "shared", "work", "out"]
-src = [".", "spec"]
+extend-exclude = ["research", "shared", "work", "out", ".worktrees"]
+src = ["src", "spec", "tests", "."]
 
 [lint]
 select = ["E", "F", "I", "B", "UP"]

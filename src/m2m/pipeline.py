@@ -1,0 +1,561 @@
+"""Profiles and the stage runner.
+
+work/<song_id>/                      song_id = first 16 hex chars of the source's SHA-256
+  00_audio/                audio.flac, audio.json
+  10_stems/<backend>/      <stem>.flac, stems.json
+  20_tempo/<backend>/      beats.json (raw tracker output), tempo_map.json (bias removed)
+  30_events/<backend>/     candidates.jsonl (one detector's events, bias removed)
+  35_lattice/              events.json (merged, refined, snapped), lattice.json
+  40_structure/<backend>/  sections.json
+  50_charts/<backend>/     charts.json
+  chart.json, validation.json
+
+Every stage directory holds a stage.json manifest: the cache key (hash of backend, version,
+parameters, code, measured bias and upstream keys) and the hash of each output. A stage is
+re-run only when its key changes or an output no longer matches its hash.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass, field, replace
+from functools import cache
+from pathlib import Path
+
+import numpy as np
+import yaml
+
+import m2m
+from m2m import audio as audio_io
+from m2m import lattice, stage0, stage6
+from m2m.jsonio import (
+    read_json,
+    read_jsonl,
+    sha256_file,
+    sha256_json,
+    utc_now,
+    write_json,
+    write_jsonl,
+)
+from m2m.paths import profiles_dir, repo_root
+from m2m.stages import STAGE_DIRS, Backend, StageInputs, load_bias, make_backend
+
+DEFAULT_PROFILE = "default"
+SYNC_CONVENTION = {
+    "reference": "attack_start",
+    "bias_ms": 0,
+    "note": "Each sample marks the first sample of a sound: detector biases are measured "
+    "against synthetic events whose ground truth is the sound's first sample (m2m calibrate).",
+}
+STEM_ENERGY_FLOOR_DBFS = -60.0
+
+
+# ------------------------------------------------------------------------------------ #
+# Profiles
+# ------------------------------------------------------------------------------------ #
+
+
+@dataclass(frozen=True)
+class BackendSpec:
+    backend: str
+    params: dict = field(default_factory=dict)
+    name: str | None = None  # instance name, when one backend runs twice with other params
+
+    @classmethod
+    def parse(cls, raw) -> BackendSpec:
+        if isinstance(raw, str):
+            return cls(raw)
+        extra = set(raw) - {"backend", "params", "name"}
+        if extra:
+            raise ValueError(f"unknown backend spec keys {sorted(extra)}")
+        return cls(raw["backend"], dict(raw.get("params") or {}), raw.get("name"))
+
+    def as_dict(self) -> dict:
+        d = {"backend": self.backend, "params": self.params}
+        if self.name:
+            d["name"] = self.name
+        return d
+
+
+@dataclass(frozen=True)
+class Profile:
+    name: str
+    description: str
+    stems: BackendSpec
+    tempo: BackendSpec
+    events: tuple[BackendSpec, ...]
+    structure: BackendSpec
+    select: BackendSpec
+    lattice: dict
+    sync_convention: dict
+
+    def resolved(self) -> dict:
+        return {
+            "name": self.name,
+            "stems": self.stems.as_dict(),
+            "tempo": self.tempo.as_dict(),
+            "events": [e.as_dict() for e in self.events],
+            "lattice": self.lattice,
+            "structure": self.structure.as_dict(),
+            "select": self.select.as_dict(),
+            "sync_convention": self.sync_convention,
+        }
+
+    def config_sha256(self) -> str:
+        return sha256_json(self.resolved())
+
+
+def profile_path(name_or_path: str) -> Path:
+    p = Path(name_or_path)
+    if p.suffix in (".yaml", ".yml") and p.exists():
+        return p
+    candidate = profiles_dir() / f"{name_or_path}.yaml"
+    if candidate.exists():
+        return candidate
+    known = ", ".join(sorted(x.stem for x in profiles_dir().glob("*.yaml")))
+    raise FileNotFoundError(f"no profile {name_or_path!r} (known: {known})")
+
+
+def load_profile(name_or_path: str = DEFAULT_PROFILE) -> Profile:
+    path = profile_path(name_or_path)
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if "extends" in raw:  # e.g. default.yaml: {extends: dsp_only}
+        base = load_profile(raw["extends"])
+        merged = {**base.resolved(), **{k: v for k, v in raw.items() if k != "extends"}}
+        merged["name"] = raw.get("name", path.stem)
+        merged.setdefault("description", base.description)
+        raw = merged
+    known = {
+        "name",
+        "description",
+        "stems",
+        "tempo",
+        "events",
+        "lattice",
+        "structure",
+        "select",
+        "sync_convention",
+    }
+    unknown = sorted(set(raw) - known)
+    if unknown:
+        raise ValueError(f"{path}: unknown profile keys {unknown}")
+    events = raw.get("events") or []
+    if isinstance(events, (str, dict)):
+        events = [events]
+    return Profile(
+        name=raw.get("name", path.stem),
+        description=raw.get("description", ""),
+        stems=BackendSpec.parse(raw.get("stems", "none")),
+        tempo=BackendSpec.parse(raw["tempo"]),
+        events=tuple(BackendSpec.parse(e) for e in events),
+        structure=BackendSpec.parse(raw["structure"]),
+        select=BackendSpec.parse(raw["select"]),
+        lattice=lattice.settings(raw.get("lattice")),
+        sync_convention={**SYNC_CONVENTION, **(raw.get("sync_convention") or {})},
+    )
+
+
+def with_overrides(
+    profile: Profile,
+    bpm: str | None = None,
+    offset_ms: str | None = None,
+    tempo_map: str | None = None,
+    oracle: tuple[str, ...] = (),
+) -> Profile:
+    """A user tempo (bypasses detection) and oracle stages replace the profile's backends."""
+    if bpm is not None or offset_ms is not None or tempo_map is not None:
+        params = {
+            "bpm": bpm,
+            "offset_ms": offset_ms,
+            "tempo_map": str(Path(tempo_map).resolve()) if tempo_map else None,
+        }
+        profile = replace(
+            profile,
+            tempo=BackendSpec("override", {k: v for k, v in params.items() if v is not None}),
+        )
+    for stage in oracle:
+        if stage == "events":
+            profile = replace(profile, events=(BackendSpec("oracle"),))
+        elif stage in ("stems", "tempo", "structure"):
+            profile = replace(profile, **{stage: BackendSpec("oracle")})
+        else:
+            raise ValueError(f"no oracle for stage {stage!r}")
+    return profile
+
+
+# ------------------------------------------------------------------------------------ #
+# Runner
+# ------------------------------------------------------------------------------------ #
+
+
+@cache
+def git_sha() -> str:
+    root = repo_root()
+    try:
+        sha = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True,
+            text=True,
+        ).stdout
+        return sha + ("-dirty" if dirty.strip() else "")
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
+@dataclass
+class RunResult:
+    song_id: str
+    work_dir: Path
+    chart_path: Path
+    validation_path: Path
+    chart: dict
+    valid: bool
+    errors: list[str]
+    stage_seconds: dict[str, float]
+    out_dir: Path | None = None
+
+
+def _instance(spec: BackendSpec, stage: str) -> Backend:
+    return make_backend(stage, spec.backend, spec.params, spec.name)
+
+
+def model_id(b: Backend) -> str:
+    return b.model_id
+
+
+def dir_name(b: Backend) -> str:
+    return b.dir_name
+
+
+class Pipeline:
+    def __init__(
+        self,
+        profile: Profile,
+        work_root: Path,
+        force: bool = False,
+        truth: Path | None = None,
+        log=None,
+    ):
+        self.profile = profile
+        self.work_root = Path(work_root)
+        self.force = force
+        self.truth_path = Path(truth) if truth else None
+        self.truth = read_json(self.truth_path) if self.truth_path else None
+        self.truth_sha = sha256_file(self.truth_path) if self.truth_path else None
+        self.log = log or (lambda msg: None)
+        self.notices: list[str] = []
+        self.models: dict[str, dict] = {}
+        self.timings: dict[str, float] = {}
+
+    # -- caching ------------------------------------------------------------------------
+
+    def _cached(self, label: str, out_dir: Path, material: dict, compute) -> tuple[str, dict]:
+        key = sha256_json(material)
+        manifest_path = out_dir / "stage.json"
+        if not self.force and manifest_path.exists():
+            manifest = read_json(manifest_path)
+            if manifest.get("key") == key and all(
+                (out_dir / f).exists() and sha256_file(out_dir / f) == h
+                for f, h in manifest.get("outputs", {}).items()
+            ):
+                self.log(f"  {label}: cached")
+                return key, manifest.get("info", {})
+        if out_dir.exists():
+            shutil.rmtree(out_dir)
+        out_dir.mkdir(parents=True)
+        t0 = time.perf_counter()
+        info = compute(out_dir) or {}
+        self.timings[label] = time.perf_counter() - t0
+        outputs = {p.name: sha256_file(p) for p in sorted(out_dir.iterdir()) if p.is_file()}
+        write_json(
+            manifest_path, {"key": key, "material": material, "outputs": outputs, "info": info}
+        )
+        self.log(f"  {label}: {self.timings[label]:.2f} s")
+        return key, info
+
+    def _material(self, b: Backend, upstream: list[str], bias_ms: float | None) -> dict:
+        return {
+            "stage": b.stage,
+            "model_id": model_id(b),
+            "version": b.info.version,
+            "params": b.params,
+            "code": b.code_sha256(),
+            "bias_ms": bias_ms,
+            "truth": self.truth_sha if b.uses_truth else None,
+            "upstream": upstream,
+        }
+
+    def _bias(self, b: Backend, sample_rate: int) -> tuple[float | None, int]:
+        if not b.info.measures_time:
+            return None, 0
+        bias = load_bias(model_id(b), b.info.version)
+        if bias.status != "measured":
+            self.notices.append(f"{model_id(b)}: timing bias {bias.status}; run m2m calibrate")
+        elif not bias.stable:
+            self.notices.append(f"{model_id(b)}: timing bias is unstable across calibration cases")
+        return bias.bias_ms, bias.samples(sample_rate)
+
+    def _record(self, b: Backend, bias_samples: int | None) -> None:
+        self.models[model_id(b)] = b.provenance(bias_samples)
+
+    # -- stages -------------------------------------------------------------------------
+
+    def run(self, source: Path, out_dir: Path | None = None) -> RunResult:
+        source = Path(source)
+        source_sha = sha256_file(source)
+        song_id = source_sha[:16]
+        work = self.work_root / song_id
+        self.log(f"{source.name} -> {work}")
+
+        t0 = time.perf_counter()
+        audio_meta = stage0.run(source, work / STAGE_DIRS["audio"], source_sha, self.force)
+        self.timings["audio"] = time.perf_counter() - t0
+        audio = audio_io.load(work / STAGE_DIRS["audio"] / stage0.CANONICAL_NAME)
+        sr = audio.sample_rate
+        self.models["audio.ffmpeg"] = {
+            "name": "FFmpeg",
+            "version": audio_meta["decoder"]["version"].removeprefix("ffmpeg "),
+            "role": "decoder (stage 0)",
+            "license": audio_meta["decoder"]["license"],
+        }
+        inp = StageInputs(
+            audio=audio,
+            audio_meta=audio_meta,
+            work_dir=work,
+            truth=self.truth,
+            truth_dir=self.truth_path.parent if self.truth_path else None,
+            settings={"lattice": self.profile.lattice},
+        )
+        k_audio = audio_meta["cache_key"]
+
+        # Stage 1: stems
+        b = _instance(self.profile.stems, "stems")
+        self._record(b, None)
+
+        def do_stems(d: Path):
+            files = b.separate(inp, d)
+            stems = {}
+            for name, fname in sorted(files.items()):
+                pcm, _ = audio_io.read_pcm16(d / fname)
+                rms = float(np.sqrt(np.mean((pcm.astype(np.float64) / 32768.0) ** 2)))
+                rms_db = 20 * np.log10(rms) if rms > 0 else -200.0
+                stems[name] = {
+                    "file": fname,
+                    "rms_dbfs": rms_db,
+                    "energy": rms_db > STEM_ENERGY_FLOOR_DBFS,
+                }
+            write_json(d / "stems.json", {"backend": model_id(b), "stems": stems})
+
+        d_stems = work / STAGE_DIRS["stems"] / dir_name(b)
+        k_stems, _ = self._cached("stems", d_stems, self._material(b, [k_audio], None), do_stems)
+        inp.stems_meta = read_json(d_stems / "stems.json")
+        inp.stems = {
+            n: d_stems / s["file"] for n, s in inp.stems_meta["stems"].items() if s["energy"]
+        }
+        for n, s in inp.stems_meta["stems"].items():
+            if not s["energy"]:
+                self.notices.append(
+                    f"stem {n} is nearly silent ({s['rms_dbfs']:.0f} dBFS); skipped"
+                )
+
+        # Stage 2: tempo map
+        b = _instance(self.profile.tempo, "tempo")
+        bias_ms, bias_n = self._bias(b, sr)
+        self._record(b, bias_n if b.info.measures_time else None)
+
+        def do_tempo(d: Path):
+            beats, tm = b.estimate(inp, d)
+            tm = {
+                **tm,
+                "anchors": [{**a, "sample": int(a["sample"]) - bias_n} for a in tm["anchors"]],
+            }
+            write_json(
+                d / "beats.json",
+                {"backend": model_id(b), "bias_samples_removed_from_map": bias_n, "raw": beats},
+            )
+            write_json(d / "tempo_map.json", tm)
+
+        d_tempo = work / STAGE_DIRS["tempo"] / dir_name(b)
+        k_tempo, _ = self._cached(
+            "tempo", d_tempo, self._material(b, [k_audio, k_stems], bias_ms), do_tempo
+        )
+        inp.tempo_map = read_json(d_tempo / "tempo_map.json")
+
+        # Stage 3: event detectors
+        candidates: list[dict] = []
+        k_events = []
+        if not self.profile.events:
+            raise ValueError(f"profile {self.profile.name} has no event backend")
+        for spec in self.profile.events:
+            b = _instance(spec, "events")
+            bias_ms, bias_n = self._bias(b, sr)
+            self._record(b, bias_n if b.info.measures_time else None)
+
+            def do_events(d: Path, b=b, bias_n=bias_n):
+                rows = []
+                for c in b.detect(inp, d):
+                    rows.append(
+                        {
+                            **c,
+                            "detector_sample": int(c["sample"]),
+                            "sample": int(c["sample"]) - bias_n,
+                            "source": model_id(b),
+                        }
+                    )
+                rows.sort(key=lambda r: (r["sample"], r["stem"], r["class"]))
+                write_jsonl(d / "candidates.jsonl", rows)
+                return {"n": len(rows), "bias_samples": bias_n}
+
+            d_ev = work / STAGE_DIRS["events"] / dir_name(b)
+            k, _ = self._cached(
+                f"events:{dir_name(b)}",
+                d_ev,
+                self._material(b, [k_audio, k_stems, k_tempo], bias_ms),
+                do_events,
+            )
+            k_events.append(k)
+            candidates += read_jsonl(d_ev / "candidates.jsonl")
+
+        # Stage 35: lattice
+        cfg = self.profile.lattice
+        refine = lattice.refine_bias()
+        if refine.status != "measured":
+            self.notices.append(
+                f"{lattice.REFINE_MODEL_ID}: timing bias {refine.status}; run m2m calibrate"
+            )
+        self.models[lattice.REFINE_MODEL_ID] = {
+            "name": lattice.REFINE_INFO.name,
+            "version": lattice.REFINE_INFO.version,
+            "role": lattice.REFINE_INFO.role,
+            "license": lattice.REFINE_INFO.license,
+            "bias_samples": refine.samples(sr),
+        }
+        lattice_code = sha256_json(
+            [sha256_file(Path(m.__file__)) for m in (lattice, m2m.dsp, m2m.timebase)]
+        )
+
+        def do_lattice(d: Path):
+            events, stats = lattice.build(audio, inp.tempo_map, candidates, inp.stems, cfg)
+            write_json(d / "events.json", events)
+            write_json(d / "lattice.json", stats)
+            return {"n_events": len(events)}
+
+        d_lat = work / STAGE_DIRS["lattice"]
+        k_lat, _ = self._cached(
+            "lattice",
+            d_lat,
+            {
+                "stage": "lattice",
+                "settings": cfg,
+                "code": lattice_code,
+                "refine_bias_ms": refine.bias_ms,
+                "upstream": [k_audio, k_stems, k_tempo, *k_events],
+            },
+            do_lattice,
+        )
+        inp.events = read_json(d_lat / "events.json")
+
+        # Stage 4: structure
+        b = _instance(self.profile.structure, "structure")
+        self._record(b, None)
+
+        def do_structure(d: Path):
+            write_json(d / "sections.json", b.segment(inp, d))
+
+        d_str = work / STAGE_DIRS["structure"] / dir_name(b)
+        k_str, _ = self._cached(
+            "structure",
+            d_str,
+            self._material(b, [k_audio, k_stems, k_tempo, k_lat], None),
+            do_structure,
+        )
+        inp.sections = read_json(d_str / "sections.json")
+
+        # Stage 5: selection
+        b = _instance(self.profile.select, "select")
+        self._record(b, None)
+
+        def do_select(d: Path):
+            write_json(d / "charts.json", b.select(inp, d))
+
+        d_sel = work / STAGE_DIRS["select"] / dir_name(b)
+        self._cached("select", d_sel, self._material(b, [k_tempo, k_lat, k_str], None), do_select)
+        charts = read_json(d_sel / "charts.json")
+
+        # Stage 6: assemble and validate
+        t0 = time.perf_counter()
+        chart = self.assemble(
+            audio_meta, inp, charts, canonical_file=f"{STAGE_DIRS['audio']}/{stage0.CANONICAL_NAME}"
+        )
+        summary, detail = stage6.run(chart, audio, cfg, sorted(set(self.notices)))
+        chart["validation"] = summary
+        detail["stage_seconds"] = {k: round(v, 3) for k, v in self.timings.items()}
+        chart_path, val_path = work / "chart.json", work / "validation.json"
+        write_json(chart_path, chart)
+        write_json(val_path, {k: v for k, v in detail.items() if k != "stage_seconds"})
+        write_json(
+            work / "run.json",
+            {
+                "source": str(source),
+                "profile": self.profile.name,
+                "stage_seconds": detail["stage_seconds"],
+            },
+        )
+        self.timings["validate"] = time.perf_counter() - t0
+
+        result = RunResult(
+            song_id,
+            work,
+            chart_path,
+            val_path,
+            chart,
+            detail["valid"],
+            detail["errors"],
+            dict(self.timings),
+        )
+        if out_dir is not None:
+            out_dir = Path(out_dir)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(
+                work / STAGE_DIRS["audio"] / stage0.CANONICAL_NAME, out_dir / stage0.CANONICAL_NAME
+            )
+            out_chart = {
+                **chart,
+                "audio": {**chart["audio"], "canonical_file": stage0.CANONICAL_NAME},
+            }
+            write_json(out_dir / "chart.json", out_chart)
+            shutil.copyfile(val_path, out_dir / "validation.json")
+            result.out_dir = out_dir
+        return result
+
+    def assemble(
+        self, audio_meta: dict, inp: StageInputs, charts: list[dict], canonical_file: str
+    ) -> dict:
+        return {
+            "format": "m2m-chart/0.1",
+            "audio": {**audio_meta["audio"], "canonical_file": canonical_file},
+            "sync_convention": self.profile.sync_convention,
+            "tempo_map": inp.tempo_map,
+            "sections": inp.sections,
+            "events": inp.events,
+            "charts": charts,
+            "provenance": {
+                "pipeline": {
+                    "name": "m2m",
+                    "version": m2m.__version__,
+                    "git_sha": git_sha(),
+                    "profile": self.profile.name,
+                    "config_sha256": self.profile.config_sha256(),
+                },
+                "models": dict(sorted(self.models.items())),
+                "created_utc": utc_now(),
+            },
+        }

@@ -1,0 +1,36 @@
+{
+  "model_id": "events.flux",
+  "version": "0.1.0",
+  "bias_ms": -16.00907,
+  "bias_samples_at_44100": -706,
+  "n": 240,
+  "mad_ms": 0.544218,
+  "spread_between_cases_ms": 0.045351,
+  "stable": true,
+  "per_case": {
+    "click_120": {
+      "n": 64,
+      "median_ms": -16.00907,
+      "mad_ms": 0.521542
+    },
+    "click_150": {
+      "n": 80,
+      "median_ms": -16.031746,
+      "mad_ms": 0.566893
+    },
+    "click_174": {
+      "n": 96,
+      "median_ms": -15.986395,
+      "mad_ms": 0.464853
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "tier_a",
+    "generator_version": "0.1.0",
+    "cases": ["click_120", "click_150", "click_174"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "1980-01-01T00:00:00Z"
+}
