@@ -245,10 +245,11 @@ Changes outside the stems stage, all needed for it; please review them at merge:
   paths; `timing_source` chooses its own signal and peak, so `settings()` rejects it
   together with a non-default `refine_rule` or `refine_on` rather than half-applying
   either. `substem` is not accepted there (the chart has no sub-stems).
-- Stale result files: `shared/results/S/` still holds 30 result files from before the
-  rebase onto 135f62d (old matching), with git shas 0685ac3, 83a1b18, b3b2d15, e8f1184 and
-  f72b966 in their names. A safety check stopped track S from deleting them; every table
-  here comes from the re-runs, and they can be deleted.
+- Pre-rebase result files: `shared/results/S/` keeps 30 result files from before the
+  rebase onto 135f62d (old matching; git shas 0685ac3, 83a1b18, b3b2d15, e8f1184, f72b966 in
+  their names) as the record of the matcher change. The leaderboard ranks the latest run per
+  variant, so the re-runs supersede them. Every table here names the result file it is
+  copied from.
 - `calibrate.py`: `m2m calibrate stems.<key>` is routed to `sepeval.calibrate_separator`
   (separated against true stems), since a separator's bias is not measured on click
   tracks. `--all` includes the stems stage.
