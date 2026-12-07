@@ -361,3 +361,54 @@ def test_swapped_layers_move_layer_purity(table):
 def test_thinned_loud_sections_move_pacing(table):
     assert table["original"]["hard"]["pacing_corr"] > 0.5
     assert table["thin_loud"]["hard"]["pacing_corr"] < table["original"]["hard"]["pacing_corr"]
+
+
+# ------------------------------------------------------------------------------------ #
+# hybrid_teacher, with the generator replaced by fixed .osu files
+# ------------------------------------------------------------------------------------ #
+
+
+def test_hybrid_teacher_prefers_generated_slots(tmp_path, monkeypatch):
+    from m2m.backends import e2e_mapperatorinator as e2e
+
+    # The teacher puts notes on the bass's off-beats (beat k + 1/2) of the first B section
+    # (bars 4-7) and nowhere else. heuristic_v1 alone prefers kicks and snares on the beats.
+    tm = TempoMap(tempo_map()["anchors"])
+    favoured = [Fraction(16) + k + Fraction(1, 2) for k in range(16)]
+    ms = [Fraction(tm.grid_sample(b) * 1000, SR) for b in favoured]
+    hits = "".join(f"256,192,{float(t):.3f},1,0,0:0:0:0:\n" for t in ms)
+    osu_text = (
+        "osu file format v14\n\n[General]\nMode: 0\n\n[Difficulty]\nSliderMultiplier:1.4\n\n"
+        "[TimingPoints]\n500,500,4,2,0,60,1,0\n\n[HitObjects]\n" + hits
+    )
+    files = {}
+    for tier in ("easy", "hard"):
+        files[tier] = tmp_path / f"{tier}.osu"
+        files[tier].write_text(osu_text)
+    monkeypatch.setattr(e2e, "generate", lambda inp, params, log=None: (files, {"key": "k"}))
+
+    def easy_beats(backend, params):
+        out = tmp_path / backend
+        out.mkdir()
+        inp = StageInputs(
+            audio=CanonicalAudio(
+                Path("none.flac"),
+                np.zeros((ORIGIN + N_BEATS * SPB + SR, 1), dtype=np.int16),
+                SR,
+            ),
+            audio_meta={},
+            work_dir=tmp_path,
+            tempo_map=tempo_map(),
+            events=build_events(),
+            sections=sections(),
+        )
+        charts = make_backend("select", backend, params).select(inp, out)
+        sel = json.loads((out / "selection.json").read_text())
+        chart = next(c for c in charts if c["id"] == "easy")
+        return {b for b in note_beats(chart, inp.events) if 16 <= b < 32}, sel
+
+    base, _ = easy_beats("heuristic_v1", {})
+    hyb, sel = easy_beats("hybrid_teacher", {"teacher_bonus": 2.0})
+    assert len(set(favoured) & hyb) > len(set(favoured) & base) + 4
+    assert sel["teacher"]["slots_with_votes"] == 16
+    assert sel["teacher"]["bias_status"] in ("missing", "stale", "measured")
