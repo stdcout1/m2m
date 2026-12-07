@@ -12,7 +12,7 @@ trained on the project-riz/osu-beatmaps dataset), root model and the gamemode=0 
 shared/models/mapperatorinator-v32 (1.7 GB). A 219M-parameter Whisper-style encoder-decoder:
 16 kHz mono mel frames in, timing points and hit objects out, 10 ms time tokens resnapped
 to the generated timing. Environment shared/envs/mapperatorinator (Python 3.11, torch
-2.10 CPU, the repository's requirements without GUI and logging extras). On CPU it runs in
+2.10 CPU, the repository's requirements without its GUI extras). On CPU it runs in
 fp32 with SDPA attention (its own fallbacks).
 
 How it runs: the repository's own CLI (`inference.py`, Hydra config v32), once per tier
@@ -173,6 +173,7 @@ def generate(inp: StageInputs, params: dict, log=None) -> tuple[dict[str, Path],
         MKL_NUM_THREADS=threads,
         HF_HUB_OFFLINE="1",
         TRANSFORMERS_OFFLINE="1",
+        WANDB_MODE="disabled",
     )
     files, runs = {}, {}
     with _heavy_lock(params["heavy_lock"]):
