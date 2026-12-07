@@ -69,6 +69,10 @@ def is_soft(lab: str) -> bool:
     return lab.split("_")[-1] in metrics.SOFT_CLASSES
 
 
+def _fmt(x: float | None) -> str:
+    return "-" if x is None else f"{x:.2f}"
+
+
 def tier_a_name() -> str:
     """Tier A's versioned dataset name (tier_a@<generator version>), from its index."""
     return read_json(tier_a_dir() / "index.json")["dataset"]
@@ -544,7 +548,7 @@ def run_matrix(
             log(
                 f"  {it.id} {sep}: "
                 + ", ".join(
-                    f"{src} p95 {cells[(sep, src)]['per_song'][-1][0]:.2f}"
+                    f"{src} p95 {_fmt(cells[(sep, src)]['per_song'][-1][0])}"
                     for src in sources
                     if (sep, src) in cells
                     and cells[(sep, src)]["rows"]
