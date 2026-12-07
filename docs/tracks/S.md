@@ -206,8 +206,8 @@ in its bass stem (0.3 dB under the whole mixture), and its drum stem (hi-hats, s
 within 10 ms of an HPSS percussive onset (97 % within 30 ms). A real drum stem, dropped.
 Tier A's drums are loud, so the full-band thresholds had never met this.
 
-The band rule, run on every cached stem (Tier A's six songs and Tier B's first four grooves
-for hpss, htdemucs_ft and bs_roformer_sw, plus bladee), changes that one decision and no
+The band rule, run on every cached stem (Tier A's six songs and the Tier B grooves cached at
+the time, `egmd01`-`03` and part of `05`, for hpss, htdemucs_ft and bs_roformer_sw, plus bladee), changes that one decision and no
 other:
 
 | | best band, dB under the mixture | active frames |
@@ -232,8 +232,9 @@ other:
   lead, which is why RoFormer's `other` stem misses lead notes (matrix below).
 - The flags are computed from the cached stems after separation (`Pipeline.run_stems`), so
   changing them re-runs no separator; the stems stage's key, as later stages see it,
-  includes the flag code and the flags. All runs in this report other than Tier C made the
-  same keep/flag decisions under both rules.
+  includes the flag code and the flags. Runs before 7fb5f92 used the full-band rule; on their
+  items both rules make the same decisions, so their results stand. Later runs use the band
+  rule.
 
 ### End to end (`m2m bench --oracle tempo`, Tier A 0.1.1)
 
