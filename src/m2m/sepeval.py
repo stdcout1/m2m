@@ -789,14 +789,23 @@ def latest_results(dataset_name: str, items_sha: str | None = None) -> dict[str,
     return {k: v[1] for k, v in sorted(out.items())}
 
 
+def _result_name(r: dict) -> str:
+    """A result file's path under shared/results, for citing it in a report."""
+    p = Path(r["_path"])
+    try:
+        return str(p.relative_to(results_dir()))
+    except ValueError:
+        return p.name
+
+
 def summary_markdown(dataset_name: str, items_sha: str | None = None) -> str:
     res = latest_results(dataset_name, items_sha)
     if not res:
         return f"(no track S results for {dataset_name})\n"
     shas = {r["dataset"]["items_sha256"] for r in res.values()}
     lines = [f"Dataset `{dataset_name}`, item lists {', '.join(s[:12] for s in sorted(shas))}.", ""]
-    head = "| cell | " + " | ".join(SUMMARY_KEYS) + " | sep cost s/min |"
-    lines += [head, "|" + "---|" * (len(SUMMARY_KEYS) + 2)]
+    head = "| cell | " + " | ".join(SUMMARY_KEYS) + " | sep cost s/min | result file |"
+    lines += [head, "|" + "---|" * (len(SUMMARY_KEYS) + 3)]
     for v, r in res.items():
         m = r["metrics"]
         cells = [
@@ -804,7 +813,9 @@ def summary_markdown(dataset_name: str, items_sha: str | None = None) -> str:
             for k in SUMMARY_KEYS
         ]
         lines.append(
-            f"| {v} | " + " | ".join(cells) + f" | {r['cost']['wall_s_per_audio_min']:.1f} |"
+            f"| {v} | "
+            + " | ".join(cells)
+            + f" | {r['cost']['wall_s_per_audio_min']:.1f} | `{_result_name(r)}` |"
         )
     lines += ["", "timing_p95_ms per class (bias removed per class):", ""]
     present = [
