@@ -1,0 +1,19 @@
+# Track E permissive counterpart of adtof_mix_selrefine: dsp_onsets band classes on the drum
+# stem (MIT), selective `nearest` refinement, no pitched notes (Basic Pitch notes fail the
+# Tier A timing gate; docs/tracks/E.md). Needs a drum stem: without separation it emits nothing.
+name: permissive_drums_selrefine
+extends: dsp_only
+description: dsp_onsets drums on the drum stem (permissive); nearest-peak refinement of hihat, cymbal, onset, click only.
+events:
+  - backend: dsp_onsets
+    params:
+      "on": [stems]
+      stems: [drums]
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  refine_rule: nearest
+  refine_classes: [hihat, cymbal, onset, click, vocal_note]
