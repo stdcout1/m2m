@@ -243,6 +243,18 @@ def render(out_dir: Path, scale: int | None = None) -> dict[str, Path]:
         )
     if not clusters:
         warn.append("no repeated material found")
+    # The peak label (chorus / drop) goes to the most intense repeated cluster; when the
+    # runner-up is nearly as intense, which one wins is close to arbitrary.
+    by_cluster: dict[str, list[float]] = {}
+    for s in sections:
+        if s.get("repeat_cluster") and s.get("intensity") is not None:
+            by_cluster.setdefault(s["repeat_cluster"], []).append(s["intensity"])
+    means = sorted(((float(np.mean(v)), c) for c, v in by_cluster.items()), reverse=True)
+    if len(means) >= 2 and means[0][0] - means[1][0] < 0.1:
+        warn.append(
+            f"peak label uncertain: cluster {means[0][1]} mean intensity {means[0][0]:.2f}, "
+            f"cluster {means[1][1]} {means[1][0]:.2f}"
+        )
     lines += ["", "warnings: " + ("; ".join(warn) if warn else "none")]
     txt = out_dir / "structure.txt"
     txt.write_text("\n".join(lines) + "\n", encoding="utf-8")
