@@ -87,6 +87,7 @@ Names are fixed. Report `null` for a metric a track cannot compute.
 | `bpm_abs_err` | Absolute error of derived segment BPM against ground truth, mean over segments. |
 | `offset_err_ms` | Signed error of the first anchor's time. |
 | `grid_err_ms_median`, `grid_err_ms_p95`, `grid_err_ms_p99` | For every ground-truth beat, absolute distance to the predicted grid position of the same beat index. |
+| `grid_hit_5ms`, `grid_hit_10ms`, `grid_hit_20ms`, `grid_hit_50ms` | Share of those ground-truth beats whose distance is within the tolerance. |
 | `downbeat_phase_ok` | Fraction of songs where beat 0 lands on a true downbeat. |
 | `meter_ok` | Fraction of songs with the right beats per bar. |
 | `octave_ok` | Fraction of songs at the right metrical level (not half or double tempo). |

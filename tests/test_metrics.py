@@ -38,6 +38,18 @@ def test_tempo_perfect_and_shifted():
     assert t["beat_offset_err_ms"] == pytest.approx(10.0)
 
 
+def test_tempo_grid_hits_at_every_tolerance():
+    # 7 ms late on one song, exact on the other: half the pooled beats miss 5 ms.
+    late = metrics.tempo_song(tm(shift=round(0.007 * SR)), tm(), SR, N)
+    exact = metrics.tempo_song(tm(), tm(), SR, N)
+    agg = metrics.aggregate_tempo([late, exact])
+    assert agg["grid_hit_5ms"] == pytest.approx(0.5)
+    assert agg["grid_hit_10ms"] == agg["grid_hit_20ms"] == agg["grid_hit_50ms"] == 1.0
+    assert [k for k in agg if k.startswith("grid_hit_")] == [
+        f"grid_hit_{t}ms" for t in metrics.TOLERANCES_MS
+    ]
+
+
 def test_tempo_wrong_phase_metre_and_octave():
     one_beat_late = tm(shift=22050)
     t = metrics.tempo_song(one_beat_late, tm(), SR, N)

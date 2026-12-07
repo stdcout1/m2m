@@ -10,7 +10,8 @@ Interpretations the protocol leaves open, fixed here so every track computes the
   `beat_offset_err_ms` is the same measured to the nearest predicted beat instead, a
   diagnostic that separates sync from phase; it is not a gate.
 - grid_err_ms_*: every true integer beat inside the audio, |predicted - true| time of the
-  same beat index, pooled over songs.
+  same beat index, pooled over songs. grid_hit_{5,10,20,50}ms: the share of those beats
+  within each tolerance (added 2026-12-07, asked for by track T: invariant 6 for tempo).
 - bpm_abs_err: per true segment, |predicted BPM at the segment's midpoint - true BPM|,
   mean over segments, then over songs.
 - downbeat_phase_ok: the true beat nearest to predicted beat 0 is a true bar line.
@@ -123,6 +124,10 @@ def aggregate_tempo(songs: list[dict]) -> dict:
         "downbeat_phase_ok": float(np.mean([s["downbeat_phase_ok"] for s in songs])),
         "meter_ok": float(np.mean([s["meter_ok"] for s in songs])),
         "octave_ok": float(np.mean([s["octave_ok"] for s in songs])),
+        **{
+            f"grid_hit_{tol}ms": (float(np.mean(grid <= tol)) if grid.size else None)
+            for tol in TOLERANCES_MS
+        },
     }
 
 
