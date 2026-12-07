@@ -18,7 +18,8 @@ Status: DRAFT (numbers pending: separator calibration, matrices, determinism).
 | lattice hook | `src/m2m/lattice.py` setting `timing_source` | Opt-in; default `None` keeps the lattice's own rule unchanged. With a source set, the separator's per-stem shift (its calibration file) is removed too. |
 | harness | `src/m2m/sepeval.py`, `m2m sepeval ...` | Source calibration, separator calibration (`m2m calibrate stems.<key>`), the matrix (oracle candidates and a real detector), determinism and shift checks, Tier C diagnostic, summary tables. |
 | Tier B | `src/m2m/egmd.py`, `m2m egmd` | E-GMD grooves (real recorded drums) mixed with synthesized backing on each groove's own grid, plain and look-ahead limited. |
-| profiles | `profiles/s_*.yaml` | `s_hpss`, `s_hpss_hybrid`, `s_htdemucs_ft`, `s_bs_roformer`: flux onsets on the stems. |
+| drum sub-stems | `sepeval.drum_substems`, `m2m sepeval substems` | Harness only: MDX23C DrumSep (aufr33, jarredou) via audio-separator splits a drum stem into kick, snare, toms, hi-hat, ride, crash (ride and crash summed as `cymbals`); licence `unverified`. Timing source `substem` refines each drum class on its own sub-stem; biases in `calibration/timing_source.substem.json`. Not a chart stem (see Notes for the coordinator). |
+| profiles | `profiles/s_*.yaml` | `s_hpss`, `s_hpss_hybrid` (flux on both HPSS stems: the documented failure); `s_hpss_drums`, `s_hpss_drums_hybrid` (percussive stem only); `s_htdemucs_ft`, `s_bs_roformer` (flux on the neural stems). |
 
 How the audio-separator backends run (every choice is about time or repeatability):
 
