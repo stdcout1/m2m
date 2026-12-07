@@ -332,3 +332,36 @@ def test_structure_case_truth_validates(tmp_path):
         "drop",
     ]
     assert validate(truth, strict=True, snap_tolerance_ms=12.0) == []
+
+
+# ------------------------------------------------------------------------------------ #
+# Tier C references from the human's answers
+# ------------------------------------------------------------------------------------ #
+
+
+def test_tierc_reference_from_answers():
+    from m2m.tierc_struct import build_truth
+
+    tm = tempo_map(80)  # bar = 2 s, bar 0 at 0.5 s; 20 bars of audio
+    ref = {
+        "boundaries_s": [4.5, 12.5, 20.5, 28.5],
+        "rejected_s": [36.5],
+        "same_part": [[[4.5, 12.5], [20.5, 28.5]]],
+        "high_points": [[4.5, 12.5]],
+        "answered": "test",
+        "tempo_map_source": "test",
+    }
+    truth = build_truth(ref, tm, int(40.5 * SR), SR)
+    secs = truth["sections"]
+    assert [s["start_beat"][0] for s in secs] == [0, 8, 24, 40, 56]
+    assert secs[-1]["end_beat"][0] == 80
+    assert [s["repeat_cluster"] for s in secs] == [None, "A", None, "A", None]
+    # the high point's cluster carries the peak label to its repeat
+    assert [s["label"] for s in secs] == ["section", "chorus", "section", "chorus", "section"]
+    # the reference scores perfectly against itself on what it defines
+    m = structeval.structure_song(truth, truth, SR)
+    assert m["boundary_f_bar0"] == 1.0 and m["repeat_aligned_f"] == 1.0 and m["peak_f"] == 1.0
+    with pytest.raises(ValueError, match="not on a bar line"):
+        build_truth({**ref, "boundaries_s": [5.5]}, tm, int(40.5 * SR), SR)
+    with pytest.raises(ValueError, match="also a confirmed"):
+        build_truth({**ref, "rejected_s": [12.5]}, tm, int(40.5 * SR), SR)

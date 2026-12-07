@@ -86,6 +86,22 @@ def cmd_synth(a) -> int:
     return 0
 
 
+def cmd_structref(a) -> int:
+    from m2m import tierc_struct
+    from m2m.paths import datasets_dir, repo_root
+
+    out = Path(a.out or datasets_dir() / "tier_c_struct")
+    index = tierc_struct.generate(out, repo_root())
+    print(f"{index['dataset']} -> {out}")
+    for item in index["items"]:
+        truth = read_json(out / item["truth"])
+        print(
+            f"  {item['case']}: "
+            + " ".join(f"{s['label'][:3]}{s['repeat_cluster'] or ''}" for s in truth["sections"])
+        )
+    return 0
+
+
 def cmd_structsynth(a) -> int:
     from m2m import synth_structure
     from m2m.paths import datasets_dir
@@ -282,6 +298,12 @@ def main(argv: list[str] | None = None) -> int:
     ss.add_argument("--out", help="default shared/datasets/tier_a_struct")
     ss.add_argument("--cases", help="comma-separated case ids (default all)")
     ss.set_defaults(func=cmd_structsynth)
+
+    sr_ = sub.add_parser(
+        "structref", help="track R: build Tier C structure references from the human's answers"
+    )
+    sr_.add_argument("--out", help="default shared/datasets/tier_c_struct")
+    sr_.set_defaults(func=cmd_structref)
 
     c = sub.add_parser("calibrate", help="measure and store backend timing biases")
     c.add_argument("model_ids", nargs="*", help="e.g. events.flux tempo.comb lattice.refine")
