@@ -1,0 +1,7 @@
+# Track C ablation on track E's events: heuristic_v1 with no layer per phrase.
+name: c_heuristic_adtof_bp_nolayer
+extends: c_heuristic_adtof_bp
+select:
+  backend: heuristic_v1
+  params:
+    follow_layer: false
