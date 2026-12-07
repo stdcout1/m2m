@@ -22,9 +22,9 @@ the GMD documentation's Roland TD-11 table (https://magenta.tensorflow.org/datas
 same-class notes closer than MERGE_MS are merged (the earlier time, the larger velocity).
 Alignment. The E-GMD page states that the audio is aligned within 2 ms of the MIDI, but
 measured recording by recording the offset between MIDI time and the audio is constant
-within a recording and differs between recordings: 18 of 43 lie within 4 ms (mostly
-1.5 to 4 ms early), the others at -70 to +68 ms, sometimes different for two kits of the
-same performance. So each recording's offset is measured and applied (`estimate_offset`):
+within a recording and differs between recordings: 22 of 43 lie between -4.2 and +2.2 ms,
+the other 21 between -70 and +68 ms, sometimes different for two kits of the same
+performance. So each recording's offset is measured and applied (`estimate_offset`):
 coarse, the lag (within +-150 ms, 1 ms steps) that best lines the MIDI onsets up with the
 rise of a 1 ms log peak envelope of the audio; fine, for each isolated hit, the first
 sample whose |x| crosses 10% of the way from the preceding background to the attack peak

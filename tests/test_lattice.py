@@ -136,3 +136,36 @@ def test_merged_duplicates_keep_both_sources():
     assert len(events) == len(truth)
     assert {e["source"] for e in events} == {"events.a+events.b"}
     assert stats["merged_models"] == {"events.a+events.b": ["events.a", "events.b"]}
+
+
+def test_refine_classes_keeps_detector_time_for_other_classes():
+    r, audio, truth = _click_case()
+    cands = []
+    for s in truth:
+        cands.append(
+            {
+                "sample": s + 300,
+                "stem": "mix",
+                "class": "kick",
+                "strength": 1.0,
+                "confidence": 1.0,
+                "source": "events.test",
+            }
+        )
+        cands.append(
+            {
+                "sample": s + 300,
+                "stem": "mix",
+                "class": "hihat",
+                "strength": 1.0,
+                "confidence": 1.0,
+                "source": "events.test",
+            }
+        )
+    cfg = lattice.settings({"refine_classes": ["hihat"]})
+    events, _stats = lattice.build(audio, r.tempo_map, cands, {}, cfg)
+    kicks = [e for e in events if e["class"] == "kick"]
+    hats = [e for e in events if e["class"] == "hihat"]
+    assert all(e["sample"] == e["raw_sample"] and e["timing_source"] == "detector" for e in kicks)
+    assert all(e["timing_source"] == "mixture" for e in hats)
+    assert max(abs(e["sample"] - s) for e, s in zip(hats, truth, strict=True)) < 44

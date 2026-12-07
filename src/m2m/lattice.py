@@ -15,7 +15,11 @@ Detectors decide that an event exists; this stage decides exactly when (handoff,
      ("lattice.refine_centroid").
    Each rule's own bias is measured by the calibration harness like any detector's. The
    stem's envelope is used when the event's stem exists and `refine_on` is "auto", the
-   mixture's otherwise.
+   mixture's otherwise. `refine_classes` (default: all) limits refinement to the listed
+   classes; the others keep the detector's time. Measured on E-GMD (docs/tracks/E.md), a
+   full-band envelope sharpens hi-hats, cymbals, generic onsets and detached vocals, but
+   moves kicks, snares and toms onto louder neighbours and pitched notes onto other
+   features of a sounding tone.
 2. Merge: the same (stem, class, pitch) reported by two detectors within merge_ms becomes one
    event, keeping the better timing_confidence. The format has one `source` per event, so a
    merged event's source is a composite provenance key naming both detectors
@@ -54,6 +58,9 @@ DEFAULTS = {
     "refine_hop_ms": 1.0,
     "refine_rule": "max",
     "refine_on": "auto",
+    # None: refine every class (Phase 0 behaviour); or the classes to refine. The others
+    # keep the detector's time (timing_source "detector"); see docs/tracks/E.md.
+    "refine_classes": None,
 }
 
 REFINE_INFO = BackendInfo(
@@ -115,6 +122,9 @@ def settings(overrides: dict | None) -> dict:
         raise ValueError(f"refine_rule must be one of {sorted(REFINE_RULES)}")
     if s["refine_on"] not in ("auto", "mix"):
         raise ValueError("refine_on must be 'auto' (stem when present) or 'mix'")
+    rc = s["refine_classes"]
+    if rc is not None and not (isinstance(rc, list) and all(isinstance(c, str) for c in rc)):
+        raise ValueError("refine_classes must be null or a list of class names")
     return s
 
 
@@ -300,6 +310,7 @@ def build(
     bias = refine_bias(cfg)
     bias_samples = bias.samples(sr)
     radius = cfg["refine_window_ms"] * sr / 1000.0
+    refine_classes = None if cfg["refine_classes"] is None else set(cfg["refine_classes"])
     merge_window = cfg["merge_ms"] * sr / 1000.0
 
     envelopes: dict[str, dsp.Envelope] = {}
@@ -321,7 +332,7 @@ def build(
         raw = int(c["sample"])
         sample, timing_source = raw, "detector"
         timing_conf = c.get("timing_confidence", 0.3)
-        if c.get("refine", True):
+        if c.get("refine", True) and (refine_classes is None or c["class"] in refine_classes):
             use_stem = cfg["refine_on"] == "auto" and c["stem"] in stems
             env_name = c["stem"] if use_stem else "mix"
             hit = refine_time(envelope(env_name), raw + bias_samples, radius, rule)

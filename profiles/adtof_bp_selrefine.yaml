@@ -1,0 +1,13 @@
+# Track E recommendation: ADTOF drums on the mixture, Basic Pitch notes on the pitched stems
+# (the mixture without separation), `nearest` refinement for the classes it helps only.
+name: adtof_bp_selrefine
+extends: adtof_bp
+description: ADTOF drums + Basic Pitch notes; nearest-peak refinement of hihat, cymbal, onset, click, vocal_note only.
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  refine_rule: nearest
+  refine_classes: [hihat, cymbal, onset, click, vocal_note]

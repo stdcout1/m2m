@@ -1,0 +1,13 @@
+# Track E permissive recommendation: permissive_drums with the selective refinement of
+# adtof_bp_selrefine.
+name: permissive_selrefine
+extends: permissive_drums
+description: dsp_onsets drums + Basic Pitch notes (permissive); nearest-peak refinement of hihat, cymbal, onset, click, vocal_note only.
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  refine_rule: nearest
+  refine_classes: [hihat, cymbal, onset, click, vocal_note]
