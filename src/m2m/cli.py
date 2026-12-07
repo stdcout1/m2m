@@ -267,7 +267,9 @@ def cmd_sepeval(a) -> int:
             print(sepeval.write_diagnostic(f"tierc_{doc['song_id']}", doc))
         return 0
     if a.what == "summary":
-        print(sepeval.summary_markdown(a.dataset_name or "tier_a", a.items_sha), end="")
+        print(
+            sepeval.summary_markdown(a.dataset_name or sepeval.tier_a_name(), a.items_sha), end=""
+        )
         return 0
     if a.what == "repeat":
         for key in _csv(a.separators):
