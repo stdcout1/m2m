@@ -50,6 +50,12 @@ BANDS_HZ: dict[str, tuple[float, float] | None] = {
 DEFAULTS = {"n_fft": 512, "hop_ms": 1.0, "window_ms": 30.0, "agree_ms": 3.0}
 
 
+def bias_label(stem: str, cls: str) -> str:
+    """The key a (stem, class) has in a BiasTable: drum classes by name, pitched sounds by
+    stem (a bass note and a lead note attack differently): kick, snare, bass_note, other_pad."""
+    return cls if stem == "drums" else f"{stem}_{cls}"
+
+
 def band_key(stem: str, cls: str) -> str:
     """The BANDS_HZ key an event's band comes from."""
     if cls in BANDS_HZ:
@@ -178,18 +184,19 @@ def refine(
     radius = cfg["window_ms"] * sr / 1000.0
     to_s = sr / 1000.0
     band = BANDS_HZ.get(band_key(stem, cls))
+    lab = bias_label(stem, cls)
     off = (stem_offset_ms or {}).get(stem, 0.0) * to_s
 
     def mixture(full: bool):
         name = "mixture_full" if full else "mixture"
-        b = biases.get(name, cls) * to_s
+        b = biases.get(name, lab) * to_s
         return _peak(mix_bank.envelope(None if full else band), start, radius, b)
 
     def from_stem(banded: bool):
         if stem not in stem_banks:
             return None
         name = "stem_band" if banded else "stem"
-        b = biases.get(name, cls) * to_s + off
+        b = biases.get(name, lab) * to_s + off
         return _peak(stem_banks[stem].envelope(band if banded else None), start, radius, b)
 
     def done(hit, name, agreement=None):
