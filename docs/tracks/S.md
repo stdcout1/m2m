@@ -160,37 +160,47 @@ Reading:
 
 ### End to end (`m2m bench --oracle tempo`, Tier A 0.1.1)
 
-(Re-running after main's matching change, 135f62d; the tables below are from before it and
-will be replaced.)
+Tempo from truth, so only stems, events and timing differ. Run on main's matching (135f62d,
+the most pairs and then the least total |error|). All files are under `shared/results/S/`.
+All 33 items (11 cases x flac, mp3 320, mp3 128):
 
-Tempo from truth, so only stems, events and timing differ. Result files under
-`shared/results/S/e2e_*_oracletempo{,_songs}/`. All 33 items (11 cases x flac, mp3 320, mp3 128):
-
-| profile | f1 5 / 10 / 20 / 50 ms | precision 5 ms | recall 5 ms | timing p95 / p99 ms | gate p99 ms | gates | s per audio min |
-|---|---|---|---|---|---|---|---|
-| dsp_only | 0.764 / 0.766 / 0.769 / 0.773 | 0.694 | 0.849 | 1.96 / 25.4 | 4.03 | pass | 11.1 |
-| s_hpss (flux on both HPSS stems) | 0.545 / 0.547 / 0.552 / 0.564 | 0.391 | 0.897 | 32.4 / 46.1 | 46.2 | fail | 23.6 |
-| s_hpss_hybrid | 0.515 / 0.530 / 0.552 / 0.561 | 0.370 | 0.850 | 23.9 / 46.4 | 46.6 | fail | 22.5 |
-| s_hpss_drums (percussive stem only) | 0.910 / 0.910 / 0.910 / 0.910 | 0.986 | 0.846 | 1.25 / 4.03 | 4.03 | pass | 17.7 |
-| s_hpss_drums_hybrid | 0.910 / 0.910 / 0.910 / 0.910 | 0.986 | 0.846 | 1.27 / 4.00 | 4.00 | pass | 23.6 |
+| profile | result file | f1 5 / 10 / 20 / 50 ms | precision 5 ms | recall 5 ms | timing bias ms | timing MAD / p95 / p99 ms | gate p99 ms | gates | s per audio min |
+|---|---|---|---|---|---|---|---|---|---|
+| dsp_only | `e2e_dsp_only_oracletempo/20261207T084342Z_dc60e5b.json` | 0.764 / 0.766 / 0.769 / 0.773 | 0.694 | 0.849 | +0.71 | 0.53 / 1.17 / 7.34 | 1.68 | pass | 9.6 |
+| s_hpss (flux on both HPSS stems) | `e2e_s_hpss_oracletempo/20261207T085915Z_9fe2dd7.json` | 0.545 / 0.547 / 0.552 / 0.564 | 0.391 | 0.897 | +1.48 | 0.73 / 2.38 / 33.6 | 33.2 | fail | 45.1 |
+| s_hpss_hybrid | `e2e_s_hpss_hybrid_oracletempo/20261207T090748Z_9fe2dd7.json` | 0.515 / 0.530 / 0.552 / 0.561 | 0.370 | 0.850 | +0.85 | 1.03 / 9.41 / 31.0 | 19.1 | fail | 24.9 |
+| s_hpss_drums (percussive stem only) | `e2e_s_hpss_drums_oracletempo/20261207T091641Z_9fe2dd7.json` | 0.910 / 0.910 / 0.910 / 0.910 | 0.986 | 0.846 | +0.75 | 0.55 / 1.04 / 1.68 | 1.68 | pass | 25.7 |
+| s_hpss_drums_hybrid | `e2e_s_hpss_drums_hybrid_oracletempo/20261207T092403Z_9fe2dd7.json` | 0.910 / 0.910 / 0.910 / 0.910 | 0.986 | 0.846 | -0.17 | 0.48 / 1.01 / 1.56 | 1.56 | pass | 20.8 |
 
 Most of `s_hpss_drums`' lead comes from one case. On the drumless `soft_attack`, `dsp_only`
 emits about 490 mixture onsets at f1 0.03, and the energy flag silences HPSS's percussive
 stem (active in 0 % of frames), so `s_hpss_drums` emits nothing. On the five song cases
 only (15 items):
 
-| profile | f1 5 / 10 / 20 / 50 ms | precision 5 ms | recall 5 ms | timing bias ms | timing MAD / p95 / p99 ms | s per audio min |
-|---|---|---|---|---|---|---|
-| dsp_only | 0.872 / 0.872 / 0.872 / 0.872 | 0.945 | 0.810 | +1.17 | 0.32 / 1.34 / 4.25 | 11.9 |
-| s_hpss_drums | 0.887 / 0.887 / 0.887 / 0.887 | 0.980 | 0.811 | +1.21 | 0.31 / 1.35 / 4.06 | 38.1 |
-| s_hpss_drums_hybrid | 0.887 / 0.887 / 0.887 / 0.887 | 0.980 | 0.811 | +0.26 | 0.33 / 1.33 / 4.14 | 60.0 |
+| profile | result file | f1 5 / 10 / 20 / 50 ms | precision 5 ms | recall 5 ms | timing bias ms | timing MAD / p95 / p99 ms | s per audio min |
+|---|---|---|---|---|---|---|---|
+| dsp_only | `e2e_dsp_only_oracletempo_songs/20261207T092608Z_9fe2dd7.json` | 0.872 / 0.872 / 0.872 / 0.872 | 0.945 | 0.810 | +1.03 | 0.28 / 1.00 / 1.77 | 11.9 |
+| s_hpss_drums | `e2e_s_hpss_drums_oracletempo_songs/20261207T093215Z_9fe2dd7.json` | 0.887 / 0.887 / 0.887 / 0.887 | 0.980 | 0.811 | +1.06 | 0.27 / 0.98 / 1.81 | 36.0 |
+| s_hpss_drums_hybrid | `e2e_s_hpss_drums_hybrid_oracletempo_songs/20261207T093704Z_9fe2dd7.json` | 0.887 / 0.887 / 0.887 / 0.887 | 0.980 | 0.811 | +0.14 | 0.27 / 0.82 / 1.42 | 27.7 |
 
 With drums present, the percussive stem removes false onsets (precision 0.945 -> 0.980)
-and leaves timing where it was. `hybrid` takes the residual constant off (+1.2 -> +0.3 ms)
-because its biases are per class and measured on drum sounds. The lattice's single refine
-bias (-4.19 ms) was measured on click tracks, while drum sounds peak 3.4-3.9 ms early. Costs
-here are wall times under contention: the songs-only runs shared the CPU with the separator
-matrix.
+and leaves timing where it was. `hybrid` takes the residual constant off (+1.06 -> +0.14 ms)
+and trims the tail (p95 0.98 -> 0.82 ms, p99 1.81 -> 1.42 ms), because its biases are per
+class and measured on drum sounds. The lattice's single refine bias (-4.19 ms) was measured
+on click tracks, while drum sounds peak 3.4-3.9 ms early. Costs are wall times while other
+tracks' jobs shared the CPU; HPSS's own cost is about 38 s per audio minute
+(calibration table above), so the differences between rows are mostly contention.
+
+`note@bass` keys: these benches use `events.flux`, which emits the generic class `onset`,
+so matching is class-agnostic and main's per-stem keys are not produced. Bass timing is
+measured in the matrices below instead, which split truth by stem themselves.
+
+The matcher change. The pre-rebase files (same variant directories, commits 0685ac3 to
+e8f1184) are kept as its record. Precision, recall and f1 are identical at every tolerance;
+only the timing tail moved, because the old matcher could pair an event with a neighbour's
+truth: `dsp_only` p99 25.4 -> 7.34 ms and gate p99 4.03 -> 1.68 ms, `s_hpss_drums` p99
+4.03 -> 1.68 ms, `s_hpss` p95 32.4 -> 2.38 ms. `s_hpss` still fails its gate (p99 33.2 ms):
+the harmonic stem's late onsets are real errors, not pairing artefacts.
 
 ### Matrix, oracle candidates, Tier A 0.1.1 (song cases, flac)
 
@@ -199,8 +209,8 @@ matrix.
 ## What failed, and caveats
 
 - **A generic onset detector on every stem.** `s_hpss` (flux on HPSS's percussive and
-  harmonic stems) failed the timing gate end to end: timing p95 32.4 ms against
-  `dsp_only`'s 1.96 ms, precision at 10 ms 0.39 against 0.70. On `song_44`, the
+  harmonic stems) failed the timing gate end to end: gate p99 33.2 ms against
+  `dsp_only`'s 1.68 ms, precision at 10 ms 0.39 against 0.69. On `song_44`, the
   percussive stem's 206 events were 98 % within 5 ms of a true event. The harmonic
   stem's 356 events were 38 % within 5 ms, 28 % 5-50 ms off (median 33 ms late) and 33 %
   further. HPSS's harmonic mask needs continuity in time (a median over 31 frames, about
