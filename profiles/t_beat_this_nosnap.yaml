@@ -1,0 +1,4 @@
+# Track T variant: tempo.beat_this_nosnap on the dsp_only pipeline (tracks/T-tempo-sync.md).
+name: t_beat_this_nosnap
+extends: dsp_only
+tempo: beat_this_nosnap
