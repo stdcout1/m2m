@@ -41,6 +41,11 @@ DEFAULTS = {
     "refine_window_ms": 30.0,
     "refine_n_fft": 512,
     "refine_hop_ms": 1.0,
+    # Track S: which signal fixes an event's time. None keeps the rule above (the event's stem
+    # when it has one, else the mixture, one bias for all). A name from m2m.timing_source.SOURCES
+    # refines with that module instead (per-class biases, separator shift removed).
+    "timing_source": None,
+    "timing_agree_ms": 3.0,
 }
 
 REFINE_INFO = BackendInfo(
@@ -161,9 +166,11 @@ def build(
     candidates: list[dict],
     stems: dict[str, Path],
     cfg: dict,
+    stem_offset_ms: dict[str, float] | None = None,
 ) -> tuple[list[dict], dict]:
     """candidates: dicts with sample (bias removed), stem, class, strength, confidence, source;
     optional timing_confidence, pitch_midi, duration_samples, refine (default True).
+    stem_offset_ms: the separator's measured shift per stem (used with cfg["timing_source"]).
 
     Returns (events, stats)."""
     sr = audio.sample_rate
@@ -186,12 +193,48 @@ def build(
             envelopes[source] = refine_envelope(x, sr, cfg)
         return envelopes[source]
 
+    chosen = cfg.get("timing_source")
+    if chosen is not None:
+        from m2m import timing_source as ts
+
+        ts_cfg = {
+            "n_fft": cfg["refine_n_fft"],
+            "hop_ms": cfg["refine_hop_ms"],
+            "window_ms": cfg["refine_window_ms"],
+            "agree_ms": cfg["timing_agree_ms"],
+        }
+        ts_biases = ts.load_biases()
+        mix_bank = ts.EnvelopeBank(audio.mono(), sr, ts_cfg)
+        stem_banks: dict[str, ts.EnvelopeBank] = {}
+        for name, path in sorted(stems.items()):
+            pcm, stem_sr = read_pcm16(path)
+            if stem_sr != sr or pcm.shape[0] != audio.num_samples:
+                raise ValueError(f"stem {name} is not aligned with the canonical audio")
+            stem_banks[name] = ts.EnvelopeBank(
+                pcm.astype(np.float64).mean(axis=1) / 32768.0, sr, ts_cfg
+            )
+
     refined = []
     for c in candidates:
         raw = int(c["sample"])
         sample, timing_source = raw, "detector"
         timing_conf = c.get("timing_confidence", 0.3)
-        if c.get("refine", True):
+        if chosen is not None and c.get("refine", True):
+            r = ts.refine(
+                raw,
+                c["stem"],
+                c["class"],
+                chosen,
+                mix_bank,
+                stem_banks,
+                ts_biases,
+                ts_cfg,
+                stem_offset_ms,
+            )
+            if r.source != "detector":
+                sample, timing_conf = r.sample, r.prominence
+                timing_source = "mixture" if r.source.startswith("mixture") else "stem"
+        elif c.get("refine", True):
             env_name = c["stem"] if c["stem"] in stems else "mix"
             hit = dsp.refine_peak(envelope(env_name), raw + bias_samples, radius)
             if hit is not None:
@@ -287,6 +330,8 @@ def build(
             "status": bias.status,
             "applied_samples": bias_samples,
         },
+        "timing_source_rule": chosen,
+        "stem_offset_ms": stem_offset_ms if chosen is not None else None,
         "settings": cfg,
     }
     return events, stats

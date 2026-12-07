@@ -29,7 +29,7 @@ import yaml
 
 import m2m
 from m2m import audio as audio_io
-from m2m import lattice, stage0, stage6
+from m2m import lattice, separation, stage0, stage6, timing_source
 from m2m.jsonio import (
     read_json,
     read_jsonl,
@@ -39,7 +39,7 @@ from m2m.jsonio import (
     write_json,
     write_jsonl,
 )
-from m2m.paths import profiles_dir, repo_root
+from m2m.paths import calibration_dir, profiles_dir, repo_root
 from m2m.stages import STAGE_DIRS, Backend, StageInputs, load_bias, make_backend
 
 DEFAULT_PROFILE = "default"
@@ -49,7 +49,7 @@ SYNC_CONVENTION = {
     "note": "Each sample marks the first sample of a sound: detector biases are measured "
     "against synthetic events whose ground truth is the sound's first sample (m2m calibrate).",
 }
-STEM_ENERGY_FLOOR_DBFS = -60.0
+STEM_ENERGY_FLOOR_DBFS = separation.STEM_ENERGY_FLOOR_DBFS
 
 
 # ------------------------------------------------------------------------------------ #
@@ -308,6 +308,45 @@ class Pipeline:
 
     # -- stages -------------------------------------------------------------------------
 
+    def run_stems(self, inp: StageInputs, k_audio: str, spec: BackendSpec | None = None) -> str:
+        """Stage 1 into inp.work_dir/10_stems/<backend>/: stems, energy flags (m2m.separation),
+        the backend's separation.json merged into stems.json. Sets inp.stems (stems with
+        energy only) and inp.stems_meta; returns the stage's cache key."""
+        b = _instance(spec or self.profile.stems, "stems")
+        self._record(b, None)
+        audio, sr = inp.audio, inp.audio.sample_rate
+
+        def do_stems(d: Path):
+            t0 = time.perf_counter()
+            files = b.separate(inp, d)
+            wall = time.perf_counter() - t0
+            stems = {}
+            mix = audio.mono()
+            for name, fname in sorted(files.items()):
+                pcm, _ = audio_io.read_pcm16(d / fname)
+                x = pcm.astype(np.float64).mean(axis=1) / 32768.0
+                stems[name] = {"file": fname, **separation.stem_energy(x, mix, sr)}
+            extra = read_json(d / "separation.json") if (d / "separation.json").exists() else {}
+            write_json(d / "stems.json", {"backend": model_id(b), "stems": stems, **extra})
+            return {"separate_wall_s": wall, "audio_s": audio.duration_s}
+
+        d_stems = inp.work_dir / STAGE_DIRS["stems"] / dir_name(b)
+        k_stems, _ = self._cached(
+            "stems",
+            d_stems,
+            self._material(b, [k_audio, sha256_file(Path(separation.__file__))], None),
+            do_stems,
+        )
+        inp.stems_meta = read_json(d_stems / "stems.json")
+        inp.stems = {
+            n: d_stems / s["file"] for n, s in inp.stems_meta["stems"].items() if s["energy"]
+        }
+        for n, s in inp.stems_meta["stems"].items():
+            if not s["energy"]:
+                why = "; ".join(s.get("weak_reasons", [])) or f"{s['rms_dbfs']:.0f} dBFS"
+                self.notices.append(f"stem {n} has no usable energy ({why}); skipped")
+        return k_stems
+
     def run(self, source: Path, out_dir: Path | None = None) -> RunResult:
         source = Path(source)
         source_sha = sha256_file(source)
@@ -337,34 +376,7 @@ class Pipeline:
         k_audio = audio_meta["cache_key"]
 
         # Stage 1: stems
-        b = _instance(self.profile.stems, "stems")
-        self._record(b, None)
-
-        def do_stems(d: Path):
-            files = b.separate(inp, d)
-            stems = {}
-            for name, fname in sorted(files.items()):
-                pcm, _ = audio_io.read_pcm16(d / fname)
-                rms = float(np.sqrt(np.mean((pcm.astype(np.float64) / 32768.0) ** 2)))
-                rms_db = 20 * np.log10(rms) if rms > 0 else -200.0
-                stems[name] = {
-                    "file": fname,
-                    "rms_dbfs": rms_db,
-                    "energy": rms_db > STEM_ENERGY_FLOOR_DBFS,
-                }
-            write_json(d / "stems.json", {"backend": model_id(b), "stems": stems})
-
-        d_stems = work / STAGE_DIRS["stems"] / dir_name(b)
-        k_stems, _ = self._cached("stems", d_stems, self._material(b, [k_audio], None), do_stems)
-        inp.stems_meta = read_json(d_stems / "stems.json")
-        inp.stems = {
-            n: d_stems / s["file"] for n, s in inp.stems_meta["stems"].items() if s["energy"]
-        }
-        for n, s in inp.stems_meta["stems"].items():
-            if not s["energy"]:
-                self.notices.append(
-                    f"stem {n} is nearly silent ({s['rms_dbfs']:.0f} dBFS); skipped"
-                )
+        k_stems = self.run_stems(inp, k_audio)
 
         # Stage 2: tempo map
         b = _instance(self.profile.tempo, "tempo")
@@ -441,9 +453,25 @@ class Pipeline:
         lattice_code = sha256_json(
             [sha256_file(Path(m.__file__)) for m in (lattice, m2m.dsp, m2m.timebase)]
         )
+        stem_offset_ms = None
+        timing_material = None
+        if cfg.get("timing_source") is not None:  # track S: m2m.timing_source refines times
+            stem_offset_ms = timing_source.stem_offsets((inp.stems_meta or {}).get("backend"))
+            cal = calibration_dir() / timing_source.CALIBRATION_FILE
+            timing_material = {
+                "code": sha256_file(Path(timing_source.__file__)),
+                "biases": sha256_file(cal) if cal.exists() else None,
+                "stem_offset_ms": stem_offset_ms,
+            }
+            if not cal.exists():
+                self.notices.append(
+                    "timing_source: per-class biases missing; run m2m sepeval sources"
+                )
 
         def do_lattice(d: Path):
-            events, stats = lattice.build(audio, inp.tempo_map, candidates, inp.stems, cfg)
+            events, stats = lattice.build(
+                audio, inp.tempo_map, candidates, inp.stems, cfg, stem_offset_ms
+            )
             write_json(d / "events.json", events)
             write_json(d / "lattice.json", stats)
             return {"n_events": len(events)}
@@ -457,6 +485,7 @@ class Pipeline:
                 "settings": cfg,
                 "code": lattice_code,
                 "refine_bias_ms": refine.bias_ms,
+                **({"timing_source": timing_material} if timing_material else {}),
                 "upstream": [k_audio, k_stems, k_tempo, *k_events],
             },
             do_lattice,
