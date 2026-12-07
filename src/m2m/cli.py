@@ -286,6 +286,19 @@ def cmd_sepeval(a) -> int:
                 f"f1@5 {m['f1_5ms']:.3f}  f1@10 {m['f1_10ms']:.3f}  {r.get('_path', '')}"
             )
         return 0
+    if a.what == "tierc":
+        from m2m.paths import datasets_dir
+
+        songs = _csv(a.cases) or tuple(
+            sorted(p.name for p in (datasets_dir() / "user_songs").glob("*.mp3"))
+        )
+        for name in songs:
+            doc = sepeval.tier_c(
+                datasets_dir() / "user_songs" / name,
+                _csv(a.separators) or ("hpss", "htdemucs_ft", "bs_roformer_sw"),
+            )
+            print(sepeval.write_diagnostic(f"tierc_{doc['song_id']}", doc))
+        return 0
     if a.what == "summary":
         print(sepeval.summary_markdown(a.dataset_name or "tier_a", a.items_sha), end="")
         return 0
@@ -409,7 +422,9 @@ def main(argv: list[str] | None = None) -> int:
     bk.set_defaults(func=cmd_backends)
 
     se = sub.add_parser("sepeval", help="track S: separator x timing-source evaluation")
-    se.add_argument("what", choices=["sources", "separator", "matrix", "repeat", "summary"])
+    se.add_argument(
+        "what", choices=["sources", "separator", "matrix", "repeat", "summary", "tierc"]
+    )
     se.add_argument("--dataset-name", help="summary: dataset name in the result files")
     se.add_argument("--items-sha", help="summary: only results on this item list")
     se.add_argument("--dataset", help="default shared/datasets/tier_a")
