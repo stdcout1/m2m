@@ -56,6 +56,18 @@ def env_python() -> Path:
     )
 
 
+def memo_path(pcm_sha256: str) -> Path:
+    """Raw SongFormer output for one canonical PCM, model revision and worker version.
+
+    The model is deterministic on CPU (checked: docs/tracks/R.md), so variants that differ
+    only in what the core does with its segments share one inference."""
+    from m2m.jsonio import sha256_file
+
+    worker = sha256_file(WORKER)[:12]
+    name = f"{pcm_sha256[:24]}_{REVISION}_{worker}.json"
+    return shared_dir() / "cache" / "track_r" / "songformer" / name
+
+
 def run_worker(audio_path: Path, out_path: Path, threads: int, heavy_lock: bool) -> dict:
     py, md = env_python(), model_dir()
     if not py.exists():
@@ -102,13 +114,14 @@ class SongFormerSnap(StructureBackend):
         license_class="non_commercial",
         environment="songformer",
         measures_time=False,
-        weights_sha256=None,  # filled in once model.safetensors is downloaded and hashed
+        weights_sha256="8dcabf4ea19973edd51b9e5794004775fa7e8de3ecfa07eb1dbce00f516ce7f7",
         notes="Weights: huggingface.co/ASLP-lab/SongFormer@a75880ed1b73, model.safetensors.",
     )
     defaults = {
         "clusters": "label",  # label | selfsim
         "threads": 6,
         "heavy_lock": True,
+        "memo": True,  # reuse raw output for the same PCM (shared/cache/track_r/songformer)
         **{k: v for k, v in ss.BarsSelfSim.defaults.items() if k.startswith("cluster")},
         "use_stems": True,
         "use_events": True,
@@ -123,10 +136,19 @@ class SongFormerSnap(StructureBackend):
         )
 
     def segment(self, inp: StageInputs, out_dir: Path) -> list[dict]:
+        from m2m.audio import pcm_sha256
+
         p = self.params
-        raw = run_worker(
-            inp.audio.path, out_dir / "songformer.json", int(p["threads"]), p["heavy_lock"]
-        )
+        memo = memo_path(pcm_sha256(inp.audio.pcm))
+        if p["memo"] and memo.exists():
+            raw = read_json(memo)
+            write_json(out_dir / "songformer.json", raw)
+        else:
+            raw = run_worker(
+                inp.audio.path, out_dir / "songformer.json", int(p["threads"]), p["heavy_lock"]
+            )
+            if p["memo"]:
+                write_json(memo, raw)
         a = ss.analyse(inp, p)
         bars = a["bars"]
         if bars.n < 1:
@@ -134,7 +156,7 @@ class SongFormerSnap(StructureBackend):
         sr = inp.audio.sample_rate
         segs = raw["segments"]
         starts = [int(round(s["start"] * sr)) for s in segs]
-        cuts = st.snap_to_bars(bars, starts[1:])
+        cuts = st.snap_to_bars(bars, starts[1:], st.tail_line(bars, inp.audio.num_samples))
         raw_at = {}
         for s in starts[1:]:
             k = int(np.argmin(np.abs(bars.bounds - s)))

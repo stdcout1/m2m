@@ -109,7 +109,7 @@ class BarsSelfSim(StructureBackend):
     key = "bars_selfsim"
     info = BackendInfo(
         name="bar-level self-similarity (track R)",
-        version="0.2.0",
+        version="0.3.0",
         role="sections, repeats, intensity",
         license="MIT",
         license_class="permissive",
@@ -138,6 +138,10 @@ class BarsSelfSim(StructureBackend):
         if a["bars"].n < 1:
             return []
         cuts = st.segment(
-            a["novelty"]["all"], p["boundary_cost"], p["prior"], min_bars=int(p["min_bars"])
+            a["novelty"]["all"],
+            p["boundary_cost"],
+            p["prior"],
+            forbidden=st.tail_line(a["bars"], inp.audio.num_samples),
+            min_bars=int(p["min_bars"]),
         )
         return finish(a, cuts, p, out_dir)
