@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from m2m import metrics
+from m2m import chartmetrics, metrics
 from m2m.jsonio import read_json, utc_now, write_json
 from m2m.paths import results_dir, shared_dir, tier_a_dir
 from m2m.pipeline import Pipeline, git_sha, load_profile, with_overrides
@@ -83,6 +83,7 @@ def run_bench(
         Path(keep_work) if keep_work else Path(tempfile.mkdtemp(prefix="bench-", dir=_cache_dir()))
     )
     tempo_songs, ev_songs, raw_songs, clean_songs, chart_rows = [], [], [], [], []
+    tier_rows: dict[str, list[dict]] = {}  # track C chart metrics, per tier
     per_song_f1, per_song_offset, per_song_bpm, gate_fail = [], [], [], []
     wall, audio_s = 0.0, 0.0
     item_rows: list[dict] = []
@@ -128,6 +129,10 @@ def run_bench(
                 if not t["meter_ok"]:
                     gate_fail.append(f"{item['id']}: metre")
             chart_rows.extend(chart["validation"].get("charts", {}).values())
+            if chart["charts"]:
+                env = chartmetrics.envelope_for(res.chart_path)
+                for tier, row in chartmetrics.chart_song(chart, env, truth["events"]).items():
+                    tier_rows.setdefault(tier, []).append(row)
             song_events = metrics.aggregate_events([e])
             item_rows.append(
                 {
@@ -179,6 +184,7 @@ def run_bench(
     m["repeat_consistency"] = mean_of("repeat_consistency")
     m["supported_notes"] = mean_of("supported_notes")
     m["ref_f1_25ms"] = None
+    m.update(chartmetrics.aggregate_bench(tier_rows))
 
     if m["gate_timing_p99_ms"] is None or m["gate_timing_p99_ms"] >= GATES["timing_p99_ms"]:
         gate_fail.append(f"clean-case event timing p99 {m['gate_timing_p99_ms']} ms")

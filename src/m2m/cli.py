@@ -232,6 +232,37 @@ def cmd_leaderboard(a) -> int:
     return 0
 
 
+def cmd_chartcheck(a) -> int:
+    from m2m import chartmetrics as cm
+
+    doc = read_json(a.chart)
+    truth = read_json(a.truth)["events"] if a.truth else None
+    table = cm.corruption_table(doc, cm.envelope_for(a.chart), truth)
+    keys = [
+        "notes",
+        "anchored_offset_ms",
+        *(f"note_precision_{t}ms" for t in cm.TOLERANCES_MS),
+        "note_timing_bias_ms",
+        *(f"onset_support_{t}ms" for t in cm.SUPPORT_TOLERANCES_MS),
+        "density_err",
+        "subset_consistency",
+        "repeat_consistency",
+        "downbeat_coverage",
+        "supported_notes",
+    ]
+    tiers = [c["id"] for c in sorted(doc["charts"], key=lambda c: c["level"])]
+    for tier in [a.tier] if a.tier else tiers:
+        print(f"== {tier}")
+        print(f"{'metric':<22}" + "".join(f"{name[:13]:>14}" for name in table))
+        for k in keys:
+            vals = [table[name][tier].get(k) for name in table]
+            if all(v is None for v in vals):
+                continue
+            cells = "".join(f"{'-' if v is None else f'{v:.3f}':>14}" for v in vals)
+            print(f"{k:<22}{cells}")
+    return 0
+
+
 def cmd_audition(a) -> int:
     from m2m import audition
 
@@ -460,6 +491,14 @@ def main(argv: list[str] | None = None) -> int:
         "--mode", choices=["mix", "split"], default="mix", help="split: music left, clicks right"
     )
     au.set_defaults(func=cmd_audition)
+
+    ck = sub.add_parser(
+        "chartcheck", help="track C: chart metrics on a chart and on injected corruptions"
+    )
+    ck.add_argument("chart", help="a chart.json beside its canonical audio")
+    ck.add_argument("--truth", help="ground-truth chart: adds note precision against true onsets")
+    ck.add_argument("--tier", help="one tier (default: all)")
+    ck.set_defaults(func=cmd_chartcheck)
 
     bk = sub.add_parser("backends", help="list registered backends with licence and bias")
     bk.add_argument(
