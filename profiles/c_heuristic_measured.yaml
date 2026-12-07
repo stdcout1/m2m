@@ -1,0 +1,9 @@
+# Track C: heuristic_v1 with notes judged at the event's measured sample instead of its grid
+# position (time_basis measured).
+name: c_heuristic_measured
+extends: dsp_only
+description: dsp_only analysis with heuristic_v1, time_basis measured.
+select:
+  backend: heuristic_v1
+  params:
+    time_basis: measured
