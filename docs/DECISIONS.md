@@ -60,12 +60,21 @@ cases), `tempo.comb` -16.1 ms but unstable (-21.2 ms at 174 BPM, probably a half
   (`timing_p95_ms.note@bass`) for classes whose truth spans several stems.
 - **2026-12-07, fb889d6: timestamps.** Results before this commit say `created_utc`
   1980-01-01 (the Nix shell's SOURCE_DATE_EPOCH); their file names carry the real time.
+- **2026-12-07, 7ecf4fc: oracle stems on MP3 items.** Tier A song_34's MP3s decode 10
+  samples longer than its FLAC, start aligned; `stems.oracle` 0.1.1 pads or trims a true
+  stem at the end (at most one MP3 frame). Before, `--oracle stems` stopped on those two
+  items, so track T benched its drum-stem variant on flac only (found by track T).
+- **2026-12-07, f80bdc3: tempo hit rates.** `grid_hit_{5,10,20,50}ms`, the share of true
+  beats within each tolerance of the predicted grid (invariant 6 for tempo; asked for by
+  track T). Results from earlier commits lack the keys; the per-item `grid_errs_ms` in
+  their `.items.json` files give the same numbers.
 
 ## Phase 1 merges
 
 | Track | Merged | What main gained | Status of its recommendation |
 |---|---|---|---|
 | E events | aa99678 | ADTOF, Basic Pitch and DSP onset backends; lattice `refine_rule` and `refine_classes` (defaults unchanged); Tier B from E-GMD (`tier_b_egmd@0.2.0`, per-recording offset correction). | Recommends `adtof_bp_selrefine` (drums ADTOF, notes Basic Pitch, refinement only for hi-hat, cymbal, onset, click, vocal). On the old matching it fails the Tier A gate on notes (clean-case p99 23.1 ms); ADTOF drums alone pass (4.07 ms). Not eligible under rule 1 until E's re-run on 135f62d says otherwise. No permissive drum transcriber exists yet. |
+| T tempo | 9538236 | `tempo.beat_this` (Beat This! beats, piecewise fit, envelope refinement, simple-BPM snap, backbeat-cancelled accent vote for downbeats), DBN and no-refinement challengers, `dsp_comb` (no neural model), override with partial input (`--bpm` alone votes metre and phase), `m2m.tempo_check` for songs without truth, Tier B from BabySlakh (`tier_b_babyslakh@0.2.0`). | Recommends `tempo.beat_this` (profile `t_beat_this`): all 30 gated Tier A items within 1 ms of beat 0, BPM error at most 0.00011, phase and metre right, bias −3.95 ms stable to 0.07 ms across tempos. Passes the Tier A tempo gates. Checkpoint licence unverified (allowed, item 1). On `bladee.mp3` it reads 75 BPM; `dsp_comb` and the comb read 150 with the same beat 0. `dsp_comb` is the permissive variant (octave errors on 2 of 11 cases). Not built: metre per segment (one metre per song), learned timing. |
 | R structure | b2226bd | `bars_selfsim` 0.3.0 (now the default structure; the Phase 0 one is `bars_phase0`), SongFormer backend, `m2m structsynth`, `structbench`, `structreview`. | Default `bars_selfsim` 0.3.0: on synthetic songs with the true tempo map, 97 to 98% of boundaries on the exact bar line and 98 to 100% of repeated bar pairs. Depends on the tempo map's bars and metre. Labels are display-only. SongFormer kept selectable (non-commercial, 6.4 GB, about 25x slower). |
 
 The human's answers to track R (2026-12-07):
