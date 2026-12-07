@@ -212,6 +212,7 @@ class HeuristicSelector(SelectorBackend):
         span_s = max((span_end - span_start) / sr, 1.0)
 
         self._score(slots, bars)
+        self._adjust(inp, slots)
         phrases = self._phrases(sections, slots, bars, tm, span_start, inp.audio.num_samples, sr)
         groups = self._repeat_groups(sections, slots) if p["share_repeats"] else []
         hardest = max(p["tiers"], key=lambda t: t["level"])
@@ -353,6 +354,9 @@ class HeuristicSelector(SelectorBackend):
             s.rep = self._best(s)
             s.base = self._event_score(s.rep, s)
             s.score = s.base
+
+    def _adjust(self, inp: StageInputs, slots: list[Slot]) -> None:
+        """Hook for variants that add a prior to the base scores (select_hybrid)."""
 
     # -- repeats ------------------------------------------------------------------------ #
 

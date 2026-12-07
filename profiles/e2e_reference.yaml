@@ -1,0 +1,18 @@
+# bench/BENCHMARK.md's e2e_reference: an end-to-end generator's output in the canonical format.
+# Mapperatorinator v32 fixes the tempo map, the note times and the notes of every tier; the
+# lattice only snaps its times (refine: false), and bars_selfsim adds sections so repeat
+# consistency can be compared with the modular profiles.
+name: e2e_reference
+description: Mapperatorinator v32 (osu! standard, star ratings 2.0/3.0/4.5/6.0) converted to m2m-chart; bars_selfsim sections.
+stems: none
+tempo: mapperatorinator
+events:
+  - backend: mapperatorinator
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+structure: bars_selfsim
+select: mapperatorinator

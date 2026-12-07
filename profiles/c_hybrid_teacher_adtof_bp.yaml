@@ -1,0 +1,6 @@
+# Track C stretch variant: heuristic_v1 on track E's events with Mapperatorinator's note
+# choices as a prior over lattice slots (times stay the lattice's).
+name: c_hybrid_teacher_adtof_bp
+extends: c_heuristic_adtof_bp
+description: ADTOF drums + Basic Pitch notes (track E), bars_selfsim, heuristic_v1 with a Mapperatorinator v32 prior.
+select: hybrid_teacher
