@@ -161,10 +161,10 @@ Reading:
   for RoFormer (SDR 26 dB). For timing, drum separation quality hardly matters; for
   identity it does (SDR).
 - **Bass: separated bass stems are not a timing source.** The medians are near zero, but
-  half the notes are more than 5 ms off and the p95 is 25-29 ms. The separators put the
-  pluck transient of a bass note into the drums or other stem and leave the bass stem
-  a smoother onset, whose flux peak lands anywhere in the attack, or on drum bleed.
-  RoFormer leaves 32 of 393 notes without any peak within 30 ms.
+  half the notes are more than 5 ms off and the p95 is 25-29 ms. This is not the
+  separator's doing: the same envelope on the *true* bass stem fires a train of peaks
+  through each note's attack (matrix below), so a small change in level picks a different
+  peak of the train. RoFormer leaves 32 of 393 notes without any peak within 30 ms.
 - **Other: the median is the bleed, not the instrument.** The pads' 350 ms attacks have no
   sharp peak, so the nearest drum-bleed transient wins: -5 to -9 ms, varying by song.
   The per-stem medians are stored (`per_stem`) and removed by the lattice hook, as the
@@ -319,8 +319,10 @@ Reading:
   harness's functions, not a result file.) The failure is the envelope on an isolated bass
   signal. The 512-sample window (11.6 ms) is shorter than a bass note's period, so flux on
   a clean bass stem fires a train of peaks, about 8 ms apart, that grow through the attack,
-  and the largest within +-30 ms is often not the first. In the full mixture the other
-  instruments fill those bins and the attack's broadband step wins. Separation cannot fix
+  and the largest within +-30 ms is often not the first. Why the full mixture escapes it
+  is not tested; a likely reason is that the other instruments fill those bins, so the
+  bass's periodic modulation is a small log-magnitude change and the attack's broadband
+  step wins. Separation cannot fix
   this; a period-robust envelope for pitched stems might (Open questions).
 - **Lead notes: the separator matters, and only one helps.** On the true stem a lead note
   is timed at p95 0.18 ms; on the full mixture 9.67 ms. htdemucs' `other` stem gets 5.95 ms
