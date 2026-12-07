@@ -1,0 +1,41 @@
+{
+  "model_id": "events.adtof_drumstem",
+  "version": "0.1.0",
+  "bias_ms": -5.306122,
+  "bias_samples_at_44100": -234,
+  "n": 656,
+  "mad_ms": 1.315193,
+  "spread_between_cases_ms": 2.324263,
+  "stable": false,
+  "per_case": {
+    "song_44": {
+      "n": 202,
+      "median_ms": -4.965986,
+      "mad_ms": 0.827664
+    },
+    "song_34": {
+      "n": 104,
+      "median_ms": -3.809524,
+      "mad_ms": 1.315193
+    },
+    "song_swing": {
+      "n": 148,
+      "median_ms": -5.068027,
+      "mad_ms": 1.598639
+    },
+    "song_tempo_change": {
+      "n": 202,
+      "median_ms": -6.133787,
+      "mad_ms": 1.111111
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "tier_a",
+    "generator_version": "0.1.0",
+    "cases": ["song_44", "song_34", "song_swing", "song_tempo_change"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "1980-01-01T00:00:00Z"
+}

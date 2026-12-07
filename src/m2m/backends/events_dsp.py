@@ -69,6 +69,7 @@ class DspOnsets(EventsBackend):
     )
     defaults = {
         "on": "auto",  # auto: the stems with energy when any exist, else the mixture
+        "stems": None,  # None: every stem; or a list, e.g. [bass, other, vocals]
         "mix_mode": "onset",  # onset | drums
         "hop_ms": 5.0,
         "n_fft": 2048,
@@ -97,6 +98,8 @@ class DspOnsets(EventsBackend):
             signals.append(("mix", inp.audio.mono()))
         if use_stems:
             for name, path in sorted(inp.stems.items()):
+                if p["stems"] is not None and name not in p["stems"]:
+                    continue
                 pcm, _ = read_pcm16(path)
                 signals.append((name, pcm.astype(np.float64).mean(axis=1) / 32768.0))
 

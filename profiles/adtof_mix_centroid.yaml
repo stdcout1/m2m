@@ -1,0 +1,6 @@
+# Track E: adtof_mix with the 'centroid' refinement rule (lattice.refine_centroid), for comparison.
+name: adtof_mix_centroid
+extends: adtof_mix
+description: ADTOF (PyTorch port) drums on the mixture, centroid refinement.
+lattice:
+  refine_rule: centroid

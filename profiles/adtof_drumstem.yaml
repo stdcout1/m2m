@@ -1,0 +1,6 @@
+# Track E challenger: ADTOF on the drum stem (falls back to the mixture without one).
+name: adtof_drumstem
+extends: dsp_only
+description: ADTOF (PyTorch port) drums on the drum stem, max-peak refinement.
+events:
+  - backend: adtof_drumstem

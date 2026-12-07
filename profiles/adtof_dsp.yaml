@@ -1,0 +1,10 @@
+# Track E: ADTOF drums on the mixture plus dsp_onsets notes on the pitched stems.
+name: adtof_dsp
+extends: dsp_only
+description: ADTOF drums on the mixture, SuperFlux notes on pitched stems, max-peak refinement.
+events:
+  - backend: adtof_mix
+  - backend: dsp_onsets
+    params:
+      on: [stems]
+      stems: [bass, other, vocals, guitar, piano]

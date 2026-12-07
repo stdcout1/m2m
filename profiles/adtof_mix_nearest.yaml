@@ -1,0 +1,6 @@
+# Track E: adtof_mix with the 'nearest' refinement rule (lattice.refine_nearest), for comparison.
+name: adtof_mix_nearest
+extends: adtof_mix
+description: ADTOF (PyTorch port) drums on the mixture, nearest refinement.
+lattice:
+  refine_rule: nearest

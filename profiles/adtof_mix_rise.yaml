@@ -1,0 +1,6 @@
+# Track E: adtof_mix with the 'rise' refinement rule (lattice.refine_rise), for comparison.
+name: adtof_mix_rise
+extends: adtof_mix
+description: ADTOF (PyTorch port) drums on the mixture, rise refinement.
+lattice:
+  refine_rule: rise

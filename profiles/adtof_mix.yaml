@@ -1,0 +1,7 @@
+# Track E challenger: ADTOF drum transcription on the mixture (5 classes, trained on rhythm-game
+# drum charts; CC BY-NC-SA weights, port code licence unverified), refined by the lattice.
+name: adtof_mix
+extends: dsp_only
+description: ADTOF (PyTorch port) drums on the mixture, max-peak refinement.
+events:
+  - backend: adtof_mix
