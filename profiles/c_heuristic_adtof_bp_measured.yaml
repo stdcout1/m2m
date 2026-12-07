@@ -1,0 +1,7 @@
+# Track C: c_heuristic_adtof_bp with notes judged at the measured sample (time_basis measured).
+name: c_heuristic_adtof_bp_measured
+extends: c_heuristic_adtof_bp
+select:
+  backend: heuristic_v1
+  params:
+    time_basis: measured
