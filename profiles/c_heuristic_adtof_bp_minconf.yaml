@@ -1,0 +1,8 @@
+# Track C: c_heuristic_adtof_bp with events below confidence 0.5 (the support threshold)
+# ineligible. On pop_long, expert notes on such events were 2% true onsets.
+name: c_heuristic_adtof_bp_minconf
+extends: c_heuristic_adtof_bp
+select:
+  backend: heuristic_v1
+  params:
+    min_confidence: 0.5
