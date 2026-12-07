@@ -1,0 +1,9 @@
+# Track S: dsp_only with HPSS stems; flux onsets on the percussive and harmonic stems.
+# The lattice times each event against its own stem (its rule without timing_source).
+name: s_hpss
+extends: dsp_only
+description: dsp_only with HPSS stems (percussive -> drums, harmonic -> other); flux on the stems.
+stems: hpss
+events:
+  - backend: flux
+    params: {"on": [stems]}
