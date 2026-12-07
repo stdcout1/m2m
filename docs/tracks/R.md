@@ -175,7 +175,14 @@ flux events. "No oracle" means `dsp_only` throughout (comb tempo, no stems, flux
 | `bars_selfsim`, no stems or events | oracle t, s, e | 0.93 [0.83, 1.00] | 0.93 | 0.81 | 0.90 [0.70, 1.00] | 0.73 | 0.72 | 0.85 | 0.90 |
 | `bars_selfsim` | oracle tempo | 0.88 [0.79, 0.97] | 0.88 | 0.81 | 1.00 [1.00, 1.00] | 0.73 | 0.72 | 0.80 | 0.85 |
 | `bars_selfsim` | no oracle | 0.58 [0.28, 0.87] | 0.88 | 0.77 | 0.64 [0.28, 0.96] | 0.65 | 0.61 | 0.74 | 0.93 |
-| `songformer_snap` | oracle t, s, e | pending: waiting for the shared heavy lock | | | | | | | |
+| `songformer_snap` (labels) | oracle t, s, e | 0.61 [0.47, 0.72] | 0.61 | 0.60 | 0.60 [0.20, 1.00] | 0.48 | 0.55 | 0.56 | 0.56 |
+| `songformer_snap` (hybrid) | oracle t, s, e | 0.61 [0.47, 0.72] | 0.61 | 0.60 | 0.60 [0.20, 1.00] | 0.48 | 0.55 | 0.56 | 0.56 |
+| `songformer_snap` (labels) | no oracle | 0.56 [0.39, 0.71] | 0.61 | 0.60 | 0.56 [0.16, 0.96] | 0.47 | 0.54 | 0.53 | 0.56 |
+
+The Tier A SongFormer rows came last (result files at `6adc7af` and, after the rebase,
+`7103745`; same code). On these 20-bar songs SongFormer finds about half the sections
+(0.56 of the truth's count), merging the 4-bar verses and choruses. The hybrid's
+clustering has nothing to add when the sections are that coarse.
 
 **Synthetic structure set** (`tier_a_struct@0.2.0/songs`)
 
