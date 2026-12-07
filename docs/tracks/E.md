@@ -1,9 +1,47 @@
 # Track E: event extraction and the lattice
 
-Branch `track-e-events`. All numbers below are copied from result files under
-`shared/results/E/` (paths at the end of each table) or from calibration files under
-`src/m2m/calibration/`. Every benchmark used oracle tempo (and oracle stems where marked),
-so the numbers measure the events stage and the lattice alone.
+Branch `track-e-events`. Numbers come from result files under `shared/results/E/` (listed
+under "Result files"), from calibration files under `src/m2m/calibration/`, or, where marked,
+from the analysis scripts in `scripts/track_e/`. Every benchmark uses oracle tempo, and oracle
+stems where marked, so the numbers measure the events stage and the lattice alone.
+
+**Re-measured on 2026-12-07 with the new matching.** Main 135f62d changed `metrics._match`
+from `mir_eval.util.match_events` (the most pairs, but arbitrary ones among them) to the
+most pairs and then the least total |error|. F-measures barely change; timing statistics do,
+most for classes whose events crowd together (pitched notes: Basic Pitch on Tier B had raw
+spread p95 13.4 ms before and 8.8 ms now). Every number below uses the new matching.
+
+Results were made at six commits whose events code is identical, because main moved three
+times while the benches ran and I rebased between benches. Each result file's name ends in
+the commit it ran at; the profile commits were rewritten by the rebases, so:
+
+| Result sha | What it is | In the branch as committed |
+|---|---|---|
+| 135f62d | main, after the merge of my first report | 135f62d |
+| 632566c | adds `adtof_mix_selrefine` (before the rebase onto b34234c) | 08ee09a |
+| 276e7be | adds `permissive_drums_selrefine` (before the rebase onto b34234c) | cc089e4 |
+| a6a469e | the same commit after the rebase onto b34234c | cc089e4 |
+| 8235ed0 | adds `adtof_dsp_selrefine` (before the rebase onto 498499b) | 491d6fe |
+| 0ba91fc | the same commit after the rebase onto 498499b | 491d6fe |
+
+Between 135f62d and 498499b main merged tracks R and T and changed nothing in the events
+backends, the lattice, `pipeline.py`, `bench.py` or the event matching. `metrics.py` only
+gained tempo `grid_hit_*` keys, and `stems.oracle` 0.1.1 still copies a stem unchanged when
+its length matches the canonical audio (every FLAC item); it only fits MP3 items' stems to
+length.
+
+The last rebase, onto 25390ba (after every run), brings in track S, track R's second merge
+and track T's follow-up. Three changes touch this stage, and none moves these numbers. The
+lattice gains `timing_source`, whose default (`None`) keeps the rules used here. The bench
+tolerates items without a `soft` flag. Stage 1 moved into `Pipeline.run_stems`, and S's
+band-aware energy flags (`m2m.stem_flags` 0.2.0) now decide which stems later stages see. I
+checked those flags on every oracle stem of the benched FLAC items (`tier_b_egmd`, Tier A
+flac and `vocal_proxy`: 240 stems): they keep exactly the stems the old −60 dBFS floor kept.
+The MP3 items use the same stem files.
+
+Tier A per-class tables use the 11 flac items with oracle stems: until main 7ecf4fc,
+`stems.oracle` refused song_34's MP3 items, so those runs used `--variants flac`. I did not
+re-run them on all 33 items. The gate table has 33-item rows for every profile I recommend.
 
 ## Answers
 
@@ -11,51 +49,103 @@ Definitions (from `m2m.metrics`): F@t is the class-aware F-measure at ±t ms; **
 the p95 of |error − the class's mean error| over pairs matched within 50 ms, so it excludes a
 constant bias; "raw" is the detector's time after its calibrated bias is removed, "refined"
 the lattice's. Tier B (E-GMD, real drum recordings) is the evidence for drums; Tier A is
-synthetic and, as shown below, flatters refinement.
+synthetic and flatters refinement.
 
-1. **F-measure and spread per class, raw versus refined**: tables under "Results". In short,
-   for ADTOF on real drums (Tier B, oracle tempo and stems):
+1. **F-measure and spread per class, raw versus refined.** Full tables under "Results". For
+   ADTOF on real drums (Tier B, oracle tempo and stems):
 
-   | class | raw F@5 / F@20 / p95 | best refined (rule) F@5 / F@20 / p95 | effect of refinement |
+   | class | raw F@5 / F@20 / spread p95 | best refined (rule) | effect of refinement |
    |---|---|---|---|
-   | hihat | 0.54 / 0.84 / 14.9 ms | 0.74 / 0.84 / 13.0 ms (max) | helps |
-   | cymbal | 0.45 / 0.89 / 17.0 ms | 0.69 / 0.85 / 25.6 ms (nearest) | helps at 5–10 ms, costs at 20 ms |
-   | snare | 0.69 / 0.81 / 9.4 ms | 0.71 / 0.80 / 10.3 ms (nearest); max 0.64 / 0.79 / 15.5 | neutral (nearest), harmful (max) |
-   | kick | 0.52 / 0.84 / 17.3 ms | 0.58 / 0.79 / 24.8 ms (nearest) | gains at 5 ms, loses 0.05 F@20 |
-   | tom | 0.60 / 0.76 / 6.6 ms | 0.50 / 0.74 / 6.9 ms (rise) | harmful |
+   | hihat | 0.54 / 0.84 / 13.6 ms | 0.74 / 0.84 / 11.1 ms (`max`) | helps |
+   | cymbal | 0.45 / 0.89 / 16.8 ms | 0.69 / 0.85 / 25.1 ms (`centroid`; `nearest` 25.2) | helps at 5–10 ms, costs at 20 ms and in the tail |
+   | snare | 0.69 / 0.81 / 9.25 ms | 0.71 / 0.80 / 9.71 ms (`rise`); `max` 0.64 / 0.79 / 15.4 | neutral (`nearest`, `rise`), harmful (`max`) |
+   | kick | 0.52 / 0.84 / 17.3 ms | 0.58 / 0.79 / 24.8 ms (`nearest`, `centroid`) | gains at 5 ms, loses 0.05 F@20, longer tail |
+   | tom | 0.60 / 0.76 / 6.55 ms | 0.50 / 0.74 / 6.90 ms (`rise`) | harmful |
 
-   Pitched notes are better unrefined (Basic Pitch on Tier B: F@5 0.50 raw, 0.35 refined;
-   p95 13.4 against 20.4 ms). Generic mixture onsets gain (dsp_only on Tier B: F@5 0.41 raw,
-   0.65 refined).
+   Pitched notes are better unrefined: Basic Pitch on Tier B F@5 0.50 raw against 0.35
+   refined (`max`), spread p95 8.8 against 17.4 ms. Generic onsets on the mixture
+   (class-agnostic matching) gain the most: F@5 0.41 → 0.65 and spread p95 10.0 → 5.0 ms on
+   Tier B. So refinement does find a true attack within a few ms. What fails on real drums
+   is attribution: a kick takes the time of a louder neighbouring hit (see "Why refinement
+   fails on real drums").
 
 2. **Does refinement meet the 5 ms spread target?**
-   - **Drums: on synthetic drums yes, on real drums no.** Tier A: ADTOF refined p95 3.6 ms
-     (kick), 2.4 (snare), 0.8 (hi-hat); clean-case p99 4.07 ms. Tier B: the best spread per
-     class is 6.4 ms (tom, raw, drum stem), 9.3 (snare, raw, drum stem), 12.1 (hi-hat, refined on
-     the mixture), 15.6
-     (kick, raw, drum stem), 17.0 (cymbal, raw). The typical hit is close (F@5 0.74 for hi-hats,
-     0.71 for snares); the tail is not. Tier A renders "simultaneous" hits on the
-     same sample, so taking the largest envelope peak within ±30 ms costs nothing there; a
-     drummer's kick and hi-hat are a few ms apart, and a full-band envelope hands the kick the
-     louder hit's time.
-   - **Bass: no.** Refinement widens the bass spread to p95 15.8–24.8 ms. Unrefined SuperFlux
-     on a clean bass stem has the spread (p95 3.1 ms on Tier A, 4.9 ms on Tier B) but its
-     bias depends on phrasing: +7.7 to +9.5 ms on these legato lines, +0.5 ms on detached
-     calibration tones. Basic Pitch unrefined: bias −1.4 ms, p95 9.0 ms (Tier B).
-   - **Vocals: only for detached notes, and only on a synthetic proxy.** On a clean vocal
-     stem, detached notes refined from SuperFlux reach p95 2.8 ms (bias +2.8 ms, F@5 0.61,
-     F@50 0.68); Basic Pitch refined p95 18.8 ms. Legato pitch changes: p95 29–30 ms, bias
-     +18 ms, F@5 at most 0.21. An onset envelope cannot time a pitch change without a new
-     attack. There is no real vocal ground truth in this project.
+   - **Drums: on synthetic drums yes, on real drums no.** Tier A (all 33 items,
+     `adtof_mix_selrefine` on the mixture): spread p95 3.1 ms (kick, raw), 3.7 (snare, raw),
+     0.9 (hi-hat, refined). Tier B, best spread per class: kick 15.6 ms (unrefined, ADTOF
+     reading the drum stem; 17.3 on the mixture), snare 9.2 (unrefined, either input),
+     hi-hat 11.0 (`max`, drum stem; 11.1 on the mixture), tom 6.4 (unrefined, drum stem) and
+     cymbal 16.8 (unrefined). The typical hit is close (F@5 0.71–0.74 for hi-hats and
+     snares); the tail is not.
+   - **Bass: not by refinement.** Refining widens bass notes (Basic Pitch on Tier B: spread
+     p95 6.4 → 17.2 ms with `max`). Unrefined Basic Pitch is closest: bass bias +0.2 ms,
+     spread p95 6.4 ms, recall at 5 ms 0.83 (Tier B per-stem keys). Unrefined SuperFlux on
+     the bass stem is as tight (p95 8.3 ms Tier B, 6.7 ms Tier A) but late by +5.4 and +8.0 ms,
+     a bias that depends on the phrasing.
+   - **Vocals: only for detached notes, on a synthetic proxy.** Detached notes refined from
+     SuperFlux: spread p95 2.8 ms (bias +2.8 ms, F@5 0.61, F@50 0.68); legato pitch changes
+     27.6 ms. Basic Pitch with `nearest`: 37.2 ms detached, 24.6 ms legato. An onset envelope
+     cannot time a pitch change without a new attack. There is no real vocal ground truth in
+     this project.
 
-3. **Not worth timing-critical use**: cymbals (F@5 at most 0.69, spread 17–26 ms, and placed
-   4–5 ms early relative to the other ADTOF classes); legato vocal and lead notes; pads and
-   bowed or soft attacks (Tier A, `adtof_bp`: bowed notes raw sd 8.7 ms and p95 19.3 ms,
-   refined sd 19.0 ms; pads are hardly detected at all, recall at 50 ms 0.04); Basic Pitch
-   `note` on the `other` stem, where pad chords come out as notes (F@50 0.50 for that
-   stem). Kicks are found reliably (F@20 0.84–0.90) but their tail makes them a poor sync
-   reference. Snares and hi-hats are the best timing references among the drums.
+3. **Not worth timing-critical use**: cymbals (F@5 at most 0.70, spread 17–25 ms, and
+   placed 3–5 ms early relative to the other ADTOF classes); legato vocal and lead notes;
+   SuperFlux notes, whose bias depends on phrasing (+5 to +15 ms by stem); slow attacks
+   (bowed, pads). Under the audible-attack decision (`docs/DECISIONS.md` item 6), Tier A's
+   note-start truth is not the target for these, so this project cannot score them and
+   `soft_attack` stays ungated. What the numbers do show: Basic Pitch puts bowed notes 3–4.5
+   ms after the note start, while the audible attack comes 68–131 ms after it (track T), so
+   its bowed notes sit some 60–130 ms before what a player hears. Refinement cannot close
+   that gap within its ±30 ms window. Kicks are found reliably (F@20 0.84) but their tail
+   makes them a poor sync reference; snares and hi-hats are the best drum timing references.
 
+4. **Eligibility (BENCHMARK rule 1).** Basic Pitch notes fail the Tier A timing gate in
+   every configuration (note p99 15.9–23.5 ms against the 12 ms gate), so
+   `adtof_bp_selrefine`, the previous recommendation, is not eligible. The eligible default
+   is **`adtof_mix_selrefine`**: ADTOF drums only, with selective refinement (gate p99 4.34
+   ms on all 33 items without stems, 4.17 ms with oracle stems). Details under "Tier A gates"
+   and "Recommendation".
+
+## Tier A gates (eligibility)
+
+All rows: oracle tempo. Gate: offset, BPM, downbeat and metre on every clean item (oracle
+tempo passes them), and clean-case event timing p99 < 12 ms (soft classes excluded). The
+33-item rows cover flac, mp3_128 and mp3_320. Without stems, ADTOF and Basic Pitch run on
+the mixture and `dsp_onsets` with `"on": [stems]` produces nothing. With oracle stems,
+Basic Pitch runs per stem and `dsp_onsets` runs on the drum and pitched stems.
+
+| profile | items | oracle | gate p99 ms | gate | per-class timing p99 ms | result file |
+|---|---:|---|---:|---|---|---|
+| `adtof_bp_selrefine` | 33 | tempo | 13.87 | fail | note 23.5, snare 5.1, kick 4.4, hihat 2.5 | `adtof_bp_selrefine+oracle_tempo/20261207T090442Z_135f62d.json` |
+| `adtof_mix` | 33 | tempo | 4.24 | pass | kick 5.3, snare 4.5, hihat 1.9 | `adtof_mix+oracle_tempo/20261207T093744Z_632566c.json` |
+| `adtof_mix_selrefine` | 33 | tempo | 4.34 | pass | snare 5.1, kick 4.4, hihat 2.5 | `adtof_mix_selrefine+oracle_tempo/20261207T092035Z_632566c.json` |
+| `dsp_only` | 33 | tempo | 1.68 | pass | kick 5.3, snare 4.5, note 4.3, hihat 2.1, click 0.3 | `dsp_only+oracle_tempo/20261207T084016Z_135f62d.json` |
+| `permissive_selrefine` | 33 | tempo | 23.54 | fail | note 23.5 | `permissive_selrefine+oracle_tempo/20261207T091535Z_632566c.json` |
+| `adtof_bp_selrefine` | 33 | tempo, stems | 14.05 | fail | note 16.0, snare 5.1, kick 4.4, hihat 2.1 | `adtof_bp_selrefine+oracle_tempo+oracle_stems/20261207T124706Z_8235ed0.json` |
+| `adtof_dsp_selrefine` | 33 | tempo, stems | 9.25 | pass | note 11.1, snare 5.1, kick 4.4, hihat 2.1 | `adtof_dsp_selrefine+oracle_tempo+oracle_stems/20261207T124946Z_8235ed0.json` |
+| `adtof_mix_selrefine` | 33 | tempo, stems | 4.17 | pass | snare 5.1, kick 4.4, hihat 2.1 | `adtof_mix_selrefine+oracle_tempo+oracle_stems/20261207T122218Z_a6a469e.json` |
+| `permissive_drums_selrefine` | 33 | tempo, stems | 3.77 | pass | kick 5.4, snare 4.3, hihat 2.5, click 0.3 | `permissive_drums_selrefine+oracle_tempo+oracle_stems/20261207T115657Z_a6a469e.json` |
+| `permissive_selrefine` | 33 | tempo, stems | 13.18 | fail | note 16.0, kick 5.4, snare 4.3, hihat 2.5, click 0.3 | `permissive_selrefine+oracle_tempo+oracle_stems/20261207T132803Z_8235ed0.json` |
+| `adtof_bp` | 11 | tempo, stems | 20.52 | fail | note 22.2, kick 5.2, snare 4.1, hihat 1.5 | `adtof_bp+oracle_tempo+oracle_stems/20261207T202547Z_0ba91fc.json` |
+| `adtof_bp_selrefine` | 11 | tempo, stems | 13.91 | fail | note 15.9, snare 5.1, kick 4.2, hihat 2.1 | `adtof_bp_selrefine+oracle_tempo+oracle_stems/20261207T101316Z_632566c.json` |
+| `adtof_mix` | 11 | tempo, stems | 4.07 | pass | kick 5.2, snare 4.1, hihat 1.5 | `adtof_mix+oracle_tempo+oracle_stems/20261207T202449Z_0ba91fc.json` |
+| `adtof_mix_selrefine` | 11 | tempo, stems | 4.19 | pass | snare 5.1, kick 4.2, hihat 2.1 | `adtof_mix_selrefine+oracle_tempo+oracle_stems/20261207T094047Z_632566c.json` |
+| `dsp_onsets` | 11 | tempo, stems | 23.33 | fail | note 28.9, kick 5.3, snare 4.0, hihat 1.7, click 0.3 | `dsp_onsets+oracle_tempo+oracle_stems/20261207T084446Z_135f62d.json` |
+| `dsp_onsets_centroid` | 11 | tempo, stems | 9.62 | pass | note 11.4, kick 5.3, snare 3.6, hihat 1.7, click 0.3 | `dsp_onsets_centroid+oracle_tempo+oracle_stems/20261207T085604Z_135f62d.json` |
+| `dsp_onsets_nearest` | 11 | tempo, stems | 9.64 | pass | note 11.1, kick 5.2, snare 4.1, hihat 2.3, click 0.3 | `dsp_onsets_nearest+oracle_tempo+oracle_stems/20261207T084634Z_135f62d.json` |
+| `dsp_onsets_rise` | 11 | tempo, stems | 9.08 | pass | note 11.2, kick 5.4, snare 4.7, hihat 1.3, click 0.5 | `dsp_onsets_rise+oracle_tempo+oracle_stems/20261207T085110Z_135f62d.json` |
+| `permissive_drums` | 11 | tempo, stems | 15.74 | fail | note 22.2, kick 5.3, snare 4.0, hihat 1.7, click 0.3 | `permissive_drums+oracle_tempo+oracle_stems/20261207T205928Z_0ba91fc.json` |
+| `permissive_drums_selrefine` | 11 | tempo, stems | 3.76 | pass | kick 5.1, snare 3.7, hihat 2.3, click 0.3 | `permissive_drums_selrefine+oracle_tempo+oracle_stems/20261207T111306Z_276e7be.json` |
+| `permissive_selrefine` | 11 | tempo, stems | 13.11 | fail | note 15.9, kick 5.1, snare 3.7, hihat 2.3, click 0.3 | `permissive_selrefine+oracle_tempo+oracle_stems/20261207T202406Z_0ba91fc.json` |
+
+- **Drums pass everywhere** (p99 ≤ 5.4 ms). **Basic Pitch notes fail** with and without
+  stems: p99 23.5 ms on the mixture, 15.9 ms per stem (bass 16.1, other 13.7 on flac).
+- **SuperFlux notes pass only refined** (`nearest`, `rise` or `centroid`: note p99 11.1–11.4
+  ms; raw 18.5 ms, `max` 28.9 ms). The gate measures spread after removing each class's
+  mean error. SuperFlux notes are consistently late (+6.6 ms on Tier A), so they pass while
+  being late; `adtof_dsp_selrefine` is eligible for that reason.
+- `vocal_proxy` and `calib_tones` are synthetic and labelled tier A in their index, so the
+  bench reports gates for them too. I do not treat them as gates (see "Contract questions").
 
 ## What was built
 
@@ -82,12 +172,16 @@ synthetic and, as shown below, flatters refinement.
 - Nothing is thresholded away; durations become `duration_samples`/`end_beat`; snapping is
   the Phase 0 snapper (coarsest divisor within tolerance, feel voted per bar).
 
-**Profiles** (`profiles/`): `dsp_onsets` and its rule variants `dsp_onsets_{nearest,rise,centroid}`,
-`dsp_onsets_mixrefine`; `adtof_mix`, `adtof_drumstem`, `adtof_mix_{nearest,rise,centroid}`;
-`basic_pitch_stems`; combinations `adtof_bp` (ADTOF drums + Basic Pitch notes) and
-`adtof_dsp` (ADTOF drums + SuperFlux notes); `permissive_drums` (dsp_onsets drums + Basic
-Pitch notes, permissive only); and the two recommendations, `adtof_bp_selrefine` and
-`permissive_selrefine` (the same events, with selective `nearest` refinement).
+**Profiles** (`profiles/`): `dsp_onsets` and its rule variants
+`dsp_onsets_{nearest,rise,centroid}`, `dsp_onsets_mixrefine`; `adtof_mix`, `adtof_drumstem`,
+`adtof_mix_{nearest,rise,centroid}`; `basic_pitch_stems`; combinations `adtof_bp` (ADTOF
+drums + Basic Pitch notes) and `adtof_dsp` (ADTOF drums + SuperFlux notes);
+`permissive_drums` (dsp_onsets drums + Basic Pitch notes, permissive only); the
+selective-refinement profiles `adtof_bp_selrefine` and `permissive_selrefine` (the same
+events, `nearest` refinement of hihat, cymbal, onset, click and vocal_note only); and the
+eligible ones, `adtof_mix_selrefine` (ADTOF drums only), `permissive_drums_selrefine`
+(dsp_onsets drums only) and `adtof_dsp_selrefine` (ADTOF drums + SuperFlux notes, notes
+refined too).
 
 **Datasets** (generators in the package, data in `shared/datasets/`):
 
@@ -109,126 +203,145 @@ raw and refined) next to the existing per-class precision, recall and F1.
 
 ## Results
 
-All runs: `m2m bench ... --oracle tempo,stems` (and `--oracle tempo` where marked "on
-mixture"), commit 51d7fb6 unless noted. In each class block the first row ("raw") is the
-detector's time from the first run listed; the raw rows of the other runs are identical,
-because only the lattice differs.
+All runs: `m2m bench ... --oracle tempo,stems` unless marked "on the mixture" (`--oracle
+tempo`). In each class block the first row ("raw") is the detector's time; the raw rows of
+the other runs are identical because only the lattice differs.
 
-### Tier B, ADTOF on the mixture (43 recordings × drums/mix = 86 items)
+### Tier B, ADTOF (43 recordings × drums/mix = 86 items)
 
 | class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| kick | raw | 0.52 | 0.72 | 0.84 | 0.87 | -0.00 | 8.03 | 17.3 |
-|  | max | 0.52 | 0.63 | 0.77 | 0.86 | 1.59 | 11.3 | 26.2 |
-|  | nearest | 0.58 | 0.68 | 0.79 | 0.87 | 1.21 | 10.2 | 24.8 |
-|  | rise | 0.58 | 0.68 | 0.79 | 0.87 | 0.56 | 10.1 | 24.9 |
-|  | centroid | 0.58 | 0.68 | 0.79 | 0.87 | 1.23 | 10.2 | 24.9 |
-|  | max, on mixture | 0.49 | 0.61 | 0.76 | 0.86 | 1.88 | 11.7 | 26.8 |
-| snare | raw | 0.69 | 0.78 | 0.81 | 0.81 | 0.56 | 4.50 | 9.40 |
-|  | max | 0.64 | 0.70 | 0.79 | 0.81 | 0.45 | 6.67 | 15.5 |
-|  | nearest | 0.71 | 0.77 | 0.80 | 0.81 | 0.23 | 4.40 | 10.3 |
-|  | rise | 0.71 | 0.77 | 0.80 | 0.81 | -0.17 | 4.30 | 9.94 |
-|  | centroid | 0.70 | 0.76 | 0.80 | 0.81 | 0.32 | 4.71 | 11.5 |
-|  | max, on mixture | 0.61 | 0.68 | 0.79 | 0.81 | 0.78 | 7.36 | 16.3 |
-| hihat | raw | 0.54 | 0.75 | 0.84 | 0.85 | 0.33 | 7.37 | 14.9 |
-|  | max | 0.74 | 0.80 | 0.84 | 0.85 | 0.36 | 5.92 | 13.0 |
-|  | nearest | 0.71 | 0.78 | 0.84 | 0.85 | 0.34 | 6.47 | 14.9 |
-|  | rise | 0.71 | 0.78 | 0.84 | 0.85 | -0.14 | 6.47 | 15.0 |
-|  | centroid | 0.71 | 0.78 | 0.84 | 0.85 | 0.34 | 6.44 | 14.8 |
-|  | max, on mixture | 0.75 | 0.81 | 0.84 | 0.85 | 0.49 | 5.68 | 12.1 |
+| kick | raw | 0.52 | 0.72 | 0.84 | 0.87 | 0.00 | 8.02 | 17.3 |
+|  | max | 0.52 | 0.63 | 0.77 | 0.86 | 1.50 | 11.3 | 26.2 |
+|  | nearest | 0.58 | 0.68 | 0.79 | 0.87 | 1.15 | 10.2 | 24.8 |
+|  | rise | 0.58 | 0.68 | 0.79 | 0.87 | 0.54 | 10.1 | 24.9 |
+|  | centroid | 0.58 | 0.68 | 0.79 | 0.87 | 1.17 | 10.2 | 24.8 |
+| snare | raw | 0.69 | 0.78 | 0.81 | 0.81 | 0.53 | 4.41 | 9.25 |
+|  | max | 0.64 | 0.70 | 0.79 | 0.81 | 0.33 | 6.59 | 15.4 |
+|  | nearest | 0.71 | 0.77 | 0.80 | 0.81 | 0.20 | 4.30 | 10.1 |
+|  | rise | 0.71 | 0.77 | 0.80 | 0.81 | -0.20 | 4.20 | 9.71 |
+|  | centroid | 0.70 | 0.76 | 0.80 | 0.81 | 0.29 | 4.62 | 11.3 |
+| hihat | raw | 0.54 | 0.75 | 0.84 | 0.85 | -0.16 | 6.61 | 13.6 |
+|  | max | 0.74 | 0.80 | 0.84 | 0.85 | -0.07 | 4.92 | 11.1 |
+|  | nearest | 0.71 | 0.78 | 0.84 | 0.85 | -0.13 | 5.55 | 12.7 |
+|  | rise | 0.71 | 0.78 | 0.84 | 0.85 | -0.60 | 5.55 | 12.8 |
+|  | centroid | 0.71 | 0.78 | 0.84 | 0.85 | -0.13 | 5.52 | 12.7 |
 | tom | raw | 0.60 | 0.75 | 0.76 | 0.76 | 1.82 | 3.62 | 6.55 |
 |  | max | 0.50 | 0.71 | 0.74 | 0.76 | 2.53 | 6.65 | 8.66 |
 |  | nearest | 0.50 | 0.72 | 0.74 | 0.76 | 2.87 | 6.08 | 7.13 |
 |  | rise | 0.50 | 0.73 | 0.74 | 0.76 | 2.30 | 5.93 | 6.90 |
 |  | centroid | 0.50 | 0.72 | 0.74 | 0.76 | 2.85 | 6.06 | 7.08 |
-|  | max, on mixture | 0.49 | 0.70 | 0.74 | 0.76 | 2.64 | 6.67 | 8.68 |
-| cymbal | raw | 0.45 | 0.70 | 0.89 | 0.94 | -4.39 | 9.08 | 17.0 |
-|  | max | 0.67 | 0.70 | 0.80 | 0.93 | -5.04 | 11.3 | 25.4 |
-|  | nearest | 0.69 | 0.76 | 0.85 | 0.94 | -3.32 | 10.0 | 25.6 |
-|  | rise | 0.68 | 0.75 | 0.85 | 0.94 | -3.98 | 10.1 | 25.9 |
-|  | centroid | 0.69 | 0.75 | 0.85 | 0.94 | -3.44 | 10.3 | 25.6 |
-|  | max, on mixture | 0.67 | 0.70 | 0.80 | 0.93 | -5.17 | 11.5 | 25.4 |
+| cymbal | raw | 0.45 | 0.70 | 0.89 | 0.94 | -4.25 | 8.82 | 16.8 |
+|  | max | 0.67 | 0.70 | 0.80 | 0.93 | -4.99 | 11.2 | 25.4 |
+|  | nearest | 0.69 | 0.76 | 0.85 | 0.94 | -3.21 | 9.82 | 25.2 |
+|  | rise | 0.68 | 0.75 | 0.85 | 0.94 | -3.87 | 9.95 | 25.6 |
+|  | centroid | 0.69 | 0.75 | 0.85 | 0.94 | -3.32 | 10.1 | 25.1 |
 
-"max, on mixture": `--oracle tempo` only, so ADTOF events are refined on the mixture rather
-than the drum stem. Files: `shared/results/E/adtof_mix+oracle_tempo+oracle_stems/20261207T065023Z_51d7fb6.json`,
-`adtof_mix_nearest+.../20261207T065503Z_51d7fb6.json`, `adtof_mix_rise+.../20261207T071558Z_51d7fb6.json`,
-`adtof_mix_centroid+.../20261207T073444Z_51d7fb6.json`, `adtof_mix+oracle_tempo/20261207T062947Z_51d7fb6.json`.
+All classes pooled (micro), refining every class: spread p95 18.8 ms with `max`, 16.4 with
+`nearest`, 16.6 with `rise` and 16.6 with `centroid`; F@10 0.632, 0.647, 0.647 and 0.645.
+`nearest`, `rise` and `centroid` are equivalent and all beat `max`; none beats leaving
+kicks, snares and toms unrefined (raw rows; `adtof_mix_selrefine`: micro p95 14.3 ms).
+
+Refinement on the mixture instead of the drum stem: see `adtof_mix_selrefine` "mixture
+only" under "Recommendation" (hi-hats and cymbals) and `dsp_onsets` "max, on the mixture"
+below.
 
 ### Tier B, ADTOF on the drum stem
 
 | class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | kick | raw | 0.61 | 0.80 | 0.90 | 0.92 | -1.44 | 7.08 | 15.6 |
-|  | max | 0.55 | 0.67 | 0.82 | 0.92 | 1.33 | 11.4 | 26.6 |
-| snare | raw | 0.71 | 0.78 | 0.81 | 0.82 | -0.69 | 4.40 | 9.28 |
-|  | max | 0.64 | 0.70 | 0.79 | 0.82 | 0.60 | 7.05 | 15.7 |
-| hihat | raw | 0.58 | 0.76 | 0.84 | 0.85 | -0.98 | 7.11 | 14.7 |
-|  | max | 0.74 | 0.80 | 0.84 | 0.85 | 0.34 | 5.88 | 12.8 |
+|  | max | 0.55 | 0.67 | 0.82 | 0.92 | 1.28 | 11.4 | 26.6 |
+| snare | raw | 0.71 | 0.78 | 0.81 | 0.82 | -0.72 | 4.31 | 9.19 |
+|  | max | 0.64 | 0.70 | 0.79 | 0.82 | 0.46 | 6.95 | 15.8 |
+| hihat | raw | 0.58 | 0.76 | 0.84 | 0.85 | -1.46 | 6.28 | 13.0 |
+|  | max | 0.74 | 0.80 | 0.84 | 0.85 | -0.10 | 4.89 | 11.0 |
 | tom | raw | 0.66 | 0.80 | 0.80 | 0.80 | 1.11 | 3.39 | 6.42 |
 |  | max | 0.52 | 0.74 | 0.78 | 0.80 | 2.53 | 6.80 | 8.69 |
-| cymbal | raw | 0.46 | 0.72 | 0.89 | 0.95 | -5.32 | 9.01 | 17.2 |
-|  | max | 0.68 | 0.71 | 0.81 | 0.95 | -5.23 | 11.5 | 25.4 |
+| cymbal | raw | 0.46 | 0.72 | 0.89 | 0.95 | -5.10 | 8.59 | 16.8 |
+|  | max | 0.68 | 0.71 | 0.81 | 0.95 | -5.18 | 11.4 | 25.4 |
 
-The oracle drum stem helps kicks (raw F@10 0.80 against 0.72 on the mixture); real
-separation (track S) will land between the two. File:
-`shared/results/E/adtof_drumstem+oracle_tempo+oracle_stems/20261207T071155Z_51d7fb6.json`.
+`adtof_drumstem` is ADTOF reading the oracle drum stem instead of the mixture; "raw" is
+its own detector time, `max` refines every class. Against ADTOF on the mixture (the "raw"
+rows of the table above) it finds more hits and starts closer for kicks and toms: raw F@5 /
+F@50 kick 0.61 / 0.92 against 0.52 / 0.87, tom 0.66 / 0.80 against 0.60 / 0.76. Snare, hi-hat
+and cymbal stay within 0.04. Raw spread p95 changes little (kick 15.6 against 17.3 ms; the
+other classes within 0.6 ms). Its hits come earlier than on the mixture for kick, snare and
+hi-hat (bias −1.4, −0.7 and −1.5 ms with the mixture's calibration, against 0.0, +0.5 and
+−0.2), so it would need its own calibration. Refining every class with `max` costs as much
+as on the mixture. The stem is the true drum stem; track S ran ADTOF on separated drum stems
+and found the same direction (`docs/tracks/S.md`, "ADTOF's drum hits on Tier B": F@5 0.527
+→ 0.583 unrefined on htdemucs_ft's drum stem). I did not run `adtof_drumstem` through the
+Tier A gate.
 
 ### Tier B, dsp_onsets (band classes on the drum stem)
 
 | class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| kick | raw | 0.32 | 0.68 | 0.76 | 0.77 | 4.99 | 5.27 | 11.6 |
-|  | max | 0.48 | 0.59 | 0.71 | 0.77 | 1.95 | 10.0 | 23.3 |
-|  | nearest | 0.50 | 0.62 | 0.73 | 0.77 | 1.93 | 8.83 | 21.7 |
-|  | rise | 0.50 | 0.63 | 0.73 | 0.77 | 1.42 | 8.65 | 21.3 |
-|  | centroid | 0.52 | 0.62 | 0.73 | 0.77 | 1.66 | 8.89 | 21.6 |
-|  | max, on mixture | 0.44 | 0.56 | 0.70 | 0.77 | 2.17 | 10.6 | 24.0 |
-| snare | raw | 0.50 | 0.53 | 0.54 | 0.55 | 1.08 | 3.50 | 5.98 |
-|  | max | 0.48 | 0.52 | 0.54 | 0.55 | -0.89 | 4.37 | 9.67 |
-|  | nearest | 0.49 | 0.53 | 0.54 | 0.55 | -0.21 | 3.72 | 8.11 |
-|  | rise | 0.49 | 0.53 | 0.54 | 0.55 | -0.44 | 3.68 | 8.07 |
-|  | centroid | 0.49 | 0.53 | 0.54 | 0.55 | -0.29 | 3.69 | 7.89 |
-|  | max, on mixture | 0.46 | 0.51 | 0.54 | 0.55 | -0.66 | 4.87 | 12.5 |
-| hihat | raw | 0.43 | 0.73 | 0.83 | 0.84 | 4.21 | 7.14 | 14.4 |
-|  | max | 0.69 | 0.76 | 0.81 | 0.84 | 0.96 | 7.78 | 17.9 |
-|  | nearest | 0.70 | 0.77 | 0.82 | 0.84 | 1.17 | 7.17 | 15.7 |
-|  | rise | 0.70 | 0.77 | 0.82 | 0.84 | 0.73 | 7.04 | 15.4 |
-|  | centroid | 0.70 | 0.77 | 0.82 | 0.84 | 1.10 | 7.12 | 15.4 |
-|  | max, on mixture | 0.70 | 0.77 | 0.81 | 0.84 | 1.04 | 7.55 | 17.1 |
+| kick | raw | 0.32 | 0.68 | 0.76 | 0.77 | 5.05 | 5.04 | 11.5 |
+|  | max | 0.48 | 0.59 | 0.71 | 0.77 | 1.88 | 9.98 | 23.1 |
+|  | nearest | 0.50 | 0.62 | 0.73 | 0.77 | 1.93 | 8.72 | 21.6 |
+|  | rise | 0.50 | 0.63 | 0.73 | 0.77 | 1.42 | 8.59 | 21.3 |
+|  | centroid | 0.52 | 0.62 | 0.73 | 0.77 | 1.69 | 8.68 | 21.6 |
+|  | max, on mixture | 0.44 | 0.56 | 0.70 | 0.77 | 2.11 | 10.6 | 23.8 |
+| snare | raw | 0.50 | 0.53 | 0.54 | 0.55 | 1.07 | 3.44 | 5.97 |
+|  | max | 0.48 | 0.52 | 0.54 | 0.55 | -0.90 | 4.34 | 9.61 |
+|  | nearest | 0.49 | 0.53 | 0.54 | 0.55 | -0.22 | 3.64 | 8.10 |
+|  | rise | 0.49 | 0.53 | 0.54 | 0.55 | -0.45 | 3.64 | 8.04 |
+|  | centroid | 0.49 | 0.53 | 0.54 | 0.55 | -0.30 | 3.60 | 7.90 |
+|  | max, on mixture | 0.46 | 0.51 | 0.54 | 0.55 | -0.68 | 4.84 | 12.4 |
+| hihat | raw | 0.43 | 0.73 | 0.83 | 0.84 | 4.10 | 6.63 | 13.4 |
+|  | max | 0.69 | 0.76 | 0.81 | 0.84 | 0.82 | 7.20 | 15.9 |
+|  | nearest | 0.70 | 0.77 | 0.82 | 0.84 | 1.06 | 6.56 | 14.4 |
+|  | rise | 0.70 | 0.77 | 0.82 | 0.84 | 0.62 | 6.43 | 14.0 |
+|  | centroid | 0.70 | 0.77 | 0.82 | 0.84 | 0.99 | 6.51 | 14.1 |
+|  | max, on mixture | 0.70 | 0.77 | 0.81 | 0.84 | 0.89 | 6.98 | 15.2 |
 
-dsp_onsets has no tom or cymbal class and finds snares poorly (F@50 0.55 against ADTOF's 0.81).
-Files (under `shared/results/E/`): `dsp_onsets+oracle_tempo+oracle_stems/20261207T062804Z_51d7fb6.json`, `dsp_onsets_nearest+oracle_tempo+oracle_stems/20261207T063924Z_51d7fb6.json`, `dsp_onsets_rise+oracle_tempo+oracle_stems/20261207T065239Z_51d7fb6.json`, `dsp_onsets_centroid+oracle_tempo+oracle_stems/20261207T070531Z_51d7fb6.json`, `dsp_onsets_mixrefine+oracle_tempo+oracle_stems/20261207T071612Z_51d7fb6.json`; the last is `refine_on: mix`, shown as "max, on mixture".
+dsp_onsets has no tom or cymbal class and finds snares poorly (F@50 0.55 against ADTOF's
+0.81). "max, on the mixture" is `dsp_onsets_mixrefine` (`refine_on: mix`).
 
-Generic onsets on the mixture (`dsp_only`, class-agnostic matching), Tier B: F@5/10/20/50
-0.65/0.67/0.68/0.69 refined against 0.41/0.62/0.68/0.69 raw
-(`shared/results/E/dsp_only+oracle_tempo/20261207T061816Z_51d7fb6.json`).
+Generic onsets on the mixture (`dsp_only`, class-agnostic matching):
 
-### Tier A 0.1.1, drums (11 songs and click tracks, flac)
+| variant | F@5 | F@10 | F@20 | F@50 | raw F@5 | raw F@10 | raw F@20 | raw F@50 | bias | sd | p95 | raw sd | raw p95 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| dsp_only | 0.65 | 0.67 | 0.68 | 0.69 | 0.41 | 0.62 | 0.68 | 0.69 | 1.60 | 4.00 | 4.98 | 5.05 | 9.97 |
+
+### Tier A 0.1.1, drums and clicks (11 flac items, oracle stems)
+
+ADTOF (`adtof_mix`, every class refined with `max`):
 
 | class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| kick | ADTOF raw | 0.99 | 0.99 | 0.99 | 0.99 | 0.09 | 1.74 | 3.15 |
+| kick | raw | 0.99 | 0.99 | 0.99 | 0.99 | 0.09 | 1.74 | 3.15 |
 |  | adtof max | 0.97 | 0.99 | 0.99 | 0.99 | 0.71 | 1.36 | 3.57 |
-| snare | ADTOF raw | 0.99 | 0.99 | 0.99 | 0.99 | 1.08 | 1.95 | 3.60 |
+| snare | raw | 0.99 | 0.99 | 0.99 | 0.99 | 1.08 | 1.95 | 3.60 |
 |  | adtof max | 0.99 | 0.99 | 0.99 | 0.99 | 0.28 | 0.99 | 2.39 |
-| hihat | ADTOF raw | 0.97 | 0.98 | 0.98 | 0.98 | -0.19 | 1.93 | 3.84 |
+| hihat | raw | 0.97 | 0.98 | 0.98 | 0.98 | -0.19 | 1.93 | 3.84 |
 |  | adtof max | 0.98 | 0.98 | 0.98 | 0.98 | 0.86 | 0.49 | 0.82 |
-| kick | dsp_onsets raw | 0.83 | 0.87 | 0.87 | 0.87 | 1.64 | 1.68 | 3.56 |
+
+dsp_onsets band classes:
+
+| class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| kick | raw | 0.83 | 0.87 | 0.87 | 0.87 | 1.64 | 1.68 | 3.56 |
 |  | dsp_onsets max | 0.85 | 0.87 | 0.87 | 0.87 | 0.72 | 1.42 | 3.62 |
 |  | dsp nearest | 0.85 | 0.87 | 0.87 | 0.87 | 0.73 | 1.41 | 3.62 |
-| snare | dsp_onsets raw | 0.74 | 0.74 | 0.74 | 0.74 | 0.62 | 1.15 | 2.03 |
+| snare | raw | 0.74 | 0.74 | 0.74 | 0.74 | 0.62 | 1.15 | 2.03 |
 |  | dsp_onsets max | 0.74 | 0.74 | 0.74 | 0.74 | 0.13 | 0.92 | 2.48 |
 |  | dsp nearest | 0.74 | 0.74 | 0.74 | 0.74 | 0.20 | 0.80 | 1.30 |
-| hihat | dsp_onsets raw | 0.92 | 0.99 | 0.99 | 0.99 | 2.54 | 1.64 | 3.28 |
+| hihat | raw | 0.92 | 0.99 | 0.99 | 0.99 | 2.54 | 1.64 | 3.28 |
 |  | dsp_onsets max | 0.99 | 0.99 | 0.99 | 0.99 | 0.84 | 0.51 | 0.81 |
 |  | dsp nearest | 0.99 | 0.99 | 0.99 | 0.99 | 0.86 | 0.55 | 0.84 |
 
-Clicks (dsp_onsets, Tier A): spread p95 0.98 ms raw, 0.24 (max, nearest), 0.47 (rise), 0.23
-(centroid). Files: `shared/results/E/adtof_mix+oracle_tempo+oracle_stems/20261207T062228Z_51d7fb6.json`,
-`dsp_onsets+.../20261207T061228Z_51d7fb6.json`, `dsp_onsets_nearest+.../20261207T061344Z_51d7fb6.json`.
-ADTOF passes the Tier A gate (clean-case p99 4.07 ms; Phase 0 `dsp_only` 4.03 ms). Every
-profile with pitched notes fails it because of the note class: p99 29–49 ms with notes
-refined, 19.8 and 23.1 ms for the two selective-refinement profiles.
+Clicks (dsp_onsets):
+
+| class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| click | raw | – | – | – | – | -0.06 | 0.59 | 0.98 |
+|  | max | – | – | – | – | 0.01 | 0.13 | 0.24 |
+|  | nearest | – | – | – | – | 0.01 | 0.13 | 0.24 |
+|  | rise | – | – | – | – | -0.03 | 0.29 | 0.47 |
+|  | centroid | – | – | – | – | -0.03 | 0.12 | 0.23 |
 
 ### Why refinement fails on real drums
 
@@ -237,65 +350,149 @@ hits), split by the distance to the nearest other candidate:
 
 | nearest other candidate | n | raw: within 5 ms / spread p95 | refined (max): within 5 ms / spread p95 |
 |---|---:|---|---|
-| 0–2 ms (detected together, e.g. kick + hi-hat) | 1269 | 0.60 / 16.4 ms | 0.68 / 22.4 ms |
+| 0–2 ms (detected together, e.g. kick + hi-hat) | 1269 | 0.60 / 14.9 ms | 0.68 / 20.6 ms |
 | 2–10 ms | 105 | 0.39 / 23.4 ms | 0.58 / 33.3 ms |
-| more than 30 ms | 923 | 0.77 / 12.1 ms | 0.92 / 13.3 ms |
+| 10–30 ms | 8 | 0.25 / 9.3 ms | 0.62 / 28.6 ms |
+| more than 30 ms | 923 | 0.77 / 12.1 ms | 0.92 / 13.2 ms |
 
 Refinement puts more hits within 5 ms in every group and lengthens the tail in every group,
-most where hits coincide. Narrowing the window does not fix it
-(`scripts/track_e/refine_eval.py` on the first 20 Tier B items, ADTOF): ±10 ms instead of ±30
-ms brings snare p95 from 14.9 to 12.2 ms (raw 8.9) and kick from 26.8 to 23.5 ms (raw 19.2),
-but lowers hi-hat F@5 from 0.77 to 0.71 and cymbal F@5 from 0.80 to 0.64. The `nearest` rule,
-which stays on the detector's own peak, is what helps snares; for kicks nothing beat the
-detector.
+most where hits coincide. A narrower window does not fix it (`scripts/track_e/refine_eval.py`,
+first 20 Tier B items, ADTOF): ±10 ms instead of ±30 ms brings snare spread p95 from 14.9 to
+11.4 ms (raw 8.8) and kick from 26.8 to 23.5 ms (raw 19.2), but lowers hi-hat F@5 from 0.77
+to 0.71 and cymbal F@5 from 0.80 to 0.64.
 
-### Pitched notes per stem
+### Pitched notes
 
-Class `note` is shared by bass and lead, so these come from `scripts/track_e/stem_timing.py`
-(same matching as the bench, events filtered by stem). Oracle stems.
+Class `note` is shared by bass and lead; the per-stem rows use the bench's per-stem keys
+(`recall_*ms.note@bass`, `timing_*_ms.note@bass`): recall (R@t) and timing by the true
+note's stem, from the same class matching. Tier B (backing synthesized under the E-GMD
+drums, oracle stems):
 
-| stem, detector, data | F@5 | F@10 | F@20 | F@50 | raw F@5 | raw F@10 | raw F@20 | raw F@50 | spread p95 | raw spread p95 | raw bias |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| bass, dsp_onsets, Tier A | 0.19 | 0.89 | 0.90 | 1.00 | 0.00 | 0.45 | 1.00 | 1.00 | 24.8 | 3.06 | +9.52 |
-| bass, dsp_onsets, Tier B mix (16) | 0.44 | 0.76 | 0.84 | 1.00 | 0.34 | 0.70 | 1.00 | 1.00 | 24.3 | 4.92 | +7.67 |
-| bass, Basic Pitch, Tier A | 0.13 | 0.63 | 0.64 | 0.68 | 0.48 | 0.61 | 0.68 | 0.68 | 18.6 | 14.4 | −2.02 |
-| bass, Basic Pitch, Tier B mix (16) | 0.33 | 0.58 | 0.65 | 0.74 | 0.61 | 0.72 | 0.74 | 0.74 | 15.8 | 8.95 | −1.38 |
-| lead, Basic Pitch, Tier B mix (16) | 0.28 | 0.46 | 0.49 | 0.50 | 0.31 | 0.44 | 0.49 | 0.50 | 21.7 | 15.2 | −4.77 |
-| vocals detached, dsp_onsets, proxy `vox` | 0.61 | 0.68 | 0.68 | 0.68 | 0.28 | 0.68 | 0.68 | 0.68 | 2.78 | 3.65 | +4.91 |
-| vocals detached, Basic Pitch, proxy `vox` | 0.58 | 0.67 | 0.76 | 0.83 | 0.37 | 0.58 | 0.67 | 0.80 | 18.8 | 39.3 | +7.64 |
-| vocals legato, dsp_onsets, proxy `vox` | 0.13 | 0.16 | 0.21 | 0.45 | 0.00 | 0.14 | 0.31 | 0.44 | 29.4 | 29.1 | +15.2 |
-| vocals legato, Basic Pitch, proxy `vox` | 0.21 | 0.25 | 0.32 | 0.70 | 0.08 | 0.17 | 0.30 | 0.66 | 30.4 | 32.5 | +12.5 |
-
-Bench files for the same runs, by class: Tier B `note`:
-`shared/results/E/basic_pitch_stems+oracle_tempo+oracle_stems/20261207T072358Z_51d7fb6.json`
-(F@5/10/20/50 0.35/0.54/0.59/0.64 refined, 0.50/0.62/0.64/0.64 raw); vocal proxy
-`vocal_note`: `shared/results/E/dsp_onsets+oracle_tempo+oracle_stems/20261207T063050Z_51d7fb6.json`
-and `basic_pitch_stems+.../20261207T063525Z_51d7fb6.json` (`vox` and `mix` variants together):
+SuperFlux (`dsp_onsets`):
 
 | class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| vocal_note | dsp_onsets raw | 0.10 | 0.32 | 0.44 | 0.52 | 10.7 | 12.7 | 31.0 |
-|  | dsp max | 0.29 | 0.34 | 0.37 | 0.53 | 11.5 | 17.0 | 32.1 |
-|  | dsp nearest | 0.24 | 0.33 | 0.41 | 0.53 | 10.2 | 14.2 | 32.4 |
-| vocal_note | Basic Pitch raw | 0.20 | 0.35 | 0.46 | 0.72 | 10.3 | 17.9 | 36.5 |
-|  | basic_pitch max | 0.37 | 0.43 | 0.50 | 0.76 | 12.3 | 17.0 | 32.4 |
+| note | raw | 0.21 | 0.35 | 0.41 | 0.41 | 5.85 | 3.81 | 7.24 |
+|  | dsp max | 0.21 | 0.34 | 0.37 | 0.41 | 5.65 | 8.61 | 23.4 |
+
+Basic Pitch:
+
+| class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| note | raw | 0.50 | 0.62 | 0.64 | 0.64 | -0.28 | 4.44 | 8.77 |
+|  | adtof_bp (max) | 0.35 | 0.54 | 0.59 | 0.64 | 5.74 | 7.05 | 17.4 |
+|  | adtof_bp_selrefine | 0.50 | 0.62 | 0.64 | 0.64 | -0.28 | 4.44 | 8.77 |
+
+SuperFlux, per stem:
+
+| class@stem | time | R@5 | R@10 | R@20 | R@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| note@bass | raw | 0.56 | 0.87 | 1.00 | 1.00 | 5.35 | 3.97 | 8.26 |
+|  | dsp_onsets max | 0.58 | 0.86 | 0.94 | 1.00 | 4.37 | 7.75 | 20.5 |
+|  | dsp nearest | 0.48 | 0.87 | 0.98 | 1.00 | 5.15 | 4.85 | 9.73 |
+| note@other | raw | 0.38 | 0.78 | 1.00 | 1.00 | 7.04 | 3.12 | 5.25 |
+|  | dsp_onsets max | 0.32 | 0.73 | 0.86 | 1.00 | 8.71 | 9.71 | 24.2 |
+|  | dsp nearest | 0.27 | 0.80 | 0.97 | 1.00 | 7.43 | 4.15 | 6.68 |
+
+Basic Pitch, per stem:
+
+| class@stem | time | R@5 | R@10 | R@20 | R@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| note@bass | raw | 0.83 | 0.99 | 1.00 | 1.00 | 0.18 | 3.84 | 6.37 |
+|  | adtof_bp (max) | 0.54 | 0.85 | 0.92 | 1.00 | 5.93 | 7.04 | 17.2 |
+|  | adtof_bp_selrefine | 0.83 | 0.99 | 1.00 | 1.00 | 0.18 | 3.84 | 6.37 |
+| note@other | raw | 0.64 | 0.92 | 0.99 | 0.99 | -1.40 | 5.45 | 11.0 |
+|  | adtof_bp (max) | 0.52 | 0.84 | 0.93 | 0.99 | 5.31 | 7.07 | 17.7 |
+|  | adtof_bp_selrefine | 0.64 | 0.92 | 0.99 | 0.99 | -1.40 | 5.45 | 11.0 |
+
+Tier A (11 flac items, oracle stems):
+
+SuperFlux (`dsp_onsets`):
+
+| class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| note | raw | 0.02 | 0.17 | 0.34 | 0.34 | 9.08 | 4.56 | 7.08 |
+|  | dsp max | 0.08 | 0.27 | 0.33 | 0.34 | 6.22 | 6.92 | 12.8 |
+|  | dsp nearest | 0.07 | 0.27 | 0.34 | 0.34 | 6.60 | 3.57 | 6.17 |
+
+Basic Pitch:
+
+| class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| note | raw | 0.39 | 0.50 | 0.54 | 0.54 | -0.16 | 5.29 | 11.6 |
+|  | adtof_bp (max) | 0.11 | 0.48 | 0.52 | 0.54 | 6.28 | 5.13 | 10.9 |
+|  | adtof_bp_selrefine | 0.39 | 0.50 | 0.54 | 0.54 | -0.16 | 5.29 | 11.6 |
+
+SuperFlux, per stem:
+
+| class@stem | time | R@5 | R@10 | R@20 | R@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| note@bass | raw | 0.07 | 0.60 | 1.00 | 1.00 | 7.99 | 4.14 | 6.66 |
+|  | dsp_onsets max | 0.28 | 0.93 | 0.97 | 1.00 | 4.79 | 6.11 | 8.68 |
+|  | dsp nearest | 0.23 | 0.94 | 1.00 | 1.00 | 5.66 | 3.08 | 5.64 |
+| note@other | raw | 0.00 | 0.00 | 1.00 | 1.00 | 14.9 | 0.51 | 0.90 |
+|  | dsp_onsets max | 0.00 | 0.00 | 0.88 | 1.00 | 13.8 | 5.93 | 19.0 |
+|  | dsp nearest | 0.00 | 0.00 | 1.00 | 1.00 | 11.6 | 0.11 | 0.18 |
+
+Basic Pitch, per stem:
+
+| class@stem | time | R@5 | R@10 | R@20 | R@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| note@bass | raw | 0.72 | 0.92 | 1.00 | 1.00 | -0.08 | 5.41 | 12.2 |
+|  | adtof_bp (max) | 0.24 | 0.93 | 0.96 | 1.00 | 5.89 | 5.02 | 10.5 |
+|  | adtof_bp_selrefine | 0.72 | 0.92 | 1.00 | 1.00 | -0.08 | 5.41 | 12.2 |
+| note@other | raw | 0.76 | 0.96 | 1.00 | 1.00 | -0.56 | 4.59 | 8.44 |
+|  | adtof_bp (max) | 0.07 | 0.69 | 0.95 | 1.00 | 8.36 | 5.20 | 7.47 |
+|  | adtof_bp_selrefine | 0.76 | 0.96 | 1.00 | 1.00 | -0.56 | 4.59 | 8.44 |
+
+SuperFlux on Tier A's `other` stem is late by a constant 12–15 ms (sd 0.1–0.5 ms): the
+lead's attack, which the click calibration cannot know. Basic Pitch finds more notes and
+is nearly unbiased, but its tail is wider; neither is improved by refinement on Tier B.
+
+### Vocal notes (synthetic proxy)
+
+Bench, `vocal_note`, `vox` and `mix` variants together:
+
+SuperFlux (`dsp_onsets`):
+
+| class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| vocal_note | raw | 0.10 | 0.32 | 0.44 | 0.52 | 10.7 | 12.7 | 31.0 |
+|  | dsp max | 0.29 | 0.34 | 0.37 | 0.53 | 12.4 | 16.2 | 30.8 |
+
+Basic Pitch:
+
+| class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| vocal_note | raw | 0.20 | 0.35 | 0.46 | 0.72 | 10.3 | 17.9 | 36.5 |
+|  | basic_pitch max | 0.37 | 0.43 | 0.50 | 0.76 | 12.7 | 16.8 | 31.2 |
+|  | adtof_bp_selrefine | 0.36 | 0.43 | 0.46 | 0.72 | 12.3 | 15.4 | 30.9 |
+
+By phrasing (`scripts/track_e/stem_timing.py` with `M2M_ITEM_FILTER`, `vox` variant, the
+same matching):
+
+| phrasing, detector (rule) | F@5 | F@10 | F@20 | F@50 | raw F@5 | raw F@50 | bias ms | spread p95 ms | raw spread p95 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| detached, SuperFlux (`max`) | 0.61 | 0.68 | 0.68 | 0.68 | 0.28 | 0.68 | +2.77 | 2.78 | 3.65 |
+| legato, SuperFlux (`max`) | 0.13 | 0.16 | 0.21 | 0.45 | 0.00 | 0.44 | +19.9 | 27.6 | 29.1 |
+| detached, Basic Pitch (`nearest`, `adtof_bp_selrefine`) | 0.56 | 0.67 | 0.67 | 0.79 | 0.37 | 0.80 | +7.01 | 37.2 | 39.3 |
+| legato, Basic Pitch (`nearest`, `adtof_bp_selrefine`) | 0.20 | 0.26 | 0.30 | 0.67 | 0.08 | 0.66 | +16.9 | 24.6 | 32.5 |
 
 ### Confidence, for the selector
 
 `scripts/track_e/conf_bins.py adtof_bp shared/datasets/tier_b_egmd mix 12`: precision at 50
 ms (at 10 ms in brackets) by the event's `confidence`.
 
-| class | 0.2–0.4 | 0.4–0.6 | 0.6–0.8 | 0.8–1.0 |
-|---|---|---|---|---|
-| cymbal | 0.33 (0.33), n=3 | 0.20 (0.17), n=35 | 0.67 (0.64), n=114 | 0.76 (0.76), n=67 |
-| hihat | 0.75 (0.69), n=52 | 0.88 (0.78), n=215 | 0.99 (0.94), n=1102 | 1.00 (0.90), n=428 |
-| kick | 0.95 (0.67), n=60 | 0.98 (0.79), n=125 | 1.00 (0.71), n=248 | 1.00 (0.87), n=144 |
-| snare | 0.76 (0.43), n=21 | 0.97 (0.54), n=39 | 1.00 (0.73), n=99 | 1.00 (0.97), n=322 |
-| note (Basic Pitch; also 0.09 below 0.2, n=398) | 0.13 (0.07), n=335 | 0.29 (0.26), n=443 | 0.56 (0.50), n=576 | 0.66 (0.54), n=1849 |
+| class | 0.0–0.2 | 0.2–0.4 | 0.4–0.6 | 0.6–0.8 | 0.8–1.0 |
+|---|---|---|---|---|---|
+| cymbal | – | 0.33 (0.33), n=3 | 0.20 (0.17), n=35 | 0.67 (0.64), n=114 | 0.76 (0.76), n=67 |
+| hihat | – | 0.75 (0.69), n=52 | 0.88 (0.78), n=215 | 0.99 (0.94), n=1102 | 1.00 (0.90), n=428 |
+| kick | – | 0.95 (0.67), n=60 | 0.98 (0.79), n=125 | 1.00 (0.71), n=248 | 1.00 (0.87), n=144 |
+| snare | – | 0.76 (0.43), n=21 | 0.97 (0.54), n=39 | 1.00 (0.73), n=99 | 1.00 (0.97), n=322 |
+| note (Basic Pitch) | 0.04 (0.04), n=398 | 0.08 (0.07), n=335 | 0.29 (0.26), n=443 | 0.56 (0.50), n=576 | 0.67 (0.54), n=1849 |
 
 Detector confidence is informative and the selector should use it. `timing_confidence` (the
-refinement peak's prominence) is not: 98% of events have it above 0.8, so it separates
-nothing.
+refinement peak's prominence) is not: 98% of events (6530 of 6691) have it at 0.8 or above.
 
 ### Real music (Tier C, no ground truth)
 
@@ -307,10 +504,26 @@ accuracy is possible without truth, but it agrees with Tier B.
 
 ### Cost
 
-ADTOF + Basic Pitch: 21.8 s of wall time per minute of audio on the CPU (6 threads each),
-peak RSS 717 MB, so no heavy lock is needed. dsp_onsets: 8.9 s per minute. Basic Pitch
-alone: 12.5 s per minute.
+Tier B runs, wall time per minute of audio on the CPU (peak RSS, the larger of the bench
+process and its children): `adtof_mix_selrefine` 10.7 s (767 MB), `adtof_bp_selrefine`
+11.9 s (777 MB), `adtof_dsp_selrefine` 19.3 s (750 MB), `permissive_drums_selrefine` 6.0 s
+(783 MB), `permissive_selrefine` 3.9 s (790 MB), `dsp_onsets` 13.4 s (779 MB). Wall time
+varies two to three times with the machine's load (other tracks share the CPU; the first
+version of this report measured 21.8 s for ADTOF + Basic Pitch under a load average near
+48). The bench process and a model runner together exceed 1 GB, so the model benches ran
+under the heavy lock.
 
+### Result files
+
+| data | what | result files (under `shared/results/E/`) |
+|---|---|---|
+| Tier B | ADTOF, four rules | `adtof_mix+oracle_tempo+oracle_stems/20261207T131624Z_8235ed0.json`<br>`adtof_mix_nearest+oracle_tempo+oracle_stems/20261207T141158Z_8235ed0.json`<br>`adtof_mix_rise+oracle_tempo+oracle_stems/20261207T144414Z_8235ed0.json`<br>`adtof_mix_centroid+oracle_tempo+oracle_stems/20261207T164424Z_0ba91fc.json` |
+| Tier B | ADTOF on the drum stem | `adtof_drumstem+oracle_tempo+oracle_stems/20261207T221805Z_0ba91fc.json` |
+| Tier B | dsp_onsets, four rules and mixture refinement | `dsp_onsets+oracle_tempo+oracle_stems/20261207T090855Z_135f62d.json`<br>`dsp_onsets_nearest+oracle_tempo+oracle_stems/20261207T092029Z_632566c.json`<br>`dsp_onsets_rise+oracle_tempo+oracle_stems/20261207T093448Z_632566c.json`<br>`dsp_onsets_centroid+oracle_tempo+oracle_stems/20261207T094641Z_632566c.json`<br>`dsp_onsets_mixrefine+oracle_tempo+oracle_stems/20261207T095554Z_632566c.json` |
+| Tier B | generic onsets | `dsp_only+oracle_tempo/20261207T100051Z_632566c.json` |
+| Tier B | recommendation and comparisons | `adtof_mix_selrefine+oracle_tempo+oracle_stems/20261207T102403Z_632566c.json`<br>`adtof_dsp_selrefine+oracle_tempo+oracle_stems/20261207T134621Z_8235ed0.json`<br>`adtof_bp_selrefine+oracle_tempo+oracle_stems/20261207T113004Z_276e7be.json`<br>`adtof_bp+oracle_tempo+oracle_stems/20261207T121237Z_a6a469e.json`<br>`permissive_drums_selrefine+oracle_tempo+oracle_stems/20261207T111852Z_276e7be.json`<br>`permissive_selrefine+oracle_tempo+oracle_stems/20261207T114912Z_276e7be.json`<br>`permissive_drums+oracle_tempo+oracle_stems/20261207T123746Z_8235ed0.json`<br>`adtof_mix_selrefine+oracle_tempo/20261207T111042Z_632566c.json` |
+| Tier A, flac | per-class tables | `adtof_mix+oracle_tempo+oracle_stems/20261207T202449Z_0ba91fc.json`<br>`dsp_onsets+oracle_tempo+oracle_stems/20261207T084446Z_135f62d.json`<br>`dsp_onsets_nearest+oracle_tempo+oracle_stems/20261207T084634Z_135f62d.json`<br>`dsp_onsets_rise+oracle_tempo+oracle_stems/20261207T085110Z_135f62d.json`<br>`dsp_onsets_centroid+oracle_tempo+oracle_stems/20261207T085604Z_135f62d.json`<br>`adtof_bp+oracle_tempo+oracle_stems/20261207T202547Z_0ba91fc.json`<br>`adtof_bp_selrefine+oracle_tempo+oracle_stems/20261207T101316Z_632566c.json`<br>`permissive_drums+oracle_tempo+oracle_stems/20261207T205928Z_0ba91fc.json`<br>`permissive_selrefine+oracle_tempo+oracle_stems/20261207T202406Z_0ba91fc.json` |
+| vocal proxy | vocal notes | `dsp_onsets+oracle_tempo+oracle_stems/20261207T100144Z_632566c.json`<br>`basic_pitch_stems+oracle_tempo+oracle_stems/20261207T214709Z_0ba91fc.json`<br>`adtof_bp_selrefine+oracle_tempo+oracle_stems/20261207T213011Z_0ba91fc.json` |
 
 ## E-GMD alignment (a dataset finding)
 
@@ -351,160 +564,221 @@ consistent (−4.97/−4.34 against −5.14).
 
 Basic Pitch's 3.2 ms MAD is its frame quantisation (11.6 ms frames give ±5.8 ms uniform
 error). That was the reason to refine its notes, but refinement made them worse (Results), so
-the recommended profiles keep Basic Pitch's own times.
+the selective profiles keep Basic Pitch's own times.
 
 ## Recommendation
 
-**Default events stage: `profiles/adtof_bp_selrefine.yaml`.** ADTOF (on the mixture) for
-drums, Basic Pitch for pitched notes on each pitched stem (on the mixture when there is no
-separation), and the lattice's `nearest` rule refining only `hihat`, `cymbal`, `onset`,
-`click` and `vocal_note`. Kicks, snares, toms and pitched notes keep their detector times.
+**Default events stage: `profiles/adtof_mix_selrefine.yaml`.** ADTOF drums on the mixture
+(kick, snare, hi-hat, tom, cymbal) with `nearest` refinement of hi-hats and cymbals only; no
+pitched notes. It replaces `adtof_bp_selrefine`, which is not eligible.
 
 Why:
-- **Drums:** ADTOF is far ahead of the DSP band classifier on real drums (Tier B F@50: kick
-  0.87 against 0.77, snare 0.81 against 0.55; it also has toms and cymbals) and passes the
-  Tier A gate on its own (clean-case p99 4.07 ms).
-- **Notes:** Basic Pitch is the better note detector on the `other` stem (F@50 0.50 against
-  0.17 per stem), and its pitches come for free.
-- **Refinement:** selective refinement keeps each class at its better time source. Against
-  refining everything (`adtof_bp`), on Tier B micro F@5/10/20/50 goes from
-  0.56/0.66/0.73/0.77 to 0.60/0.71/0.76/0.77, and the spread p95 from 21.6 to 14.5 ms.
-  On Tier A it goes from 0.53/0.66/0.68/0.69 to 0.63/0.67/0.69/0.69.
-- **One rule for every refined class:** `nearest`. `max` would give hi-hats 0.03 more F@5
-  (0.74 against 0.71) but costs cymbals 0.05 F@20 (0.80 against 0.85). A per-class rule is
-  a small lattice change that I did not make.
-- **Licence:** ADTOF's weights are CC BY-NC-SA 4.0, which the default profile may use
-  (`handoff.md`, decision 9: the game and charts are private). The port's code has no
-  licence file, so the profile's licence class is `unverified`.
+- **Eligible.** It passes every Tier A gate on all 33 items, on the mixture alone (clean-case
+  p99 4.34 ms) and with oracle stems (4.17 ms).
+- **Drums.** ADTOF is well ahead of the DSP band classifier on real drums (Tier B F@50 kick
+  0.87 against 0.77, snare 0.81 against 0.55, plus toms and cymbals). Selective refinement
+  keeps kicks, snares and toms at the detector's time, where they are best, and refines
+  hi-hats and cymbals, which gain at 5–10 ms. Against refining every class (`adtof_mix`):
+  micro spread p95 18.8 → 14.3 ms, F@10 0.63 → 0.66.
+- **No separation needed.** Refined on the mixture or on the oracle drum stem, the drum rows
+  agree within 0.01 F and 0.2 ms (table below).
+- **Licence.** ADTOF's weights are CC BY-NC-SA 4.0, allowed in the default (`handoff.md`,
+  decision 9). The port's code has no licence file, so the licence class is `unverified`.
 
-Tier B, oracle tempo and stems
-(`shared/results/E/adtof_bp_selrefine+oracle_tempo+oracle_stems/20261207T075710Z_8876860.json`
-against `adtof_bp+oracle_tempo+oracle_stems/20261207T073612Z_51d7fb6.json`):
+Tier B, per class:
 
 | class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
-| kick | raw | 0.52 | 0.72 | 0.84 | 0.87 | -0.00 | 8.03 | 17.3 |
-|  | adtof_bp (all, max) | 0.52 | 0.63 | 0.77 | 0.86 | 1.59 | 11.3 | 26.2 |
-|  | adtof_bp_selrefine | 0.52 | 0.72 | 0.84 | 0.87 | -0.00 | 8.03 | 17.3 |
-| snare | raw | 0.69 | 0.78 | 0.81 | 0.81 | 0.56 | 4.50 | 9.40 |
-|  | adtof_bp (all, max) | 0.64 | 0.70 | 0.79 | 0.81 | 0.45 | 6.67 | 15.5 |
-|  | adtof_bp_selrefine | 0.69 | 0.78 | 0.81 | 0.81 | 0.56 | 4.50 | 9.40 |
-| hihat | raw | 0.54 | 0.75 | 0.84 | 0.85 | 0.33 | 7.37 | 14.9 |
-|  | adtof_bp (all, max) | 0.74 | 0.80 | 0.84 | 0.85 | 0.36 | 5.92 | 13.0 |
-|  | adtof_bp_selrefine | 0.71 | 0.78 | 0.84 | 0.85 | 0.34 | 6.47 | 14.9 |
+| kick | raw | 0.52 | 0.72 | 0.84 | 0.87 | 0.00 | 8.02 | 17.3 |
+|  | adtof_mix (all, max) | 0.52 | 0.63 | 0.77 | 0.86 | 1.50 | 11.3 | 26.2 |
+|  | adtof_mix_selrefine | 0.52 | 0.72 | 0.84 | 0.87 | 0.00 | 8.02 | 17.3 |
+|  | adtof_mix_selrefine, mixture only | 0.52 | 0.72 | 0.84 | 0.87 | 0.00 | 8.02 | 17.3 |
+| snare | raw | 0.69 | 0.78 | 0.81 | 0.81 | 0.53 | 4.41 | 9.25 |
+|  | adtof_mix (all, max) | 0.64 | 0.70 | 0.79 | 0.81 | 0.33 | 6.59 | 15.4 |
+|  | adtof_mix_selrefine | 0.69 | 0.78 | 0.81 | 0.81 | 0.53 | 4.41 | 9.25 |
+|  | adtof_mix_selrefine, mixture only | 0.69 | 0.78 | 0.81 | 0.81 | 0.53 | 4.41 | 9.25 |
+| hihat | raw | 0.54 | 0.75 | 0.84 | 0.85 | -0.16 | 6.61 | 13.6 |
+|  | adtof_mix (all, max) | 0.74 | 0.80 | 0.84 | 0.85 | -0.07 | 4.92 | 11.1 |
+|  | adtof_mix_selrefine | 0.71 | 0.78 | 0.84 | 0.85 | -0.13 | 5.55 | 12.7 |
+|  | adtof_mix_selrefine, mixture only | 0.72 | 0.79 | 0.84 | 0.85 | -0.05 | 5.39 | 12.5 |
 | tom | raw | 0.60 | 0.75 | 0.76 | 0.76 | 1.82 | 3.62 | 6.55 |
-|  | adtof_bp (all, max) | 0.50 | 0.71 | 0.74 | 0.76 | 2.53 | 6.65 | 8.66 |
-|  | adtof_bp_selrefine | 0.60 | 0.75 | 0.76 | 0.76 | 1.82 | 3.62 | 6.55 |
-| cymbal | raw | 0.45 | 0.70 | 0.89 | 0.94 | -4.39 | 9.08 | 17.0 |
-|  | adtof_bp (all, max) | 0.67 | 0.70 | 0.80 | 0.93 | -5.04 | 11.3 | 25.4 |
-|  | adtof_bp_selrefine | 0.69 | 0.76 | 0.85 | 0.94 | -3.32 | 10.0 | 25.6 |
-| note | raw | 0.50 | 0.62 | 0.64 | 0.64 | -1.58 | 7.52 | 13.4 |
-|  | adtof_bp (all, max) | 0.35 | 0.54 | 0.59 | 0.64 | 4.84 | 9.10 | 20.4 |
-|  | adtof_bp_selrefine | 0.50 | 0.62 | 0.64 | 0.64 | -2.76 | 6.67 | 11.4 |
+|  | adtof_mix (all, max) | 0.50 | 0.71 | 0.74 | 0.76 | 2.53 | 6.65 | 8.66 |
+|  | adtof_mix_selrefine | 0.60 | 0.75 | 0.76 | 0.76 | 1.82 | 3.62 | 6.55 |
+|  | adtof_mix_selrefine, mixture only | 0.60 | 0.75 | 0.76 | 0.76 | 1.82 | 3.62 | 6.55 |
+| cymbal | raw | 0.45 | 0.70 | 0.89 | 0.94 | -4.25 | 8.82 | 16.8 |
+|  | adtof_mix (all, max) | 0.67 | 0.70 | 0.80 | 0.93 | -4.99 | 11.2 | 25.4 |
+|  | adtof_mix_selrefine | 0.69 | 0.76 | 0.85 | 0.94 | -3.21 | 9.82 | 25.2 |
+|  | adtof_mix_selrefine, mixture only | 0.70 | 0.76 | 0.85 | 0.94 | -3.35 | 9.89 | 25.4 |
 
-Results on the other datasets:
-- **Tier A** (`.../adtof_bp_selrefine+oracle_tempo+oracle_stems/20261207T075914Z_8876860.json`):
-  gate fails, clean-case p99 23.1 ms, because of pitched notes. The drum classes alone pass
-  (see `adtof_mix`).
-- **Vocal proxy** (`.../20261207T080227Z_8876860.json`): `vocal_note` F@5/10/20/50
-  0.36/0.43/0.46/0.72 refined against 0.20/0.35/0.46/0.72 raw.
-- **Cost** (Tier B run): 19.4 s per audio minute, peak RSS 789 MB.
+**Ranking of the eligible variants on Tier B** (rule 2: `timing_p95_ms`, then `f1_10ms`;
+the interval is the bench's bootstrap over per-song F@10, so it need not contain the pooled
+F@10):
+
+| profile | spread p95 ms | F@10 | F@10 per-song 95% interval | F@5 / F@20 / F@50 | s per audio min |
+|---|---:|---:|---|---|---:|
+| `permissive_drums_selrefine` | 13.0 | 0.575 | [0.553, 0.625] | 0.48 / 0.62 / 0.63 | 6.0 |
+| `adtof_dsp_selrefine` | 14.2 | 0.591 | [0.611, 0.683] | 0.47 / 0.65 / 0.66 | 19.3 |
+| `adtof_mix_selrefine` | 14.3 | 0.656 | [0.636, 0.705] | 0.57 / 0.71 / 0.73 | 10.7 |
+| `adtof_mix` | 18.8 | 0.632 | [0.612, 0.685] | 0.57 / 0.70 / 0.73 | 10.5 |
+
+`dsp_only` (also eligible) emits only the generic class, is matched class-agnostically and
+cannot be ranked against these. By the primary key alone `permissive_drums_selrefine`
+ranks first, 1.3 ms ahead. That lead comes from detecting less: it has no cymbal class (the
+widest-tailed class) and no toms, and its snare F@50 is 0.55. Its F@10 interval [0.553,
+0.625] lies wholly below `adtof_mix_selrefine`'s [0.636, 0.705]. The result files carry no
+interval for `timing_p95_ms`, so rule 3 cannot judge the 1.3 ms. I recommend
+`adtof_mix_selrefine`; if rule 2 is applied literally, `permissive_drums_selrefine` wins, and
+it needs a drum stem from track S. `adtof_dsp_selrefine` is 0.1 ms ahead of
+`adtof_mix_selrefine` on spread (a tie) and behind on pooled F@10 (0.59 against 0.66; the
+per-song intervals overlap), because SuperFlux notes add false positives (note F@50 0.41).
+
+**Rule change I now recommend: `rise` instead of `nearest`** in the selective profiles,
+because of the audible-attack decision (`docs/DECISIONS.md` item 6). On a slow attack,
+`nearest` and `max` land on the envelope peak, the end of the rise. `rise` lands on the
+steepest part of the rise, earlier, which is the usual stand-in for a perceived attack (a
+perceived attack generally falls between the start of the rise and the peak). Neither is
+measured against an audible-attack truth; none exists yet. On drums the choice hardly
+matters, because drum attacks rise within a few ms. On the classes the selective profiles
+refine, `rise` against `nearest` on Tier B: hi-hat F@5 0.71 with both, spread 12.8 against
+12.7 ms; cymbal F@5/10/20 0.68/0.75/0.85 against 0.69/0.76/0.85, spread 25.6 against 25.2
+ms. So the cost is at most 0.01 F and 0.4 ms. SuperFlux notes do slightly better with `rise`
+(Tier A gate p99 9.08 against 9.64 ms; Tier B note spread 9.7 against 10.1 ms). The decision
+therefore changes the rule I recommend but not the profile. The profiles in this branch
+still use `nearest`, because every result above was measured with it. Switching needs a
+re-bench, which I have not run.
+
+**Track S's `timing_source: stem_band` (main 8a0429c; no new runs here).** Track S reports
+that refining ADTOF's hits on the full mixture lowers snare F@5 from 0.63 to 0.47 on its
+Tier B grooves, and that refining each drum class on the drum stem in its own band, with
+per-class biases, fixes most of it (`docs/tracks/S.md`, "ADTOF's drum hits on Tier B"). It
+bears on the recommendation in three ways:
+- **It agrees with the selective rule.** My Tier B shows the same direction (snare F@5 0.69
+  raw, 0.64 with `max`). `adtof_mix_selrefine` avoids the loss by leaving kicks, snares and
+  toms unrefined. Without a drum stem nothing changes: selective refinement stays the
+  default.
+- **With a drum stem, `stem_band` should replace it.** In S's table (ADTOF on the mixture,
+  refined with `stem_band` on the true drum stem) F@5 is 0.754 against 0.527 unrefined: kick
+  0.46 → 0.78, snare 0.63 → 0.70, hi-hat 0.51 → 0.73, cymbal 0.47 → 0.89, and S's p95 error
+  14.2 → 12.0 ms. Selective refinement cannot gain on kicks and snares at all; this is the
+  band-limited refinement of open question 3. I would make ADTOF with `timing_source:
+  stem_band` on the drum classes the default for runs that have a drum stem, once it has
+  been benched under the protocol (the Tier A gate on all 33 items and `tier_b_egmd@0.2.0`).
+  I have not run it, so by rule 1 it is not yet eligible. S's numbers come from its own
+  script on seven grooves of `tier_b_egmd_mix`, with a different alignment, so they do not
+  compare one-to-one with mine (S's unrefined snare F@5 is 0.63, mine 0.69).
+- **It does not combine with `rise`.** The lattice refuses `timing_source` together with a
+  non-default `refine_rule`, because `stem_band` picks its own peak; `refine_classes` still
+  applies. The `rise` recommendation is for the selective profiles as they stand, without
+  `timing_source`.
+
+**Pitched notes (opt-in, not the default):**
+- `adtof_bp_selrefine` has the best notes. On Tier B: note F@50 0.64, bias −0.3 ms, spread
+  p95 8.8 ms (bass 6.4, other 11.0). It is ineligible: Tier A note p99 is 15.9–23.5 ms. Keep it
+  selectable for charts that want melodic notes, marked as failing the gate.
+- `adtof_dsp_selrefine` is eligible (gate p99 9.25 ms with oracle stems), but its notes are
+  worse: Tier B F@50 0.41, late by 5.8 ms, the delay depending on phrasing. It produces notes
+  only when stems exist.
+
+**Permissive (`permissive_only`): `profiles/permissive_drums_selrefine.yaml`** (MIT only):
+dsp_onsets band classes on the drum stem with the same selective refinement. It is eligible
+with stems (gate p99 3.77 ms on all 33 items) and produces no events without a drum stem.
+`permissive_selrefine` adds Basic Pitch notes (Apache-2.0) and is ineligible for the same
+reason as `adtof_bp_selrefine`. Both keep dsp_onsets' kick time unrefined, and it is 5.1
+ms late on real kicks (Tier B), where ADTOF's kicks sit at 0.0 ms.
+
+Tier B, permissive profiles:
+
+| class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| kick | raw | 0.32 | 0.68 | 0.76 | 0.77 | 5.05 | 5.04 | 11.5 |
+|  | permissive_drums (all, max) | 0.48 | 0.59 | 0.71 | 0.77 | 1.88 | 9.98 | 23.1 |
+|  | permissive_selrefine | 0.32 | 0.68 | 0.76 | 0.77 | 5.05 | 5.04 | 11.5 |
+|  | permissive_drums_selrefine | 0.32 | 0.68 | 0.76 | 0.77 | 5.05 | 5.04 | 11.5 |
+| snare | raw | 0.50 | 0.53 | 0.54 | 0.55 | 1.07 | 3.44 | 5.97 |
+|  | permissive_drums (all, max) | 0.48 | 0.52 | 0.54 | 0.55 | -0.90 | 4.34 | 9.61 |
+|  | permissive_selrefine | 0.50 | 0.53 | 0.54 | 0.55 | 1.07 | 3.44 | 5.97 |
+|  | permissive_drums_selrefine | 0.50 | 0.53 | 0.54 | 0.55 | 1.07 | 3.44 | 5.97 |
+| hihat | raw | 0.43 | 0.73 | 0.83 | 0.84 | 4.10 | 6.63 | 13.4 |
+|  | permissive_drums (all, max) | 0.69 | 0.76 | 0.81 | 0.84 | 0.82 | 7.20 | 15.9 |
+|  | permissive_selrefine | 0.70 | 0.77 | 0.82 | 0.84 | 1.06 | 6.56 | 14.4 |
+|  | permissive_drums_selrefine | 0.70 | 0.77 | 0.82 | 0.84 | 1.06 | 6.56 | 14.4 |
+| note | raw | 0.50 | 0.62 | 0.64 | 0.64 | -0.28 | 4.44 | 8.77 |
+|  | permissive_drums (all, max) | 0.35 | 0.54 | 0.59 | 0.64 | 5.74 | 7.05 | 17.4 |
+|  | permissive_selrefine | 0.50 | 0.62 | 0.64 | 0.64 | -0.28 | 4.44 | 8.77 |
 
 Options and caveats:
-- **`adtof_drumstem`** reads the drum stem instead. With oracle stems it finds more kicks
-  (F@10 0.80 against 0.72). Switch when track S's drum stem is measured to be clean.
-- **Pitched-note timing is not solved.** Basic Pitch times are frame-quantised (spread p95
-  11–17 ms). SuperFlux times on a clean bass stem are tight but their bias depends on
-  phrasing. Treat pitched notes as 20 ms material.
-- **For sync and calibration,** use snares and hi-hats, not kicks or cymbals.
+- **`adtof_drumstem`** reads the drum stem instead of the mixture. On Tier B with the true
+  drum stem it finds more kicks and toms (raw F@50 kick 0.92 against 0.87, tom 0.80 against
+  0.76; kick F@5 0.61 against 0.52), but its times are 0.7–1.5 ms earlier than the mixture's
+  calibration assumes and it has no Tier A gate run, so it is not eligible yet. When a drum
+  stem exists, ADTOF on the drum stem with `timing_source: stem_band` is the combination to
+  bench next.
+- **For sync and calibration**, use snares and hi-hats, not kicks or cymbals.
 - **ADTOF's bias is unstable** (2.5 ms between songs). It is applied as measured and flagged
   in every chart's warnings.
-
-**Permissive events stage: `profiles/permissive_selrefine.yaml`.** `dsp_onsets` band
-classes on the drum stem (MIT) plus Basic Pitch (Apache-2.0), with the same lattice
-settings. It needs a drum stem; without separation it produces no drum events. The brief
-suggests a drum transcriber with permissive weights (for example one trained on E-GMD). I
-neither searched for one nor trained one, so this gap remains. Tier B
-(`.../permissive_selrefine+oracle_tempo+oracle_stems/20261207T074847Z_8876860.json` against
-`permissive_drums+.../20261207T073748Z_51d7fb6.json`):
-
-| class | time | F@5 | F@10 | F@20 | F@50 | bias ms | sd ms | p95 ms |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| kick | raw | 0.32 | 0.68 | 0.76 | 0.77 | 4.99 | 5.27 | 11.6 |
-|  | permissive_drums (all, max) | 0.48 | 0.59 | 0.71 | 0.77 | 1.95 | 10.0 | 23.3 |
-|  | permissive_selrefine | 0.32 | 0.68 | 0.76 | 0.77 | 4.99 | 5.27 | 11.6 |
-| snare | raw | 0.50 | 0.53 | 0.54 | 0.55 | 1.08 | 3.50 | 5.98 |
-|  | permissive_drums (all, max) | 0.48 | 0.52 | 0.54 | 0.55 | -0.89 | 4.37 | 9.67 |
-|  | permissive_selrefine | 0.50 | 0.53 | 0.54 | 0.55 | 1.08 | 3.50 | 5.98 |
-| hihat | raw | 0.43 | 0.73 | 0.83 | 0.84 | 4.21 | 7.14 | 14.4 |
-|  | permissive_drums (all, max) | 0.69 | 0.76 | 0.81 | 0.84 | 0.96 | 7.78 | 17.9 |
-|  | permissive_selrefine | 0.70 | 0.77 | 0.82 | 0.84 | 1.17 | 7.17 | 15.7 |
-| note | raw | 0.50 | 0.62 | 0.64 | 0.64 | -1.58 | 7.52 | 13.4 |
-|  | permissive_drums (all, max) | 0.35 | 0.54 | 0.59 | 0.64 | 4.84 | 9.10 | 20.4 |
-|  | permissive_selrefine | 0.50 | 0.62 | 0.64 | 0.64 | -2.76 | 6.67 | 11.4 |
-
-Micro F@5/10/20/50 0.52/0.64/0.68/0.69, spread p95 13.4 ms (all-class refinement:
-0.50/0.60/0.65/0.69, 21.2 ms). Tier A
-(`.../permissive_selrefine+oracle_tempo+oracle_stems/20261207T075010Z_8876860.json`):
-clean-case p99 19.8 ms, gate fails on notes. Cost 10.5 s per audio minute. Its kicks keep
-the SuperFlux detector time, which sits +5.0 ms late against Tier B's attack starts (ADTOF's
-kicks: 0.0 ms). The click calibration does not transfer to real kicks.
-
 
 ## What failed or misled
 
 - **Tier A as evidence for refinement.** On Tier A every refinement rule looks excellent
-  for drums (hi-hat spread 3.3 → 0.8 ms). On real drums the same rule lengthens the tail for
-  kicks, snares, toms and cymbals (previous section). Synthetic hits that coincide to the
-  sample cannot show the failure; any future refinement work should be judged on Tier B.
-- **Refining pitched notes.** Refinement widens the spread for bass and lead on Tier A and
-  Tier B with both detectors (SuperFlux bass: p95 3–5 ms to 24–25 ms). SuperFlux bass gains
-  F@5 and F@10 only because its raw time carries the +8 to +10 ms legato bias. Only
-  detached notes from silence (the vocal proxy's detached cases) really gain.
-- **The four refinement rules on drums from a full-band envelope.** `nearest`, `rise` and
-  `centroid` are within noise of one another and better than `max` for kicks and snares;
-  none fixes kicks. A narrower window (±10 or ±15 ms) trades hi-hat and cymbal gains for a
-  little snare and kick gain.
-- **dsp_onsets as a drum transcriber.** Band envelopes have no tom or cymbal class and find
-  snares poorly (Tier B snare F@50 0.55, kick 0.77, against ADTOF's 0.81 and 0.87). It is
-  still the permissive drum option.
-- **SuperFlux notes on the `other` stem.** Pads and lead share the stem, and every pad chord
-  onset becomes a `note` (Tier B lead F@50 0.17 per stem). Basic Pitch does better
-  (0.50) but also reports pad chords as notes.
-- **ADTOF calibration.** Calibrating on Tier A's click tracks is impossible: ADTOF detects
-  nothing on sine clicks. On Tier A's songs the bias is −5.28 ms but varies by 2.5 ms
-  between songs, so it is flagged as unstable, not tuned.
-- **Tier A 0.1.0 note-off click** (found here, fixed by the coordinator in 0.1.1) and
-  **E-GMD's per-recording offsets** (fixed in `tier_b_egmd@0.2.0`) each invalidated a first
-  round of note and drum numbers; only results on `tier_a@0.1.1` and `tier_b_egmd@0.2.0` are
+  for drums (hi-hat spread 3.3 → 0.8 ms). On real drums it lengthens the tail for kicks,
+  snares, toms and cymbals. Synthetic hits that coincide to the sample cannot show the
+  failure; refinement work should be judged on Tier B.
+- **Basic Pitch notes and the Tier A gate.** Basic Pitch is the better note detector on
+  Tier B (F@50 0.64 against SuperFlux's 0.41, nearly unbiased), but its timing tail on Tier A
+  (note p99 15.9–23.5 ms) fails the 12 ms gate, so no profile with Basic Pitch notes is
+  eligible. Refining them does not help (Tier B spread p95 8.8 → 17.4 ms with `max`).
+- **Refining pitched notes.** Refinement widens the spread for bass and lead with both
+  detectors on Tier B. On Tier A, SuperFlux notes refined with `nearest`, `rise` or
+  `centroid` tighten (note p99 18.5 → 11.1–11.4 ms) but stay 6–12 ms late, which the gate
+  does not see.
+- **The four refinement rules on drums from a full-band envelope.** None fixes kicks; a
+  narrower window trades hi-hat and cymbal gains for a little snare and kick gain.
+- **dsp_onsets as a drum transcriber.** No tom or cymbal class, and weak on snares (Tier B
+  snare F@50 0.55, kick 0.77, against ADTOF's 0.81 and 0.87). It is still the permissive
+  drum option.
+- **ADTOF calibration.** ADTOF detects nothing on sine clicks, so it is calibrated on Tier A
+  songs: −5.28 ms, varying by 2.5 ms between songs, flagged as unstable, not tuned.
+- **Earlier numbers that had to be withdrawn**: the Tier A 0.1.0 note-off click (fixed by the
+  coordinator in 0.1.1), E-GMD's per-recording offsets (fixed in `tier_b_egmd@0.2.0`) and the
+  matching's arbitrary pairs (fixed on main in 135f62d). Only the current numbers are
   reported.
 - **`timing_confidence` as a selector input.** The refinement prominence saturates near 1.
 - **YAML 1.1 `on:` keys.** Profile parameters named `on` were read as the boolean true until
-  quoted (`"on": [stems]`); a backend then rejects the unknown parameter `True`.
+  quoted (`"on": [stems]`).
+- **Two analysis scripts bypassed the official matching** (`conf_bins.py`, `neighbour.py`
+  called `mir_eval` directly); fixed, and their numbers re-run.
 
 ## Open questions
 
-1. **Band-limited refinement per class** (kick on a low band of the drum stem, snare on a
-   mid band, hi-hat and cymbal on a high band) should stop a kick inheriting a hi-hat's time.
-   It needs a calibration source per band: Tier A's sine clicks have no energy below 1 kHz.
-   Calibrating on Tier B would leak into its own benchmark unless the cases are split.
-2. **Pitched-note bias depends on phrasing** (+0.5 ms detached, +8 to +10 ms legato for
-   SuperFlux on bass). A pitch-track onset (Basic Pitch's contour) or a phrasing-aware bias
-   could fix it; neither is measured yet.
-3. **Real vocal ground truth.** The vocal answer rests on a synthetic proxy. A dataset with
-   annotated sung note onsets (and a licence that allows use) is needed for a real answer;
-   I did not look for or download one.
-4. **Separated stems.** Every number here uses oracle stems. ADTOF on the drum stem and Basic
-   Pitch per stem should be re-measured on track S's stems once they exist.
-5. **The ADTOF port's licence** is unverified (no licence file in xavriley/ADTOF-pytorch).
-   Ask its author, or run the original ADTOF (TensorFlow, CC BY-NC-SA 4.0) instead.
-6. **A refinement rule per class** (`max` for hi-hats, `nearest` for cymbals) would gain
-   about 0.03 hi-hat F@5 on Tier B; small, not done.
-7. **A permissive drum transcriber** (for example one trained on E-GMD's CC BY 4.0 data)
-   would close the gap between the two profiles; not attempted.
-8. **E-GMD's alignment** is fixed here by measurement. Whether the offsets come from the
-   recording setup or from the released archive could be reported upstream.
-
+1. **Basic Pitch's timing tail** is what keeps pitched notes out of the eligible default.
+   Candidates: sub-frame onset times from Basic Pitch's onset activation (parabolic, as for
+   ADTOF), or timing each Basic Pitch note by a SuperFlux onset on the same stem within a few
+   frames (Basic Pitch decides that a note exists, SuperFlux when). Neither is built.
+2. **Slow attacks.** The audible-attack decision makes the note start the wrong target for
+   bowed and pad notes, and Tier A has no attack-time truth to measure against. Needed: a
+   perceptual attack definition for Tier A's soft cases, and a refinement that can move
+   later than 30 ms when the envelope rises slowly (a window that depends on rise time).
+3. **Band-limited refinement per class** (kick on a low band of the drum stem, snare on a
+   mid band, hi-hat and cymbal on a high band), to stop a kick taking a hi-hat's time. Track
+   S built it as `timing_source: stem_band`, with per-class biases calibrated on drum sounds
+   (`calibration/timing_source.json`); see "Recommendation". Still open: a bench under the
+   protocol, and what to do without a drum stem (S's band-limited mixture gets about 40 % of
+   the gain).
+4. **A refinement rule per class**: `max` gives hi-hats the best spread (11.1 against 12.7
+   ms for `nearest`), and `nearest`, `rise` and `centroid` tie on cymbals (25.1–25.6 ms).
+   The lattice has one rule per profile.
+5. **Drums-only charts leave drumless passages empty** (intros, breaks, a cappella). Generic
+   onsets refined on the mixture are tight on Tier B (class-agnostic spread p95 5.0 ms) and
+   pass the gate (`dsp_only`); adding them as class `onset` beside ADTOF's drums is not
+   measured.
+6. **Real vocal ground truth.** The vocal answer rests on a synthetic proxy.
+7. **Separated stems.** Every stems number here uses oracle stems; re-measure on track S's
+   stems.
+8. **The ADTOF port's licence** is unverified (no licence file in xavriley/ADTOF-pytorch).
+9. **A permissive drum transcriber** (for example trained on E-GMD's CC BY 4.0 data) would
+   give the permissive profile toms, cymbals and better snares; not attempted.
+10. **E-GMD's alignment** is fixed here by measurement; the offsets could be reported
+    upstream.
 
 ## Changes outside the events stage (for review)
 
@@ -518,28 +792,36 @@ All additive; no change to `spec/`, `bench/BENCHMARK.md` or the result schema
 - New: `src/m2m/envs/` (runner scripts executed inside backend environments),
   `src/m2m/tier_b_egmd.py`, `src/m2m/synth_vocals.py`, `scripts/track_e/` (the analysis
   scripts quoted above).
+- `scripts/track_e/conf_bins.py` and `neighbour.py` now use `m2m.metrics._match` (they
+  called `mir_eval` directly before, contrary to the README).
+- `scripts/track_e/conf_bins.py` and `neighbour.py` now use `m2m.metrics._match` (they
+  called `mir_eval` directly before, contrary to the README).
+- `scripts/track_e/conf_bins.py` and `neighbour.py` now use `m2m.metrics._match` (they
+  called `mir_eval` directly before, contrary to the README).
+- `scripts/track_e/conf_bins.py` and `neighbour.py` now use `m2m.metrics._match` (they
+  called `mir_eval` directly before, contrary to the README).
 
 ## Contract questions
 
-- **One `source` per event.** A merged event can name only one source; the lattice writes
-  `events.a+events.b` and a provenance entry listing both models and both licences. Already
-  in `docs/DECISIONS.md` for Phase 2: should `spec/FORMAT.md` allow a list?
-- **Matching picks arbitrary pairs.** `metrics.events_song` passes predictions to
-  `mir_eval.util.match_events` in chart order. That maximises the number of matches but
-  not their closeness. When several predictions lie within 50 ms of one truth event, which
-  pair gets matched, and so the timing statistics, depend on the order of events, and
-  refinement changes that order. Example: Basic Pitch `note` on Tier B has raw sd 7.52 ms
-  in `permissive_drums` and 6.67 ms in `permissive_selrefine`. The two runs have the same
-  event count on all 86 items and the same raw precision and recall for `note` at every
-  tolerance; only the pairs differ. Bass and lead notes share the class and often coincide,
-  so they are ambiguous. Drum classes, whose events rarely change order, were unaffected.
-  Suggested fix: sort predictions by the time key before matching, and prefer a
-  minimum-total-error matching among maximum matchings. This changes every track's numbers,
-  so it is the coordinator's call.
-- **Event classes.** Pitched notes from different stems share the class `note`, so the
-  class-aware metrics cannot separate bass from lead (the `stem` field can). A per-stem
-  breakdown in `metrics.py` would answer "bass" directly; I did not add it because the
-  matching rules are the coordinator's (`metrics.py` docstring).
+- **Matching** (raised in the first version of this report): adopted on main in 135f62d;
+  every number here is re-measured with it.
+- **One `source` per event**: deferred to Phase 2 (`docs/DECISIONS.md`).
+- **Per-stem keys** (`.note@bass`): added on main; used here for bass and lead.
+- **Synthetic datasets labelled tier A.** `vocal_proxy@0.1.0` and `calib_tones@0.1.0` say
+  `"tier": "A"` in their index (they are synthetic and generated in the repo), so the bench
+  reports `gates_passed` for them. They are not the BENCHMARK's Tier A, and I have not
+  treated them as gates. Relabel them (for example `"tier": "A-aux"`), or have the bench
+  gate only on `tier_a@`: the coordinator's call.
+- **Rule 3 cannot be applied to rule 2's primary key.** Result files carry a bootstrap
+  interval for `f1_10ms` (and the tempo keys) but none for `timing_p95_ms`, the primary
+  ranking key for events. A per-song bootstrap of the pooled p95 would need per-item errors
+  in `.items.json`.
+- **The gate is blind to bias.** The timing gate is a spread (p99 after removing the mean
+  error), so a detector that is consistently late passes: SuperFlux notes on Tier A, refined,
+  are 6–12 ms late (by stem) and pass. Absolute bias is controlled only by calibration, which uses
+  clicks and pitched tones and does not see phrasing. A per-class bias limit on Tier A
+  (for example |bias| < 3 ms on clean cases) would close this; it changes the gate, so it
+  is the coordinator's call.
 
 ## Reproducing
 
@@ -566,4 +848,24 @@ python -m m2m.synth_vocals
 m2m bench --profile adtof_bp_selrefine --oracle tempo,stems --dataset shared/datasets/tier_b_egmd --track E
 m2m bench --profile adtof_bp_selrefine --oracle tempo,stems --dataset shared/datasets/vocal_proxy --track E
 m2m bench --profile dsp_onsets --oracle tempo,stems --variants flac --track E
+# Gates (all 33 Tier A items) and the recommended profile. On the shared machine, prefix each
+# model bench with: flock "$M2M_SHARED/cache/heavy.lock"
+m2m bench --profile adtof_mix_selrefine --oracle tempo --variants flac,mp3_128,mp3_320 --track E   # gate, mixture
+m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --variants flac,mp3_128,mp3_320 --track E
+m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --dataset shared/datasets/tier_b_egmd --track E
+# Gates (all 33 Tier A items) and the recommended profile. On the shared machine, prefix each
+# model bench with: flock "$M2M_SHARED/cache/heavy.lock"
+m2m bench --profile adtof_mix_selrefine --oracle tempo --variants flac,mp3_128,mp3_320 --track E   # gate, mixture
+m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --variants flac,mp3_128,mp3_320 --track E
+m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --dataset shared/datasets/tier_b_egmd --track E
+# Gates (all 33 Tier A items) and the recommended profile. On the shared machine, prefix each
+# model bench with: flock "$M2M_SHARED/cache/heavy.lock"
+m2m bench --profile adtof_mix_selrefine --oracle tempo --variants flac,mp3_128,mp3_320 --track E   # gate, mixture
+m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --variants flac,mp3_128,mp3_320 --track E
+m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --dataset shared/datasets/tier_b_egmd --track E
+# Gates (all 33 Tier A items) and the recommended profile. On the shared machine, prefix each
+# model bench with: flock "$M2M_SHARED/cache/heavy.lock"
+m2m bench --profile adtof_mix_selrefine --oracle tempo --variants flac,mp3_128,mp3_320 --track E   # gate, mixture
+m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --variants flac,mp3_128,mp3_320 --track E
+m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --dataset shared/datasets/tier_b_egmd --track E
 ```

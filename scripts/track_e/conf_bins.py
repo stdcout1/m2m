@@ -8,9 +8,9 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from mir_eval.util import match_events
 
 from m2m.jsonio import read_json
+from m2m.metrics import _match
 from m2m.pipeline import Pipeline, load_profile, with_overrides
 
 prof, ds, variant, ncases = sys.argv[1], Path(sys.argv[2]), sys.argv[3], int(sys.argv[4])
@@ -27,13 +27,13 @@ try:
         chart = Pipeline(profile, work, force=True, truth=tp).run(ds / it["file"]).chart
         sr = chart["audio"]["sample_rate"]
         for cls in sorted({e["class"] for e in chart["events"]}):
-            t = np.array(sorted(e["sample"] for e in truth["events"] if e["class"] == cls)) / sr
+            t = np.array(sorted(e["sample"] for e in truth["events"] if e["class"] == cls))
             pe = sorted(
                 (e for e in chart["events"] if e["class"] == cls), key=lambda e: e["sample"]
             )
-            p = np.array([e["sample"] for e in pe]) / sr
-            m10 = {j for _i, j in match_events(t, p, 0.010)} if len(t) and len(p) else set()
-            m50 = {j for _i, j in match_events(t, p, 0.050)} if len(t) and len(p) else set()
+            p = np.array([e["sample"] for e in pe])
+            m10 = {j for _i, j in _match(t, p, sr, 10)}
+            m50 = {j for _i, j in _match(t, p, sr, 50)}
             for j, e in enumerate(pe):
                 rows.append((cls, e["confidence"], e["timing_confidence"], j in m10, j in m50))
         print("done", it["id"], file=sys.stderr)

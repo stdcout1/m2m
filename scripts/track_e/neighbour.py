@@ -7,9 +7,9 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from mir_eval.util import match_events
 
 from m2m.jsonio import read_json
+from m2m.metrics import _match
 from m2m.pipeline import Pipeline, load_profile, with_overrides
 
 prof, variant, n = sys.argv[1], sys.argv[2], int(sys.argv[3])
@@ -34,7 +34,7 @@ try:
             if not len(t) or not pe:
                 continue
             raw = np.array([e["raw_sample"] for e in pe])
-            for i, j in match_events(t / sr, raw / sr, 0.05):
+            for i, j in _match(t, raw, sr, 50):
                 e = pe[j]
                 d = np.abs(allraw - e["raw_sample"])
                 d = d[d > 0]
