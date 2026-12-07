@@ -201,6 +201,7 @@ def cmd_structbench(a) -> int:
         Path(a.results) if a.results else None,
         a.notes or "",
         write=not a.dry_run,
+        bpm=a.bpm,
     )
     print(path or "(dry run, nothing written)")
     for k in HEADLINE:
@@ -336,6 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     sb.add_argument(
         "--perturb", choices=["shift_beat", "wrong_meter", "double_tempo", "half_tempo"]
     )
+    sb.add_argument("--bpm", help="tempo from the user override at this BPM (as m2m run --bpm)")
     sb.add_argument("--work", help="cached work directories (default shared/cache/track_r/work)")
     sb.add_argument("--results", help="default shared/results")
     sb.add_argument("--notes")
