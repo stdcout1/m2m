@@ -1,0 +1,14 @@
+# Track E: an eligible profile with pitched notes. ADTOF drums on the mixture plus SuperFlux
+# notes on the pitched stems; `nearest` refinement of hihat, cymbal and the notes (SuperFlux
+# notes fail the Tier A timing gate unrefined; docs/tracks/E.md). Notes need stems.
+name: adtof_dsp_selrefine
+extends: adtof_dsp
+description: ADTOF drums + SuperFlux notes on pitched stems; nearest-peak refinement of hihat, cymbal, note, onset, click, vocal_note.
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  refine_rule: nearest
+  refine_classes: [hihat, cymbal, note, onset, click, vocal_note]
