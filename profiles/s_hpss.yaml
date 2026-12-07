@@ -1,4 +1,5 @@
 # Track S: dsp_only with HPSS stems; flux onsets on the percussive and harmonic stems.
+# Kept as the naive variant: flux on the harmonic stem is badly timed (see s_hpss_drums).
 # The lattice times each event against its own stem (its rule without timing_source).
 name: s_hpss
 extends: dsp_only
