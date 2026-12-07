@@ -75,6 +75,10 @@ signal and nothing else.
 - **Tier A** song cases (`song_44`, `song_tempo_change`, `song_34`, `song_swing`,
   `song_pickup`, `soft_attack`), flac. Calibration uses the first five; `soft_attack`
   (slow attacks, soft classes) is out of sample. Click cases have no stems and are skipped.
+  The matrices and calibrations use flac only, by design (each variant would repeat every
+  separator run). This is not because of `--oracle stems` stopping on `song_34`'s MP3
+  items (fixed on main, 7ecf4fc); no track S run hit that error. The end-to-end benches use
+  all 33 items with `--oracle tempo` only, which never loads true stems.
 - **Tier B, E-GMD mixes** (`shared/datasets/tier_b_egmd_mix`, built by `m2m egmd`): 16
   E-GMD test-split 4/4 beat grooves, at least 25 s, distinct kits, cropped to at most 40 s.
   Drum truth from the MIDI (GMD mapping; pedal hi-hat excluded; velocity under 8 dropped;
