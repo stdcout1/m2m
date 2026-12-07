@@ -109,7 +109,8 @@ def run_bench(
             per_song_f1.append(metrics.aggregate_events([e])["f1_10ms"])
             per_song_offset.append(t["offset_err_ms"])
             per_song_bpm.append(t["bpm_abs_err"])
-            if not item["soft"]:
+            soft = bool(item.get("soft", False))  # real-music sets (Harmonix) have no flag
+            if not soft:
                 c = metrics.events_song(
                     truth["events"],
                     chart["events"],
@@ -131,7 +132,7 @@ def run_bench(
             item_rows.append(
                 {
                     "id": item["id"],
-                    "soft": item["soft"],
+                    "soft": soft,
                     "wall_s": item_wall,
                     **{
                         k: t[k]
