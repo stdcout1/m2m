@@ -213,3 +213,25 @@ def test_onset_truth_merges_coincident_hits():
     ]
     assert [e["sample"] for e in onset_truth(ev, "drums", SR)] == [1000, 1300]
     assert [e["class"] for e in onset_truth(ev, "bass", SR)] == ["bass"]
+
+
+def test_substem_source_separates_a_flam():
+    # Kick and hi-hat 12 ms apart, as a drummer plays them. On the whole drum stem the
+    # hi-hat event snaps to the louder kick; on its own sub-stem it keeps its time.
+    n, at, flam = SR, 22050, int(0.012 * SR)
+    kick = 1.0 * clicks(n, [at], freq=2500)  # the beater click is broadband
+    hat = 0.05 * clicks(n, [at + flam], freq=9000)
+    cfg = dict(DEFAULTS)
+    banks = {
+        "drums": EnvelopeBank(kick + hat, SR, cfg),
+        "drums:kick": EnvelopeBank(kick, SR, cfg),
+        "drums:hh": EnvelopeBank(hat, SR, cfg),
+    }
+    mix_bank, zero = EnvelopeBank(kick + hat, SR, cfg), BiasTable()
+    whole = refine(at + flam, "drums", "hihat", "stem", mix_bank, banks, zero, cfg)
+    sub = refine(at + flam, "drums", "hihat", "substem", mix_bank, banks, zero, cfg)
+    assert sub.source == "substem"
+    assert abs(sub.sample - (at + flam)) < abs(whole.sample - (at + flam))
+    assert abs(sub.sample - (at + flam)) <= 0.004 * SR
+    # A class without a sub-stem falls back to the stem rule.
+    assert refine(at, "drums", "onset", "substem", mix_bank, banks, zero, cfg).source == "stem"
