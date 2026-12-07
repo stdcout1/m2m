@@ -1,0 +1,13 @@
+# Track S: s_hpss, with event times from m2m.timing_source "hybrid": the band-limited mixture
+# peak when it agrees with the stem peak within 3 ms, else the stem peak; per-class biases.
+name: s_hpss_hybrid
+extends: s_hpss
+description: s_hpss with the hybrid timing source (mixture peak when it agrees with the stem).
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: hybrid
+  timing_agree_ms: 3.0
