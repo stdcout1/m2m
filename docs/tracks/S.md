@@ -162,6 +162,16 @@ Reading:
 
 ## What failed, and caveats
 
+- **A generic onset detector on every stem.** `s_hpss` (flux on HPSS's percussive and
+  harmonic stems) failed the timing gate end to end: timing p95 32.4 ms against
+  `dsp_only`'s 1.96 ms, precision at 10 ms 0.39 against 0.70. On `song_44`, the
+  percussive stem's 206 events were 98 % within 5 ms of a true event. The harmonic
+  stem's 356 events were 38 % within 5 ms, 28 % 5-50 ms off (median 33 ms late) and 33 %
+  further. HPSS's harmonic mask needs continuity in time (a median over 31 frames, about
+  360 ms), so every note's first frames go to the percussive stem and its harmonic onset
+  builds up late. Nothing should be timed on an HPSS harmonic stem. `stems.hpss` now takes
+  `emit`, and `s_hpss_drums` writes and times only the percussive stem.
+
 - **Tier A 0.1.0's pitched notes clicked at note-off.** The release started from 1.0 after
   an 0.85 sustain, a 1.4 dB step up at every note-off (found by track E, fixed on main as
   generator 0.1.1). Track S saw it independently: flux on the true bass stem fired on every
