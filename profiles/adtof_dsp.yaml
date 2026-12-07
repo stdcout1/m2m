@@ -6,5 +6,5 @@ events:
   - backend: adtof_mix
   - backend: dsp_onsets
     params:
-      on: [stems]
+      "on": [stems]
       stems: [bass, other, vocals, guitar, piano]
