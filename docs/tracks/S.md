@@ -161,8 +161,8 @@ Reading:
 ### Energy flags (`stems.json`, every separator run)
 
 A stem is kept when its RMS is above -60 dBFS, it is no more than 24 dB under the mixture,
-and it is active (within 12 dB of its own loudest 100 ms frame and above the floor) in at
-least 5 % of 100 ms frames. Flagged stems stay on disk and are listed in `stems.json`, but
+and it is active in more than 5 % of the mixture's non-silent 100 ms frames (active: within
+12 dB of the mixture in that frame; non-silent: mixture above -50 dBFS). Flagged stems stay on disk and are listed in `stems.json`, but
 later stages do not see them. Tier A 0.1.1, six song cases, flac (`m2m sepeval` cache):
 
 | separator | stems kept | weakest kept stem (dB under mix, active frames) | stems flagged | loudest flagged stem (dB under mix, active frames) |
