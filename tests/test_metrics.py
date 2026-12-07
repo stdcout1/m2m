@@ -153,3 +153,76 @@ def test_bootstrap_interval_is_repeatable():
     assert metrics.bootstrap_ci(vals) == metrics.bootstrap_ci(vals)
     lo, hi = metrics.bootstrap_ci(vals)
     assert lo < 2.5 < hi
+
+
+# --- one-to-one matching: maximum pairs, then minimum total error, order-independent ---
+
+
+def test_match_prefers_the_closer_prediction():
+    sr = 1000  # 1 sample = 1 ms
+    for est in ([-40.0, 5.0], [5.0, -40.0]):
+        pairs = metrics._match(np.array([0.0]), np.array(est), sr, 50)
+        assert [est[j] for _, j in pairs] == [5.0]
+
+
+def test_match_keeps_the_maximum_count_before_closeness():
+    sr = 1000
+    ref, est = np.array([0.0, 40.0]), np.array([30.0, -15.0])
+    # Truth 0 can take 30 or -15; truth 40 can take only 30. Two pairs force 0 to -15 and
+    # 40 to 30: total error 25 ms.
+    pairs = metrics._match(ref, est, sr, 50)
+    assert len(pairs) == 2
+    assert sum(abs(est[j] - ref[i]) for i, j in pairs) == 25.0
+
+
+def test_match_is_independent_of_order_and_matches_a_brute_force():
+    import itertools
+
+    rng = np.random.default_rng(7)
+    sr = 1000
+    for _ in range(200):
+        ref = np.round(rng.uniform(0, 400, rng.integers(1, 6)))
+        est = np.round(rng.uniform(0, 400, rng.integers(1, 6)))
+        tol = float(rng.choice([5, 10, 20, 50]))
+
+        def key(pairs, ref=ref, est=est):
+            return (len(pairs), sum(abs(est[j] - ref[i]) for i, j in pairs))
+
+        best = (0, 0.0)
+        for k in range(min(len(ref), len(est)), 0, -1):
+            costs = [
+                sum(abs(est[j] - ref[i]) for i, j in zip(rs, js, strict=True))
+                for rs in itertools.combinations(range(len(ref)), k)
+                for js in itertools.permutations(range(len(est)), k)
+                if all(abs(est[j] - ref[i]) <= tol for i, j in zip(rs, js, strict=True))
+            ]
+            if costs:
+                best = (k, min(costs))
+                break
+        got = metrics._match(ref, est, sr, tol)
+        assert key(got)[0] == best[0] and abs(key(got)[1] - best[1]) < 1e-9
+        perm = rng.permutation(len(est))
+        got2 = metrics._match(ref, est[perm], sr, tol)
+        assert key(got2, est=est[perm]) == key(got)
+
+
+def test_per_stem_breakdown_splits_a_shared_class_by_true_stem():
+    sr = 1000
+    truth = [
+        {"sample": 0, "stem": "bass", "class": "note"},
+        {"sample": 500, "stem": "bass", "class": "note"},
+        {"sample": 250, "stem": "other", "class": "note"},
+        {"sample": 100, "stem": "drums", "class": "kick"},
+    ]
+    pred = [
+        {"sample": 3, "stem": "mix", "class": "note"},  # bass, 3 ms late
+        {"sample": 245, "stem": "mix", "class": "note"},  # other, 5 ms early
+        {"sample": 100, "stem": "mix", "class": "kick"},
+    ]
+    song = metrics.events_song(truth, pred, sr)
+    m = metrics.aggregate_events([song])
+    assert m["recall_10ms.note@bass"] == 0.5
+    assert m["recall_10ms.note@other"] == 1.0
+    assert m["timing_bias_ms.note@bass"] == 3.0
+    assert m["timing_bias_ms.note@other"] == -5.0
+    assert not any("kick@" in k for k in m)  # one stem only: no breakdown

@@ -16,10 +16,17 @@ Interpretations the protocol leaves open, fixed here so every track computes the
 - downbeat_phase_ok: the true beat nearest to predicted beat 0 is a true bar line.
 - meter_ok: the predicted beats per bar equal the true ones at every true time signature.
 - octave_ok: median ratio of predicted to true BPM within 4% of 1.
-- Events: one-to-one matching (mir_eval.util.match_events) per class. A detector that only
-  emits the generic class "onset" is matched class-agnostically: top-level keys are then
-  agnostic (true events at an identical sample count once) and per-class keys report
-  recall only. Otherwise top-level keys are the micro average over classes.
+- Events: one-to-one matching per class: the largest number of pairs within the tolerance
+  and, among those, the smallest total |error|, so the pairs (and timing statistics) do not
+  depend on event order. (Until 2026-12-07 this used mir_eval.util.match_events, which
+  maximises the count but takes arbitrary pairs among maximum matchings; found by track E.)
+  A detector that only emits the generic class "onset" is matched class-agnostically:
+  top-level keys are then agnostic (true events at an identical sample count once) and
+  per-class keys report recall only. Otherwise top-level keys are the micro average over
+  classes.
+- Per-stem keys ('recall_10ms.note@bass', 'timing_p95_ms.note@bass'): for a class whose
+  truth spans more than one stem in a song, the same class matching split by the true
+  event's stem (recall and timing only; a prediction's stem is not needed).
 - Timing spread: pairs matched at 50 ms; bias = mean signed error (predicted - true);
   mad, sd, p95, p99 after removing that bias. Per-class timing keys ('timing_p95_ms.kick')
   use the per-class matching at 50 ms (class-agnostic predictions matched to that class's
@@ -32,7 +39,7 @@ from collections import defaultdict
 from fractions import Fraction
 
 import numpy as np
-from mir_eval.util import match_events
+from scipy.optimize import linear_sum_assignment
 
 from m2m.dsp import Envelope
 from m2m.timebase import BarGrid, TempoMap, beat_to_fraction
@@ -124,10 +131,50 @@ def aggregate_tempo(songs: list[dict]) -> dict:
 # ------------------------------------------------------------------------------------ #
 
 
-def _match(ref: np.ndarray, est: np.ndarray, sample_rate: int, tol_ms: float):
+def _match(
+    ref: np.ndarray, est: np.ndarray, sample_rate: int, tol_ms: float
+) -> list[tuple[int, int]]:
+    """One-to-one pairs (ref index, est index) with |est - ref| <= tol.
+
+    Maximum number of pairs; among maximum matchings, minimum total |error|. Solved exactly
+    per connected cluster of events (two events are linked when within tol), so the result
+    is independent of input order and cheap for sparse events.
+    """
+    ref, est = np.asarray(ref, dtype=np.float64), np.asarray(est, dtype=np.float64)
     if len(ref) == 0 or len(est) == 0:
         return []
-    return match_events(ref / sample_rate, est / sample_rate, tol_ms / 1000.0)
+    w = tol_ms * sample_rate / 1000.0
+    ro, eo = np.argsort(ref, kind="stable"), np.argsort(est, kind="stable")
+    r, e = ref[ro], est[eo]
+    lo = np.searchsorted(e, r - w, side="left")
+    hi = np.searchsorted(e, r + w, side="right")
+
+    # Clusters: sweep refs in time order; a ref joins the current cluster when its window
+    # reaches an est already in it (est windows of sorted refs are sorted too).
+    pairs: list[tuple[int, int]] = []
+    start, cluster_lo, reach = None, 0, -1
+    for i in range(len(r) + 1):
+        if i < len(r) and lo[i] < hi[i] and start is not None and lo[i] < reach:
+            reach = max(reach, hi[i])
+            continue
+        if start is not None:
+            pairs += _solve_cluster(r, e, start, i, cluster_lo, reach, w)
+            start = None
+        if i < len(r) and lo[i] < hi[i]:
+            start, cluster_lo, reach = i, lo[i], hi[i]
+    return sorted((int(ro[i]), int(eo[j])) for i, j in pairs)
+
+
+def _solve_cluster(r, e, i0, i1, j0, j1, w) -> list[tuple[int, int]]:
+    d = np.abs(r[i0:i1, None] - e[None, j0:j1])
+    ok = d <= w
+    if d.shape == (1, 1):
+        return [(i0, j0)] if ok[0, 0] else []
+    # Any pair outside the window costs more than every valid matching put together, so the
+    # solver first maximises the number of valid pairs, then minimises their total error.
+    big = (min(d.shape) + 1) * (w + 1.0)
+    rows, cols = linear_sum_assignment(np.where(ok, d, big))
+    return [(i0 + a, j0 + b) for a, b in zip(rows, cols, strict=True) if ok[a, b]]
 
 
 def events_song(
@@ -149,6 +196,8 @@ def events_song(
         "class_counts": defaultdict(dict),
         "errors_ms": [],
         "class_errors_ms": defaultdict(list),
+        "stem_counts": defaultdict(dict),
+        "stem_errors_ms": defaultdict(list),
     }
     pred_t = np.array([e[time_key] for e in pred], dtype=np.float64)
     if class_aware:
@@ -156,7 +205,8 @@ def events_song(
         for tol in TOLERANCES_MS:
             tp = fp = fn = 0
             for c in groups:
-                ref = np.array([e["sample"] for e in truth if e["class"] == c], dtype=np.float64)
+                tc = [e for e in truth if e["class"] == c]
+                ref = np.array([e["sample"] for e in tc], dtype=np.float64)
                 est = np.array([e[time_key] for e in pred if e["class"] == c], dtype=np.float64)
                 m = _match(ref, est, sample_rate, tol)
                 out["class_counts"][c][tol] = (len(m), len(est) - len(m), len(ref) - len(m))
@@ -165,6 +215,18 @@ def events_song(
                     errs = [(est[j] - ref[i]) * 1000 / sample_rate for i, j in m]
                     out["errors_ms"] += errs
                     out["class_errors_ms"][c] += errs
+                stems = sorted({str(e.get("stem")) for e in tc})
+                if len(stems) > 1:
+                    matched = {i for i, _ in m}
+                    for st in stems:
+                        idx = [i for i, e in enumerate(tc) if str(e.get("stem")) == st]
+                        hit = [i for i in idx if i in matched]
+                        out["stem_counts"][f"{c}@{st}"][tol] = (len(hit), len(idx))
+                    if tol == 50:
+                        for i, j in m:
+                            out["stem_errors_ms"][f"{c}@{tc[i].get('stem')}"].append(
+                                (est[j] - ref[i]) * 1000 / sample_rate
+                            )
             out["counts"][tol] = (tp, fp, fn)
     else:
         ref = np.unique(np.array([e["sample"] for e in truth], dtype=np.float64))
@@ -183,6 +245,8 @@ def events_song(
                     ]
     out["class_counts"] = dict(out["class_counts"])
     out["class_errors_ms"] = dict(out["class_errors_ms"])
+    out["stem_counts"] = dict(out["stem_counts"])
+    out["stem_errors_ms"] = dict(out["stem_errors_ms"])
     return out
 
 
@@ -250,6 +314,16 @@ def aggregate_events(songs: list[dict], prefix: str = "") -> dict:
         cerr = [x for s in songs for x in s.get("class_errors_ms", {}).get(c, [])]
         if cerr:
             out.update({f"{prefix}{k}.{c}": v for k, v in timing_stats(cerr).items()})
+    for key in sorted({k for s in songs for k in s.get("stem_counts", {})}):
+        for tol in TOLERANCES_MS:
+            cells = [s["stem_counts"][key][tol] for s in songs if key in s.get("stem_counts", {})]
+            total = sum(x[1] for x in cells)
+            out[f"{prefix}recall_{tol}ms.{key}"] = (
+                sum(x[0] for x in cells) / total if total else None
+            )
+        serr = [x for s in songs for x in s.get("stem_errors_ms", {}).get(key, [])]
+        if serr:
+            out.update({f"{prefix}{k}.{key}": v for k, v in timing_stats(serr).items()})
     out[f"{prefix}events_class_aware"] = float(all(s["class_aware"] for s in songs))
     return out
 
