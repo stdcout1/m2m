@@ -1,10 +1,73 @@
 # Track S: separation and its effect on timing
 
-Status: DRAFT (numbers pending: separator calibration, matrices, determinism).
+Status: final for Phase 1 (2026-12-07). Tier B was cut to seven grooves (Datasets); the
+limited mixes and the loudness test are deferred to Phase 2.
 
 ## Recommendation
 
-(pending)
+**Separate with BS-RoFormer SW, then detect and time the drums on its drum stem, each class
+in its own band.** On real recorded drums this is the one place where separation pays for
+timing; on Tier A's synthetic drums nothing could show it, because every source lands
+within 1 ms there.
+
+1. **Should stems come before onset timing?** Yes, for drums.
+   - With ADTOF's hits (the drum transcriber on main) on Tier B's real drums, `stem_band`
+     on a neural drum stem gives f1 at 5 ms 0.756-0.771, against 0.631 refined on the full
+     mixture and 0.527 unrefined: kicks 0.52-0.55 -> 0.77-0.85, snares 0.47 -> 0.69-0.72,
+     p95 16.5-18.9 -> 12.0-12.2 ms. The separated stems equal the true drum stem. Results,
+     "ADTOF's drum hits on Tier B".
+   - The oracle-candidate matrix says the same (kicks 0.55 -> 0.89, snares 0.47 -> 0.69-0.72).
+     The flux detector does not (every source within 0.03), because flux onsets already sit
+     on an envelope peak. So the gain is for a detector whose times start a few ms off, as a
+     100-frames-per-second transcriber's do.
+   - The gain is the band on a clean drum signal: full-band `stem` gets little of it, the
+     band-limited mixture about 40 %.
+   - On the user's song (bladee), htdemucs' and RoFormer's drum onsets agree to a MAD of
+     0.15 ms; the full mixture's peak is elsewhere for a third of them.
+2. **Which separator: `stems.bs_roformer_sw`**, with `stems.htdemucs_ft` as its equal for
+   drums.
+   - For drums the two are interchangeable: within 0.004 pooled and 0.03 per class on
+     Tier B with every detector, and their drum onsets agree to a MAD of 0.15 ms on bladee.
+   - The bass decides. RoFormer's bass stem detects bass notes about twice as well (flux,
+     Tier B f1 at 5 ms 0.60 against 0.33; Tier A precision 0.94 against 0.47), and its SDR is
+     higher on every stem (drums / bass / other 26.0 / 15.0 / 9.7 dB against 22.9 / 14.9 /
+     5.0).
+   - Cost is about the same when each holds the heavy-job lock: RoFormer 341 s per audio
+     minute in its repeatability runs and 447 on bladee (20 minutes for the song), htdemucs
+     243-405. Under contention on Tier A, RoFormer took twice as long (839 against 405).
+   - Against it: it puts a synth lead in its piano stem (a kept stem, so the notes are there
+     under another name).
+   - Both repeat bit for bit, every stem, on a Tier A and a Tier B item (Results,
+     Repeatability). Licences `unverified`, allowed in the default profile by DECISIONS
+     answer 1.
+   - **HPSS** (MIT, no weights) is the licence-clean fallback for drum *detection* only: its
+     percussive stem removes false onsets on Tier A (precision 0.945 -> 0.980) and silences a
+     drumless song. It does not help timing on real drums, and its harmonic stem must never be
+     timed (median 33 ms late).
+   - **Not DrumSep.** Sub-stems are not chart stems (Notes for the coordinator), it adds 627 s
+     per audio minute on top of the separator, and its licence is unverified. A band-limited
+     drum stem already equals the true drum stem, so sub-stems could only help where the
+     true stem fails too (DrumSep on the seven Tier B grooves was not run; one groove's
+     numbers are in Results, Tier B).
+3. **Which timing source.** `stem_band` for drums: each class refined on the drum stem in
+   its band, with the per-class biases of `calibration/timing_source.json`. In the lattice
+   this is `timing_source: stem_band` (built here, opt-in, default off); switching it on is
+   the lattice owner's call. `hybrid` brings nothing over `stem` in any matrix; its
+   end-to-end gain on Tier A came from per-class biases, which every source can use.
+4. **Bass timing is unsolved.** No source tested works on both tiers. The full mixture works
+   when bass notes sit on drum hits (Tier A, p95 2.6 ms) and fails when the drummer plays off
+   the grid (Tier B). The true bass stem works at about 151 Hz (Tier B) and fails at about
+   115 Hz (Tier A); separated bass stems are poor on both (the best, RoFormer's, f1 at 5 ms
+   0.60-0.63 on Tier B, 0.48 on Tier A). On bladee, two separators' bass
+   stems agree on 35 % of onsets. Detect bass on RoFormer's bass stem; time it on the full
+   mixture until the lattice has an envelope for pitched stems (Open questions 1); that is
+   right at least where a bass note sits on a drum hit.
+5. **Is separation worth its cost?** For drum timing, yes: +0.13 f1 at 5 ms on real drums
+   over refining on the full mixture (the lattice's current rule), +0.08 over a band-limited
+   mixture, for 6-7.5 minutes of wall time per audio minute (RoFormer on 6 CPU threads; no
+   GPU here). For identity, yes as well: the energy flags drop the instruments a song
+   lacks, and the stems tell the selector which instrument each event belongs to. For bass and pitched timing, not shown: bass is unsolved and the lead was
+   measured only on synthetic notes.
 
 ## What was built
 
@@ -13,12 +76,13 @@ Status: DRAFT (numbers pending: separator calibration, matrices, determinism).
 | `stems.hpss` | `src/m2m/backends/stems_hpss.py` | Median-filter HPSS (Fitzgerald 2010) in scipy: percussive -> `drums`, harmonic -> `other`. MIT, no weights. STFT/iSTFT pair is sample-exact, so stems are aligned by construction. |
 | `stems.htdemucs_ft` | `src/m2m/backends/stems_audio_separator.py` | Demucs v4 fine-tuned via audio-separator 0.49.1. Weights licence `unverified` (Demucs archived, weight licence disputed). Four stems. |
 | `stems.bs_roformer_sw` | same | BS-RoFormer SW (six stems: vocals, drums, bass, guitar, piano, other) via audio-separator. Licence `unverified`. |
-| energy flags | `src/m2m/separation.py`, `pipeline.Pipeline.run_stems` | Per stem: rms dBFS, level relative to the mixture, share of active 100 ms frames; stems that fail are listed in `stems.json` and skipped by later stages. |
+| energy flags | `src/m2m/stem_flags.py`, `pipeline.Pipeline.run_stems` | Per stem and per band: rms dBFS, level relative to the mixture, share of active 100 ms frames; stems that fail are listed in `stems.json` and skipped by later stages. Computed after the cached separation (Energy flags). |
 | timing sources | `src/m2m/timing_source.py` | `mixture_full`, `mixture` (band-limited to the instrument), `stem`, `stem_band`, `hybrid`; per-(source, class) biases in `calibration/timing_source.json`. |
 | lattice hook | `src/m2m/lattice.py` setting `timing_source` | Opt-in; default `None` keeps the lattice's own rule unchanged. With a source set, the separator's per-stem shift (its calibration file) is removed too. |
 | harness | `src/m2m/sepeval.py`, `m2m sepeval ...` | Source calibration, separator calibration (`m2m calibrate stems.<key>`), the matrix (oracle candidates and a real detector), determinism and shift checks, Tier C diagnostic, summary tables. |
 | Tier B | `src/m2m/egmd.py`, `m2m egmd` | E-GMD grooves (real recorded drums) mixed with synthesized backing on each groove's own grid, plain and look-ahead limited. |
 | drum sub-stems | `sepeval.drum_substems`, `m2m sepeval substems` | Harness only: MDX23C DrumSep (aufr33, jarredou) via audio-separator splits a drum stem into kick, snare, toms, hi-hat, ride, crash (ride and crash summed as `cymbals`); licence `unverified`. Timing source `substem` refines each drum class on its own sub-stem; biases in `calibration/timing_source.substem.json`. Not a chart stem (see Notes for the coordinator). |
+| ADTOF on Tier B | `scripts/s_adtof_tierb.py` | ADTOF's drum hits (main's `events_adtof`) on Tier B, refined by each timing source, scored per class; writes `diagnostics/adtof_tierb.json`. |
 | profiles | `profiles/s_*.yaml` | `s_hpss`, `s_hpss_hybrid` (flux on both HPSS stems: the documented failure); `s_hpss_drums`, `s_hpss_drums_hybrid` (percussive stem only); `s_htdemucs_ft`, `s_bs_roformer` (flux on the neural stems). |
 
 How the audio-separator backends run (every choice is about time or repeatability):
@@ -39,7 +103,7 @@ How the audio-separator backends run (every choice is about time or repeatabilit
 
 ## Method
 
-### Two matrices
+### Two matrices and one real drum detector
 
 1. **Oracle candidates** (`m2m sepeval matrix`). The candidates are the true events, each
    moved by seeded uniform jitter of +-10 ms, so the detector plays no part: each cell
@@ -53,6 +117,9 @@ How the audio-separator backends run (every choice is about time or repeatabilit
    stem's true onsets, with hits within 5 ms merged to the earliest (a kick and a hi-hat
    together are one onset for a class-agnostic detector). Detections of other instruments
    count as false positives, so this matrix also shows whether a stem cleans up detection.
+3. **ADTOF's hits** (`scripts/s_adtof_tierb.py`, Tier B only). The drum transcriber on main,
+   whose frame times start a few ms off, between the two matrices' extremes; its hits go
+   through the same refinement and are matched class-aware per drum class.
 
 Every cell refines with the lattice's rule (SuperFlux flux, n_fft 512, 1 ms hop, maximum
 within +-30 ms, parabolic interpolation), so differences between cells come from the
@@ -100,7 +167,8 @@ signal and nothing else.
     (`egmd01`, `02`, `03`, `05`, `06`, `07`, `08`; `egmd00`, `04` and `09` are the excluded
     ones), a rule fixed before their results were seen. The other six plain grooves are
     built but not run. DrumSep sub-stems on Tier B were to run on the same seven only if
-    the plain matrix left the drum-stem question open (see Results).
+    the plain matrix left the drum-stem question open; it did not, so they were not run
+    (Results, Tier B).
   - Deferred to Phase 2, not run: the look-ahead limited mixes (`_lim`) and the
     loudness-normalisation test (separator input at -14 LUFS against no normalisation).
     Every separator run here uses the -14 LUFS input; whether that choice matters is
@@ -333,7 +401,8 @@ Per class, p95 ms (own bias removed) and f1 at 5 / 10 ms:
 
 Reading:
 
-- **Drums: the separator does not matter.** Kick, snare and hi-hat land at p95 0.7-3.6 ms
+- **Drums: on Tier A the separator does not matter** (on Tier B's real drums it does,
+  below). Kick, snare and hi-hat land at p95 0.7-3.6 ms
   and f1 at 5 ms of at least 0.97 for every separator and source, true stems included, with
   one exception: HPSS `stem_band` loses kicks (p95 19.8 ms, f1 at 5 ms 0.54), because the
   kick's tonal body goes to HPSS's harmonic stem and the percussive stem has almost nothing
@@ -435,6 +504,314 @@ Reading:
   0.472 / 0.998 (about two detections per note), the 30-400 Hz band of the mixture 0.551 /
   0.986. HPSS has no bass stem.
 
+### Matrix, oracle candidates, Tier B 0.1.1 (seven plain grooves, flac)
+
+Real recorded drums (E-GMD) with synthesized backing; the seven grooves of the scope cut
+(Datasets). One run, code 4b67551 (d137d23 after the rebase onto main):
+`shared/results/S/<cell>/20261207T17135[12]Z_4b67551.json`; per-groove partial results,
+written as each groove finished, in `shared/cache/track_s/partial/20261207T161030Z/`. The
+floor, the jittered candidates themselves: f1 0.483 / 1.000 / 1.000 / 1.000, p95 9.58 ms.
+Same conventions as the Tier A matrix. True events: kick 411, snare 539, hi-hat 594,
+cymbal 251, tom 5 (left out of the tables), bass 840, lead 940. The pooled rows mix drum,
+bass and lead timing; the per-class table is the one to read. Separator costs here are wall
+times from runs that shared the CPU with other tracks' jobs (`egmd01`-`03` were separated
+hours before the rest), so they are upper bounds and do not compare separators.
+
+| cell | f1 5 / 10 / 20 / 50 ms | bias ms | MAD / p95 / p99 ms | sep s per audio min |
+|---|---|---|---|---|
+| none+mixture_full | 0.441 / 0.611 / 0.851 / 1.000 | 0.80 | 6.05 / 27.54 / 33.88 | 0 |
+| none+mixture | 0.624 / 0.741 / 0.872 / 1.000 | 0.37 | 3.19 / 26.13 / 34.36 | 0 |
+| oracle+stem | 0.813 / 0.891 / 0.970 / 1.000 | -0.20 | 0.42 / 15.80 / 27.04 | 1 |
+| oracle+stem_band | 0.788 / 0.840 / 0.925 / 1.000 | -0.77 | 1.65 / 25.13 / 33.42 | 0 |
+| oracle+hybrid | 0.813 / 0.888 / 0.968 / 1.000 | -0.00 | 0.63 / 15.96 / 27.30 | 0 |
+| hpss+stem | 0.497 / 0.650 / 0.866 / 1.000 | 0.75 | 4.93 / 26.75 / 33.29 | 13 |
+| hpss+stem_band | 0.417 / 0.625 / 0.872 / 1.000 | 0.05 | 7.34 / 26.76 / 33.10 | 13 |
+| hpss+hybrid | 0.526 / 0.661 / 0.857 / 1.000 | 0.47 | 4.23 / 26.84 / 34.56 | 12 |
+| htdemucs_ft+stem | 0.611 / 0.751 / 0.893 / 1.000 | -0.37 | 3.60 / 26.86 / 34.75 | 1270 |
+| htdemucs_ft+stem_band | 0.523 / 0.805 / 0.930 / 1.000 | 1.01 | 4.73 / 24.62 / 34.60 | 1269 |
+| htdemucs_ft+hybrid | 0.612 / 0.738 / 0.885 / 1.000 | -0.35 | 3.70 / 26.95 / 34.78 | 1269 |
+| bs_roformer_sw+stem | 0.757 / 0.826 / 0.934 / 1.000 | 0.84 | 1.76 / 22.98 / 31.89 | 1478 |
+| bs_roformer_sw+stem_band | 0.668 / 0.846 / 0.937 / 1.000 | 0.83 | 2.98 / 23.36 / 32.44 | 1477 |
+| bs_roformer_sw+hybrid | 0.759 / 0.820 / 0.932 / 1.000 | 0.93 | 1.86 / 23.74 / 32.00 | 1477 |
+
+Per class, p95 ms (own bias removed) and f1 at 5 / 10 ms:
+
+| cell | kick | snare | hihat | cymbal | bass_note |
+|---|---|---|---|---|---|
+| none+mixture_full | 26.43 (0.55/0.73) | 25.60 (0.47/0.60) | 13.77 (0.80/0.88) | 9.33 (0.90/0.94) | 30.34 (0.20/0.43) |
+| none+mixture | 30.14 (0.55/0.64) | 24.25 (0.63/0.78) | 12.62 (0.82/0.90) | 7.66 (0.92/0.95) | 31.50 (0.32/0.50) |
+| oracle+stem | 20.84 (0.67/0.82) | 24.08 (0.60/0.71) | 14.60 (0.76/0.86) | 9.51 (0.89/0.93) | 13.80 (0.93/0.93) |
+| oracle+stem_band | 18.43 (0.88/0.91) | 17.83 (0.73/0.87) | 12.60 (0.82/0.90) | 8.96 (0.91/0.94) | 30.99 (0.50/0.54) |
+| oracle+hybrid | 21.06 (0.67/0.81) | 25.26 (0.60/0.70) | 14.32 (0.77/0.86) | 9.31 (0.90/0.93) | 13.68 (0.93/0.93) |
+| hpss+stem | 23.52 (0.61/0.77) | 25.47 (0.54/0.66) | 13.86 (0.79/0.88) | 9.33 (0.90/0.94) | 30.34 (0.20/0.43) |
+| hpss+stem_band | 29.78 (0.29/0.54) | 23.90 (0.68/0.82) | 12.33 (0.83/0.90) | 7.65 (0.92/0.95) | 30.34 (0.20/0.43) |
+| hpss+hybrid | 23.74 (0.62/0.76) | 25.89 (0.53/0.65) | 13.71 (0.80/0.87) | 9.36 (0.91/0.94) | 31.50 (0.32/0.50) |
+| htdemucs_ft+stem | 22.02 (0.66/0.81) | 26.01 (0.55/0.68) | 14.20 (0.77/0.86) | 9.14 (0.90/0.94) | 31.32 (0.34/0.53) |
+| htdemucs_ft+stem_band | 15.87 (0.89/0.92) | 26.02 (0.69/0.83) | 12.38 (0.83/0.90) | 8.84 (0.91/0.94) | 30.86 (0.45/0.56) |
+| htdemucs_ft+hybrid | 22.28 (0.66/0.80) | 26.15 (0.54/0.66) | 14.08 (0.78/0.86) | 9.28 (0.90/0.94) | 30.97 (0.33/0.50) |
+| bs_roformer_sw+stem | 21.91 (0.66/0.81) | 25.39 (0.59/0.70) | 14.41 (0.77/0.86) | 9.39 (0.90/0.94) | 26.22 (0.63/0.67) |
+| bs_roformer_sw+stem_band | 17.07 (0.89/0.92) | 22.14 (0.72/0.86) | 12.56 (0.82/0.90) | 8.89 (0.91/0.94) | 29.93 (0.53/0.60) |
+| bs_roformer_sw+hybrid | 22.04 (0.66/0.80) | 25.79 (0.59/0.69) | 14.24 (0.78/0.86) | 9.33 (0.90/0.94) | 26.21 (0.62/0.66) |
+
+Reading:
+
+- **On real drums the refinement makes errors the jitter did not.** The jittered candidates
+  are at p95 9.58 ms; every refined cell is at 16-28 ms. The +-30 ms window holds other
+  hits, and the envelope's largest peak can be one of them.
+- **Kicks and snares: a band-limited neural drum stem does as well as the true drum stem.**
+  f1 at 5 ms for kicks: 0.55 on the full mixture, 0.89 with `stem_band` on htdemucs' or
+  RoFormer's drum stem, 0.88 on the true stem. Snares: 0.47 (full mixture), 0.63
+  (band-limited mixture), 0.69 (htdemucs), 0.72 (RoFormer), 0.73 (true stem). Full-band
+  `stem` gets part of it (kicks 0.66-0.67): most of the gain is the band on a clean
+  drum signal. HPSS's percussive stem with `stem_band` loses kicks (0.29), as on Tier A.
+  Hi-hats (0.76-0.83) and cymbals (0.89-0.92) change little with the source.
+- **Bass: the opposite of Tier A.** The true bass stem times well here (p95 13.8 ms, f1 at
+  5 ms 0.93), RoFormer's bass stem less well (0.63), htdemucs' and the full mixture poorly
+  (0.34, 0.20). Tier B's bass is at about 151 Hz, so the 11.6 ms window spans almost
+  two periods, and on the true stem the envelope's largest peak in the window is the first
+  for 253 of 352 notes in `egmd01`-`03` (on Tier A, near 115 Hz, 103 of 193). The full
+  mixture fails because the drummer plays off the backing's grid: in `egmd01` and `egmd02`,
+  82-87 % of bass notes have a drum hit 1-30 ms away (`egmd03`: 30 %). That the mixture's
+  peak is that drum hit is likely, not checked. (Scratch computations with the harness's
+  functions, not result files.)
+
+Where the misses go. For each candidate refined more than 10 ms from its true time: is
+there another true event within 3 ms of where it landed? (All seven grooves, the matrix's
+candidates; a scratch computation with the harness's functions, not a result file.)
+
+| cell | kicks off > 10 ms | landed on | snares off > 10 ms | landed on | hi-hats off > 10 ms | landed on |
+|---|---|---|---|---|---|---|
+| none+mixture_full | 110 / 411 | hi-hat 27, cymbal 24, bass 6, snare 2, nothing 51 | 218 / 539 | hi-hat 32, kick 7, other 9, nothing 170 | 70 / 594 | snare 37, kick 30, bass 2, nothing 1 |
+| oracle+stem | 73 / 411 | cymbal 24, hi-hat 21, bass 6, snare 2, nothing 20 | 159 / 539 | hi-hat 23, kick 9, other 6, nothing 121 | 83 / 594 | snare 45, kick 34, bass 3, nothing 1 |
+| oracle+stem_band | 35 / 411 | hi-hat 5, snare 3, bass 2, nothing 25 | 71 / 539 | hi-hat 13, kick 12, other 4, nothing 42 | 62 / 594 | snare 35, kick 26, nothing 1 |
+| htdemucs_ft+stem_band | 31 / 411 | hi-hat 3, snare 2, bass 2, nothing 24 | 96 / 539 | hi-hat 17, kick 11, other 6, nothing 62 | 60 / 594 | snare 33, kick 26, nothing 1 |
+
+- On full-band signals, kick misses go mostly to *another drum class's hit* in the window
+  (hi-hats and cymbals: 51 of the mixture's 110, 45 of the true stem's 73). Band limiting
+  removes those; the 24-25 left land on nothing. Bass notes take 6 of the mixture's 110, so
+  the backing is not what pulls kicks. Hi-hat misses go almost all to snares and kicks, in
+  every cell (snares and kicks are loud above 2 kHz too).
+- Most snare misses land where *no* true event is, even on the true drum stem. Why is not
+  checked: a later peak of the snare's own sound (its wires) or the E-GMD truth for snares
+  are both possible.
+- So what is left after separation is the refinement rule's: a window shared by every class
+  and "largest peak wins". That belongs to the lattice owner (Open questions).
+- **DrumSep sub-stems were not run on the seven grooves** (plan step 5: only if the drum
+  stem question stayed open, and it did not: a band-limited separated drum stem equals the
+  true drum stem). One groove's cached sub-stems (`egmd01`, DrumSep on the true drum stem,
+  the matrix's candidates; a scratch computation, not a result file): kicks p95 1.36 ms and
+  f1 at 5 ms 0.99, against 6.86 / 0.94 on the true stem and 16.0 / 0.86 with `stem_band`;
+  snares 28.3 / 0.52 and hi-hats 18.4 / 0.75, no better than the true stem. Sub-stems remove
+  the other classes' hits from a kick's window; they do not explain the snare misses.
+
+### Matrix, fixed real detector, Tier B 0.1.1 (seven plain grooves, flac)
+
+One run, `shared/results/S/<cell>+flux/20261207T171437Z_4b67551.json` (code 4b67551, d137d23
+after the rebase). Same conventions as the Tier A detector matrix.
+
+Drums:
+
+| cell | P / R @5 | f1 5 / 10 / 20 / 50 ms | bias | MAD / p95 / p99 ms |
+|---|---|---|---|---|
+| bs_roformer_sw+hybrid+flux | 0.863 / 0.627 | 0.727 / 0.742 / 0.787 / 0.794 | 0.28 | 0.84 / 12.65 / 18.67 |
+| bs_roformer_sw+mixture_full+flux | 0.832 / 0.604 | 0.700 / 0.716 / 0.781 / 0.794 | 0.67 | 1.10 / 13.22 / 25.31 |
+| bs_roformer_sw+stem+flux | 0.863 / 0.627 | 0.727 / 0.741 / 0.788 / 0.794 | 0.22 | 0.81 / 12.65 / 18.54 |
+| hpss+hybrid+flux | 0.848 / 0.609 | 0.709 / 0.726 / 0.777 / 0.787 | 0.52 | 1.05 / 12.84 / 21.59 |
+| hpss+mixture_full+flux | 0.837 / 0.601 | 0.700 / 0.713 / 0.777 / 0.787 | 0.65 | 1.06 / 13.14 / 21.84 |
+| hpss+stem+flux | 0.848 / 0.609 | 0.709 / 0.727 / 0.777 / 0.787 | 0.48 | 1.05 / 12.95 / 21.66 |
+| htdemucs_ft+hybrid+flux | 0.855 / 0.619 | 0.718 / 0.735 / 0.784 / 0.793 | 0.41 | 0.95 / 12.86 / 20.46 |
+| htdemucs_ft+mixture_full+flux | 0.833 / 0.604 | 0.700 / 0.716 / 0.779 / 0.793 | 0.62 | 1.05 / 13.28 / 25.38 |
+| htdemucs_ft+stem+flux | 0.855 / 0.620 | 0.719 / 0.734 / 0.785 / 0.793 | 0.31 | 0.93 / 12.84 / 20.24 |
+| none+mixture_full+flux | 0.840 / 0.601 | 0.700 / 0.714 / 0.773 / 0.783 | 0.48 | 0.93 / 13.15 / 21.72 |
+| oracle+hybrid+flux | 0.863 / 0.626 | 0.726 / 0.739 / 0.785 / 0.793 | 0.18 | 0.77 / 12.79 / 19.35 |
+| oracle+mixture_full+flux | 0.833 / 0.604 | 0.701 / 0.716 / 0.778 / 0.793 | 0.54 | 1.00 / 13.31 / 25.49 |
+| oracle+stem+flux | 0.863 / 0.626 | 0.726 / 0.739 / 0.785 / 0.793 | 0.10 | 0.72 / 12.73 / 19.23 |
+
+Bass:
+
+| cell | P / R @5 | f1 5 / 10 / 20 / 50 ms | bias | MAD / p95 / p99 ms |
+|---|---|---|---|---|
+| bs_roformer_sw+hybrid+flux | 0.603 / 0.615 | 0.609 / 0.640 / 0.753 / 0.990 | 8.44 | 8.92 / 31.65 / 32.12 |
+| bs_roformer_sw+mixture_full+flux | 0.166 / 0.169 | 0.167 / 0.383 / 0.717 / 0.990 | 7.47 | 12.60 / 28.02 / 31.15 |
+| bs_roformer_sw+stem+flux | 0.597 / 0.610 | 0.603 / 0.639 / 0.763 / 0.990 | 8.40 | 8.83 / 31.69 / 32.17 |
+| htdemucs_ft+hybrid+flux | 0.283 / 0.417 | 0.337 / 0.471 / 0.594 / 0.718 | 2.74 | 4.02 / 38.19 / 47.18 |
+| htdemucs_ft+mixture_full+flux | 0.098 / 0.144 | 0.116 / 0.247 / 0.486 / 0.724 | 7.77 | 13.61 / 33.90 / 46.73 |
+| htdemucs_ft+stem+flux | 0.277 / 0.408 | 0.330 / 0.472 / 0.599 / 0.718 | 3.06 | 3.88 / 37.94 / 47.51 |
+| none+mixture_full+flux | 0.085 / 0.173 | 0.114 / 0.241 / 0.450 / 0.657 | 7.58 | 12.64 / 32.12 / 39.79 |
+| oracle+hybrid+flux | 0.925 / 0.925 | 0.925 / 0.926 / 0.960 / 1.000 | 2.23 | 2.20 / 17.43 / 32.72 |
+| oracle+mixture_full+flux | 0.158 / 0.158 | 0.158 / 0.369 / 0.727 / 1.000 | 7.61 | 12.82 / 28.04 / 30.77 |
+| oracle+stem+flux | 0.921 / 0.921 | 0.921 / 0.921 / 0.960 / 1.000 | 2.23 | 2.23 / 17.43 / 32.71 |
+
+Reading:
+
+- **With flux as the detector the source does not matter for drums**: p95 12.7-13.3 ms in
+  every cell, f1 at 5 ms 0.700 on the mixture and 0.709-0.727 on any stem. Flux onsets sit
+  on an envelope peak already, so the refinement keeps them there. Flux finds only 60-63 %
+  of the drum hits within 5 ms, and f1 stays under 0.80 even at 50 ms, on the true stem as
+  much as on the mixture (ghost notes and soft hits are likely; not checked).
+- **Bass**: RoFormer's bass stem detects and times bass about twice as well as htdemucs'
+  (f1 at 5 ms 0.60 against 0.33; htdemucs' precision is 0.28 at recall 0.41), and the full mixture's timing fails (0.11-0.17), as in the oracle matrix.
+
+### ADTOF's drum hits on Tier B (`diagnostics/adtof_tierb.json`)
+
+The two matrices bracket the real case: oracle candidates start +-10 ms off, flux onsets
+start on a peak. ADTOF, on main (`events_adtof.py`) and the drum transcriber Phase 3 is
+likely to use, reports frame times (100 frames per second, sub-frame interpolated), so its
+hits start a few ms off. `scripts/s_adtof_tierb.py` runs it on the same seven grooves (on the
+mixture, and on htdemucs' drum stem), removes its calibrated bias, refines each hit with
+each timing source, and scores each drum class against the drum truth, class-aware, at
+5 / 10 / 20 / 50 ms. One run, commit d137d23, ADTOF under the heavy-job lock (4-5 s per
+audio minute). Per class: f1 at 5 / 10 ms.
+
+ADTOF on the mixture (`events.adtof_mix`):
+
+| refined by | f1 5 / 10 / 20 / 50 ms | P / R @5 | MAD / p95 / p99 ms | kick | snare | hi-hat | cymbal |
+|---|---|---|---|---|---|---|---|
+| unrefined | 0.527 / 0.751 / 0.859 / 0.872 | 0.553 / 0.504 | 4.07 / 14.24 / 23.74 | 0.46 / 0.71 | 0.63 / 0.74 | 0.51 / 0.77 | 0.47 / 0.78 |
+| none+mixture_full | 0.631 / 0.715 / 0.840 / 0.872 | 0.662 / 0.603 | 1.24 / 16.52 / 27.70 | 0.52 / 0.66 | 0.47 / 0.55 | 0.71 / 0.77 | 0.89 / 0.92 |
+| none+mixture | 0.681 / 0.748 / 0.823 / 0.872 | 0.714 / 0.651 | 1.64 / 20.07 / 33.40 | 0.51 / 0.60 | 0.64 / 0.71 | 0.73 / 0.79 | 0.89 / 0.93 |
+| hpss+stem | 0.644 / 0.729 / 0.844 / 0.872 | 0.676 / 0.616 | 1.42 / 16.00 / 27.61 | 0.54 / 0.68 | 0.52 / 0.60 | 0.70 / 0.77 | 0.88 / 0.92 |
+| htdemucs_ft+stem | 0.650 / 0.733 / 0.845 / 0.872 | 0.682 / 0.621 | 1.37 / 15.89 / 27.88 | 0.56 / 0.70 | 0.54 / 0.62 | 0.68 / 0.76 | 0.88 / 0.92 |
+| htdemucs_ft+stem_band | 0.756 / 0.805 / 0.858 / 0.872 | 0.793 / 0.722 | 1.55 / 11.99 / 22.59 | 0.79 / 0.81 | 0.69 / 0.76 | 0.73 / 0.79 | 0.89 / 0.93 |
+| htdemucs_ft+hybrid | 0.653 / 0.733 / 0.844 / 0.872 | 0.685 / 0.624 | 1.33 / 15.71 / 27.66 | 0.56 / 0.70 | 0.55 / 0.62 | 0.69 / 0.76 | 0.88 / 0.92 |
+| bs_roformer_sw+stem | 0.653 / 0.735 / 0.843 / 0.872 | 0.685 / 0.624 | 1.58 / 16.31 / 27.81 | 0.55 / 0.69 | 0.57 / 0.64 | 0.68 / 0.76 | 0.87 / 0.91 |
+| bs_roformer_sw+stem_band | 0.756 / 0.804 / 0.856 / 0.872 | 0.793 / 0.722 | 1.68 / 12.07 / 24.09 | 0.77 / 0.80 | 0.71 / 0.76 | 0.73 / 0.79 | 0.89 / 0.93 |
+| oracle+stem | 0.649 / 0.731 / 0.842 / 0.872 | 0.680 / 0.620 | 1.57 / 16.41 / 27.77 | 0.56 / 0.69 | 0.56 / 0.63 | 0.67 / 0.75 | 0.87 / 0.91 |
+| oracle+stem_band | 0.754 / 0.803 / 0.856 / 0.872 | 0.791 / 0.721 | 1.57 / 12.02 / 22.81 | 0.78 / 0.80 | 0.70 / 0.76 | 0.73 / 0.79 | 0.89 / 0.93 |
+
+ADTOF on htdemucs_ft's drum stem (`events.adtof_drumstem`):
+
+| refined by | f1 5 / 10 / 20 / 50 ms | P / R @5 | MAD / p95 / p99 ms | kick | snare | hi-hat | cymbal |
+|---|---|---|---|---|---|---|---|
+| unrefined | 0.583 / 0.784 / 0.872 / 0.890 | 0.602 / 0.566 | 3.18 / 13.49 / 23.52 | 0.62 / 0.82 | 0.66 / 0.80 | 0.52 / 0.72 | 0.56 / 0.87 |
+| none+mixture_full | 0.631 / 0.719 / 0.847 / 0.890 | 0.651 / 0.612 | 1.19 / 18.86 / 30.66 | 0.55 / 0.70 | 0.47 / 0.55 | 0.69 / 0.76 | 0.89 / 0.93 |
+| none+mixture | 0.682 / 0.758 / 0.836 / 0.890 | 0.703 / 0.662 | 1.36 / 22.07 / 29.46 | 0.54 / 0.64 | 0.64 / 0.74 | 0.71 / 0.77 | 0.90 / 0.93 |
+| hpss+stem | 0.648 / 0.738 / 0.853 / 0.890 | 0.669 / 0.629 | 1.18 / 17.46 / 30.41 | 0.59 / 0.73 | 0.51 / 0.61 | 0.69 / 0.76 | 0.89 / 0.92 |
+| htdemucs_ft+stem | 0.654 / 0.744 / 0.855 / 0.890 | 0.675 / 0.635 | 1.06 / 16.75 / 28.69 | 0.61 / 0.75 | 0.54 / 0.63 | 0.67 / 0.75 | 0.88 / 0.92 |
+| htdemucs_ft+stem_band | 0.767 / 0.825 / 0.875 / 0.890 | 0.791 / 0.744 | 1.47 / 12.09 / 23.79 | 0.85 / 0.88 | 0.69 / 0.79 | 0.72 / 0.78 | 0.90 / 0.93 |
+| htdemucs_ft+hybrid | 0.657 / 0.743 / 0.855 / 0.890 | 0.678 / 0.638 | 1.12 / 16.56 / 28.79 | 0.61 / 0.75 | 0.54 / 0.63 | 0.68 / 0.75 | 0.89 / 0.92 |
+| bs_roformer_sw+stem | 0.661 / 0.747 / 0.856 / 0.890 | 0.682 / 0.641 | 1.31 / 16.63 / 28.64 | 0.61 / 0.75 | 0.57 / 0.65 | 0.67 / 0.75 | 0.88 / 0.92 |
+| bs_roformer_sw+stem_band | 0.771 / 0.825 / 0.874 / 0.890 | 0.795 / 0.748 | 1.61 / 12.20 / 24.51 | 0.84 / 0.87 | 0.72 / 0.80 | 0.71 / 0.77 | 0.90 / 0.93 |
+| oracle+stem | 0.658 / 0.745 / 0.857 / 0.890 | 0.679 / 0.639 | 1.35 / 16.74 / 27.98 | 0.62 / 0.76 | 0.57 / 0.64 | 0.66 / 0.74 | 0.88 / 0.92 |
+| oracle+stem_band | 0.768 / 0.823 / 0.873 / 0.890 | 0.792 / 0.745 | 1.52 / 12.22 / 25.46 | 0.84 / 0.86 | 0.72 / 0.79 | 0.71 / 0.77 | 0.90 / 0.93 |
+
+Reading:
+
+- **This is the case that decides, and here separation pays for timing.** ADTOF's hits
+  refined with `stem_band` on either neural drum stem: f1 at 5 ms 0.756 (0.767-0.771 when
+  ADTOF reads the drum stem too), against 0.631 on the full mixture and 0.527 unrefined.
+  Kicks 0.52-0.55 -> 0.77-0.85, snares 0.47 -> 0.69-0.72, p95 16.5-18.9 -> 12.0-12.2 ms. The separated
+  stems equal the true drum stem (0.754 / 0.768). The band-limited mixture gets about
+  40 % of the way (0.681); full-band `stem` gets little (0.650-0.661).
+- **Refining on the full mixture (the lattice's current rule) hurts snares**: 0.63
+  unrefined, 0.47 refined; and at 10 ms it loses overall (0.751 -> 0.715). Notes for the
+  coordinator.
+- ADTOF on the drum stem rather than the mixture finds more hits (recall at 50 ms 0.872 ->
+  0.890) and starts closer (unrefined f1 at 5 ms 0.527 -> 0.583). Which input ADTOF reads
+  is track E's question; this is only what Tier B says.
+- htdemucs and RoFormer are within 0.004 of each other pooled and within 0.03 per class.
+  HPSS's percussive stem is no better than the mixture.
+
+### Tier C: bladee (real song, no truth; `shared/results/S/diagnostics/tierc_cb488d4b517c0821.json`)
+
+160.5 s, -7.0 LUFS integrated. The three separators run one at a time under the heavy-job
+lock (code 4b67551, d137d23 after the rebase: the band flags of 7fb5f92; the stems stay in
+`shared/cache/`). For each stem, flagged or not: `events.flux` onsets on that stem, each
+refined on the stem and on the full mixture (each with its timing-source bias), and on
+every other separator's stem of the same name. With no truth, agreement is the
+measurement: where two signals put an onset in the same place, neither adds an error the
+other lacks; where they disagree, at least one is wrong.
+
+| separator | wall s per audio min |
+|---|---|
+| hpss | 27 |
+| htdemucs_ft | 985 |
+| bs_roformer_sw | 447 |
+
+| separator | stem | kept | dB under mix (full band) | active frames | onsets | per s | mixture peak within 1 / 3 / 5 / 10 ms | median mix - stem ms |
+|---|---|---|---|---|---|---|---|---|
+| hpss | drums | yes | -13.5 | 98 % | 1423 | 8.9 | 92 / 93 / 93 / 94 % | +0.15 |
+| hpss | other | yes | -1.1 | 100 % | 2374 | 14.8 | 1 / 6 / 9 / 23 % | +10.23 |
+| htdemucs_ft | bass | yes | -0.3 | 86 % | 943 | 5.9 | 2 / 12 / 28 / 48 % | +3.54 |
+| htdemucs_ft | drums | yes | -24.2 | 47 % | 789 | 4.9 | 59 / 69 / 73 / 80 % | +0.40 |
+| htdemucs_ft | other | yes | -23.5 | 51 % | 2752 | 17.2 | 2 / 8 / 12 / 27 % | +1.86 |
+| htdemucs_ft | vocals | yes | -13.0 | 89 % | 1542 | 9.6 | 45 / 50 / 52 / 60 % | +0.12 |
+| bs_roformer_sw | bass | yes | -0.3 | 86 % | 491 | 3.1 | 1 / 5 / 25 / 48 % | +4.50 |
+| bs_roformer_sw | drums | yes | -23.9 | 48 % | 735 | 4.6 | 57 / 66 / 71 / 79 % | +0.50 |
+| bs_roformer_sw | guitar | no | -37.1 | 1 % | 1804 | 11.2 | 5 / 12 / 18 / 33 % | +2.72 |
+| bs_roformer_sw | other | yes | -23.0 | 55 % | 1567 | 9.8 | 2 / 7 / 11 / 26 % | +10.01 |
+| bs_roformer_sw | piano | no | -107.7 | 0 % | 677 | 4.2 | 5 / 17 / 27 / 48 % | +2.87 |
+| bs_roformer_sw | vocals | yes | -12.7 | 89 % | 1583 | 9.9 | 71 / 73 / 73 / 78 % | +0.10 |
+
+Cross-separator, same stem name (share of this separator's onsets where the other's peak is within 3 / 10 ms; median other - this):
+
+| stem | this | other | within 3 / 10 ms | median ms | MAD ms |
+|---|---|---|---|---|---|
+| drums | hpss | htdemucs_ft | 53 / 66 % | -0.12 | 2.05 |
+| drums | hpss | bs_roformer_sw | 46 / 60 % | -0.31 | 4.25 |
+| other | hpss | htdemucs_ft | 24 / 41 % | +0.44 | 14.32 |
+| other | hpss | bs_roformer_sw | 33 / 43 % | +0.22 | 13.74 |
+| bass | htdemucs_ft | bs_roformer_sw | 36 / 42 % | -0.84 | 15.43 |
+| drums | htdemucs_ft | hpss | 71 / 82 % | +0.22 | 0.38 |
+| drums | htdemucs_ft | bs_roformer_sw | 87 / 95 % | -0.12 | 0.16 |
+| other | htdemucs_ft | hpss | 24 / 40 % | -0.22 | 15.94 |
+| other | htdemucs_ft | bs_roformer_sw | 20 / 37 % | -0.05 | 16.73 |
+| vocals | htdemucs_ft | bs_roformer_sw | 48 / 59 % | -0.02 | 4.71 |
+| bass | bs_roformer_sw | htdemucs_ft | 35 / 47 % | +0.95 | 12.38 |
+| drums | bs_roformer_sw | hpss | 68 / 81 % | +0.32 | 0.34 |
+| drums | bs_roformer_sw | htdemucs_ft | 91 / 97 % | +0.12 | 0.15 |
+| other | bs_roformer_sw | hpss | 41 / 50 % | +0.19 | 9.57 |
+| other | bs_roformer_sw | htdemucs_ft | 22 / 39 % | +0.74 | 15.01 |
+| vocals | bs_roformer_sw | htdemucs_ft | 43 / 56 % | +0.01 | 7.99 |
+
+Reading:
+
+- **Drums: the two neural separators agree with each other almost exactly.** For 87-91 %
+  of their drum onsets the other's drum-stem peak is within 3 ms (MAD 0.15 ms). The full
+  mixture agrees with them less often (66-69 % within 3 ms). On Tier B, where there is
+  truth, the mixture's misses are its peak going to another hit in the window (above);
+  here that is likely but not checked, and without truth which one is right cannot be
+  told. That two different separators agree to 0.15 ms points the way of the stems.
+- **HPSS's percussive stem is not a drum stem here.** It has 1,423 onsets (8.9 per second)
+  against 735-789 for the neural drum stems, and its peaks are the mixture's (93 % within
+  3 ms): most likely the attacks of every instrument, not only the drums (which ones was
+  not checked). It agrees with the neural drum stems on 68-71 % of their onsets.
+- **Bass: no bass stem agrees with anything.** The two separators' bass stems agree on 35-36 %
+  of onsets within 3 ms (MAD 12-15 ms), and with the mixture on 5-12 %. The envelope's
+  per-period peaks (Tier A) are one known cause; whether the 808's long notes add others
+  was not checked. Bass timing on this song is unsolved (Open questions 1).
+- **The flags matter on real music.** RoFormer's guitar stem (bleed, -37.1 dB, 1 % of frames)
+  gives 1,804 onsets and its piano stem (silent, -107.7 dB) 677, of which 12-17 % agree with
+  the mixture's peak within 3 ms; both are flagged. htdemucs' drum stem, which the full-band rule had dropped, is kept by the band
+  rule.
+- **Cost depends on contention.** RoFormer ran holding the heavy-job lock with no other
+  heavy job (447 s per audio minute, 20 minutes for the song); htdemucs' 985 s is from a
+  run while other tracks' jobs shared the CPU. Holding the lock, htdemucs took 243-405 s
+  per audio minute in the repeatability runs and RoFormer 341; on Tier A, under the same
+  contention, 405 against RoFormer's 839 (calibration table).
+
+### Repeatability (invariant 5; `shared/results/S/diagnostics/repeat_<separator>_<case>.json`)
+
+Each candidate separator run twice from scratch on two items (`m2m sepeval repeat
+--shift-s 0`; the separator's `separate` directly, no cache, holding the heavy-job lock).
+HPSS and htdemucs at code 4b67551 (d137d23 after the rebase); RoFormer at d137d23, added
+once the ADTOF result made it the recommendation:
+
+| separator | item | stems | identical PCM | largest sample difference | s per audio min |
+|---|---|---|---|---|---|
+| hpss | Tier A `song_44` | drums, other | yes | 0 | 12 |
+| hpss | Tier B `egmd01` | drums, other | yes | 0 | 11 |
+| htdemucs_ft | Tier A `song_44` | bass, drums, other, vocals | yes | 0 | 243 |
+| htdemucs_ft | Tier B `egmd01` | bass, drums, other, vocals | yes | 0 | 405 |
+| bs_roformer_sw | Tier A `song_44` | bass, drums, guitar, other, piano, vocals | yes | 0 | 341 |
+| bs_roformer_sw | Tier B `egmd01` | bass, drums, guitar, other, piano, vocals | yes | 0 | 341 |
+
+All three are bit-for-bit repeatable at 6 threads with the runner's seeds. DrumSep was not
+checked (not recommended). htdemucs' two `egmd01` runs took 313 and 163 s: light jobs from
+other tracks still share the CPU under the lock, so single wall times vary by up to 2x. The chunk-boundary (shift) test was skipped: no matrix
+result pointed at segment edges (the coordinator's condition), and audio-separator's
+long-file chunk mode is never used.
+
 ## What failed, and caveats
 
 - **A generic onset detector on every stem.** `s_hpss` (flux on HPSS's percussive and
@@ -466,24 +843,37 @@ Reading:
 
 1. **An envelope for pitched stems (lattice owner).** The refinement envelope (SuperFlux,
    512-sample window, maximum within +-30 ms) fires once per waveform period on an isolated
-   bass signal, so no bass stem, true or separated, gives usable timing with it (p95
-   23-30 ms on Tier A). A period-robust envelope (a longer window on the low bins, or flux
-   smoothed over a period, or the maximum replaced by the first peak above a threshold) was
-   not tried; it is the lattice's rule, not the stems stage's. Until then pitched events are
-   best timed on the full-band mixture.
-2. **The lattice's single refine bias.** `lattice.refine` removes -4.19 ms, measured on click
+   bass signal near 115 Hz, so on Tier A no bass stem, true or separated, gives usable
+   timing with it (p95 23-30 ms). At Tier B's 151 Hz the true bass stem does (13.8 ms) and
+   separated stems still do not. A period-robust envelope (a longer window on the low bins,
+   flux smoothed over a period, or the first peak above a threshold instead of the maximum)
+   was not tried; it is the lattice's rule, not the stems stage's. Until then bass is best
+   timed on the full-band mixture, which is right where a bass note sits on a drum hit and
+   wrong where it does not (Tier B).
+2. **The refinement rule on real drums (lattice owner).** One +-30 ms window for every class
+   and "largest peak wins": on Tier B, kick misses go to other classes' hits (bands remove
+   most), hi-hat misses to snares and kicks (bands do not), and most snare misses land where
+   no true event is (cause not checked). Per-class windows, or the nearest peak (track E's
+   `refine_rule`), were not tried here. Refining ADTOF's hits on the full mixture, the
+   current rule, lowers snare f1 at 5 ms from 0.63 to 0.47.
+3. **The lattice's single refine bias.** `lattice.refine` removes -4.19 ms, measured on click
    tracks. Drum hits peak 3.4-3.9 ms early in every source and pitched notes elsewhere
    (`timing_source.json`), and most of `hybrid`'s end-to-end gain came from removing the
    bias per class. Per-class refine biases need no separator; the lattice owner may want
    them regardless of this track.
-3. **Licences.** HPSS is MIT (our code, no weights). htdemucs_ft's weights (the MIT tag on
+4. **Licences.** HPSS is MIT (our code, no weights). htdemucs_ft's weights (the MIT tag on
    them is disputed), BS-RoFormer SW and DrumSep (no licence stated where published) are
-   all recorded `unverified`. A licence-clean pipeline has HPSS and nothing else from this
-   track.
-4. **Pitched timing on real recordings is unmeasured.** Tier A's pitched notes are
+   all recorded `unverified`; DECISIONS answer 1 allows them in the default profile. A
+   licence-clean pipeline has HPSS and nothing else from this track.
+5. **Pitched timing on real recordings is unmeasured.** Tier A's pitched notes are
    synthetic with linear attacks; Tier B's backing is synthesized by the same renderer.
-   Only the drums are real. Tier C (the user's song) is audition only.
-5. **GPU cost** is not measured; the machine has none.
+   Only the drums are real. On bladee, with no truth, only agreement between signals is
+   measured (Results, Tier C).
+6. **Not run (Phase 2):** Tier B's other six plain grooves, the limited `_lim` mixes, the
+   loudness-normalisation test, DrumSep on Tier B, and a `m2m bench` profile for the
+   recommendation (RoFormer + ADTOF + `stem_band`), which would separate every Tier A
+   MP3 variant.
+7. **GPU cost** is not measured; the machine has none.
 
 ## Notes for the coordinator
 
@@ -491,8 +881,12 @@ Changes outside the stems stage, all needed for it; please review them at merge:
 
 - `pipeline.py`: stage 1 moved into `Pipeline.run_stems(inp, k_audio, spec=None)`, so the
   harness can run a separator on a prepared item without the rest of the pipeline. It
-  now writes energy flags per stem (`separation.stem_energy`) into `stems.json`, and
-  `separation.py` is part of the stems cache key. Behaviour for `stems: none` and
+  now computes energy flags per stem (`m2m.stem_flags`, from the stem files, after the
+  cached separation) and merges them into `stems.json` as later stages see it.
+  `separation.py` is part of the stems cache key; it keeps its older full-band
+  `stem_energy` byte-identical on purpose, so that no cached separation re-runs. The key
+  `run_stems` returns now includes the flag code and the flags, so every profile's later
+  stages (`stems: none` included) re-run once after the merge. Behaviour for `stems: none` and
   `stems: oracle` is unchanged (all tests pass). The lattice stage passes the separator's
   per-stem shift to `lattice.build`; when the lattice's `timing_source` is set, the
   timing-source code and calibration join the lattice cache key.
@@ -518,6 +912,26 @@ Changes outside the stems stage, all needed for it; please review them at merge:
   convention, and records the synth version that rendered the backing.
 - **`dsp_only` and HPSS**: `bench/BENCHMARK.md` lists HPSS in `dsp_only`; the profile still
   has `stems: none`, and track S left it that way because every track compares against it.
-  The recommendation above says whether to switch.
+  If it switches, use the percussive stem only (`stems.hpss` with `emit: [drums]`, as in
+  `s_hpss_drums`): on Tier A it raises precision (0.945 -> 0.980 on the songs) and silences
+  the drumless case; it does not help timing on real drums. Never run a detector on HPSS's
+  harmonic stem.
+- **Drum sub-stems are not chart stems.** The chart's stems are the separator's (FORMAT's
+  stem names); DrumSep's kick / snare / toms / hi-hat / cymbals split one of them, so they
+  exist only in the harness (`timing_source: substem` is refused by the lattice). If a later
+  phase wants them, the contract needs a place for sub-stems first.
+- **The lattice's current refinement on real drums** (full mixture, largest peak within
+  +-30 ms) lowers ADTOF's snare f1 at 5 ms from 0.63 to 0.47 on Tier B and its overall f1
+  at 10 ms from 0.751 to 0.715 (Results, ADTOF). `timing_source: stem_band` fixes most of it
+  when a drum stem exists; without one, per-class bands on the mixture (`mixture`) get about
+  40 % of the gain. Open questions 2.
+- **Rebase onto main 498499b** (2026-12-07, after every Tier B and Tier C run). Result files
+  keep the commit they were run at; the same commits after the rebase: 0685ac3 -> d8605d0,
+  83a1b18 -> 0dec53f, b3b2d15 -> 16fac62, e8f1184 -> c5adbef, f72b966 -> afe111d, dc60e5b
+  -> 0b34603, 9fe2dd7 -> 8767ad9, d48a453 -> 524e86e, 1179bb8 -> ce54806, 99ba466 -> 07e7d85,
+  06acae5 -> bbd14c0, 4b67551 -> d137d23. Main's `stems.oracle` 0.1.1 (7ecf4fc) re-runs the
+  oracle stems once; the neural and HPSS separations stay cached (their code is unchanged).
+- `scripts/s_adtof_tierb.py` is a harness script, not a pipeline stage: it imports ADTOF
+  from main's `events_adtof` and changes nothing there.
 - E-GMD's audio and MIDI are offset by a constant per file (-18 to +22 ms). Anyone else
   using E-GMD for timing truth needs the same correction (`egmd.alignment_offset`).

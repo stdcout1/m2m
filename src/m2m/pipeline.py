@@ -309,7 +309,7 @@ class Pipeline:
     # -- stages -------------------------------------------------------------------------
 
     def run_stems(self, inp: StageInputs, k_audio: str, spec: BackendSpec | None = None) -> str:
-        """Stage 1 into inp.work_dir/10_stems/<backend>/: stems, energy flags (m2m.separation),
+        """Stage 1 into inp.work_dir/10_stems/<backend>/: stems, energy flags (m2m.stem_flags),
         the backend's separation.json merged into stems.json. Sets inp.stems (stems with
         energy only) and inp.stems_meta; returns the stage's cache key."""
         b = _instance(spec or self.profile.stems, "stems")
