@@ -29,7 +29,7 @@ import yaml
 
 import m2m
 from m2m import audio as audio_io
-from m2m import lattice, separation, stage0, stage6, timing_source
+from m2m import lattice, separation, stage0, stage6, stem_flags, timing_source
 from m2m.jsonio import (
     read_json,
     read_jsonl,
@@ -337,15 +337,22 @@ class Pipeline:
             self._material(b, [k_audio, sha256_file(Path(separation.__file__))], None),
             do_stems,
         )
-        inp.stems_meta = read_json(d_stems / "stems.json")
-        inp.stems = {
-            n: d_stems / s["file"] for n, s in inp.stems_meta["stems"].items() if s["energy"]
-        }
-        for n, s in inp.stems_meta["stems"].items():
+        # Energy flags (m2m.stem_flags) are computed from the cached stems, outside the
+        # separator's cache key, and folded into the key later stages see.
+        meta = read_json(d_stems / "stems.json")
+        mix = audio.mono()
+        for s in meta["stems"].values():
+            pcm, _ = audio_io.read_pcm16(d_stems / s["file"])
+            x = pcm.astype(np.float64).mean(axis=1) / 32768.0
+            s.update(stem_flags.stem_energy(x, mix, sr))
+        inp.stems_meta = meta
+        inp.stems = {n: d_stems / s["file"] for n, s in meta["stems"].items() if s["energy"]}
+        for n, s in meta["stems"].items():
             if not s["energy"]:
                 why = "; ".join(s.get("weak_reasons", [])) or f"{s['rms_dbfs']:.0f} dBFS"
                 self.notices.append(f"stem {n} has no usable energy ({why}); skipped")
-        return k_stems
+        flags = {n: s["energy"] for n, s in sorted(meta["stems"].items())}
+        return sha256_json([k_stems, sha256_file(Path(stem_flags.__file__)), flags])
 
     def run(self, source: Path, out_dir: Path | None = None) -> RunResult:
         source = Path(source)

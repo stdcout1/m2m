@@ -32,6 +32,27 @@ def test_energy_flags_catch_silence_and_bleed():
     assert not bleed["energy"] and bleed["active_fraction"] == 0.0
 
 
+def test_stem_flags_keep_quiet_drums_in_a_bass_heavy_mix():
+    from m2m import stem_flags
+
+    rng = np.random.default_rng(0)
+    n = SR * 4
+    t = np.arange(n) / SR
+    sub = 0.5 * np.sin(2 * np.pi * 50 * t)  # an 808-like bass, far louder than the hats
+    hats = np.diff(rng.standard_normal(n + 1)) * (np.arange(n) % (SR // 4) < 800) * 0.042
+    bed = np.diff(rng.standard_normal(n + 1)) * 0.016  # other treble content (vocals, synths)
+    mix = sub + hats + bed
+    old = separation.stem_energy(hats, mix, SR)
+    new = stem_flags.stem_energy(hats, mix, SR)
+    assert old["rel_db"] < -24 and not old["energy"]  # the full-band rule drops them
+    assert new["energy"] and new["best_band_rel_db"] > -6, new
+    for x, ok in ((mix * 0.5, True), (np.zeros(n), False), (mix * 10 ** (-35 / 20), False)):
+        r = stem_flags.stem_energy(x, mix, SR)
+        assert r["energy"] is ok, r
+    bleed = stem_flags.stem_energy(mix * 10 ** (-35 / 20), mix, SR)
+    assert bleed["rms_dbfs"] > stem_flags.STEM_ENERGY_FLOOR_DBFS and bleed["active_fraction"] == 0
+
+
 def test_input_gain_is_capped_by_peak():
     loud = {"integrated_lufs": -7.0}
     assert separation.input_gain_db(loud, 1.0, -14.0) == -7.0
