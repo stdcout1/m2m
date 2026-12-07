@@ -1,6 +1,7 @@
-"""Trivial structure backends: bar-level self-similarity, oracle.
+"""Trivial structure backends: the Phase 0 bar novelty floor, oracle.
 
-`bars_selfsim` (Phase 0 floor; track R builds the real one):
+`bars_phase0` (the Phase 0 floor, kept for comparison; it was called `bars_selfsim` until
+track R moved that name to m2m.backends.structure_selfsim):
 1. bar-synchronous features: mean log band energies plus onset density per bar;
 2. novelty from a checkerboard kernel on the bar self-similarity matrix, boundaries only on
    bar lines at multiples of `grid_bars` bars, sections at least `min_bars` long;
@@ -33,10 +34,10 @@ def bar_lines_over_audio(tempo_map: dict, num_samples: int) -> list[Fraction]:
 
 
 @register
-class BarsSelfSim(StructureBackend):
-    key = "bars_selfsim"
+class BarsPhase0(StructureBackend):
+    key = "bars_phase0"
     info = BackendInfo(
-        name="bar-level self-similarity",
+        name="bar-level novelty (Phase 0 floor)",
         version="0.1.0",
         role="sections, repeats, intensity",
         license="MIT",

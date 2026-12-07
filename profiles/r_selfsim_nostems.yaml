@@ -1,0 +1,10 @@
+# Track R: bars_selfsim ignoring stems and lattice events (mixture features only), to measure
+# what stems and events add to structure.
+name: r_selfsim_nostems
+extends: dsp_only
+description: bars_selfsim from the mixture alone (no stem energy, no lattice onset density).
+structure:
+  backend: bars_selfsim
+  params:
+    use_stems: false
+    use_events: false

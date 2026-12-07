@@ -86,6 +86,22 @@ def cmd_synth(a) -> int:
     return 0
 
 
+def cmd_structsynth(a) -> int:
+    from m2m import synth_structure
+    from m2m.paths import datasets_dir
+
+    cases = synth_structure.CASES
+    if a.cases:
+        wanted = set(_csv(a.cases))
+        cases = tuple(c for c in cases if c.id in wanted)
+    out = Path(a.out or datasets_dir() / "tier_a_struct")
+    print(f"track R structure set -> {out}")
+    index = synth_structure.generate(out, cases)
+    for cid, info in index["cases"].items():
+        print(f"  {cid}: {info['n_bars']} bars, {info['duration_s']:.1f} s")
+    return 0
+
+
 def cmd_calibrate(a) -> int:
     from m2m.calibrate import DEFAULT_CASES, calibrate
     from m2m.stages import REGISTRY, load_backends
@@ -150,6 +166,37 @@ def cmd_bench(a) -> int:
     for k in keys:
         print(f"  {k}: {m.get(k)}")
     print(f"  gates_passed: {result.get('gates_passed')}")
+    return 0
+
+
+def cmd_structbench(a) -> int:
+    from m2m.structeval import HEADLINE, run_structbench
+
+    path, result, _ = run_structbench(
+        a.profile,
+        Path(a.dataset) if a.dataset else None,
+        _csv(a.variants) or ("flac",),
+        _csv(a.cases) or None,
+        a.variant,
+        _csv(a.oracle) if a.oracle is not None else ("tempo",),
+        a.perturb,
+        Path(a.work) if a.work else None,
+        Path(a.results) if a.results else None,
+        a.notes or "",
+        write=not a.dry_run,
+    )
+    print(path or "(dry run, nothing written)")
+    for k in HEADLINE:
+        v = result["metrics"].get(k)
+        print(f"  {k}: {'-' if v is None else f'{v:.3f}'}")
+    return 0
+
+
+def cmd_structreview(a) -> int:
+    from m2m import structreview
+
+    for path in structreview.render(Path(a.out_dir)).values():
+        print(path)
     return 0
 
 
@@ -230,6 +277,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--cases", help="comma-separated case ids (default all)")
     s.set_defaults(func=cmd_synth)
 
+    ss = sub.add_parser("structsynth", help="track R: generate the synthetic structure set")
+    ss.add_argument("--out", help="default shared/datasets/tier_a_struct")
+    ss.add_argument("--cases", help="comma-separated case ids (default all)")
+    ss.set_defaults(func=cmd_structsynth)
+
     c = sub.add_parser("calibrate", help="measure and store backend timing biases")
     c.add_argument("model_ids", nargs="*", help="e.g. events.flux tempo.comb lattice.refine")
     c.add_argument("--all", action="store_true", help="every backend that measures time")
@@ -250,6 +302,26 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--keep-work", help="keep per-song work directories here")
     b.add_argument("--notes")
     b.set_defaults(func=cmd_bench)
+
+    sb = sub.add_parser("structbench", help="track R: score a profile's sections on Tier A songs")
+    sb.add_argument("--profile", default="default")
+    sb.add_argument("--dataset", help="default shared/datasets/tier_a")
+    sb.add_argument("--variants", help="flac,mp3_128,mp3_320 (default flac)")
+    sb.add_argument("--cases", help="comma-separated song case ids (default all songs)")
+    sb.add_argument("--variant", help="result name (default: profile + oracles + perturbation)")
+    sb.add_argument("--oracle", help="stages fed from ground truth (default: tempo; '' for none)")
+    sb.add_argument(
+        "--perturb", choices=["shift_beat", "wrong_meter", "double_tempo", "half_tempo"]
+    )
+    sb.add_argument("--work", help="cached work directories (default shared/cache/track_r/work)")
+    sb.add_argument("--results", help="default shared/results")
+    sb.add_argument("--notes")
+    sb.add_argument("--dry-run", action="store_true", help="score without writing a result")
+    sb.set_defaults(func=cmd_structbench)
+
+    sr = sub.add_parser("structreview", help="track R: structure image and summary for a run")
+    sr.add_argument("out_dir", help="an m2m run --out directory (audio.flac + chart.json)")
+    sr.set_defaults(func=cmd_structreview)
 
     lb = sub.add_parser("leaderboard", help="rank result files")
     lb.add_argument("--results", help="default shared/results")

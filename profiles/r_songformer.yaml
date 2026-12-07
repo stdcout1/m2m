@@ -1,0 +1,6 @@
+# Track R challenger: SongFormer sections and labels snapped to bar lines; repeat clusters
+# from label identity. Non-commercial (MuQ weights). Needs shared/envs/songformer.
+name: r_songformer
+extends: dsp_only
+description: dsp_only with SongFormer + bar snap (labels and clusters from SongFormer).
+structure: songformer_snap

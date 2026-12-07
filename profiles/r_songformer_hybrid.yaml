@@ -1,0 +1,9 @@
+# Track R challenger: SongFormer boundaries and labels snapped to bar lines; repeat clusters
+# and intensity from bar self-similarity (bars_selfsim's clustering).
+name: r_songformer_hybrid
+extends: dsp_only
+description: dsp_only with SongFormer boundaries and labels, bars_selfsim repeat clusters.
+structure:
+  backend: songformer_snap
+  params:
+    clusters: selfsim
