@@ -103,6 +103,15 @@ loop-built synthetic songs a looped bar still lands mostly on real onsets (easy 
   card). 219M parameters. Only the root model and the osu!standard (`gamemode=0`)
   fine-tune are downloaded: 1.7 GB in `shared/models/mapperatorinator-v32`, SHA-256s in the
   backend.
+- **Backbone configs:** the model's config builds its Whisper backbone from
+  `openai/whisper-small` (and, for its defaults, `openai/whisper-base`) on the Hub. Only
+  their `config.json` files are needed (Apache-2.0, a few KB), pinned at `973afd2` and
+  `e37978b` in `shared/models/hf_cache`; the backend points `HF_HUB_CACHE` there.
+- **One upstream bug, worked around:** at `d31a634`, a local model directory with a
+  `gamemode=0` subfolder resolves to `subfolder=None`, which transformers 4.57.3 (the
+  pinned version) rejects. The Hub path upstream normally uses is not affected.
+  `src/m2m/mapperatorinator_launch.py` runs `inference.py` unchanged except for turning
+  that `None` into `""`.
 - **Training data:** `project-riz/osu-beatmaps`, community osu! beatmaps. The weights' MIT
   licence covers our use of the model; whether a selector of ours may be *trained* on that
   data is a separate question (see open questions).
