@@ -1,6 +1,12 @@
 # Track C stretch variant: heuristic_v1 on track E's events with Mapperatorinator's note
 # choices as a prior over lattice slots (times stay the lattice's).
+# Run it under the heavy lock, like every ADTOF profile (`flock "$M2M_SHARED/cache/heavy.lock"`);
+# the teacher's generation then does not take the lock a second time (that would deadlock).
 name: c_hybrid_teacher_adtof_bp
 extends: c_heuristic_adtof_bp
 description: ADTOF drums + Basic Pitch notes (track E), bars_selfsim, heuristic_v1 with a Mapperatorinator v32 prior.
-select: hybrid_teacher
+select:
+  backend: hybrid_teacher
+  params:
+    teacher:
+      heavy_lock: false
