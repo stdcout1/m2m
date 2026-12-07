@@ -36,7 +36,7 @@ from m2m.jsonio import sha256_file, sha256_json, write_json
 from m2m.timebase import TempoMap, fraction_to_beat
 from m2m.validate import validate
 
-GENERATOR_VERSION = "0.1.0"
+GENERATOR_VERSION = "0.1.1"  # 0.1.1: note-off no longer steps up 1.4 dB (pitched notes)
 GENERATED_UTC = "2026-12-06T00:00:00Z"  # fixed: truth files are a pure function of the case
 SR = 44100
 VARIANTS = {"flac": "mix.flac", "mp3_128": "mix.128.mp3", "mp3_320": "mix.320.mp3"}
@@ -401,7 +401,9 @@ def render_sound(note: Note, dur_samples: int, rng: np.random.Generator) -> np.n
     env[: min(a, n)] = np.arange(min(a, n)) / a
     env[min(a, n) : dur_samples] *= 0.85 if cls != "pad" else 1.0
     if dur_samples < n:
-        env[dur_samples:] *= np.linspace(1, 0, n - dur_samples)
+        # The release falls from the level the note held, so note-off never steps up.
+        # (0.1.0 started it from 1.0 after an 0.85 sustain: a click at every note-off.)
+        env[dur_samples:] = env[max(dur_samples - 1, 0)] * np.linspace(1, 0, n - dur_samples)
     return tone * env
 
 
@@ -689,7 +691,9 @@ def generate(root: Path, cases: Iterable[CaseSpec] = CASES, log=print) -> dict:
                 }
             )
     index = {
-        "dataset": "tier_a",
+        # Versioned, so results on different generator outputs never rank together:
+        # items_sha256 covers only the item ids, and bench copies this name into results.
+        "dataset": f"tier_a@{GENERATOR_VERSION}",
         "tier": "A",
         "generator_version": GENERATOR_VERSION,
         "cases": summaries,

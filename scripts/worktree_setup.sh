@@ -24,6 +24,23 @@ if command -v direnv >/dev/null 2>&1; then
     echo "worktree_setup: building the dev shell failed; run 'direnv exec . true' here" >&2
     exit 0
   fi
+  # Claude Code resolves shared/ through the link to the main checkout and treats it as
+  # outside this worktree, so every write to results, weights or envs would ask. Add the
+  # main checkout's shared/ (only that folder) as a working directory in this worktree's
+  # gitignored local settings. The human approved this on 2026-12-07.
+  if [ "$(pwd -P)" != "$(cd "$root" && pwd -P)" ]; then
+    M2M_SHARED_REAL="$(cd "$root/shared" && pwd -P)" direnv exec . python3 - <<'EOF'
+import json, os
+from pathlib import Path
+p = Path(".claude/settings.local.json")
+doc = json.loads(p.read_text()) if p.exists() else {}
+dirs = doc.setdefault("permissions", {}).setdefault("additionalDirectories", [])
+if os.environ["M2M_SHARED_REAL"] not in dirs:
+    dirs.append(os.environ["M2M_SHARED_REAL"])
+    p.parent.mkdir(exist_ok=True)
+    p.write_text(json.dumps(doc, indent=2) + "\n")
+EOF
+  fi
   # Tier A is deterministic and shared by every worktree: generate it once if it is missing.
   # The lock keeps two worktrees created at the same time from writing it together.
   if [ ! -f "$root/shared/datasets/tier_a/index.json" ]; then
