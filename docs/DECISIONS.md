@@ -84,6 +84,9 @@ cases), `tempo.comb` -16.1 ms but unstable (-21.2 ms at 174 BPM, probably a half
 | T tempo | 9538236 | `tempo.beat_this` (Beat This! beats, piecewise fit, envelope refinement, simple-BPM snap, backbeat-cancelled accent vote for downbeats), DBN and no-refinement challengers, `dsp_comb` (no neural model), override with partial input (`--bpm` alone votes metre and phase), `m2m.tempo_check` for songs without truth, Tier B from BabySlakh (`tier_b_babyslakh@0.2.0`). | Recommends `tempo.beat_this` (profile `t_beat_this`): all 30 gated Tier A items within 1 ms of beat 0, BPM error at most 0.00011, phase and metre right, bias −3.95 ms stable to 0.07 ms across tempos. Passes the Tier A tempo gates. Checkpoint licence unverified (allowed, item 1). On `bladee.mp3` it reads 75 BPM; `dsp_comb` and the comb read 150 with the same beat 0. `dsp_comb` is the permissive variant (octave errors on 2 of 11 cases). Not built: metre per segment (one metre per song), learned timing. |
 | R structure | b2226bd | `bars_selfsim` 0.3.0 (now the default structure; the Phase 0 one is `bars_phase0`), SongFormer backend, `m2m structsynth`, `structbench`, `structreview`. | Default `bars_selfsim` 0.3.0: on synthetic songs with the true tempo map, 97 to 98% of boundaries on the exact bar line and 98 to 100% of repeated bar pairs. Depends on the tempo map's bars and metre. Labels are display-only. SongFormer kept selectable (non-commercial, 6.4 GB, about 25x slower). |
 
+| S separation | 8a0429c | Separator backends `stems.bs_roformer_sw`, `stems.htdemucs_ft` (audio-separator, own env) and `stems.hpss` (with `emit`); band-aware energy flags (`m2m.stem_flags`); lattice `timing_source` (opt-in, default `None` keeps the current rule) with per-class biases (`calibration/timing_source.json`); `m2m sepeval`, `m2m egmd`; Tier B mixes from E-GMD (`tier_b_egmd_mix@0.1.1`). Stage 1 moved into `Pipeline.run_stems`; its key now includes the flags, so every profile's later stages re-run once. | Recommends `stems.bs_roformer_sw` and `timing_source: stem_band` for drums. With ADTOF's hits on Tier B's real drums, f1 at 5 ms 0.756-0.771 against 0.631 refined on the full mixture (the lattice's current rule): kicks 0.52-0.55 -> 0.77-0.85, snares 0.47 -> 0.69-0.72, p95 16.5-18.9 -> 12.0-12.2 ms; separated stems equal the true drum stem. On Tier A every source lands within 1 ms, so only real drums show it. Cost 6-7.5 min of wall time per audio minute on CPU. Bass timing unsolved (bladee: two separators' bass stems agree on 35 % of onsets). The default profile is not switched yet: that is Phase 2's end-to-end run. |
+| R structure, second merge | fcfdd08 (merge commit, so f7c4a7b and the other result commits stay on main) | `bars_selfsim` 0.4.1 (on bars under 1.75 s it counts in bar pairs when the segmentation shows back-to-back loops); Tier B from the Harmonix Set (32 songs outside SongFormDB-HX, human beats and downbeats) and SALAMI (16 songs); Tier C reference for bladee (`m2m structref`); `structbench --bpm`. | `bars_selfsim` 0.4.1 stays the default. bladee at 150 BPM: boundary F 0.93 with 9 sections (0.47 and 24 sections before 0.4.1), repeat aligned F 0.33 (1.00 on the 75 BPM map). Harmonix with true beats: boundary F 0.60 at the bar line, 0.66 within 3 s (floor 0.29 / 0.41), 1.5x the annotated sections: treat boundaries as places where density may change, not where it must. SongFormer on Tier B: 2 of 48 songs run; the rest waits for a quiet machine (6.4 GB peak). |
+
 The human's answers to track R (2026-12-07):
 
 - **`bladee.mp3` by ear.** Section changes at 0:26, 0:38.8, 0:51.6, 0:58, 1:30, 2:08.4 and
@@ -96,8 +99,27 @@ The human's answers to track R (2026-12-07):
   is copyrighted: it stays in `shared/datasets/`, private, never committed or uploaded.
   Rule 7's 5 GB limit still applies per download.
 
+## Operations
+
+- **2026-12-07 10:03 EST: power cut.** Every agent and job died; the agents were resumed with
+  `workmux open --continue` and each restarted its chain from its log. Git was intact. One
+  cache entry was damaged (track R's `30_events/flux` for one Harmonix song: an empty
+  `stage.json`, a null-filled candidates file) and moved aside; `Pipeline._cached` raises on
+  an unreadable manifest instead of recomputing.
+- **11:50 EST: Claude Code's memory guard** stopped every idle session's background jobs while
+  SongFormer (6.4 GB peak) held the heavy lock. The morning's stop of track S's chain also came
+  during a SongFormer run. From here SongFormer runs only when nothing else heavy is queued.
+
 ## Contract questions for Phase 2
 
 - **One `source` per event** (track E). A lattice event merged from two detectors can name
   only one source, so track E records a composite provenance key (`events.a+events.b`)
   carrying both licences. Decide whether `spec/FORMAT.md` should allow a list.
+- **Sub-stems** (track S). DrumSep's kick, snare, hi-hat and cymbal stems split the drum stem;
+  `spec/FORMAT.md` has no place for them, so they live only in the harness.
+- **Structure detail** (track R). `sections` is one flat level; `bars_selfsim` writes per-bar
+  intensity and novelty to a `structure_detail.json` sidecar. An optional per-bar intensity
+  curve in `spec/` would let the selector pace density inside a section.
+- **Leaderboard primaries.** `m2m leaderboard` has no primary metric for structure (track R
+  suggests `boundary_f_bar0` or `repeat_aligned_f`, higher is better), so R variants rank by
+  cost alone.
