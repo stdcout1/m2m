@@ -41,8 +41,8 @@ from m2m.paths import calibration_dir, results_dir, shared_dir, tier_a_dir
 from m2m.pipeline import BackendSpec, Pipeline, git_sha, load_profile
 from m2m.stages import STAGE_DIRS, StageInputs, calibration_path, make_backend
 from m2m.synth import items_sha256
+from m2m.timing_source import BANDS_HZ, SOURCES, BiasTable, EnvelopeBank, bias_label, refine
 from m2m.timing_source import DEFAULTS as TS_DEFAULTS
-from m2m.timing_source import SOURCES, BiasTable, EnvelopeBank, bias_label, refine
 from m2m.validate import result_errors
 
 SONG_CASES = ("song_44", "song_tempo_change", "song_34", "song_swing", "song_pickup", "soft_attack")
@@ -909,15 +909,21 @@ def tier_c(song: Path, separators: tuple[str, ...], log=print) -> dict:
 DETECTOR_GROUPS = ("drums", "bass")
 
 
-def _flux_onsets(x: np.ndarray, sr: int) -> list[int]:
-    """events.flux's detector with its calibrated bias removed (its default parameters)."""
+DETECTOR_MERGE_MS = 5.0
+
+
+def _flux_onsets(x: np.ndarray, sr: int, band_hz: tuple[float, float] | None = None) -> list[int]:
+    """events.flux's detector with its calibrated bias removed (its default parameters),
+    optionally on one band of the signal (the bias was measured full band; refinement
+    re-times every onset within +-30 ms, so a band's different peak lag does not matter)."""
     from m2m import dsp
     from m2m.backends.events_flux import FluxOnsets
     from m2m.stages import load_bias
+    from m2m.timing_source import band_bins
 
     p = FluxOnsets().params
     hop = max(1, round(sr * p["hop_ms"] / 1000.0))
-    env = dsp.spectral_flux(x, p["n_fft"], hop)
+    env = dsp.spectral_flux(x, p["n_fft"], hop, band=band_bins(band_hz, p["n_fft"], sr))
     peaks = dsp.pick_peaks(
         env,
         min_distance=max(1, round(p["min_distance_ms"] * sr / 1000 / hop)),
@@ -926,6 +932,18 @@ def _flux_onsets(x: np.ndarray, sr: int) -> list[int]:
     )
     bias = load_bias("events.flux", FluxOnsets.info.version).samples(sr)
     return [int(round(float(env.sample_of(pk.frame)))) - bias for pk in peaks]
+
+
+def onset_truth(events: list[dict], stem: str, sr: int) -> list[dict]:
+    """One stem's true onsets for a class-agnostic detector: hits within DETECTOR_MERGE_MS of
+    an earlier one (a kick and a hi-hat together) are one onset, at the earliest hit."""
+    out: list[dict] = []
+    merge = DETECTOR_MERGE_MS * sr / 1000.0
+    for s in sorted(e["sample"] for e in events if e["stem"] == stem):
+        if out and s - out[-1]["first"] <= merge:
+            continue
+        out.append({"sample": s, "class": stem, "first": s})
+    return [{"sample": o["sample"], "class": o["class"]} for o in out]
 
 
 def run_detector_matrix(
@@ -937,9 +955,10 @@ def run_detector_matrix(
     write: bool = True,
     log=print,
 ) -> dict[str, dict]:
-    """events.flux on each separator's drum and bass stems (on the mixture for `none`), each
-    group matched class-agnostically against that stem's true events. Shows detection on a
-    stem against detection on the mixture, then each timing source on the detected events."""
+    """events.flux on each separator's drum and bass stems (`none`: on the mixture, the bass
+    on its BANDS_HZ band), each group matched class-agnostically against that stem's true
+    onsets (onset_truth). Shows detection on a stem against detection on the mixture, then
+    each timing source on the detected events."""
     dataset = Path(dataset)
     index, items = dataset_items(dataset, variants, cases)
     cfg = dict(TS_DEFAULTS)
@@ -949,21 +968,19 @@ def run_detector_matrix(
         it = prepare(dataset, item, work_root())
         sr = it.inp.audio.sample_rate
         mix = EnvelopeBank(it.inp.audio.mono(), sr, cfg)
-        mix_onsets = _flux_onsets(it.inp.audio.mono(), sr)
+        mix_onsets = {
+            g: _flux_onsets(it.inp.audio.mono(), sr, BANDS_HZ[f"stem:{g}"]) for g in DETECTOR_GROUPS
+        }
         for sep in separators:
             out = separate(it, sep)
             banks = banks_for(out, sr, cfg)
             offsets = stem_offsets(sep) if sep not in ("oracle", "none") else {}
             for group in DETECTOR_GROUPS:
-                truth = [
-                    {"sample": e["sample"], "class": group}
-                    for e in it.truth["events"]
-                    if e["stem"] == group
-                ]
+                truth = onset_truth(it.truth["events"], group, sr)
                 if not truth:
                     continue
                 if sep == "none":
-                    starts = mix_onsets
+                    starts = mix_onsets[group]
                 elif group in out.stems:
                     starts = _flux_onsets(mono(out.stems[group]), sr)
                 else:
@@ -1031,10 +1048,12 @@ def run_detector_matrix(
                 {"name": f"timing_source.{src}", "version": SOURCES_VERSION, "license": "MIT"},
             ],
             "notes": "Track S matrix with a real detector: events.flux (calibrated bias removed) on the "
-            "separator's drum and bass stems ('none': on the mixture), refined by timing source "
-            f"'{src}'; per-class keys are the groups drums and bass, each matched class-agnostically "
-            "against that stem's true events, so mixture detections of other instruments count as "
-            "false positives. Separation cost is in the oracle-candidate cells of the same separator.",
+            "separator's drum and bass stems ('none': on the mixture, full band for drums, "
+            f"30-400 Hz for bass), refined by timing source '{src}'; per-class keys are the groups "
+            "drums and bass, each matched class-agnostically against that stem's true onsets "
+            f"(hits within {DETECTOR_MERGE_MS:g} ms merged to the earliest), so detections of other "
+            "instruments count as false positives. Separation cost is in the oracle-candidate "
+            "cells of the same separator.",
         }
         errors = result_errors(result)
         if errors:
