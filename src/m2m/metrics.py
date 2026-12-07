@@ -21,7 +21,9 @@ Interpretations the protocol leaves open, fixed here so every track computes the
   agnostic (true events at an identical sample count once) and per-class keys report
   recall only. Otherwise top-level keys are the micro average over classes.
 - Timing spread: pairs matched at 50 ms; bias = mean signed error (predicted - true);
-  mad, sd, p95, p99 after removing that bias.
+  mad, sd, p95, p99 after removing that bias. Per-class timing keys ('timing_p95_ms.kick')
+  use the per-class matching at 50 ms (class-agnostic predictions matched to that class's
+  truth only), each with its own class bias removed.
 """
 
 from __future__ import annotations
@@ -146,6 +148,7 @@ def events_song(
         "counts": {},
         "class_counts": defaultdict(dict),
         "errors_ms": [],
+        "class_errors_ms": defaultdict(list),
     }
     pred_t = np.array([e[time_key] for e in pred], dtype=np.float64)
     if class_aware:
@@ -159,7 +162,9 @@ def events_song(
                 out["class_counts"][c][tol] = (len(m), len(est) - len(m), len(ref) - len(m))
                 tp, fp, fn = tp + len(m), fp + len(est) - len(m), fn + len(ref) - len(m)
                 if tol == 50:
-                    out["errors_ms"] += [(est[j] - ref[i]) * 1000 / sample_rate for i, j in m]
+                    errs = [(est[j] - ref[i]) * 1000 / sample_rate for i, j in m]
+                    out["errors_ms"] += errs
+                    out["class_errors_ms"][c] += errs
             out["counts"][tol] = (tp, fp, fn)
     else:
         ref = np.unique(np.array([e["sample"] for e in truth], dtype=np.float64))
@@ -172,7 +177,12 @@ def events_song(
                 cref = np.array([e["sample"] for e in truth if e["class"] == c], dtype=np.float64)
                 cm = _match(cref, pred_t, sample_rate, tol)
                 out["class_counts"][c][tol] = (len(cm), None, len(cref) - len(cm))
+                if tol == 50:
+                    out["class_errors_ms"][c] += [
+                        (pred_t[j] - cref[i]) * 1000 / sample_rate for i, j in cm
+                    ]
     out["class_counts"] = dict(out["class_counts"])
+    out["class_errors_ms"] = dict(out["class_errors_ms"])
     return out
 
 
@@ -236,6 +246,10 @@ def aggregate_events(songs: list[dict], prefix: str = "") -> dict:
             out[f"{prefix}f1_{tol}ms.{c}"] = f
     errors = [x for s in songs for x in s["errors_ms"]]
     out.update({f"{prefix}{k}": v for k, v in timing_stats(errors).items()})
+    for c in classes:
+        cerr = [x for s in songs for x in s.get("class_errors_ms", {}).get(c, [])]
+        if cerr:
+            out.update({f"{prefix}{k}.{c}": v for k, v in timing_stats(cerr).items()})
     out[f"{prefix}events_class_aware"] = float(all(s["class_aware"] for s in songs))
     return out
 

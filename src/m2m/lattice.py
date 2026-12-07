@@ -3,12 +3,23 @@
 Detectors decide that an event exists; this stage decides exactly when (handoff, rule 5 and
 "Stage notes", stage 3):
 
-1. Refine: move each candidate to the peak of a high-rate onset envelope (hop about 1 ms)
-   within +-window of its bias-corrected detector time. The envelope's own bias is measured
-   by the calibration harness like any detector's (model id "lattice.refine"). The stem's
-   envelope is used when the event's stem exists, otherwise the mixture's.
-2. Merge: the same (stem, class) reported twice within merge_ms becomes one event, keeping
-   the better timing_confidence.
+1. Refine: move each candidate to a feature of a high-rate onset envelope (hop about 1 ms)
+   within +-window of its bias-corrected detector time. `refine_rule` picks the feature
+   (track E compares them):
+   - `max`: the highest envelope peak in the window (model id "lattice.refine");
+   - `nearest`: the local peak nearest the detector time, among peaks at least half the
+     window's highest ("lattice.refine_nearest");
+   - `rise`: the steepest rise of the envelope before the peak `nearest` picks
+     ("lattice.refine_rise");
+   - `centroid`: the energy-weighted centre of the lobe above half height around that peak
+     ("lattice.refine_centroid").
+   Each rule's own bias is measured by the calibration harness like any detector's. The
+   stem's envelope is used when the event's stem exists and `refine_on` is "auto", the
+   mixture's otherwise.
+2. Merge: the same (stem, class, pitch) reported by two detectors within merge_ms becomes one
+   event, keeping the better timing_confidence. The format has one `source` per event, so a
+   merged event's source is a composite provenance key naming both detectors
+   (e.g. "events.a+events.b"); `merged_models` in the stats describes each such key.
 3. Snap, with the starting values from the handoff:
    - allowed divisors per beat: 1, 2, 3, 4, 6, 8, 12, 16; tolerance tau (12 ms);
    - only divisors whose grid step is at least 3 * tau are candidates;
@@ -41,6 +52,8 @@ DEFAULTS = {
     "refine_window_ms": 30.0,
     "refine_n_fft": 512,
     "refine_hop_ms": 1.0,
+    "refine_rule": "max",
+    "refine_on": "auto",
 }
 
 REFINE_INFO = BackendInfo(
@@ -53,12 +66,55 @@ REFINE_INFO = BackendInfo(
 )
 REFINE_MODEL_ID = "lattice.refine"
 
+# refine_rule -> (model id, metadata). "max" keeps the Phase 0 id and calibration.
+REFINE_RULES: dict[str, tuple[str, BackendInfo]] = {
+    "max": (REFINE_MODEL_ID, REFINE_INFO),
+    "nearest": (
+        "lattice.refine_nearest",
+        BackendInfo(
+            name="onset-envelope nearest-peak refinement",
+            version="0.1.0",
+            role="event time refinement (nearest strong high-rate spectral-flux peak)",
+            license="MIT",
+            license_class="permissive",
+            measures_time=True,
+        ),
+    ),
+    "rise": (
+        "lattice.refine_rise",
+        BackendInfo(
+            name="onset-envelope steepest-rise refinement",
+            version="0.1.0",
+            role="event time refinement (steepest rise of the high-rate spectral flux)",
+            license="MIT",
+            license_class="permissive",
+            measures_time=True,
+        ),
+    ),
+    "centroid": (
+        "lattice.refine_centroid",
+        BackendInfo(
+            name="onset-envelope centroid refinement",
+            version="0.1.0",
+            role="event time refinement (energy-weighted centre of the flux lobe)",
+            license="MIT",
+            license_class="permissive",
+            measures_time=True,
+        ),
+    ),
+}
+REFINE_MODEL_IDS = {mid: rule for rule, (mid, _info) in REFINE_RULES.items()}
+
 
 def settings(overrides: dict | None) -> dict:
     s = {**DEFAULTS, **(overrides or {})}
     unknown = sorted(set(s) - set(DEFAULTS))
     if unknown:
         raise ValueError(f"unknown lattice settings {unknown}")
+    if s["refine_rule"] not in REFINE_RULES:
+        raise ValueError(f"refine_rule must be one of {sorted(REFINE_RULES)}")
+    if s["refine_on"] not in ("auto", "mix"):
+        raise ValueError("refine_on must be 'auto' (stem when present) or 'mix'")
     return s
 
 
@@ -67,8 +123,81 @@ def refine_envelope(x: np.ndarray, sample_rate: int, cfg: dict) -> dsp.Envelope:
     return dsp.spectral_flux(x, cfg["refine_n_fft"], hop)
 
 
-def refine_bias() -> Bias:
-    return load_bias(REFINE_MODEL_ID, REFINE_INFO.version)
+def refine_model_id(cfg: dict | None = None) -> str:
+    return REFINE_RULES[(cfg or DEFAULTS)["refine_rule"]][0]
+
+
+def refine_info(cfg: dict | None = None) -> BackendInfo:
+    return REFINE_RULES[(cfg or DEFAULTS)["refine_rule"]][1]
+
+
+def refine_bias(cfg: dict | None = None) -> Bias:
+    """The measured bias of the configured rule (the `max` rule when cfg is None)."""
+    return load_bias(refine_model_id(cfg), refine_info(cfg).version)
+
+
+def _parabolic(v: np.ndarray, i: int) -> float:
+    if 0 < i < len(v) - 1:
+        a, b, c = v[i - 1], v[i], v[i + 1]
+        denom = a - 2 * b + c
+        if denom < 0:
+            return i + 0.5 * (a - c) / denom
+    return float(i)
+
+
+def refine_time(
+    env: dsp.Envelope, sample: float, radius_samples: float, rule: str
+) -> tuple[float, float] | None:
+    """(refined sample, prominence in [0, 1]) by `rule`, or None when the window holds no
+    peak (monotonic envelope, or outside the signal). Prominence: the chosen peak's height
+    above the window minimum, divided by its height. No bias is applied here."""
+    if rule == "max":
+        return dsp.refine_peak(env, sample, radius_samples)
+    v = env.values
+    lo = int(np.floor(env.frame_of(sample - radius_samples)))
+    hi = int(np.ceil(env.frame_of(sample + radius_samples)))
+    lo, hi = max(lo, 1), min(hi, len(v) - 2)
+    if hi - lo < 2:
+        return None
+    w = v[lo : hi + 1]
+    top = float(w.max())
+    if top <= 0:
+        return None
+    # Interior local maxima of the window at least half the window's highest.
+    idx = np.arange(lo, hi + 1)
+    is_peak = (v[idx] >= v[idx - 1]) & (v[idx] > v[idx + 1]) & (v[idx] >= 0.5 * top)
+    peaks = idx[is_peak]
+    peaks = peaks[(peaks > lo) & (peaks < hi)]
+    if len(peaks) == 0:
+        return None
+    centre = float(env.frame_of(sample))
+    p = int(peaks[np.argmin(np.abs(peaks - centre))])
+    prominence = float((v[p] - w.min()) / v[p])
+    if rule == "nearest":
+        return float(env.sample_of(_parabolic(v, p))), prominence
+    if rule == "rise":
+        # Steepest rise between the window start (or the previous trough) and the peak.
+        start = p
+        while start > lo and v[start - 1] < v[start]:
+            start -= 1
+        if p - start < 1:
+            return float(env.sample_of(float(p))), prominence
+        slope = np.diff(v[start : p + 1])  # slope[k] sits between frames start+k, start+k+1
+        k = int(np.argmax(slope))
+        frac = _parabolic(slope, k) if len(slope) > 2 else float(k)
+        return float(env.sample_of(start + frac + 0.5)), prominence
+    if rule == "centroid":
+        half = 0.5 * v[p]
+        a, b = p, p
+        while a > lo and v[a - 1] >= half:
+            a -= 1
+        while b < hi and v[b + 1] >= half:
+            b += 1
+        seg = v[a : b + 1] - half
+        frames = np.arange(a, b + 1, dtype=np.float64)
+        c = float((frames * seg).sum() / seg.sum()) if seg.sum() > 0 else float(p)
+        return float(env.sample_of(c)), prominence
+    raise ValueError(f"unknown refine rule {rule!r}")
 
 
 def is_triplet(d: int) -> bool:
@@ -167,7 +296,8 @@ def build(
 
     Returns (events, stats)."""
     sr = audio.sample_rate
-    bias = refine_bias()
+    rule = cfg["refine_rule"]
+    bias = refine_bias(cfg)
     bias_samples = bias.samples(sr)
     radius = cfg["refine_window_ms"] * sr / 1000.0
     merge_window = cfg["merge_ms"] * sr / 1000.0
@@ -192,8 +322,9 @@ def build(
         sample, timing_source = raw, "detector"
         timing_conf = c.get("timing_confidence", 0.3)
         if c.get("refine", True):
-            env_name = c["stem"] if c["stem"] in stems else "mix"
-            hit = dsp.refine_peak(envelope(env_name), raw + bias_samples, radius)
+            use_stem = cfg["refine_on"] == "auto" and c["stem"] in stems
+            env_name = c["stem"] if use_stem else "mix"
+            hit = refine_time(envelope(env_name), raw + bias_samples, radius, rule)
             if hit is not None:
                 peak_sample, prominence = hit
                 sample = int(round(peak_sample)) - bias_samples
@@ -242,6 +373,13 @@ def build(
             continue
         merged.append(e)
         merged_sources.append({e["source"]})
+    # One source per event in the format: a merged event names a composite provenance key.
+    merged_models: dict[str, list[str]] = {}
+    for e, srcs in zip(merged, merged_sources, strict=True):
+        if len(srcs) > 1:
+            key = "+".join(sorted(srcs))
+            merged_models[key] = sorted(srcs)
+            e["source"] = key
 
     merged.sort(key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"]))
     snapper = Snapper(tempo_map, sr, cfg)
@@ -283,10 +421,12 @@ def build(
             for k in ("mixture", "stem", "detector")
         },
         "refine_bias": {
+            "model_id": refine_model_id(cfg),
             "bias_ms": bias.bias_ms,
             "status": bias.status,
             "applied_samples": bias_samples,
         },
+        "merged_models": merged_models,
         "settings": cfg,
     }
     return events, stats

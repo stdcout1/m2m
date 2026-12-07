@@ -1,0 +1,6 @@
+# Track E: dsp_onsets, but every event is refined on the mixture's envelope, never a stem's.
+name: dsp_onsets_mixrefine
+extends: dsp_onsets
+description: Per-stem SuperFlux onsets with band drum classes, max refinement on the mixture.
+lattice:
+  refine_on: mix

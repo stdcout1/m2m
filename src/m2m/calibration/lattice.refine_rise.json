@@ -1,0 +1,36 @@
+{
+  "model_id": "lattice.refine_rise",
+  "version": "0.1.0",
+  "bias_ms": -5.136054,
+  "bias_samples_at_44100": -226,
+  "n": 240,
+  "mad_ms": 0.260771,
+  "spread_between_cases_ms": 0.045351,
+  "stable": true,
+  "per_case": {
+    "click_120": {
+      "n": 64,
+      "median_ms": -5.170068,
+      "mad_ms": 0.226757
+    },
+    "click_150": {
+      "n": 80,
+      "median_ms": -5.124717,
+      "mad_ms": 0.272109
+    },
+    "click_174": {
+      "n": 96,
+      "median_ms": -5.147392,
+      "mad_ms": 0.260771
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "tier_a",
+    "generator_version": "0.1.0",
+    "cases": ["click_120", "click_150", "click_174"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "1980-01-01T00:00:00Z"
+}

@@ -1,0 +1,6 @@
+# Track E: dsp_onsets with the 'centroid' refinement rule (lattice.refine_centroid), for comparison.
+name: dsp_onsets_centroid
+extends: dsp_onsets
+description: Per-stem SuperFlux onsets with band drum classes, centroid refinement.
+lattice:
+  refine_rule: centroid

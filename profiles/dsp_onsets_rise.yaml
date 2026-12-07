@@ -1,0 +1,6 @@
+# Track E: dsp_onsets with the 'rise' refinement rule (lattice.refine_rise), for comparison.
+name: dsp_onsets_rise
+extends: dsp_onsets
+description: Per-stem SuperFlux onsets with band drum classes, rise refinement.
+lattice:
+  refine_rule: rise

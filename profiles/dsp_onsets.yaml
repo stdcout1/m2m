@@ -1,0 +1,8 @@
+# Track E baseline `dsp_onsets+refine`: per-stem SuperFlux onsets (kick/snare/hihat by band on
+# the drum stem, notes with durations on pitched stems), refined on the high-rate envelope.
+# Without stems it falls back to generic onsets on the mixture, like dsp_only.
+name: dsp_onsets
+extends: dsp_only
+description: Per-stem SuperFlux onsets with band drum classes, max-peak refinement.
+events:
+  - backend: dsp_onsets

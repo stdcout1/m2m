@@ -87,13 +87,14 @@ def cmd_synth(a) -> int:
 
 
 def cmd_calibrate(a) -> int:
+    from m2m import lattice
     from m2m.calibrate import DEFAULT_CASES, calibrate
     from m2m.stages import REGISTRY, load_backends
 
     load_backends()
     ids = list(a.model_ids)
     if a.all:
-        ids = ["lattice.refine"] + [
+        ids = sorted(lattice.REFINE_MODEL_IDS) + [
             f"{s}.{k}"
             for s in ("tempo", "events")
             for k, cls in sorted(REGISTRY[s].items())
@@ -178,7 +179,7 @@ def cmd_backends(a) -> int:
 
     load_backends()
     problems = []
-    timed = [(lattice.REFINE_MODEL_ID, lattice.REFINE_INFO)]
+    timed = [(mid, info) for mid, info in sorted(lattice.REFINE_RULES.values())]
     for stage, items in REGISTRY.items():
         for key, cls in sorted(items.items()):
             i = cls.info

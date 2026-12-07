@@ -1,0 +1,36 @@
+{
+  "model_id": "lattice.refine_nearest",
+  "version": "0.1.0",
+  "bias_ms": -4.187825,
+  "bias_samples_at_44100": -185,
+  "n": 240,
+  "mad_ms": 0.122474,
+  "spread_between_cases_ms": 0.000898,
+  "stable": true,
+  "per_case": {
+    "click_120": {
+      "n": 64,
+      "median_ms": -4.188723,
+      "mad_ms": 0.121193
+    },
+    "click_150": {
+      "n": 80,
+      "median_ms": -4.187825,
+      "mad_ms": 0.122474
+    },
+    "click_174": {
+      "n": 96,
+      "median_ms": -4.188569,
+      "mad_ms": 0.122007
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "tier_a",
+    "generator_version": "0.1.0",
+    "cases": ["click_120", "click_150", "click_174"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "1980-01-01T00:00:00Z"
+}

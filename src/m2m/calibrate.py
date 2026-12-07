@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from m2m import audio as audio_io
-from m2m import dsp, lattice, stage0
+from m2m import lattice, stage0
 from m2m.jsonio import read_json, utc_now, write_json
 from m2m.metrics import SOFT_CLASSES, _match
 from m2m.paths import tier_a_dir
@@ -45,13 +45,13 @@ def _case_errors(model_id: str, case_dir: Path, work: Path, params: dict | None)
     )
     stage, key = model_id.split(".", 1)
 
-    if model_id == lattice.REFINE_MODEL_ID:
-        cfg = lattice.settings(None)
+    if model_id in lattice.REFINE_MODEL_IDS:
+        cfg = lattice.settings({"refine_rule": lattice.REFINE_MODEL_IDS[model_id]})
         env = lattice.refine_envelope(audio.mono(), sr, cfg)
         radius = cfg["refine_window_ms"] * sr / 1000.0
         errs = []
         for s in true_samples:
-            hit = dsp.refine_peak(env, s, radius)
+            hit = lattice.refine_time(env, s, radius, cfg["refine_rule"])
             if hit is not None:
                 errs.append((hit[0] - s) * ms)
         return errs
@@ -93,8 +93,8 @@ def calibrate(
     if not (dataset / "index.json").exists():
         raise FileNotFoundError(f"{dataset} has no index.json: run m2m synth first")
     index = read_json(dataset / "index.json")
-    if model_id == lattice.REFINE_MODEL_ID:
-        version = lattice.REFINE_INFO.version
+    if model_id in lattice.REFINE_MODEL_IDS:
+        version = lattice.REFINE_RULES[lattice.REFINE_MODEL_IDS[model_id]][1].version
     else:
         stage, key = model_id.split(".", 1)
         version = make_backend(stage, key, params).info.version

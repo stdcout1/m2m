@@ -426,16 +426,15 @@ class Pipeline:
 
         # Stage 35: lattice
         cfg = self.profile.lattice
-        refine = lattice.refine_bias()
+        refine = lattice.refine_bias(cfg)
+        refine_id, refine_info = lattice.refine_model_id(cfg), lattice.refine_info(cfg)
         if refine.status != "measured":
-            self.notices.append(
-                f"{lattice.REFINE_MODEL_ID}: timing bias {refine.status}; run m2m calibrate"
-            )
-        self.models[lattice.REFINE_MODEL_ID] = {
-            "name": lattice.REFINE_INFO.name,
-            "version": lattice.REFINE_INFO.version,
-            "role": lattice.REFINE_INFO.role,
-            "license": lattice.REFINE_INFO.license,
+            self.notices.append(f"{refine_id}: timing bias {refine.status}; run m2m calibrate")
+        self.models[refine_id] = {
+            "name": refine_info.name,
+            "version": refine_info.version,
+            "role": refine_info.role,
+            "license": refine_info.license,
             "bias_samples": refine.samples(sr),
         }
         lattice_code = sha256_json(
@@ -462,6 +461,15 @@ class Pipeline:
             do_lattice,
         )
         inp.events = read_json(d_lat / "events.json")
+        for key, parts in read_json(d_lat / "lattice.json").get("merged_models", {}).items():
+            licences = sorted({self.models[m]["license"] for m in parts})
+            self.models[key] = {
+                "name": "merged duplicate events",
+                "version": refine_info.version,
+                "role": f"event reported by {' and '.join(parts)}; time from the one with the "
+                "better timing_confidence",
+                "license": " AND ".join(licences),
+            }
 
         # Stage 4: structure
         b = _instance(self.profile.structure, "structure")

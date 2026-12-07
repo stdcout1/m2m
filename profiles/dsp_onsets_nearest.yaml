@@ -1,0 +1,6 @@
+# Track E: dsp_onsets with the 'nearest' refinement rule (lattice.refine_nearest), for comparison.
+name: dsp_onsets_nearest
+extends: dsp_onsets
+description: Per-stem SuperFlux onsets with band drum classes, nearest refinement.
+lattice:
+  refine_rule: nearest
