@@ -1155,8 +1155,9 @@ def drum_substems(it: Item, base: str, log=print) -> tuple[dict[str, Path], floa
 
     cls = _drumsep_class()
     out = separate(it, base)
-    src = out.all_stems.get("drums")
+    src = out.stems.get("drums")  # a drum stem the energy flags removed has nothing to split
     if src is None:
+        log(f"    drumsep skipped: {base} has no drum stem with energy")
         return {}, 0.0
     d = it.inp.work_dir / STAGE_DIRS["stems"] / base / "drumsep"
     done = d / "substems.json"
