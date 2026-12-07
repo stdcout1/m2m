@@ -872,7 +872,7 @@ def tier_c(song: Path, separators: tuple[str, ...], log=print) -> dict:
 
     Separators run one at a time (each under the heavy-job lock; stems are cached, so a stop
     loses only the separator in flight). Per separator: cost and every stem's energy record.
-    Then per (separator, stem with energy): spectral-flux onsets detected on that stem
+    Then per (separator, stem, flagged or not): spectral-flux onsets detected on that stem
     (events.flux, its bias removed); for each onset, the stem's peak and the full-band
     mixture's peak (each corrected by its timing-source bias for that stem), and the peak on
     every other separator's stem of the same name. Agreement between two separators bounds
@@ -909,7 +909,7 @@ def tier_c(song: Path, separators: tuple[str, ...], log=print) -> dict:
             },
             "separator": {k: v for k, v in out.meta.get("separator", {}).items() if k != "runner"},
         }
-        for n, path in out.stems.items():
+        for n, path in out.all_stems.items():  # flagged stems too: the flags are on trial
             envs[(key, n)] = EnvelopeBank(mono(path), sr, cfg).envelope(None)
         log(f"  {key}: {report['separators'][key]['stems']}")
 
@@ -923,7 +923,7 @@ def tier_c(song: Path, separators: tuple[str, ...], log=print) -> dict:
         b_mix = biases.get("mixture_full", lab) * sr / 1000
         vs_mix, vs_other = [], defaultdict(list)
         n_onsets = n_peak = 0
-        for s0 in _flux_onsets(mono(outs[key].stems[n]), sr):
+        for s0 in _flux_onsets(mono(outs[key].all_stems[n]), sr):
             n_onsets += 1
             a = dsp.refine_peak(env, s0 + b_stem, radius)
             if a is None:
@@ -939,6 +939,7 @@ def tier_c(song: Path, separators: tuple[str, ...], log=print) -> dict:
                     if o is not None:
                         vs_other[other].append((o[0] - b_stem - t) * 1000 / sr)
         report.setdefault("stem_onsets", {}).setdefault(key, {})[n] = {
+            "energy": bool(outs[key].meta["stems"][n]["energy"]),
             "onsets": n_onsets,
             "with_peak": n_peak,
             "onsets_per_s": n_onsets / audio.duration_s,
