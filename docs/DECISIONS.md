@@ -89,6 +89,8 @@ cases), `tempo.comb` -16.1 ms but unstable (-21.2 ms at 174 BPM, probably a half
 
 | T tempo, Harmonix follow-up | 0d7aa20 | `scripts/tempo_vs_annotated_beats.py` (beats matched by time); `bench.py`: an item without a `soft` flag counts as not soft (b5e80db; Harmonix has none). Results `shared/results/T/harmonix/tempo_vs_annotated_20261207T212422Z_975683e.json`. | Unchanged: `tempo.beat_this`. On 32 Harmonix songs it and the DBN pick the annotated beat level on 32 (4 songs at 143-154 BPM, 4 at 66-80), `dsp_comb` on 27, so Harmonix does not support a general "prefer the faster level" rule: bladee keeps `--bpm 150` as a per-song override. Beat This! was trained on Harmonix, so level and bar numbers are upper bounds; timing is not affected (refinement uses the onset envelope). Timing: the maps sit +20.4 ms after the annotated beats pooled (IQR +11.4 to +27.1 ms per song), and +6.3 ms after the song's own onsets (IQR 1.4 ms); the per-song spread is the annotators' (r = 0.98 with track R's onset measure). Beats within 5 / 10 / 20 / 50 ms: raw 0.08 / 0.18 / 0.47 / 0.97, one global offset removed 0.38 / 0.64 / 0.87 / 0.99, each song's offset removed 0.88 / 0.94 / 0.97 / 0.99. Bars right on 27 of 32 (DBN 28, `dsp_comb` 10); every miss is a metre the 3-or-4 vote cannot express (6/8, alternating 4+7, one 5-beat bar, a shifted section). Metre per segment (2 to 7 beats) is now the largest measured gap on real songs. |
 
+| E events, second merge | 38e970b | Profiles `adtof_mix_selrefine`, `permissive_drums_selrefine`, `adtof_dsp_selrefine`; refinement rules `nearest`, `rise`, `centroid` benched on Tier B; report re-measured with the 135f62d matching (result commits mapped in docs/tracks/E.md). | **Events default: `adtof_mix_selrefine`** (ADTOF drums, refinement for hi-hat and cymbal only): Tier A gate p99 4.34 ms on all 33 items (4.17 ms with oracle stems). **Permissive: `permissive_drums_selrefine`** (gate p99 3.77 ms; needs a drum stem). `adtof_dsp_selrefine` is eligible (9.25 ms) but its notes are weak (F@50 0.41, about 6 ms late). Basic Pitch notes fail the gate in every configuration (note p99 15.9-23.5 ms), so `adtof_bp_selrefine` is not eligible and no pitched-note backend is yet. Ruling on rule 2: ranked literally on `timing_p95_ms`, `permissive_drums_selrefine` leads by 1.3 ms, but it detects fewer and easier events (no toms or cymbals, weak snares) and its F@10 interval lies wholly below the default's; p95 over different event sets is not a like-for-like lead, so it does not take the default. It is the events stage of `permissive_only`. Audible attack: E recommends the `rise` rule over `nearest` (Tier B cost at most 0.01 F and 0.4 ms); the profiles still use `nearest` until re-benched. `rise` cannot be combined with S's `timing_source`; Phase 2 benches ADTOF on the drum stem with `stem_band` against this default. |
+
 The human's answers to track R (2026-12-07):
 
 - **`bladee.mp3` by ear.** Section changes at 0:26, 0:38.8, 0:51.6, 0:58, 1:30, 2:08.4 and
@@ -132,3 +134,10 @@ The human's answers to track R (2026-12-07):
 - **Leaderboard primaries.** `m2m leaderboard` has no primary metric for structure (track R
   suggests `boundary_f_bar0` or `repeat_aligned_f`, higher is better), so R variants rank by
   cost alone.
+- **Timing primaries compare different event sets** (track E). Rule 2 ranks on
+  `timing_p95_ms` over matched events, so a detector that drops hard classes ranks higher.
+  Result files carry no bootstrap interval for `timing_p95_ms`, so rule 3 cannot judge a lead
+  either. Proposal: compare timing on the classes both variants detect, or require F@10 within
+  the leader's interval before the timing primary counts; add an interval for the primary.
+- **The gate does not see bias** (track E): a consistently late detector passes. `vocal_proxy`
+  and `calib_tones` are labelled tier A, so the bench reports gates for them.
