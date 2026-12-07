@@ -18,8 +18,9 @@ Pipeline of `bars_selfsim` (m2m.backends.structure_selfsim), each step a functio
    Serra et al.'s structure features), and the change of intensity.
 5. `segment`: dynamic programming over bar lines: sum of novelty minus a per-boundary cost,
    plus a phrase-length prior that prefers sections of 4, 8 and 16 bars (8 and 16 most).
-   On short bars (under 1.75 s, `structure_selfsim.phrase_scale`) steps 4 and 5 count in
-   bar pairs: wider kernels, and the prior's lengths in pairs.
+   On short bars (under 1.75 s) whose bar-level segmentation cuts sections into
+   back-to-back copies of themselves (loops), steps 4 and 5 count in bar pairs: wider
+   kernels, the prior's lengths in pairs (`structure_selfsim.phrase_scale`, `loop_runs`).
 6. `cluster`: segments are compared bar against aligned bar (start-aligned diagonals of
    the matrix) and grouped by average linkage on a song-relative similarity scale.
 7. `intensity`: robust z-scores of loudness, low-band (or drum and bass) energy, onset

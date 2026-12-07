@@ -3,6 +3,7 @@ bars_selfsim backend on a small synthetic song, the review image and the structu
 
 import copy
 from fractions import Fraction as F
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -10,7 +11,7 @@ import pytest
 from m2m import structeval
 from m2m import structure as st
 from m2m.audio import write_flac16
-from m2m.backends.structure_selfsim import BarsSelfSim, phrase_scale
+from m2m.backends.structure_selfsim import BarsSelfSim, loop_runs, phrase_scale
 from m2m.stages import StageInputs
 from m2m.timebase import TempoMap, fraction_to_beat
 from m2m.validate import validate
@@ -174,6 +175,19 @@ def test_short_bars_count_phrases_in_bar_pairs():
     fast["anchors"][1]["sample"] = SR // 2 + 64 * (SR * 60 // 150)  # 150 BPM: 1.6 s bars
     assert phrase_scale(st.bar_grid(fast, 64 * SR // 2), SR, p) == 2
     assert phrase_scale(st.bar_grid(fast, 64 * SR // 2), SR, {**p, "phrase_scale": 1}) == 1
+
+
+def test_loop_runs_tell_loops_from_short_sections():
+    # 16 bars; with cuts every 4 bars: A A B B (a section cut into its loops) has 2 runs,
+    # A B A B (real 4-bar sections, Tier A's song_34) has none
+    def sims(pattern):
+        lab = np.repeat(list(pattern), 4)
+        S = np.where(lab[:, None] == lab[None, :], 0.95, 0.3)
+        return {"sims": {"all": S}, "features": SimpleNamespace(silent=np.zeros(16, bool))}
+
+    p = BarsSelfSim.defaults
+    assert loop_runs(sims("AABB"), [0, 4, 8, 12, 16], p) == 2
+    assert loop_runs(sims("ABAB"), [0, 4, 8, 12, 16], p) == 0
 
 
 def test_split_repeats_splits_doubled_section():
