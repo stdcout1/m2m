@@ -12,6 +12,9 @@ the signal and nothing else. Sources:
 | stem         | the event's stem, full band (what the lattice does with stems)  |
 | stem_band    | the event's stem, band-limited to the instrument                |
 | hybrid       | `mixture` when it agrees with `stem` within agree_ms, else `stem` |
+| substem      | a drum event's own drum sub-stem (DrumSep: kick, snare, hh, ...); |
+|              | other events as `stem`. Harness only (m2m.sepeval): the chart has  |
+|              | no sub-stems, so the lattice cannot be given them.                 |
 
 The band of an event comes from its class when the class has one, else from its stem
 (a generic drum onset uses the full band). Each (source, class) envelope peaks at its own
@@ -48,6 +51,13 @@ BANDS_HZ: dict[str, tuple[float, float] | None] = {
     "stem:mix": None,
 }
 DEFAULTS = {"n_fft": 512, "hop_ms": 1.0, "window_ms": 30.0, "agree_ms": 3.0}
+# Drum class -> the drum sub-stem that times it (source `substem`). "cymbals" is ride + crash.
+SUBSTEM_OF = {"kick": "kick", "snare": "snare", "hihat": "hh", "tom": "toms", "cymbal": "cymbals"}
+
+
+def substem_key(stem: str, cls: str) -> str | None:
+    """The stem_banks key of a drum event's sub-stem, e.g. "drums:kick"."""
+    return f"drums:{SUBSTEM_OF[cls]}" if stem == "drums" and cls in SUBSTEM_OF else None
 
 
 def bias_label(stem: str, cls: str) -> str:
@@ -153,7 +163,7 @@ def stem_offsets(stems_model_id: str | None) -> dict[str, float]:
 @dataclass
 class Refined:
     sample: int
-    source: str  # mixture_full | mixture | stem | stem_band | detector
+    source: str  # mixture_full | mixture | stem | stem_band | substem | detector
     prominence: float | None
     agreement_ms: float | None = None  # hybrid only: |mixture - stem| after bias removal
 
@@ -213,6 +223,14 @@ def refine(
         if hit is None and stem not in stem_banks:  # no stem: the lattice falls back to the mix
             return done(mixture(True), "mixture_full")
         return done(hit, source)
+    if source == "substem":
+        key = substem_key(stem, cls)
+        if key is None or key not in stem_banks:
+            return refine(
+                start, stem, cls, "stem", mix_bank, stem_banks, biases, cfg, stem_offset_ms
+            )
+        b = biases.get("substem", lab) * to_s + off
+        return done(_peak(stem_banks[key].envelope(None), start, radius, b), "substem")
     if source == "hybrid":
         m, s = mixture(False), from_stem(False)
         if s is None and stem not in stem_banks:

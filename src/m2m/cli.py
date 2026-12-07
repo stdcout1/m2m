@@ -266,6 +266,12 @@ def cmd_sepeval(a) -> int:
             )
             print(sepeval.write_diagnostic(f"tierc_{doc['song_id']}", doc))
         return 0
+    if a.what == "substems":
+        rec = sepeval.calibrate_substems(
+            _csv(a.cases) or sepeval.CALIBRATION_CASES, write=not a.dry_run
+        )
+        print({c: round(v, 3) for c, v in rec["biases_ms"].items()}, rec["n"], rec["missing"])
+        return 0
     if a.what == "summary":
         print(
             sepeval.summary_markdown(a.dataset_name or sepeval.tier_a_name(), a.items_sha), end=""
@@ -367,7 +373,8 @@ def main(argv: list[str] | None = None) -> int:
 
     se = sub.add_parser("sepeval", help="track S: separator x timing-source evaluation")
     se.add_argument(
-        "what", choices=["sources", "separator", "matrix", "repeat", "summary", "tierc"]
+        "what",
+        choices=["sources", "separator", "matrix", "repeat", "summary", "tierc", "substems"],
     )
     se.add_argument("--dataset-name", help="summary: dataset name in the result files")
     se.add_argument("--items-sha", help="summary: only results on this item list")

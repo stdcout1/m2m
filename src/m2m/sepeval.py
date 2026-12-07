@@ -50,6 +50,7 @@ SONG_CASES = ("song_44", "song_tempo_change", "song_34", "song_swing", "song_pic
 CALIBRATION_CASES = ("song_44", "song_tempo_change", "song_34", "song_swing", "song_pickup")
 SEPARATORS = ("none", "hpss", "htdemucs_ft", "bs_roformer_sw", "oracle")
 SOURCES_FILE = "timing_source.json"
+SUBSTEM_FILE = "timing_source.substem.json"  # biases of source `substem` (calibrate_substems)
 SOURCES_VERSION = "0.1.0"
 DEVICE = "cpu: Intel i7-1260P, torch 6 threads"
 STABLE_SPREAD_MS = 1.0
@@ -80,7 +81,11 @@ def tier_a_name() -> str:
 
 def load_source_biases() -> BiasTable:
     p = calibration_dir() / SOURCES_FILE
-    return BiasTable.from_json(read_json(p)["biases"]) if p.exists() else BiasTable()
+    table = BiasTable.from_json(read_json(p)["biases"]) if p.exists() else BiasTable()
+    sub = calibration_dir() / SUBSTEM_FILE
+    if sub.exists():
+        table.ms["substem"] = dict(read_json(sub)["biases_ms"])
+    return table
 
 
 def stem_offsets(sep_key: str) -> dict[str, float]:
@@ -496,6 +501,11 @@ def run_matrix(
             out = separate(it, key, params, sep if sep in sep_params else None)
             banks = banks_for(out, sr, cfg)
             offsets = stem_offsets(key) if key not in ("oracle", "none") else {}
+            substem_wall = 0.0
+            if "substem" in sources and sep not in sep_params and key != "none":
+                subs, substem_wall = drum_substems(it, key, log)
+                for name, path in subs.items():
+                    banks[f"drums:{name}"] = EnvelopeBank(mono(path), sr, cfg)
             for src in sources:
                 if sep == "none" and src not in ("mixture_full", "mixture"):
                     continue
@@ -526,7 +536,7 @@ def run_matrix(
                     c["class_err"][lab] += v
                 agg = metrics.aggregate_events([clean])
                 c["per_song"].append((agg["timing_p95_ms"], agg["f1_5ms"]))
-                c["wall"] += out.wall_s or 0.0
+                c["wall"] += (out.wall_s or 0.0) + (substem_wall if src == "substem" else 0.0)
                 c["audio_s"] += it.inp.audio.duration_s
                 c["rows"].append(
                     {
@@ -1074,3 +1084,164 @@ def run_detector_matrix(
             result["_path"] = str(path)
         results[variant] = result
     return results
+
+
+# ------------------------------------------------------------------------------------ #
+# drum sub-stems (MDX23C DrumSep): a timing signal only
+# ------------------------------------------------------------------------------------ #
+
+DRUMSEP_CKPT = "MDX23C-DrumSep-aufr33-jarredou.ckpt"
+
+
+def _drumsep_class():
+    from m2m.backends.stems_audio_separator import AudioSeparatorStems, model_dir
+    from m2m.stages import BackendInfo
+
+    class DrumSepStems(AudioSeparatorStems):
+        """MDX23C DrumSep on a drum stem: kick, snare, toms, hh, ride, crash. Not registered:
+        the chart's stem vocabulary (spec/FORMAT.md) has no drum sub-stems, so here they
+        are only a timing signal (timing source `substem`). Input is not loudness-normalised
+        (a drum stem has no loudness of its own in stage 0)."""
+
+        key = "drumsep_mdx23c"
+        model_filename = DRUMSEP_CKPT
+        stem_map = {}
+        defaults = {**AudioSeparatorStems.defaults, "input_lufs": None}
+        info = BackendInfo(
+            name="MDX23C DrumSep (aufr33, jarredou) via audio-separator 0.49.1",
+            version="0.1.0",
+            role="drum sub-stems (kick, snare, toms, hh, ride, crash); timing signal only",
+            license="unverified",
+            license_class="unverified",
+            environment="shared/envs/audio-separator",
+            measures_time=True,
+            notes="Listed by audio-separator as 'MDX23C DrumSep by aufr33-jarredou'; no licence "
+            "stated where it is published; training data undisclosed.",
+        )
+
+        def weight_files(self) -> list[Path]:
+            return [model_dir() / DRUMSEP_CKPT, model_dir() / "config_drumsep_mdx23c.yaml"]
+
+    return DrumSepStems
+
+
+def drum_substems(it: Item, base: str, log=print) -> tuple[dict[str, Path], float]:
+    """DrumSep on `base`'s drum stem (cached next to it). Returns ({sub-stem: flac}, the
+    DrumSep wall time when it ran now, else its recorded one). `cymbals` = ride + crash."""
+    from m2m import separation
+    from m2m.backends.stems_audio_separator import MODEL_RATE
+
+    cls = _drumsep_class()
+    out = separate(it, base)
+    src = out.all_stems.get("drums")
+    if src is None:
+        return {}, 0.0
+    d = it.inp.work_dir / STAGE_DIRS["stems"] / base / "drumsep"
+    done = d / "substems.json"
+    drums_sha = sha256_file(src)
+    if done.exists():
+        meta = read_json(done)
+        if meta.get("drums_sha256") == drums_sha and meta.get("version") == cls.info.version:
+            return {k: d / v for k, v in meta["files"].items()}, float(meta["wall_s"])
+    d.mkdir(parents=True, exist_ok=True)
+    pcm, sr = audio_io.read_pcm16(src)
+    x = pcm.astype(np.float64) / 32768.0
+    if x.shape[1] == 1:
+        x = np.repeat(x, 2, axis=1)
+    b = cls()
+    work = Path(tempfile.mkdtemp(prefix="sep-", dir=shared_dir() / "cache"))
+    try:
+        raw, result = b.run_model(separation.resample(x, sr, MODEL_RATE), work)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    files, ys = {}, {}
+    for k, arr in sorted(raw.items()):
+        name = k.lower()
+        ys[name] = separation.resample(arr.astype(np.float64), MODEL_RATE, sr, n_out=len(x))
+    if "ride" in ys and "crash" in ys:
+        ys["cymbals"] = ys["ride"] + ys["crash"]
+    for name, y in ys.items():
+        audio_io.write_flac16(d / f"{name}.flac", y, sr)
+        files[name] = f"{name}.flac"
+    meta = {
+        "version": cls.info.version,
+        "base": base,
+        "drums_sha256": drums_sha,
+        "files": files,
+        "wall_s": float(result["wall_s"]),
+        "runner": result,
+    }
+    write_json(done, meta)
+    log(f"    drumsep on {base} drums: {result['wall_s']:.0f} s")
+    return {k: d / v for k, v in files.items()}, float(result["wall_s"])
+
+
+def calibrate_substems(
+    cases: tuple[str, ...] = CALIBRATION_CASES, write: bool = True, log=print
+) -> dict:
+    """Bias of source `substem` per drum class: DrumSep on the true drum stem, refined from the
+    true time with no bias, median of (peak - true attack). Tier A song cases, flac."""
+    from m2m.timing_source import SUBSTEM_OF, substem_key
+
+    cfg = dict(TS_DEFAULTS)
+    _, items = dataset_items(tier_a_dir(), ("flac",), cases)
+    errs: dict[str, list[float]] = defaultdict(list)
+    per_case: dict[str, dict[str, float]] = {}
+    missing: dict[str, int] = defaultdict(int)
+    zero = BiasTable()
+    for item in items:
+        it = prepare(tier_a_dir(), item, work_root())
+        sr = it.inp.audio.sample_rate
+        subs, _ = drum_substems(it, "oracle", log)
+        banks = {f"drums:{n}": EnvelopeBank(mono(p), sr, cfg) for n, p in subs.items()}
+        mix = EnvelopeBank(it.inp.audio.mono(), sr, cfg)
+        case_errs: dict[str, list[float]] = defaultdict(list)
+        for e in it.truth["events"]:
+            if e["stem"] != "drums" or e["class"] not in SUBSTEM_OF:
+                continue
+            if substem_key("drums", e["class"]) not in banks:
+                missing[e["class"]] += 1
+                continue
+            r = refine(e["sample"], "drums", e["class"], "substem", mix, banks, zero, cfg)
+            if r.source != "substem":
+                missing[e["class"]] += 1
+                continue
+            d_ms = (r.sample - e["sample"]) * 1000.0 / sr
+            errs[e["class"]].append(d_ms)
+            case_errs[e["class"]].append(d_ms)
+        per_case[it.id] = {c: float(np.median(v)) for c, v in case_errs.items()}
+        log(
+            f"  {it.id}: "
+            + ", ".join(f"{c} {np.median(v):+.2f}" for c, v in sorted(case_errs.items()))
+        )
+    pooled = [x for v in errs.values() for x in v]
+    biases = {c: float(np.median(v)) for c, v in errs.items()}
+    biases["*"] = float(np.median(pooled)) if pooled else 0.0
+    rec = {
+        "model_id": "timing_source.substem",
+        "drumsep": _drumsep_class().info.version,
+        "settings": cfg,
+        "biases_ms": biases,
+        "n": {c: len(v) for c, v in errs.items()},
+        "mad_ms": {
+            c: float(np.median(np.abs(np.asarray(v) - np.median(v)))) for c, v in errs.items()
+        },
+        "p95_abs_dev_ms": {
+            c: float(np.percentile(np.abs(np.asarray(v) - np.median(v)), 95))
+            for c, v in errs.items()
+        },
+        "missing": dict(missing),
+        "per_case_median_ms": per_case,
+        "dataset": {
+            "name": tier_a_name(),
+            "cases": list(cases),
+            "variant": "flac",
+            "stems": "DrumSep on the true drum stem",
+        },
+        "method": "DrumSep (MDX23C) on the true drum stem; each drum event refined from its true time on its own "
+        "sub-stem (kick, snare, hh, toms, ride+crash) with no bias; median of (peak - true attack) per class",
+        "created_utc": utc_now(),
+    }
+    if write:
+        write_json(calibration_dir() / SUBSTEM_FILE, rec)
+    return rec
