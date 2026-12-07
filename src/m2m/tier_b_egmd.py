@@ -386,9 +386,33 @@ def backing(tempo_bpm: Fraction, n_beats: int, length: int, sr: int, seed: int, 
 # ------------------------------------------------------------------------------------ #
 
 
+SYNTH_MODEL = {
+    "source": "truth.synth",
+    "name": "m2m synthesizer (Track E calibration and proxy cases)",
+    "license": "MIT",
+    "sync_note": "The first sample of each synthesized sound (a legato note: the start of "
+    "its pitch glide).",
+}
+
+
 def truth_chart(
-    events: list[dict], tempo_map: dict, pcm: np.ndarray, sr: int, comment: str, src: str
+    events: list[dict],
+    tempo_map: dict,
+    pcm: np.ndarray,
+    sr: int,
+    comment: str,
+    src: str,
+    model: dict | None = None,
 ) -> dict:
+    """Validated-format truth chart. `model` overrides the E-GMD provenance (SYNTH_MODEL for
+    fully synthetic cases)."""
+    m = model or {
+        "source": "truth.egmd",
+        "name": "E-GMD v1.0.0 MIDI (drums) and m2m backing synthesizer",
+        "license": LICENSE,
+        "sync_note": "Drums: E-GMD MIDI note-on times plus the recording's measured offset "
+        "(case.json alignment). Backing: the first sample of each synthesized sound.",
+    }
     snapper = Snapper(tempo_map, sr, lattice_settings({"tau_ms": TAU_MS}))
     events = sorted(events, key=lambda e: (e["sample"], e["stem"], e["class"], e["pitch"] or -1))
     snaps = snapper.snap_all([e["sample"] for e in events])
@@ -417,7 +441,7 @@ def truth_chart(
                 "confidence": 1.0,
                 "timing_confidence": 1.0,
                 "timing_source": "detector",
-                "source": "truth.egmd",
+                "source": m["source"],
             }
         )
         rows.append(row)
@@ -440,8 +464,7 @@ def truth_chart(
         "sync_convention": {
             "reference": "attack_start",
             "bias_ms": 0,
-            "note": "Drums: E-GMD MIDI note-on times plus the recording's measured offset "
-            "(case.json alignment). Backing: the first sample of each synthesized sound.",
+            "note": m["sync_note"],
         },
         "tempo_map": tempo_map,
         "sections": [],
@@ -454,11 +477,11 @@ def truth_chart(
                 "profile": "tier_b_egmd",
             },
             "models": {
-                "truth.egmd": {
-                    "name": "E-GMD v1.0.0 MIDI (drums) and m2m backing synthesizer",
+                m["source"]: {
+                    "name": m["name"],
                     "version": GENERATOR_VERSION,
                     "role": "ground truth",
-                    "license": LICENSE,
+                    "license": m["license"],
                 }
             },
             "created_utc": GENERATED_UTC,
@@ -761,7 +784,9 @@ def build_calibration_tones(out: Path, log=print) -> dict:
             ],
             "time_signatures": [{"beat": [0, 0, 1], "numerator": 4, "denominator": 4}],
         }
-        truth = truth_chart(events, tempo_map, pcm, sr, f"Calibration tones {case}.", "synth")
+        truth = truth_chart(
+            events, tempo_map, pcm, sr, f"Calibration tones {case}.", "synth", SYNTH_MODEL
+        )
         truth["audio"]["source"]["sha256"] = sha256_file(d / "mix.flac")
         errors = validate(truth, strict=True, snap_tolerance_ms=TAU_MS)
         if errors:
