@@ -1,0 +1,480 @@
+{
+  "format": "m2m-chart/0.1",
+  "comment": "Hand-built illustration of the format, not pipeline output. Hashes are placeholders. 150 BPM, 44.1 kHz; on_grid uses a 12 ms tolerance; the last event is deliberately off-grid.",
+  "audio": {
+    "canonical_file": "audio.flac",
+    "pcm_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sample_rate": 44100,
+    "channels": 2,
+    "num_samples": 1270080,
+    "source": {
+      "filename": "song.mp3",
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "codec": "mp3",
+      "decoder": "ffmpeg 7.1",
+      "decode_command": "ffmpeg -i song.mp3 -c:a flac -sample_fmt s16 audio.flac"
+    }
+  },
+  "sync_convention": {
+    "reference": "onset_strength_peak",
+    "bias_ms": 0,
+    "note": "Times mark the peak of the onset-strength envelope of each attack."
+  },
+  "tempo_map": {
+    "kind": "piecewise_constant",
+    "anchors": [
+      {
+        "beat": [
+          0,
+          0,
+          1
+        ],
+        "sample": 18432,
+        "display_bpm": "150.000"
+      },
+      {
+        "beat": [
+          64,
+          0,
+          1
+        ],
+        "sample": 1147392
+      }
+    ],
+    "time_signatures": [
+      {
+        "beat": [
+          0,
+          0,
+          1
+        ],
+        "numerator": 4,
+        "denominator": 4
+      }
+    ],
+    "confidence": 0.93,
+    "warnings": []
+  },
+  "sections": [
+    {
+      "id": "s0",
+      "start_beat": [
+        0,
+        0,
+        1
+      ],
+      "end_beat": [
+        16,
+        0,
+        1
+      ],
+      "label": "intro",
+      "label_source": "structure_songformer",
+      "repeat_cluster": null,
+      "intensity": 0.35,
+      "confidence": 0.8,
+      "raw_start_sample": 17100
+    },
+    {
+      "id": "s1",
+      "start_beat": [
+        16,
+        0,
+        1
+      ],
+      "end_beat": [
+        32,
+        0,
+        1
+      ],
+      "label": "verse",
+      "label_source": "structure_songformer",
+      "repeat_cluster": "A",
+      "intensity": 0.55,
+      "confidence": 0.74,
+      "raw_start_sample": 302950
+    },
+    {
+      "id": "s2",
+      "start_beat": [
+        32,
+        0,
+        1
+      ],
+      "end_beat": [
+        48,
+        0,
+        1
+      ],
+      "label": "chorus",
+      "label_source": "structure_songformer",
+      "repeat_cluster": "B",
+      "intensity": 0.9,
+      "confidence": 0.81,
+      "raw_start_sample": 581400
+    },
+    {
+      "id": "s3",
+      "start_beat": [
+        48,
+        0,
+        1
+      ],
+      "end_beat": [
+        64,
+        0,
+        1
+      ],
+      "label": "chorus",
+      "label_source": "structure_songformer",
+      "repeat_cluster": "B",
+      "intensity": 0.95,
+      "confidence": 0.79,
+      "raw_start_sample": 866900
+    }
+  ],
+  "events": [
+    {
+      "id": "e0000",
+      "sample": 18435,
+      "raw_sample": 18125,
+      "beat": [
+        0,
+        0,
+        1
+      ],
+      "snap_divisor": 1,
+      "residual_samples": 3,
+      "on_grid": true,
+      "stem": "drums",
+      "class": "kick",
+      "strength": 0.95,
+      "confidence": 0.97,
+      "timing_confidence": 0.95,
+      "timing_source": "mixture",
+      "source": "drums_adtof"
+    },
+    {
+      "id": "e0001",
+      "sample": 18452,
+      "raw_sample": 18632,
+      "beat": [
+        0,
+        0,
+        1
+      ],
+      "snap_divisor": 1,
+      "residual_samples": 20,
+      "on_grid": true,
+      "stem": "bass",
+      "class": "note",
+      "strength": 0.7,
+      "confidence": 0.8,
+      "timing_confidence": 0.6,
+      "timing_source": "stem",
+      "source": "notes_basic_pitch",
+      "pitch_midi": 40,
+      "duration_samples": 35280,
+      "end_beat": [
+        2,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "e0002",
+      "sample": 36060,
+      "raw_sample": 36320,
+      "beat": [
+        1,
+        0,
+        1
+      ],
+      "snap_divisor": 1,
+      "residual_samples": -12,
+      "on_grid": true,
+      "stem": "drums",
+      "class": "snare",
+      "strength": 0.9,
+      "confidence": 0.95,
+      "timing_confidence": 0.9,
+      "timing_source": "mixture",
+      "source": "drums_adtof"
+    },
+    {
+      "id": "e0003",
+      "sample": 44895,
+      "raw_sample": 44775,
+      "beat": [
+        1,
+        1,
+        2
+      ],
+      "snap_divisor": 2,
+      "residual_samples": 3,
+      "on_grid": true,
+      "stem": "drums",
+      "class": "hihat",
+      "strength": 0.4,
+      "confidence": 0.7,
+      "timing_confidence": 0.7,
+      "timing_source": "mixture",
+      "source": "drums_adtof"
+    },
+    {
+      "id": "e0004",
+      "sample": 53717,
+      "raw_sample": 53807,
+      "beat": [
+        2,
+        0,
+        1
+      ],
+      "snap_divisor": 1,
+      "residual_samples": 5,
+      "on_grid": true,
+      "stem": "drums",
+      "class": "kick",
+      "strength": 0.93,
+      "confidence": 0.96,
+      "timing_confidence": 0.9,
+      "timing_source": "mixture",
+      "source": "drums_adtof"
+    },
+    {
+      "id": "e0005",
+      "sample": 71343,
+      "raw_sample": 71143,
+      "beat": [
+        3,
+        0,
+        1
+      ],
+      "snap_divisor": 1,
+      "residual_samples": -9,
+      "on_grid": true,
+      "stem": "drums",
+      "class": "snare",
+      "strength": 0.88,
+      "confidence": 0.94,
+      "timing_confidence": 0.9,
+      "timing_source": "mixture",
+      "source": "drums_adtof"
+    },
+    {
+      "id": "e0006",
+      "sample": 89023,
+      "raw_sample": 89723,
+      "beat": [
+        4,
+        0,
+        1
+      ],
+      "snap_divisor": 1,
+      "residual_samples": 31,
+      "on_grid": true,
+      "stem": "vocals",
+      "class": "vocal_note",
+      "strength": 0.75,
+      "confidence": 0.8,
+      "timing_confidence": 0.5,
+      "timing_source": "stem",
+      "source": "vocals_notes",
+      "pitch_midi": 64,
+      "duration_samples": 34880,
+      "end_beat": [
+        6,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "e0007",
+      "sample": 165440,
+      "raw_sample": 165350,
+      "beat": [
+        8,
+        1,
+        3
+      ],
+      "snap_divisor": 3,
+      "residual_samples": 8,
+      "on_grid": true,
+      "stem": "other",
+      "class": "note",
+      "strength": 0.6,
+      "confidence": 0.7,
+      "timing_confidence": 0.7,
+      "timing_source": "stem",
+      "source": "notes_basic_pitch",
+      "pitch_midi": 67
+    },
+    {
+      "id": "e0008",
+      "sample": 200000,
+      "raw_sample": 200000,
+      "beat": [
+        10,
+        1,
+        4
+      ],
+      "snap_divisor": 8,
+      "residual_samples": 758,
+      "on_grid": false,
+      "stem": "other",
+      "class": "onset",
+      "strength": 0.3,
+      "confidence": 0.5,
+      "timing_confidence": 0.4,
+      "timing_source": "detector",
+      "source": "onsets_superflux"
+    }
+  ],
+  "charts": [
+    {
+      "id": "hard",
+      "tier": "hard",
+      "level": 7.5,
+      "time_basis": "grid",
+      "selector": "selector_heuristic_v1",
+      "notes": [
+        {
+          "event": "e0000",
+          "type": "tap",
+          "lane": null
+        },
+        {
+          "event": "e0002",
+          "type": "tap",
+          "lane": null
+        },
+        {
+          "event": "e0003",
+          "type": "tap",
+          "lane": null
+        },
+        {
+          "event": "e0004",
+          "type": "tap",
+          "lane": null
+        },
+        {
+          "event": "e0005",
+          "type": "tap",
+          "lane": null
+        },
+        {
+          "event": "e0006",
+          "type": "hold",
+          "lane": null,
+          "end_beat": [
+            6,
+            0,
+            1
+          ]
+        },
+        {
+          "event": "e0007",
+          "type": "tap",
+          "lane": null
+        }
+      ],
+      "stats": {
+        "notes": 7
+      }
+    },
+    {
+      "id": "easy",
+      "tier": "easy",
+      "level": 2.0,
+      "time_basis": "grid",
+      "selector": "selector_heuristic_v1",
+      "notes": [
+        {
+          "event": "e0000",
+          "type": "tap",
+          "lane": null
+        },
+        {
+          "event": "e0004",
+          "type": "tap",
+          "lane": null
+        },
+        {
+          "event": "e0006",
+          "type": "hold",
+          "lane": null,
+          "end_beat": [
+            6,
+            0,
+            1
+          ]
+        }
+      ],
+      "stats": {
+        "notes": 3,
+        "subset_of": "hard"
+      }
+    }
+  ],
+  "provenance": {
+    "pipeline": {
+      "name": "m2m",
+      "version": "0.0.0-example",
+      "profile": "example",
+      "config_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "models": {
+      "drums_adtof": {
+        "name": "ADTOF",
+        "version": "example",
+        "role": "drum transcription",
+        "license": "CC-BY-NC-SA-4.0",
+        "bias_samples": 0
+      },
+      "notes_basic_pitch": {
+        "name": "basic-pitch",
+        "version": "example",
+        "role": "pitched note transcription",
+        "license": "Apache-2.0",
+        "bias_samples": 0
+      },
+      "vocals_notes": {
+        "name": "example vocal transcriber",
+        "version": "example",
+        "role": "vocal note transcription",
+        "license": "unverified"
+      },
+      "onsets_superflux": {
+        "name": "SuperFlux-style onset detector",
+        "version": "example",
+        "role": "generic onsets",
+        "license": "MIT"
+      },
+      "structure_songformer": {
+        "name": "SongFormer",
+        "version": "example",
+        "role": "section labels",
+        "license": "unverified"
+      },
+      "selector_heuristic_v1": {
+        "name": "heuristic salience selector",
+        "version": "example",
+        "role": "note selection",
+        "license": "MIT"
+      }
+    },
+    "created_utc": "2026-12-06T00:00:00Z"
+  },
+  "validation": {
+    "global_offset_ms": 0.1,
+    "residual_ms": {
+      "median_abs": 0.2,
+      "p95_abs": 0.7,
+      "p99_abs": 17.2
+    },
+    "warnings": [
+      "1 event is off-grid"
+    ]
+  }
+}

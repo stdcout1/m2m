@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+"""Validator and reference timebase for the m2m canonical chart format (m2m-chart/0.1).
+
+Usage:
+    python spec/validate_chart.py path/to/chart.json [more.json ...]
+    python spec/validate_chart.py --strict chart.json      # fail if jsonschema is missing
+    python spec/validate_chart.py --snap-tolerance-ms 12 chart.json
+
+Exit code 0 when every file is valid, 1 otherwise. Errors go to stderr.
+
+Two layers:
+  1. Structure: spec/canonical-chart.schema.json (needs the `jsonschema` package;
+     skipped with a notice if it is not installed, unless --strict).
+  2. Arithmetic invariants that JSON Schema cannot express (FORMAT.md, "Invariants").
+
+The functions in the "Reference timebase" block are the normative beat <-> sample
+conversion. Port them into the pipeline unchanged (exact rational arithmetic,
+round-half-even) and keep the tests that pin their behaviour. Standard library only.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from fractions import Fraction
+from math import gcd
+from pathlib import Path
+
+SCHEMA_PATH = Path(__file__).with_name("canonical-chart.schema.json")
+
+# --------------------------------------------------------------------------- #
+# Reference timebase (normative)
+# --------------------------------------------------------------------------- #
+
+
+def beat_to_fraction(beat: list[int]) -> Fraction:
+    """[whole, numerator, denominator] -> exact Fraction."""
+    whole, num, den = beat
+    return Fraction(whole) + Fraction(num, den)
+
+
+def fraction_to_beat(value: Fraction) -> list[int]:
+    """Exact Fraction -> canonical [whole, numerator, denominator] (floor semantics)."""
+    whole = value.numerator // value.denominator  # floor, also for negatives
+    rest = value - whole
+    return [whole, rest.numerator, rest.denominator]
+
+
+def is_canonical_beat(beat: list[int]) -> bool:
+    _whole, num, den = beat
+    if den < 1 or not (0 <= num < den):
+        return False
+    if num == 0:
+        return den == 1
+    return gcd(num, den) == 1
+
+
+class TempoMap:
+    """Piecewise-linear map between exact beats and PCM sample indices.
+
+    Outside the anchored range the first / last segment is extrapolated.
+    """
+
+    def __init__(self, anchors: list[dict]):
+        self.beats = [beat_to_fraction(a["beat"]) for a in anchors]
+        self.samples = [int(a["sample"]) for a in anchors]
+
+    def _segment_for_beat(self, beat: Fraction) -> int:
+        last = len(self.beats) - 2
+        for i in range(last + 1):
+            if beat < self.beats[i + 1]:
+                return i
+        return last
+
+    def _segment_for_sample(self, sample: Fraction) -> int:
+        last = len(self.samples) - 2
+        for i in range(last + 1):
+            if sample < self.samples[i + 1]:
+                return i
+        return last
+
+    def sample_exact(self, beat: Fraction) -> Fraction:
+        i = self._segment_for_beat(beat)
+        b0, b1 = self.beats[i], self.beats[i + 1]
+        s0, s1 = self.samples[i], self.samples[i + 1]
+        return s0 + (beat - b0) * Fraction(s1 - s0) / (b1 - b0)
+
+    def grid_sample(self, beat: Fraction) -> int:
+        """Integer sample of a grid position: round-half-even of the exact value."""
+        return round(self.sample_exact(beat))  # Fraction.__round__ is half-even
+
+    def beat_exact(self, sample: int | Fraction) -> Fraction:
+        sample = Fraction(sample)
+        i = self._segment_for_sample(sample)
+        b0, b1 = self.beats[i], self.beats[i + 1]
+        s0, s1 = self.samples[i], self.samples[i + 1]
+        return b0 + (sample - s0) * (b1 - b0) / Fraction(s1 - s0)
+
+    def snap(self, sample: int, divisor: int) -> tuple[Fraction, int]:
+        """Nearest grid position at `divisor` subdivisions per beat.
+
+        Returns (beat, residual_samples) with residual = sample - grid_sample(beat).
+        Ties go to the earlier grid position.
+        """
+        exact = self.beat_exact(sample) * divisor
+        lower = Fraction(exact.numerator // exact.denominator, divisor)
+        upper = lower + Fraction(1, divisor)
+        r_lower = sample - self.grid_sample(lower)
+        r_upper = sample - self.grid_sample(upper)
+        if abs(r_upper) < abs(r_lower):
+            return upper, r_upper
+        return lower, r_lower
+
+    def segment_bpm(self, i: int, sample_rate: int) -> Fraction:
+        """Derived tempo of segment i in beats per minute (display only)."""
+        return (
+            Fraction(60 * sample_rate)
+            * (self.beats[i + 1] - self.beats[i])
+            / Fraction(self.samples[i + 1] - self.samples[i])
+        )
+
+
+class BarGrid:
+    """Bar lines implied by the time signatures. Beat 0 is a downbeat by definition."""
+
+    def __init__(self, time_signatures: list[dict]):
+        self.entries = [(beat_to_fraction(t["beat"]), int(t["numerator"])) for t in time_signatures]
+
+    def is_bar_line(self, beat: Fraction) -> bool:
+        start, numerator = self.entries[0]
+        for entry_start, entry_numerator in self.entries:
+            if beat >= entry_start:
+                start, numerator = entry_start, entry_numerator
+        # Before the first entry the first time signature extends backwards.
+        offset = (beat - start) / numerator
+        return offset.denominator == 1
+
+
+# --------------------------------------------------------------------------- #
+# Validation
+# --------------------------------------------------------------------------- #
+
+
+def _schema_errors(doc: dict, strict: bool) -> list[str]:
+    try:
+        import jsonschema  # type: ignore
+    except ImportError:
+        if strict:
+            return ["jsonschema is not installed (required by --strict)"]
+        print(
+            "notice: jsonschema not installed; structural check skipped",
+            file=sys.stderr,
+        )
+        return []
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    validator = jsonschema.Draft202012Validator(schema)
+    errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
+    return [f"schema: /{'/'.join(str(p) for p in e.absolute_path)}: {e.message}" for e in errors]
+
+
+def _all_beats(doc: dict):
+    """Yield (json_path, beat) for every beat value in the document."""
+    tm = doc["tempo_map"]
+    for i, a in enumerate(tm["anchors"]):
+        yield f"tempo_map/anchors/{i}/beat", a["beat"]
+    for i, t in enumerate(tm["time_signatures"]):
+        yield f"tempo_map/time_signatures/{i}/beat", t["beat"]
+    for i, s in enumerate(doc["sections"]):
+        yield f"sections/{i}/start_beat", s["start_beat"]
+        yield f"sections/{i}/end_beat", s["end_beat"]
+    for i, e in enumerate(doc["events"]):
+        yield f"events/{i}/beat", e["beat"]
+        if "end_beat" in e:
+            yield f"events/{i}/end_beat", e["end_beat"]
+    for ci, c in enumerate(doc["charts"]):
+        for ni, n in enumerate(c["notes"]):
+            if "end_beat" in n:
+                yield f"charts/{ci}/notes/{ni}/end_beat", n["end_beat"]
+
+
+def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[str]:
+    errors: list[str] = []
+    err = errors.append
+
+    # I1: every beat is in canonical form.
+    for path, beat in _all_beats(doc):
+        if not is_canonical_beat(beat):
+            err(f"I1 {path}: beat {beat} is not canonical")
+    if errors:
+        return errors  # later checks assume well-formed beats
+
+    audio = doc["audio"]
+    sample_rate = audio["sample_rate"]
+    num_samples = audio["num_samples"]
+    tm_doc = doc["tempo_map"]
+
+    # I2: anchors strictly increase in beat and in sample.
+    anchors = tm_doc["anchors"]
+    for i in range(1, len(anchors)):
+        if beat_to_fraction(anchors[i]["beat"]) <= beat_to_fraction(anchors[i - 1]["beat"]):
+            err(f"I2 tempo_map/anchors/{i}: beat does not increase")
+        if anchors[i]["sample"] <= anchors[i - 1]["sample"]:
+            err(f"I2 tempo_map/anchors/{i}: sample does not increase")
+    if errors:
+        return errors
+    tempo = TempoMap(anchors)
+
+    # I3: time signatures start at beat 0, increase, and each starts on a bar line
+    #     of the previous one.
+    sigs = tm_doc["time_signatures"]
+    if beat_to_fraction(sigs[0]["beat"]) != 0:
+        err("I3 tempo_map/time_signatures/0: first time signature must be at beat [0,0,1]")
+    for i in range(1, len(sigs)):
+        prev_start = beat_to_fraction(sigs[i - 1]["beat"])
+        this_start = beat_to_fraction(sigs[i]["beat"])
+        if this_start <= prev_start:
+            err(f"I3 tempo_map/time_signatures/{i}: beat does not increase")
+        elif ((this_start - prev_start) / sigs[i - 1]["numerator"]).denominator != 1:
+            err(f"I3 tempo_map/time_signatures/{i}: does not start on a bar line")
+    if errors:
+        return errors
+    bars = BarGrid(sigs)
+
+    # I4: sections are ordered, non-empty, non-overlapping, on bar lines, unique ids.
+    seen_sections: set[str] = set()
+    prev_end: Fraction | None = None
+    for i, s in enumerate(doc["sections"]):
+        start, end = beat_to_fraction(s["start_beat"]), beat_to_fraction(s["end_beat"])
+        if s["id"] in seen_sections:
+            err(f"I4 sections/{i}: duplicate id {s['id']!r}")
+        seen_sections.add(s["id"])
+        if end <= start:
+            err(f"I4 sections/{i}: end_beat must be after start_beat")
+        if prev_end is not None and start < prev_end:
+            err(f"I4 sections/{i}: overlaps the previous section")
+        prev_end = end
+        for name, value in (("start_beat", start), ("end_beat", end)):
+            if not bars.is_bar_line(value):
+                err(f"I4 sections/{i}/{name}: not on a bar line")
+
+    # I5-I8: events.
+    events_by_id: dict[str, dict] = {}
+    prev_key: tuple[int, str] | None = None
+    models = doc["provenance"]["models"]
+    tolerance_samples = (
+        None if snap_tolerance_ms is None else snap_tolerance_ms * sample_rate / 1000
+    )
+    for i, e in enumerate(doc["events"]):
+        path = f"events/{i}"
+        if e["id"] in events_by_id:
+            err(f"I5 {path}: duplicate id {e['id']!r}")
+        events_by_id[e["id"]] = e
+        key = (e["sample"], e["id"])
+        if prev_key is not None and key < prev_key:
+            err(f"I5 {path}: events must be sorted by (sample, id)")
+        prev_key = key
+        if not (0 <= e["sample"] < num_samples):
+            err(f"I5 {path}: sample {e['sample']} outside the audio")
+        if e["source"] not in models:
+            err(f"I5 {path}: source {e['source']!r} missing from provenance.models")
+
+        beat = beat_to_fraction(e["beat"])
+        divisor = e["snap_divisor"]
+        # I6: beat is a multiple of 1/snap_divisor.
+        if (beat * divisor).denominator != 1:
+            err(f"I6 {path}: beat {e['beat']} is not a multiple of 1/{divisor}")
+            continue
+        # I7: residual matches the tempo map exactly.
+        expected = e["sample"] - tempo.grid_sample(beat)
+        if e["residual_samples"] != expected:
+            err(
+                f"I7 {path}: residual_samples is {e['residual_samples']}, tempo map gives {expected}"
+            )
+        # I8: beat is the nearest grid position at this divisor.
+        step = Fraction(1, divisor)
+        for neighbour in (beat - step, beat + step):
+            if abs(e["sample"] - tempo.grid_sample(neighbour)) < abs(expected):
+                err(
+                    f"I8 {path}: {fraction_to_beat(neighbour)} is nearer than {e['beat']} at divisor {divisor}"
+                )
+                break
+        if tolerance_samples is not None:
+            within = abs(expected) <= tolerance_samples
+            if e["on_grid"] != within:
+                err(
+                    f"I8 {path}: on_grid is {e['on_grid']} but |residual| {abs(expected)} samples vs tolerance {tolerance_samples:.1f}"
+                )
+        if "end_beat" in e and beat_to_fraction(e["end_beat"]) <= beat:
+            err(f"I8 {path}: end_beat must be after beat")
+
+    # I9: charts reference real events; holds have an end; (event, lane) is unique;
+    #     notes are in time order.
+    seen_charts: set[str] = set()
+    for ci, c in enumerate(doc["charts"]):
+        path = f"charts/{ci}"
+        if c["id"] in seen_charts:
+            err(f"I9 {path}: duplicate id {c['id']!r}")
+        seen_charts.add(c["id"])
+        if c["selector"] not in models:
+            err(f"I9 {path}: selector {c['selector']!r} missing from provenance.models")
+        seen_pairs: set[tuple[str, int | None]] = set()
+        prev_sample = -1
+        for ni, n in enumerate(c["notes"]):
+            npath = f"{path}/notes/{ni}"
+            event = events_by_id.get(n["event"])
+            if event is None:
+                err(f"I9 {npath}: unknown event {n['event']!r}")
+                continue
+            for other in n.get("merged_events", []):
+                if other not in events_by_id:
+                    err(f"I9 {npath}: unknown merged event {other!r}")
+            pair = (n["event"], n["lane"])
+            if pair in seen_pairs:
+                err(f"I9 {npath}: duplicate (event, lane) {pair}")
+            seen_pairs.add(pair)
+            if event["sample"] < prev_sample:
+                err(f"I9 {npath}: notes must be in time order")
+            prev_sample = event["sample"]
+            if n["type"] == "hold":
+                if "end_beat" not in n:
+                    err(f"I9 {npath}: hold without end_beat")
+                elif beat_to_fraction(n["end_beat"]) <= beat_to_fraction(event["beat"]):
+                    err(f"I9 {npath}: hold end_beat must be after the event's beat")
+    return errors
+
+
+def validate(doc: dict, strict: bool = False, snap_tolerance_ms: float | None = None) -> list[str]:
+    errors = _schema_errors(doc, strict)
+    if errors:
+        return errors  # invariants assume the structure is right
+    return invariant_errors(doc, snap_tolerance_ms)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("files", nargs="+", type=Path)
+    parser.add_argument("--strict", action="store_true", help="fail if jsonschema is not installed")
+    parser.add_argument(
+        "--snap-tolerance-ms",
+        type=float,
+        default=None,
+        help="also check that on_grid agrees with this tolerance",
+    )
+    args = parser.parse_args(argv)
+
+    failed = False
+    for path in args.files:
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            print(f"{path}: cannot read: {exc}", file=sys.stderr)
+            failed = True
+            continue
+        errors = validate(doc, strict=args.strict, snap_tolerance_ms=args.snap_tolerance_ms)
+        if errors:
+            failed = True
+            for message in errors:
+                print(f"{path}: {message}", file=sys.stderr)
+        else:
+            print(f"{path}: OK")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

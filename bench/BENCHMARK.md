@@ -1,0 +1,175 @@
+# Benchmark protocol
+
+Every parallel track measures its variants with this protocol and writes results in
+one shape, so variants built in different worktrees can be ranked on one leaderboard.
+Change this file only on `main`.
+
+Why it exists: the research found no published measurement of beat, onset or
+separation timing below 50 ms, and no head-to-head comparison of modular and
+end-to-end charting (`research/report.md`). The decisions this project needs are
+exactly those numbers, so the pipeline has to produce them itself.
+
+## Accuracy budget
+
+Working targets inferred in the report from rhythm-game judgement windows (top windows
+are about 16 to 22 ms). They are engineering targets, not published thresholds.
+
+| Quantity | Target |
+|---|---|
+| Global offset error | within 3 ms |
+| BPM error on constant-tempo music | within 0.01 BPM |
+| Per-event timing error, standard deviation | about 5 ms |
+| Per-event timing error, 99th percentile | under 12 ms |
+
+## Datasets
+
+Three tiers. Tier A gates merges. Tiers B and C decide winners.
+
+### Tier A: synthetic, generated in the repo
+
+Built in Phase 0 by the coordinator (`bench/synth`). No downloads, deterministic from a
+seed, ground truth exact to the sample and stored in the canonical chart format.
+
+Required cases:
+
+| Case | Purpose |
+|---|---|
+| Click track at integer BPM (120, 150, 174) | Tempo and offset recovery; backend bias calibration |
+| Click track at fractional BPM (93.5, 128.37) | Tempo fit without integer snapping |
+| Synthetic song: drums + bass + pad + lead, 4/4 | End-to-end: events, sections with repeats, intensity |
+| Same with a tempo change mid-song | Multi-anchor tempo map |
+| Same in 3/4, and with swing or triplets | Metre and snap-divisor choice |
+| Same with a pickup before beat 0 | Negative beats, downbeat phase |
+| Soft-attack material (slow pads, bowed-style envelopes) | Honest failure case for onset timing |
+| Each of the above encoded to MP3 at 128 and 320 kbps | Stage 0 decode alignment |
+
+Synthesise drum sounds in code (sine-sweep kick, filtered-noise snare and hats) so no
+sample packs are needed. Randomise levels and add mild reverb or compression in some
+cases, or every variant will look perfect.
+
+Synthetic scores overstate real performance. Use them to catch regressions and
+calibrate bias, not to pick winners.
+
+### Tier B: real audio with exact ground truth
+
+Download only what a track needs, into `shared/datasets/`. Confirm each licence on the
+dataset's own page before use, and ask the human before any download over about 5 GB.
+
+| Dataset | Use | Notes from the research |
+|---|---|---|
+| E-GMD | Drum onset timing at tight tolerances | 444.5 hours, audio aligned to MIDI within 2 ms, CC BY 4.0. Use a fixed random subset. |
+| Slakh2100 | Events inside mixes, separation effect | Synthesised mixes with MIDI. Licence and size not verified in the research. |
+| MDB Drums, ENST | Drum classes in real mixes | Annotation timing is looser; report at 20 and 50 ms only. |
+
+To test separation, build mixes whose drum part comes from E-GMD and whose backing
+comes from Tier A or Slakh, so the drum ground truth stays exact.
+
+### Tier C: human charts as reference
+
+Supplied by the human in `shared/datasets/user_songs/`: audio plus, where available,
+a human chart (`.osu`, `.sm`/`.ssc`). Do not download copyrighted audio.
+
+- Timing points in `.osu` files and BPM/offset in simfiles are human-verified tempo
+  maps. They are the most relevant sync ground truth available.
+- Hit objects and steps are reference charts for selection metrics.
+- Human sync follows a perceptual convention that can sit a few milliseconds from any
+  detector. Report the signed offset; do not treat a small constant as error until it
+  has been characterised.
+
+## Metrics
+
+Names are fixed. Report `null` for a metric a track cannot compute.
+
+### Tempo and sync
+
+| Key | Definition |
+|---|---|
+| `bpm_abs_err` | Absolute error of derived segment BPM against ground truth, mean over segments. |
+| `offset_err_ms` | Signed error of the first anchor's time. |
+| `grid_err_ms_median`, `grid_err_ms_p95`, `grid_err_ms_p99` | For every ground-truth beat, absolute distance to the predicted grid position of the same beat index. |
+| `downbeat_phase_ok` | Fraction of songs where beat 0 lands on a true downbeat. |
+| `meter_ok` | Fraction of songs with the right beats per bar. |
+| `octave_ok` | Fraction of songs at the right metrical level (not half or double tempo). |
+
+### Events
+
+Match predictions to ground truth one-to-one per class (`mir_eval.onset.f_measure`
+style matching) at each tolerance.
+
+| Key | Definition |
+|---|---|
+| `f1_5ms`, `f1_10ms`, `f1_20ms`, `f1_50ms` | F-measure at each tolerance. Also `precision_*`, `recall_*`. Report per class and micro-averaged. |
+| `timing_bias_ms` | Mean signed error of pairs matched at 50 ms. |
+| `timing_mad_ms` | Median absolute error of those pairs, after removing the bias. |
+| `timing_sd_ms`, `timing_p95_ms`, `timing_p99_ms` | Spread of those pairs, after removing the bias. |
+
+Report raw-detector times and refined times separately, so the refinement step can be
+judged apart from the detector.
+
+### Charts
+
+| Key | Definition |
+|---|---|
+| `anchored_offset_ms` | Global offset of chart notes against the audio's onset envelope (cross-correlate note times with the envelope over a small lag range). |
+| `density_err` | Relative error of notes per second against the tier's target. |
+| `subset_consistency` | Fraction of an easier tier's notes that also appear in the next harder tier. |
+| `repeat_consistency` | Agreement of bar-relative note patterns between sections sharing a repeat cluster. |
+| `supported_notes` | Fraction of notes whose event has `confidence` above the selector's threshold. |
+| `ref_f1_25ms` | Note-onset F-measure against a human chart of similar density, where one exists. |
+
+Validate each chart metric before trusting it: inject a known corruption (shift all
+notes by 15, 30, 60 ms; loop one bar; delete a tier's downbeats) and confirm the metric
+moves. A metric that does not react to its corruption is not reported. This follows the
+ChartGenEval finding that chart-only statistics can miss whole-chart shifts and reward
+looping.
+
+### Cost and licence
+
+| Key | Definition |
+|---|---|
+| `wall_s_per_audio_min` | Wall-clock seconds per minute of audio, with device named. |
+| `peak_rss_mb`, `peak_vram_mb` | Peak memory. |
+| `download_mb` | Model weights fetched. |
+| `license_class` | `permissive`, `non_commercial`, or `unverified`, taking the most restrictive component. |
+
+## Result files
+
+One JSON file per run, matching `bench/result.schema.json`, written to
+
+```
+shared/results/<track>/<variant>/<UTC timestamp>_<git short sha>.json
+```
+
+`shared/` is one directory linked into every worktree, so results from all tracks are
+visible everywhere without merging. The coordinator copies the result files behind
+each decision into `bench/results/` on `main` and regenerates
+`docs/LEADERBOARD.md` from them.
+
+Each result names the dataset, its tier, the item count and the exact item list hash,
+so two variants are only ranked against each other on identical items.
+
+## Decision rules
+
+1. A variant must pass every Tier A gate to be eligible.
+2. Rank on Tier B and C. Primary: `timing_p95_ms` (events) or `grid_err_ms_p95`
+   (tempo). Then `f1_10ms`. Then cost. Then licence class.
+3. A variant wins only if its lead exceeds the bootstrap 95% interval over songs.
+   Otherwise keep the simpler or more permissive one.
+4. Keep every eligible variant selectable as a backend. Profiles choose among them.
+5. Record each decision, with the numbers, in `docs/DECISIONS.md`.
+
+## Whole-pipeline profiles
+
+A profile is one backend per stage (`profiles/*.yaml`). Benchmark profiles end to end
+on the same items as well as stage by stage. At minimum:
+
+| Profile | What it tests |
+|---|---|
+| `dsp_only` | No neural models: HPSS, spectral-flux onsets, comb-filter tempo. The floor. |
+| `no_separation` | Neural tracker and transcribers on the mixture only. |
+| `modular_full` | Separation, neural tracker, transcribers, refinement, structure. The report's recommendation. |
+| `permissive_only` | Best chain using only permissively licensed code and weights. |
+| `e2e_reference` | An end-to-end generator's output converted into the canonical format. |
+
+Comparing `modular_full`, `no_separation` and `e2e_reference` on identical songs is the
+head-to-head the literature lacks.

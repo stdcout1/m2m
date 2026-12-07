@@ -1,0 +1,28 @@
+# Project settings for workmux (git worktrees + tmux, one agent per worktree).
+#
+# Your global settings in ~/.config/workmux/config.yaml still apply. Each list below
+# starts with '<global>' so it adds to your global list instead of replacing it.
+# Panes and the agent are deliberately not set here, so your own layout is used.
+#
+# Keys were checked against the workmux 0.1.286 source (2026-12-01) but not run
+# against your installed version.
+#
+# The Claude Code status hooks workmux needs are in .claude/settings.json, so they
+# apply in this project only.
+
+main_branch: main
+base_branch: auto          # new worktrees branch from main, not from the current branch
+
+files:
+  symlink:
+    - '<global>'
+    - shared               # one shared folder for datasets, model weights, environments
+                           # and benchmark results; it must exist in the main worktree
+
+post_create:
+  - '<global>'
+  - bash scripts/worktree_setup.sh
+
+pre_merge:
+  - '<global>'
+  - bash scripts/check.sh  # a failing check aborts the merge

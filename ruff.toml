@@ -1,0 +1,10 @@
+# Lint and format settings used by scripts/check.sh.
+# Pinned here so results do not depend on the installed ruff version's defaults.
+# Phase 0 may move this into pyproject.toml.
+line-length = 100
+extend-exclude = ["research", "shared", "work", "out"]
+src = [".", "spec"]
+
+[lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # line length is the formatter's job

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "m2m-bench-result/0.1",
+  "title": "One benchmark run of one variant on one dataset",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "track", "variant", "git_sha", "created_utc", "dataset", "metrics", "cost", "license_class"],
+  "properties": {
+    "schema": { "const": "m2m-bench-result/0.1" },
+    "track": { "description": "T (tempo/sync), S (separation), E (events), R (structure), C (charts), P (whole-pipeline profile).", "enum": ["T", "S", "E", "R", "C", "P"] },
+    "variant": { "description": "Stable short name, e.g. 'beat_this+lsq+comb'.", "type": "string", "minLength": 1 },
+    "profile": { "description": "Profile name when track is P.", "type": "string" },
+    "git_sha": { "type": "string" },
+    "created_utc": { "type": "string" },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "tier", "n_items", "items_sha256"],
+      "properties": {
+        "name": { "type": "string" },
+        "tier": { "enum": ["A", "B", "C"] },
+        "n_items": { "type": "integer", "minimum": 1 },
+        "items_sha256": { "description": "Hash of the sorted item id list, so runs are compared only on identical items.", "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "metrics": {
+      "description": "Keys are the metric names defined in BENCHMARK.md. Per-class values use 'key.class', e.g. 'f1_10ms.kick'.",
+      "type": "object",
+      "additionalProperties": { "type": ["number", "null"] }
+    },
+    "intervals": {
+      "description": "Optional bootstrap 95% intervals over songs: metric name to [low, high].",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "prefixItems": [{ "type": "number" }, { "type": "number" }],
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["wall_s_per_audio_min", "device"],
+      "properties": {
+        "wall_s_per_audio_min": { "type": "number" },
+        "device": { "type": "string" },
+        "peak_rss_mb": { "type": ["number", "null"] },
+        "peak_vram_mb": { "type": ["number", "null"] },
+        "download_mb": { "type": ["number", "null"] }
+      }
+    },
+    "license_class": { "enum": ["permissive", "non_commercial", "unverified"] },
+    "components": {
+      "description": "Backends used, with versions and licences.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "version", "license"],
+        "properties": {
+          "name": { "type": "string" },
+          "version": { "type": "string" },
+          "license": { "type": "string" }
+        }
+      }
+    },
+    "gates_passed": { "description": "Whether every Tier A gate passed for this variant.", "type": "boolean" },
+    "notes": { "type": "string" }
+  }
+}

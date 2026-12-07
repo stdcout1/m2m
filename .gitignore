@@ -1,0 +1,15 @@
+# shared datasets, weights, environments, results (a real folder on main, a link elsewhere)
+shared
+# per-song working artifacts and pipeline outputs
+work/
+out/
+# environments and caches
+.venv/
+.env.m2m
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+# tool state
+.workmux/
+.claude/settings.local.json
