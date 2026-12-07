@@ -35,19 +35,42 @@ lock to this song; it is track T's first real-music case.
 `items_sha256` covers only item ids, so the generator version is carried in the dataset name
 and results on different versions never rank together.
 
-## Phase 0 baseline (commit 6a949be, Tier A 0.1.1)
+## Phase 0 baseline (commit 135f62d, Tier A 0.1.1, minimum-error matching)
 
 | Profile | Tier A gates | Result file | Notes |
 |---|---|---|---|
-| `dsp_only` | fail | `shared/results/P/dsp_only/20261207T060200Z_6a949be.json` | Comb tempo: downbeat phase right on 4 of 11 songs, bpm error 14.8. |
-| `dsp_only` + oracle tempo | pass | `shared/results/E/dsp_only+oracle_tempo/20261207T060501Z_6a949be.json` | Event timing p95 1.96 ms, clean-case p99 4.03 ms, f1_10ms 0.766. Refinement and snapping are sound. |
+| `dsp_only` | fail | `shared/results/P/dsp_only/20261207T083345Z_135f62d.json` | Comb tempo: downbeat phase right on 4 of 11 songs, bpm error 14.8. |
+| `dsp_only` + oracle tempo | pass | `shared/results/E/dsp_only+oracle_tempo/20261207T084016Z_135f62d.json` | Event timing p95 1.17 ms, clean-case p99 1.68 ms, f1_10ms 0.766. |
 
-On 0.1.0 the same run gave p95 2.22 ms, p99 5.28 ms, f1_10ms 0.769
-(`shared/results/E/dsp_only+oracle_tempo/20261207T043145Z_e45d123.json`): the fix tightened
-timing and left F1 essentially unchanged.
+The same oracle-tempo run on earlier code: Tier A 0.1.0 with the old matching gave p95 2.22 ms,
+clean-case p99 5.28 ms, f1_10ms 0.769 (`.../20261207T043145Z_e45d123.json`); Tier A 0.1.1 with
+the old matching gave 1.96 ms, 4.03 ms, 0.766 (`.../20261207T060501Z_6a949be.json`).
 
 Measured biases: `events.flux` -16.0 ms, `lattice.refine` -4.19 ms (stable to 0.001 ms across
 cases), `tempo.comb` -16.1 ms but unstable (-21.2 ms at 174 BPM, probably a half-tempo pick).
+
+## Benchmark protocol changes
+
+- **2026-12-07, 135f62d: event matching.** `metrics._match` takes the most pairs within the
+  tolerance, then the least total |error|, solved exactly per cluster. It used
+  `mir_eval.util.match_events`, which takes an arbitrary maximum matching, so timing
+  statistics depended on event order (found by track E). Counts and every F1 are unchanged;
+  timing tails were overstated (oracle-tempo baseline p99 25.4 to 7.3 ms). Timing numbers in
+  result files from earlier commits are not comparable. Also new: per-stem keys
+  (`timing_p95_ms.note@bass`) for classes whose truth spans several stems.
+- **2026-12-07, fb889d6: timestamps.** Results before this commit say `created_utc`
+  1980-01-01 (the Nix shell's SOURCE_DATE_EPOCH); their file names carry the real time.
+
+## Phase 1 merges
+
+| Track | Merged | What main gained | Status of its recommendation |
+|---|---|---|---|
+| E events | aa99678 | ADTOF, Basic Pitch and DSP onset backends; lattice `refine_rule` and `refine_classes` (defaults unchanged); Tier B from E-GMD (`tier_b_egmd@0.2.0`, per-recording offset correction). | Recommends `adtof_bp_selrefine` (drums ADTOF, notes Basic Pitch, refinement only for hi-hat, cymbal, onset, click, vocal). On the old matching it fails the Tier A gate on notes (clean-case p99 23.1 ms); ADTOF drums alone pass (4.07 ms). Not eligible under rule 1 until E's re-run on 135f62d says otherwise. No permissive drum transcriber exists yet. |
+| R structure | b2226bd | `bars_selfsim` 0.3.0 (now the default structure; the Phase 0 one is `bars_phase0`), SongFormer backend, `m2m structsynth`, `structbench`, `structreview`. | Default `bars_selfsim` 0.3.0: on synthetic songs with the true tempo map, 97 to 98% of boundaries on the exact bar line and 98 to 100% of repeated bar pairs. Depends on the tempo map's bars and metre. Labels are display-only. SongFormer kept selectable (non-commercial, 6.4 GB, about 25x slower). |
+
+Open for the human (from track R): on `bladee.mp3`, which section changes and repeats are
+real, and which passage is the high point; and whether to obtain real songs with section
+annotations (Harmonix, SALAMI: annotations are public, audio is copyrighted).
 
 ## Contract questions for Phase 2
 
