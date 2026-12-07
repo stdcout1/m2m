@@ -12,6 +12,7 @@ the result files behind each one.
 | 3 | Own songs? | One so far: `shared/datasets/user_songs/bladee.mp3`, no human chart. | Tier C starts with one song and no reference chart, so `ref_f1_25ms` stays null; judge by audition. Never commit or upload the audio. |
 | 4 | Genres? | Not answered yet. The first song is cloud rap / electronic. | Treat pop-trained structure labels as a prior only (track R). |
 | 5 | Tiers and densities? | Not answered yet. | Placeholder tiers from tracks/C-selection-and-e2e.md stay. |
+| 6 | Slow attacks: should a note sit at the note's start or at its audible attack? (track T) | The audible attack. | Chart times follow what a player hears. On slow-attack sounds the Tier A truth (the note start) is not the target: `soft_attack` stays ungated, and its offsets (68 to 131 ms after note start on the bowed notes) are the intended behaviour, not an error. Onset refinement toward the attack is correct. A Tier A truth at the audible attack would need a perceptual attack definition; not built. |
 
 ## Tier C notes
 
@@ -24,6 +25,12 @@ Phase 0 `default` profile (trivial backends): comb tempo 150.042 BPM, beat coher
 620 of 1536 events off-grid, residual median 10.1 ms and p95 29.6 ms, every section labelled
 "verse". Forcing exactly 150 BPM (`--bpm 150`) is worse: 820 off-grid. The tempo map does not
 lock to this song; it is track T's first real-music case.
+
+Beat level (human, 2026-12-07): **chart it at 150 BPM**. Track T's `tempo.beat_this` reads
+75 BPM and `dsp_comb` 150, with the same beat 0 (0.356 s); the human chose 150. For this song
+use `--bpm 150` (T's override keeps the detected beat 0 and votes metre and phase) until the
+pipeline has a beat-level preference. Bars are then half as long as on the 75 BPM map that
+track R's `bladee.mp3` boundary check used.
 
 ## Tier A versions
 
