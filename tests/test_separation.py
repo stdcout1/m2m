@@ -199,3 +199,17 @@ def test_lattice_timing_source_hook(tmp_path):
     # All rules find the same attack on a clean hit (within the biases' differences, ~1 ms).
     for rule in ("stem", "mixture_full", "hybrid"):
         assert max(abs(a - b) for a, b in zip(out[rule], out[None], strict=True)) <= 60
+
+
+def test_onset_truth_merges_coincident_hits():
+    from m2m.sepeval import onset_truth
+
+    ev = [
+        {"sample": 1000, "stem": "drums", "class": "kick"},
+        {"sample": 1000, "stem": "drums", "class": "hihat"},
+        {"sample": 1100, "stem": "drums", "class": "snare"},  # 2.3 ms later: same onset
+        {"sample": 1300, "stem": "drums", "class": "snare"},  # 6.8 ms after the first: new
+        {"sample": 1000, "stem": "bass", "class": "note"},
+    ]
+    assert [e["sample"] for e in onset_truth(ev, "drums", SR)] == [1000, 1300]
+    assert [e["class"] for e in onset_truth(ev, "bass", SR)] == ["bass"]
