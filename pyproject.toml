@@ -1,0 +1,34 @@
+[project]
+name = "m2m"
+version = "0.1.0"
+description = "MP3 in, rhythm-game chart out"
+# Python 3.11 for the core (handoff decision 10). Heavy backends live in their own
+# environments under shared/envs/ and talk to the core through files.
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "soundfile>=0.12",   # reads and writes the canonical FLAC; never resamples
+    "jsonschema>=4.21",  # spec/validate_chart.py --strict, bench/result.schema.json
+    "pyyaml>=6.0",       # profiles/*.yaml
+    "mir_eval>=0.8",     # one-to-one event matching for the benchmark metrics
+]
+
+[project.scripts]
+m2m = "m2m.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/m2m"]
+
+[tool.pytest.ini_options]
+testpaths = ["spec", "tests"]

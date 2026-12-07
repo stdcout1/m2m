@@ -20,6 +20,23 @@ convenience.
 7. `spec/` and `bench/BENCHMARK.md` are the shared contract. They change only on
    `main`, by the coordinator.
 
+## Environment
+
+Nix flake + devenv + direnv (`flake.nix`, `devenv.nix`, `.envrc`). Run `direnv allow` once per
+checkout; `scripts/worktree_setup.sh` does it for workmux worktrees. The shell pins Python 3.11,
+uv, ffmpeg (stage 0's decoder, also exported as `$M2M_FFMPEG`), tmux, workmux and claude-code,
+and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and activates it.
+
+- Non-interactive shells (agent tool calls, scripts) do not load direnv by themselves. If
+  `$DEVENV_ROOT` is unset, run commands as `direnv exec . <command>`.
+- Add core dependencies with `uv add`; the lock is `uv.lock`.
+- `UV_PROJECT_ENVIRONMENT` points at the core venv. A heavy backend gets its own environment
+  under `shared/envs/<backend>/`: create it with `uv venv shared/envs/<backend>` and install
+  with `uv pip install --python shared/envs/<backend>/bin/python ...`. Never run a bare
+  `uv sync` for a backend project inside this shell; it would rewrite the core venv.
+- No CUDA GPU on the development machine (Intel iGPU, 16 threads, 15 GB RAM): CPU paths
+  must work, and memory is the limit on how many heavy tracks run at once.
+
 ## Commands
 
 | Command | Purpose |
