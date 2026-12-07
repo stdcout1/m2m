@@ -1,0 +1,201 @@
+"""Track S: energy flags, HPSS alignment, timing sources, resampling, E-GMD helpers."""
+
+import struct
+
+import numpy as np
+
+from m2m import dsp, egmd, separation
+from m2m.backends.stems_hpss import hpss_channel
+from m2m.timing_source import BANDS_HZ, DEFAULTS, BiasTable, EnvelopeBank, band_bins, refine
+
+SR = 44100
+
+
+def clicks(n: int, at: list[int], freq: float = 1500.0) -> np.ndarray:
+    x = np.zeros(n)
+    t = np.arange(int(0.03 * SR)) / SR
+    burst = np.sin(2 * np.pi * freq * t) * np.exp(-t / 0.006)
+    for s in at:
+        x[s : s + len(burst)] += burst[: n - s]
+    return x
+
+
+def test_energy_flags_catch_silence_and_bleed():
+    rng = np.random.default_rng(0)
+    mix = rng.standard_normal(SR * 4) * 0.1
+    real = separation.stem_energy(mix * 0.5, mix, SR)
+    assert real["energy"] and real["weak_reasons"] == []
+    silent = separation.stem_energy(np.zeros_like(mix), mix, SR)
+    assert not silent["energy"] and silent["rms_dbfs"] == -200.0
+    bleed = separation.stem_energy(mix * 10 ** (-35 / 20), mix, SR)  # far above -60 dBFS
+    assert bleed["rms_dbfs"] > separation.STEM_ENERGY_FLOOR_DBFS
+    assert not bleed["energy"] and bleed["active_fraction"] == 0.0
+
+
+def test_input_gain_is_capped_by_peak():
+    loud = {"integrated_lufs": -7.0}
+    assert separation.input_gain_db(loud, 1.0, -14.0) == -7.0
+    quiet = {"integrated_lufs": -30.0}
+    assert abs(separation.input_gain_db(quiet, 0.5, -14.0) - (-1.0 - 20 * np.log10(0.5))) < 1e-9
+    assert separation.input_gain_db(loud, 1.0, None) == 0.0
+
+
+def test_resampling_keeps_attacks_in_place():
+    x = clicks(SR, [11025, 22050])
+    y = separation.resample(x, SR, 48000)
+    back = separation.resample(y, 48000, SR, n_out=len(x))
+    assert len(back) == len(x)
+    for s in (11025, 22050):
+        env_x = np.abs(x[s - 200 : s + 200])
+        env_b = np.abs(back[s - 200 : s + 200])
+        assert abs(int(np.argmax(env_b)) - int(np.argmax(env_x))) <= 1
+
+
+def test_hpss_reconstructs_and_is_aligned():
+    rng = np.random.default_rng(1)
+    n = SR * 2
+    t = np.arange(n) / SR
+    tone = 0.2 * np.sin(2 * np.pi * 220 * t)
+    hits = clicks(n, [5000, 30000, 60000], freq=4000) + 0.05 * rng.standard_normal(n) * (
+        np.arange(n) % 22050 < 300
+    )
+    x = tone + hits
+    harm, perc = hpss_channel(x, 2048, 512, 31, 31, 2.0, 1.0)
+    assert len(harm) == len(perc) == n
+    assert np.max(np.abs(harm + perc - x)) < 1e-6  # soft masks sum to one (float32 masks)
+    # The percussive part peaks at the clicks, the harmonic part holds the tone.
+    assert np.sum(perc[4900:6400] ** 2) > 5 * np.sum(harm[4900:6400] ** 2) * 0.1
+    assert np.sum(harm[40000:50000] ** 2) > 10 * np.sum(perc[40000:50000] ** 2)
+
+
+def test_envelope_bank_matches_spectral_flux():
+    x = clicks(SR, [4000, 20000, 33000]) + 0.01 * np.random.default_rng(2).standard_normal(SR)
+    bank = EnvelopeBank(x, SR, DEFAULTS)
+    hop = bank.hop
+    ref = dsp.spectral_flux(x, 512, hop)
+    np.testing.assert_allclose(bank.envelope(None).values, ref.values, rtol=1e-4, atol=1e-3)
+    band = BANDS_HZ["snare"]
+    lo, hi = band_bins(band, 512, SR)
+    ref_b = dsp.spectral_flux(x, 512, hop, band=(lo, hi))
+    np.testing.assert_allclose(bank.envelope(band).values, ref_b.values, rtol=1e-4, atol=1e-3)
+
+
+def test_refine_sources_and_hybrid_agreement():
+    n = SR
+    at = 22050
+    stem = clicks(n, [at])
+    mix = stem + 0.3 * clicks(n, [at + 3000], freq=900)  # another sound 68 ms later
+    cfg = dict(DEFAULTS)
+    mix_bank, stem_bank = EnvelopeBank(mix, SR, cfg), EnvelopeBank(stem, SR, cfg)
+    zero = BiasTable()
+    s = refine(at + 300, "drums", "onset", "stem", mix_bank, {"drums": stem_bank}, zero, cfg)
+    m = refine(
+        at + 300, "drums", "onset", "mixture_full", mix_bank, {"drums": stem_bank}, zero, cfg
+    )
+    assert s.source == "stem" and m.source == "mixture_full"
+    assert abs(s.sample - m.sample) <= 2  # the same peak in both signals
+    h = refine(at + 300, "drums", "onset", "hybrid", mix_bank, {"drums": stem_bank}, zero, cfg)
+    assert (
+        h.source == "mixture" and h.agreement_ms is not None and h.agreement_ms <= cfg["agree_ms"]
+    )
+    # A bias of +2 ms (peak late) moves the result 2 ms earlier.
+    late = BiasTable({"stem": {"*": 2.0}})
+    s2 = refine(at + 300, "drums", "onset", "stem", mix_bank, {"drums": stem_bank}, late, cfg)
+    assert abs((s.sample - s2.sample) - round(2.0 * SR / 1000)) <= 1
+    # No stem: stem sources fall back to the mixture, as the lattice does.
+    f = refine(at + 300, "bass", "note", "stem", mix_bank, {"drums": stem_bank}, zero, cfg)
+    assert f.source == "mixture_full"
+
+
+def _midi_bytes(tpb: int, us_per_beat: int, notes: list[tuple[int, int, int]]) -> bytes:
+    def varlen(v: int) -> bytes:
+        out = [v & 0x7F]
+        v >>= 7
+        while v:
+            out.append((v & 0x7F) | 0x80)
+            v >>= 7
+        return bytes(reversed(out))
+
+    ev = varlen(0) + b"\xff\x51\x03" + us_per_beat.to_bytes(3, "big")
+    last = 0
+    for tick, note, vel in notes:
+        ev += varlen(tick - last) + bytes([0x99, note, vel])
+        ev += varlen(0) + bytes([note, 0])  # running status, note-off as velocity 0
+        last = tick
+    ev += varlen(0) + b"\xff\x2f\x00"
+    return b"MThd" + struct.pack(">IHHH", 6, 0, 1, tpb) + b"MTrk" + struct.pack(">I", len(ev)) + ev
+
+
+def test_midi_parser_and_drum_truth(tmp_path):
+    p = tmp_path / "x.mid"
+    p.write_bytes(
+        _midi_bytes(
+            480, 500000, [(0, 36, 100), (240, 42, 80), (480, 38, 90), (480, 44, 50), (960, 36, 3)]
+        )
+    )
+    m = egmd.read_midi(p)
+    assert m["ticks_per_beat"] == 480 and m["tempos"] == [(0, 500000)]
+    assert [n[1] for n in m["notes"]] == [36, 42, 38, 44, 36]
+    f = egmd.tick_to_seconds(m)
+    assert f(480) == 0.5 and f(240) == 0.25
+    truth, skipped = egmd.drum_truth(m, SR * 2)
+    assert [(e["sample"], e["class"]) for e in truth] == [
+        (0, "kick"),
+        (11025, "hihat"),
+        (22050, "snare"),
+    ]
+    assert skipped["excluded"] == 1 and skipped["low_velocity"] == 1
+
+
+def test_limiter_respects_ceiling():
+    rng = np.random.default_rng(3)
+    x = rng.standard_normal((SR, 2)) * 0.3
+    x[10000:10100] *= 8
+    g = egmd.limiter_gain(x, ceiling=0.9)
+    assert g.max() <= 1.0 and g.min() > 0
+    assert np.max(np.abs(x * g[:, None])) <= 0.9 + 1e-9
+
+
+def test_lattice_timing_source_hook(tmp_path):
+    from m2m import audio as audio_io
+    from m2m import lattice
+    from m2m.audio import CanonicalAudio
+
+    n = SR * 3
+    hits = [SR // 2 + k * (SR // 2) for k in range(4)]  # 120 BPM quarter notes
+    drums = clicks(n, hits, freq=3000)
+    mix = drums + 0.2 * np.sin(2 * np.pi * 110 * np.arange(n) / SR)
+    pcm = np.round(np.clip(np.stack([mix, mix], 1) * 0.5, -1, 1) * 32767).astype(np.int16)
+    audio = CanonicalAudio(None, pcm, SR)
+    audio_io.write_flac16(tmp_path / "drums.flac", np.stack([drums, drums], 1) * 0.5, SR)
+    tm = {
+        "kind": "piecewise_constant",
+        "anchors": [
+            {"beat": [0, 0, 1], "sample": SR // 2},
+            {"beat": [4, 0, 1], "sample": SR // 2 + 2 * SR},
+        ],
+        "time_signatures": [{"beat": [0, 0, 1], "numerator": 4, "denominator": 4}],
+    }
+    cands = [
+        {
+            "sample": s + 150,
+            "stem": "drums",
+            "class": "snare",
+            "strength": 1.0,
+            "confidence": 1.0,
+            "source": "x",
+        }
+        for s in hits
+    ]
+    out = {}
+    for rule in (None, "stem", "mixture_full", "hybrid"):
+        cfg = lattice.settings({"timing_source": rule})
+        events, stats = lattice.build(
+            audio, tm, cands, {"drums": tmp_path / "drums.flac"}, cfg, {"drums": 0.0}
+        )
+        assert stats["timing_source_rule"] == rule
+        out[rule] = [e["sample"] for e in events]
+        assert {e["timing_source"] for e in events} <= {"stem", "mixture"}
+    # All rules find the same attack on a clean hit (within the biases' differences, ~1 ms).
+    for rule in ("stem", "mixture_full", "hybrid"):
+        assert max(abs(a - b) for a, b in zip(out[rule], out[None], strict=True)) <= 60

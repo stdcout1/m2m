@@ -1,0 +1,180 @@
+{
+  "model_id": "stems.hpss",
+  "version": "0.1.0",
+  "bias_ms": 0.088779,
+  "bias_samples_at_44100": 4,
+  "n": 1290,
+  "mad_ms": 0.087992,
+  "stable": true,
+  "spread_between_cases_ms": 0.086188,
+  "per_stem": {
+    "drums": {
+      "n": 1290,
+      "median_ms": 0.088779,
+      "mean_ms": 0.115584,
+      "mad_ms": 0.087992,
+      "p95_abs_dev_ms": 0.357288,
+      "p99_abs_dev_ms": 0.556415,
+      "frac_over_1ms": 0.003101,
+      "frac_over_5ms": 0.0,
+      "missing": 0
+    },
+    "other": {
+      "n": 78,
+      "median_ms": -9.016598,
+      "mean_ms": -15.270348,
+      "mad_ms": 0.753471,
+      "p95_abs_dev_ms": 26.318825,
+      "p99_abs_dev_ms": 27.811589,
+      "frac_over_1ms": 0.948718,
+      "frac_over_5ms": 0.935897,
+      "missing": 2
+    }
+  },
+  "per_class": {
+    "hihat": {
+      "n": 858,
+      "median_ms": 0.057331,
+      "mean_ms": 0.093282,
+      "mad_ms": 0.07423,
+      "p95_abs_dev_ms": 0.349253,
+      "p99_abs_dev_ms": 0.572101,
+      "frac_over_1ms": 0.002331,
+      "frac_over_5ms": 0.0
+    },
+    "kick": {
+      "n": 254,
+      "median_ms": 0.096305,
+      "mean_ms": 0.13661,
+      "mad_ms": 0.06275,
+      "p95_abs_dev_ms": 0.369586,
+      "p99_abs_dev_ms": 0.536179,
+      "frac_over_1ms": 0.0,
+      "frac_over_5ms": 0.0
+    },
+    "other_note": {
+      "n": 78,
+      "median_ms": -9.016598,
+      "mean_ms": -15.270348,
+      "mad_ms": 0.753471,
+      "p95_abs_dev_ms": 26.318825,
+      "p99_abs_dev_ms": 27.811589,
+      "frac_over_1ms": 0.948718,
+      "frac_over_5ms": 0.935897
+    },
+    "snare": {
+      "n": 178,
+      "median_ms": 0.165364,
+      "mean_ms": 0.193083,
+      "mad_ms": 0.077446,
+      "p95_abs_dev_ms": 0.46379,
+      "p99_abs_dev_ms": 0.753676,
+      "frac_over_1ms": 0.011236,
+      "frac_over_5ms": 0.0
+    }
+  },
+  "per_case_median_ms": {
+    "song_44/flac": {
+      "drums": 0.055526,
+      "other": -8.966547
+    },
+    "song_tempo_change/flac": {
+      "drums": 0.141714,
+      "other": -9.195752
+    },
+    "song_34/flac": {
+      "drums": 0.058129,
+      "other": -31.626615
+    },
+    "song_swing/flac": {
+      "drums": 0.077774,
+      "other": -8.712055
+    },
+    "song_pickup/flac": {
+      "drums": 0.087556,
+      "other": -8.94098
+    }
+  },
+  "sdr_db": {
+    "drums": {
+      "mean": 3.08047,
+      "per_item": [1.936006, 3.066717, 3.455471, 3.362316, 3.581841]
+    },
+    "other": {
+      "mean": -12.477759,
+      "per_item": [-14.454386, -12.041888, -10.335223, -12.287004, -13.270291]
+    }
+  },
+  "energy": {
+    "song_44/flac": {
+      "drums": {
+        "rel_db": -8.370391,
+        "active_fraction": 0.307263,
+        "energy": true
+      },
+      "other": {
+        "rel_db": -1.697995,
+        "active_fraction": 0.997207,
+        "energy": true
+      }
+    },
+    "song_tempo_change/flac": {
+      "drums": {
+        "rel_db": -6.715749,
+        "active_fraction": 0.287293,
+        "energy": true
+      },
+      "other": {
+        "rel_db": -2.138477,
+        "active_fraction": 0.997238,
+        "energy": true
+      }
+    },
+    "song_34/flac": {
+      "drums": {
+        "rel_db": -7.906918,
+        "active_fraction": 0.29918,
+        "energy": true
+      },
+      "other": {
+        "rel_db": -1.772803,
+        "active_fraction": 0.995902,
+        "energy": true
+      }
+    },
+    "song_swing/flac": {
+      "drums": {
+        "rel_db": -6.540489,
+        "active_fraction": 0.315098,
+        "energy": true
+      },
+      "other": {
+        "rel_db": -2.301593,
+        "active_fraction": 1.0,
+        "energy": true
+      }
+    },
+    "song_pickup/flac": {
+      "drums": {
+        "rel_db": -5.229818,
+        "active_fraction": 0.335227,
+        "energy": true
+      },
+      "other": {
+        "rel_db": -2.684409,
+        "active_fraction": 0.997159,
+        "energy": true
+      }
+    }
+  },
+  "wall_s_per_audio_min": 12.533511,
+  "params": "defaults",
+  "dataset": {
+    "name": "tier_a",
+    "generator_version": "0.1.0",
+    "cases": ["song_44", "song_tempo_change", "song_34", "song_swing", "song_pickup"],
+    "variant": "flac"
+  },
+  "method": "per true event: onset-envelope peak (flux n_fft 512, 1 ms hop, +-30 ms around the true time) on the separated stem minus the same on the true stem; bias_ms is the drum stem's median, per_stem holds every stem. The envelope's own bias cancels in the difference.",
+  "created_utc": "1980-01-01T00:00:00Z"
+}
