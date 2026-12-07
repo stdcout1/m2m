@@ -1,0 +1,5 @@
+# Track R: dsp_only with the bar self-similarity structure backend (also dsp_only's default).
+name: r_selfsim
+extends: dsp_only
+description: dsp_only with track R's bars_selfsim structure backend.
+structure: bars_selfsim

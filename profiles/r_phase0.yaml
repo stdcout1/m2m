@@ -1,0 +1,5 @@
+# Track R: dsp_only with the Phase 0 structure floor (bar novelty, 4-bar grid), for comparison.
+name: r_phase0
+extends: dsp_only
+description: dsp_only with the Phase 0 structure backend (bars_phase0).
+structure: bars_phase0
