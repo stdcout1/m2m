@@ -1,0 +1,46 @@
+{
+  "model_id": "events.mapperatorinator",
+  "version": "0.1.0",
+  "bias_ms": -25.0,
+  "bias_samples_at_44100": -1102,
+  "n": 690,
+  "mad_ms": 0.623583,
+  "spread_between_cases_ms": 1.632653,
+  "stable": false,
+  "per_case": {
+    "song_44": {
+      "n": 116,
+      "median_ms": -25.510204,
+      "mad_ms": 0.272109
+    },
+    "song_34": {
+      "n": 84,
+      "median_ms": -25.464853,
+      "mad_ms": 0.249433
+    },
+    "song_pickup": {
+      "n": 242,
+      "median_ms": -23.877551,
+      "mad_ms": 0.748299
+    },
+    "song_swing": {
+      "n": 125,
+      "median_ms": -25.011338,
+      "mad_ms": 0.022676
+    },
+    "song_tempo_change": {
+      "n": 123,
+      "median_ms": -24.988662,
+      "mad_ms": 0.022676
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "tier_a@0.1.1",
+    "generator_version": "0.1.1",
+    "cases": ["song_44", "song_34", "song_pickup", "song_swing", "song_tempo_change"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "2026-12-07T14:00:23Z"
+}
