@@ -92,6 +92,13 @@ def calibrate(
     dataset = Path(dataset or tier_a_dir())
     if not (dataset / "index.json").exists():
         raise FileNotFoundError(f"{dataset} has no index.json: run m2m synth first")
+    if model_id.startswith("stems."):
+        # A separator's bias is measured against the true stems of the Tier A songs, not on
+        # click tracks (m2m.sepeval, "separator").
+        from m2m import sepeval
+
+        stem_cases = sepeval.CALIBRATION_CASES if cases == DEFAULT_CASES else cases
+        return sepeval.calibrate_separator(model_id, dataset, stem_cases, params, write, log)
     index = read_json(dataset / "index.json")
     if model_id in lattice.REFINE_MODEL_IDS:
         version = lattice.REFINE_RULES[lattice.REFINE_MODEL_IDS[model_id]][1].version

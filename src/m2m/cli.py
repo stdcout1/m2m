@@ -96,7 +96,7 @@ def cmd_calibrate(a) -> int:
     if a.all:
         ids = sorted(lattice.REFINE_MODEL_IDS) + [
             f"{s}.{k}"
-            for s in ("tempo", "events")
+            for s in ("stems", "tempo", "events")
             for k, cls in sorted(REGISTRY[s].items())
             if cls.info.measures_time
         ]
@@ -112,8 +112,10 @@ def cmd_calibrate(a) -> int:
             write=not a.dry_run,
         )
         flag = "" if rec["stable"] else "  UNSTABLE"
+        mad = rec.get("mad_ms")
         print(
-            f"  bias {rec['bias_ms']:+.3f} ms (n={rec['n']}, mad {rec['mad_ms']:.3f} ms, "
+            f"  bias {rec['bias_ms']:+.3f} ms (n={rec.get('n')}, mad "
+            f"{'-' if mad is None else f'{mad:.3f}'} ms, "
             f"spread {rec['spread_between_cases_ms']:.3f} ms){flag}"
         )
     return 0
@@ -203,6 +205,66 @@ def cmd_backends(a) -> int:
     return 1 if a.check and problems else 0
 
 
+def cmd_sepeval(a) -> int:
+    from m2m import sepeval
+    from m2m.paths import tier_a_dir
+
+    dataset = Path(a.dataset) if a.dataset else tier_a_dir()
+    if a.what == "sources":
+        rec = sepeval.calibrate_sources(dataset, _csv(a.cases) or sepeval.CALIBRATION_CASES)
+        for src, table in rec["biases"]["ms"].items():
+            print(f"  {src}: " + ", ".join(f"{k} {v:+.2f}" for k, v in table.items()))
+        return 0
+    if a.what == "separator":
+        for key in _csv(a.separators):
+            rec = sepeval.calibrate_separator(
+                f"stems.{key}", dataset, _csv(a.cases) or sepeval.CALIBRATION_CASES
+            )
+            print(f"stems.{key}: bias {rec['bias_ms']:+.3f} ms, stable {rec['stable']}")
+        return 0
+    if a.what == "matrix":
+        res = sepeval.run_matrix(
+            dataset,
+            _csv(a.variants) or ("flac",),
+            _csv(a.cases) or None,
+            _csv(a.separators) or sepeval.SEPARATORS,
+            _csv(a.sources) or sepeval.SOURCES,
+            a.jitter_ms,
+            write=not a.dry_run,
+        )
+        for variant, r in res.items():
+            m = r["metrics"]
+            print(
+                f"{variant:<32} p95 {m['timing_p95_ms']:.2f}  p99 {m['timing_p99_ms']:.2f}  "
+                f"f1@5 {m['f1_5ms']:.3f}  f1@10 {m['f1_10ms']:.3f}  {r.get('_path', '')}"
+            )
+        return 0
+    if a.what == "summary":
+        print(sepeval.summary_markdown(a.dataset_name or "tier_a", a.items_sha), end="")
+        return 0
+    if a.what == "repeat":
+        for key in _csv(a.separators):
+            for case in _csv(a.cases) or ("song_44",):
+                doc = sepeval.repeat_check(key, dataset, case)
+                print(sepeval.write_diagnostic(f"repeat_{key}_{case}", doc), doc["deterministic"])
+        return 0
+    return 2
+
+
+def cmd_egmd(a) -> int:
+    from m2m import egmd
+    from m2m.paths import datasets_dir
+
+    subset = Path(a.subset or datasets_dir() / "egmd_subset")
+    if a.fetch:
+        m = egmd.fetch(subset, a.n, a.seed)
+        print(f"fetched {m['bytes_fetched'] / 1e6:.1f} MB into {subset}")
+    out = Path(a.out or datasets_dir() / "tier_b_egmd_mix")
+    index = egmd.build(subset, out)
+    print(f"{len(index['items'])} items in {out}, items_sha256 {index['items_sha256'][:12]}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="m2m", description="MP3 in, rhythm-game chart out.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -273,6 +335,31 @@ def main(argv: list[str] | None = None) -> int:
         help="fail if a timing backend has no bias measured for its current version",
     )
     bk.set_defaults(func=cmd_backends)
+
+    se = sub.add_parser("sepeval", help="track S: separator x timing-source evaluation")
+    se.add_argument("what", choices=["sources", "separator", "matrix", "repeat", "summary"])
+    se.add_argument("--dataset-name", help="summary: dataset name in the result files")
+    se.add_argument("--items-sha", help="summary: only results on this item list")
+    se.add_argument("--dataset", help="default shared/datasets/tier_a")
+    se.add_argument(
+        "--separators", help="comma-separated stems backends (matrix: plus none, oracle)"
+    )
+    se.add_argument("--sources", help="timing sources (default all)")
+    se.add_argument("--cases")
+    se.add_argument("--variants", help="default flac")
+    se.add_argument("--jitter-ms", type=float, default=10.0)
+    se.add_argument("--dry-run", action="store_true")
+    se.set_defaults(func=cmd_sepeval)
+
+    eg = sub.add_parser("egmd", help="track S Tier B: E-GMD drums mixed with synthesized backing")
+    eg.add_argument(
+        "--fetch", action="store_true", help="download the subset first (range requests)"
+    )
+    eg.add_argument("--n", type=int, default=16)
+    eg.add_argument("--seed", type=int, default=0)
+    eg.add_argument("--subset", help="default shared/datasets/egmd_subset")
+    eg.add_argument("--out", help="default shared/datasets/tier_b_egmd_mix")
+    eg.set_defaults(func=cmd_egmd)
 
     a = p.parse_args(argv)
     return a.func(a)

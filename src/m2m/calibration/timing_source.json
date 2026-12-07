@@ -1,0 +1,145 @@
+{
+  "model_id": "timing_source",
+  "version": "0.1.0",
+  "settings": {
+    "n_fft": 512,
+    "hop_ms": 1.0,
+    "window_ms": 30.0,
+    "agree_ms": 3.0
+  },
+  "biases": {
+    "ms": {
+      "mixture_full": {
+        "bass_note": -3.469388,
+        "hihat": -3.356009,
+        "kick": -3.480726,
+        "other_note": -3.163265,
+        "snare": -3.628118,
+        "*": -3.424036
+      },
+      "mixture": {
+        "bass_note": -2.76644,
+        "hihat": -3.378685,
+        "kick": -2.596372,
+        "other_note": -1.632653,
+        "snare": -3.628118,
+        "*": -3.287982
+      },
+      "stem": {
+        "bass_note": 0.770975,
+        "hihat": -3.356009,
+        "kick": -3.605442,
+        "other_note": 7.39229,
+        "snare": -3.809524,
+        "*": -3.401361
+      },
+      "stem_band": {
+        "bass_note": 1.22449,
+        "hihat": -3.378685,
+        "kick": -3.877551,
+        "other_note": 1.848073,
+        "snare": -3.99093,
+        "*": -3.401361
+      }
+    },
+    "default_ms": 0.0
+  },
+  "n": {
+    "mixture_full": {
+      "hihat": 858,
+      "kick": 254,
+      "bass_note": 425,
+      "snare": 178,
+      "other_note": 80
+    },
+    "mixture": {
+      "hihat": 858,
+      "kick": 254,
+      "bass_note": 415,
+      "snare": 178,
+      "other_note": 79
+    },
+    "stem": {
+      "hihat": 858,
+      "kick": 254,
+      "bass_note": 425,
+      "snare": 178,
+      "other_note": 80
+    },
+    "stem_band": {
+      "hihat": 858,
+      "kick": 254,
+      "bass_note": 401,
+      "snare": 178,
+      "other_note": 80
+    }
+  },
+  "mad_ms": {
+    "mixture_full": {
+      "hihat": 0.226757,
+      "kick": 0.238095,
+      "bass_note": 0.272109,
+      "snare": 0.181406,
+      "other_note": 0.419501
+    },
+    "mixture": {
+      "hihat": 0.226757,
+      "kick": 0.600907,
+      "bass_note": 0.816327,
+      "snare": 0.192744,
+      "other_note": 2.244898
+    },
+    "stem": {
+      "hihat": 0.272109,
+      "kick": 0.226757,
+      "bass_note": 3.809524,
+      "snare": 0.136054,
+      "other_note": 0.079365
+    },
+    "stem_band": {
+      "hihat": 0.226757,
+      "kick": 0.181406,
+      "bass_note": 4.875283,
+      "snare": 0.136054,
+      "other_note": 1.201814
+    }
+  },
+  "per_case_median_ms": {
+    "mixture_full": {
+      "song_44": -3.174603,
+      "song_tempo_change": -3.696145,
+      "song_34": -3.401361,
+      "song_swing": -3.469388,
+      "song_pickup": -3.265306
+    },
+    "mixture": {
+      "song_44": -2.902494,
+      "song_tempo_change": -3.582766,
+      "song_34": -3.208617,
+      "song_swing": -3.378685,
+      "song_pickup": -3.174603
+    },
+    "stem": {
+      "song_44": -3.174603,
+      "song_tempo_change": -3.696145,
+      "song_34": -3.401361,
+      "song_swing": -3.424036,
+      "song_pickup": -3.151927
+    },
+    "stem_band": {
+      "song_44": -3.106576,
+      "song_tempo_change": -3.696145,
+      "song_34": -3.321995,
+      "song_swing": -3.469388,
+      "song_pickup": -3.219955
+    }
+  },
+  "dataset": {
+    "name": "tier_a",
+    "cases": ["song_44", "song_tempo_change", "song_34", "song_swing", "song_pickup"],
+    "variant": "flac",
+    "stems": "oracle (true)"
+  },
+  "method": "refine from the true time with no bias; median signed error (peak minus true attack) per (source, class); '*' pools classes and is the fallback for classes not in Tier A",
+  "created_utc": "1980-01-01T00:00:00Z"
+}
