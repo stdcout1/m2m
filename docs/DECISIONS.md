@@ -53,6 +53,28 @@ profile can choose, measured against `modular_drums` on Tier A gates, Tier B dru
 intervals, bladee's distance from the 150 BPM grid, and a synthetic 808 set if feasible). The
 default switches after review.
 
+**Done (700166c, default switched in 1019e34): the default is now `modular_drums_guard`.**
+Cause (track S): BS-RoFormer puts bladee's 808s in the bass stem; the drum stem's kick band
+holds only bleed (median 72 dB under the mixture), so `stem_band` timed kicks on noise. Fix:
+the band guard (`timing_band_floor_db: -20`, off by default): a drum hit keeps ADTOF's time
+where the drum stem holds less than -20 dB of the mixture's power in the hit's band around it.
+Real kits sit within a few dB (Tier B kicks' 1st percentile -7.2 dB), so it fires on at most
+0.3 % of Tier A, structured-song and Tier B kicks, snares, hi-hats and cymbals. Measured
+against `modular_drums` at one commit:
+
+| Set | Effect of the guard |
+|---|---|
+| tier_a (33), tier_a_struct (6) | identical on every metric; gates pass |
+| Tier B drums, 32 / 26 songs | F1 5/10/20/50 0.673/0.721/0.770/0.793 vs 0.671/0.718/0.768/0.793; p95 14.82 vs 15.58 ms (interval -1.53 to 0.00); kicks identical; toms better; snare p95 +0.08 ms (0 to +0.49) |
+| tier_a_808 (track S's 808 set, 5 songs) | drums F1@5 0.959 vs 0.832, p95 2.96 vs 23.76 ms (`no_separation` 0.963, 2.94) |
+| bladee at 150 BPM | kicks from the grid median 0.69 / p95 3.86 ms (was 5.29 / 22.24); all events p95 7.12 ms (was 17.37; `no_separation` 10.92); off-grid 17 (85; 42); repeat consistency 0.917 (0.769) |
+
+An agreement guard (cap the move) was rejected: on Tier B the helpful moves are 3 to 12 ms,
+the same size as the harmful ones on bladee. The 808 set's tempo gate fails for every profile
+(beat_this reads 75 BPM on the 150 BPM cases, as on bladee: track T's beat-level question),
+so it is not used for eligibility. `modular_drums` is kept unchanged under its name, so the
+Phase 2 results keep their meaning.
+
 ## Tier A versions
 
 | Version | Dataset name in results | Status |
@@ -159,6 +181,7 @@ All but `dsp_only` and `e2e_reference` use structure `bars_selfsim` and selector
 |---|---|---|---|
 | T tempo, Phase 2 fix | 54089cb | `tempofit`: the local period also counts intervals of 2 to 4 periods and ignores double detections; a slip check re-indexes a segment one beat off its neighbours' common tempo when that lowers the penalised misfit. `beat_this` 0.4.0, `dsp_comb` 0.3.0, all nine recalibrated (biases unchanged). | Found by the coordinator running `beat_this` on track R's structured songs: on `trap` (constant 145 BPM) the map inserted a 150.3 BPM segment (51.9 to 63.5 s, one beat inserted), so every later bar line was a beat late and the BPM gate failed (5.34). Cause: trap's hi-hat rolls read as double beats, and the local period read a 4-beat gap as 5. After the fix: `tier_a_struct` passes every gate (grid_hit 1.000 at every tolerance, was 0.875 / 0.902 / 0.902 / 0.903); `tier_a` maps identical on all 33 items; Harmonix 26 of 32 maps unchanged, one spurious 93.4 BPM tail removed (0142), level 32 of 32 and bars 27 of 32 as before. |
 | R structure, SongFormer on Tier B | ca99c44 (report only) | SongFormer + bar snap (`songformer_snap`, profile `r_songformer`) and the hybrid on 32 Harmonix songs and 16 SALAMI recordings; peak memory per song (VmHWM, 37 songs). | **Default structure stays `bars_selfsim` 0.4.1 for version 1; SongFormer is the leading candidate for version 2.** On real songs SongFormer leads beyond the interval: Harmonix boundary F within 3 s 0.80 [0.76, 0.85] against 0.66 [0.61, 0.70], label accuracy 0.77 against 0.39, 1.13x the annotated sections against 1.50x; SALAMI 0.62 against 0.48 (second annotator 0.74). It loses on the synthetic structured songs (0.77 against 0.95) and on the human's own annotated song, `bladee.mp3` (4 of 7 confirmed boundaries against 7 of 7; repeat-aligned F 0.20 against 1.00). Not the default yet because peak memory is about 2.69 GiB per audio minute minus 0.5 (13 GiB at 5:20, about 15.6 GiB at 6 minutes, on a 15.3 GiB machine), so `m2m run` on an arbitrary MP3 (acceptance 1) would fail on long songs; and the one Tier C song points the other way. To switch: a length guard that falls back to `bars_selfsim` by duration (deterministic, not by free memory), and a few more of the human's songs annotated by ear. |
+| S separation, version 2 task 1 | 700166c | Band guard in `m2m.timing_source` and the lattice (`timing_band_floor_db`); profile `modular_drums_guard`; `m2m synth808` and `tier_a_808@0.1.0` (five trap-style songs: clean, saturated, clicky, limited 808s, and a layered control); `scripts/s_band_guard.py`, `scripts/s_compare_classes.py`. | **Default: `modular_drums_guard`** (Phase 3, below). Open (track S): in the layered control, where the drum stem keeps a real kick under an 808, `stem_band` is worse than the detector (kicks within 5 ms 0.81 against 0.92) and the guard does not fire. |
 
 ### Phase 2 results (9cb1dac, every profile at one commit)
 
