@@ -14,16 +14,27 @@ from m2m.jsonio import read_json
 from m2m.stages import LICENSE_CLASSES
 
 PRIMARY = {"T": "grid_err_ms_p95", "E": "timing_p95_ms", "S": "timing_p95_ms", "P": "timing_p95_ms"}
+# Rule 2: tempo on real songs ranks by beats matched by time (grid_err_t_*, e49fdff).
+PRIMARY_REAL = {"T": "grid_err_t_ms_p95"}
 COLUMNS = (
     "offset_err_ms",
     "bpm_abs_err",
     "grid_err_ms_p95",
+    "grid_err_t_ms_p95",
     "timing_p95_ms",
+    "f1_5ms",
     "f1_10ms",
+    "f1_20ms",
     "f1_50ms",
     "density_err",
     "subset_consistency",
 )
+
+
+def primary_metric(track: str, tier: str) -> str | None:
+    if tier != "A" and track in PRIMARY_REAL:
+        return PRIMARY_REAL[track]
+    return PRIMARY.get(track)
 
 
 def load_results(root: Path) -> list[tuple[Path, dict]]:
@@ -88,7 +99,7 @@ def render(results: list[tuple[Path, dict]], root: Path) -> str:
         lines.append("No result files yet.")
     for key in sorted(groups):
         track, name, tier, sha, n = key
-        primary = PRIMARY.get(track)
+        primary = primary_metric(track, tier)
         lines += [f"## Track {track}: {name} (tier {tier}, {n} items, items {sha[:12]})", ""]
         if primary:
             lines += [f"Primary metric: `{primary}` (lower is better).", ""]
