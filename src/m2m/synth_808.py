@@ -3,10 +3,11 @@
 Tier A's kick is short (a 155 to 45 Hz sweep, 180 ms decay) and a separator puts it in the
 drum stem. An 808 is a long pitched sub-bass tone, and separators put it in the bass stem:
 on bladee.mp3 BS-RoFormer's drum stem holds 27 to 93 dB less than the mixture in the kick
-band around every kick, so timing kicks on that band times them on noise (docs/tracks/S.md,
-"Kick timing on 808s"). This set measures that with known truth. Each 808 is a `kick` on
-the `drums` stem, its truth sample the first sample of the tone; the true drum stem carries
-it, so oracle stems stay correct, and only a separator moves it.
+band around every kick, so timing kicks on that band times them on noise
+(docs/tracks/S.md, "Version 2: kick timing on 808s"). This set measures that with known
+truth. Each 808 is a `kick` on the `drums` stem, its truth sample the first sample of the
+tone; the true drum stem carries it, so oracle stems stay correct, and only a separator
+moves it.
 
 Cases (16 bars each, intro 2, drop 12, outro 2; Tier A's hi-hat, snare and pad sounds):
 

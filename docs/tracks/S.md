@@ -1,7 +1,255 @@
 # Track S: separation and its effect on timing
 
 Status: final for Phase 1 (2026-12-07). Tier B was cut to seven grooves (Datasets); the
-limited mixes and the loudness test are deferred to Phase 2.
+limited mixes and the loudness test are deferred to Phase 2. Version 2 task 1 (2026-12-08,
+kick timing on 808s: the band guard and the 808 set) is the first section below; the rest
+of the report is Phase 1's.
+
+## Version 2: kick timing on 808s (the band guard)
+
+Version 2 task 1 (2026-12-08): on bladee.mp3 the default (`modular_drums`) moves kicks off
+the beat (docs/tier_c/bladee.md, "The failure"). Fix and measurements at 15d2b66, on main
+55422ab; after the rebase onto 3df7890 (docs/DECISIONS.md only) that commit is c470365, and
+result files keep the name 15d2b66.
+
+**Recommended default: `profiles/modular_drums_guard.yaml`.** It is
+`modular_drums` with one setting added (`timing_band_floor_db: -20`). Every drum hit is still
+timed on BS-RoFormer's drum stem in its own band, except where that band of the drum stem
+holds less than -20 dB of the mixture's power around the hit; there ADTOF's time stays. On
+bladee it puts the kicks back on the grid (median 0.69 ms, as without separation). On the
+808 set it recovers almost all of the loss (drums F1@5 0.832 -> 0.959; `no_separation`
+0.963). On Tier A and the structured songs it changes nothing. On Tier B it keeps the kick
+gain exactly and is equal or better on every key, except a 0.08 ms rise in snare p95
+(interval 0 to +0.49 ms); the paired intervals are below.
+
+### Cause: the 808 is not in the drum stem
+
+BS-RoFormer puts bladee's 808s in the bass stem. Power in the kick band (20-250 Hz) within
++-30 ms of each of the 239 kicks, each stem relative to the mixture
+(`diagnostics/band_guard.json`):
+
+| stem | median | p10 / p90 |
+|---|---|---|
+| bass | -0.1 dB | -0.2 / 0.0 |
+| vocals | -22.1 dB | -37.3 / -17.1 |
+| other | -50.4 dB | -63.8 / -43.2 |
+| **drums** | **-71.8 dB** | -85.2 / -31.7 |
+| guitar, piano | under -100 dB | |
+
+So `stem_band` looks for each kick's attack in a band that holds only bleed, 27 to 93 dB
+under the mixture, and the envelope maximum it finds is noise: 80 of the 239 kicks move by
+more than 10 ms, both ways. There is no 808 body peaking late in the drum stem; there is no
+808 there at all. The per-class biases are not the cause (they were measured on Tier A with
+true stems, and no bias can put a missing kick back), so `calibration/timing_source.json`
+stays as it is.
+
+The same happens, less often, to other classes and on real kits: 56 of bladee's 667 hi-hats
+and 13 % of Tier B's toms have no energy in their band of the drum stem, and `stem_band`
+moves those wrongly too (the guard table below).
+
+### The fix: the band guard
+
+`m2m.timing_source.refine(..., band_floor_db)`: before timing an event on its stem (`stem`
+or `stem_band`), it compares the stem's power in the event's band with the mixture's, over
+the frames of the refinement window around the detector's time
+(`timing_source.band_rel_db`). Under the floor, the event keeps the detector's time
+(`timing_source: "detector"` in the chart). In the lattice this is the setting
+`timing_band_floor_db` (default null, off; it requires `timing_source` `stem` or
+`stem_band`); `lattice.json` counts the guarded events per class (`band_guard`). With the
+setting off nothing changes: `modular_drums` at 15d2b66 gives bladee the same 955 events,
+sample for sample, as the coordinator's run at ef41e64, and identical Tier A and
+structured-song metrics.
+
+**Why -20 dB.** The drum stem's power in each ADTOF hit's band relative to the mixture's
+(+-30 ms), every hit of every item in the Phase 2 work directory and bladee:
+
+| set | class | hits | 1st percentile | median | max | under -20 dB |
+|---|---|---|---|---|---|---|
+| bladee | kick | 239 | -91.1 | -71.8 | **-27.1** | 1.000 |
+| bladee | hi-hat | 667 | -78.8 | -0.6 | 0.0 | 0.084 |
+| bladee | snare | 47 | -17.5 | -5.1 | -1.7 | 0 |
+| bladee | tom | 2 | | -55.1 | -20.3 | 1.000 |
+| tier_a_808 | kick | 239 | -116.5 | -92.9 | -1.4 | 0.799 |
+| tier_a_808 | snare / hi-hat | 72 / 724 | -200 / -0.1 | -0.1 / 0.0 | 0.0 | 0.028 / 0 |
+| Tier B | kick | 1547 | **-7.2** | -1.1 | 1.4 | 0.001 |
+| Tier B | snare | 1442 | -18.1 | -1.8 | 0.2 | 0.003 |
+| Tier B | hi-hat | 2941 | -11.8 | 0.0 | 0.0 | 0.001 |
+| Tier B | cymbal | 1314 | -8.6 | -0.4 | 0.0 | 0 |
+| Tier B | tom | 365 | -100.1 | -5.4 | 0.0 | 0.129 |
+| tier_a | kick / snare / hi-hat | 771 / 530 / 2485 | -2.8 / -1.8 / 0.0 | -0.4 / -0.3 / 0.0 | 1.0 | 0.003 / 0 / 0 |
+| tier_a_struct | kick / snare / hi-hat / tom | 850 / 690 / 3248 / 53 | -3.6 or higher | -0.9 to 0.0 | 1.2 | 0 |
+
+(The 808 set's kicks that pass are the layered control's, whose drum stem keeps its kick.)
+
+Real kicks sit within a few dB of the mixture (Tier B's 1st percentile -7.2 dB) and bladee's
+808 kicks at -27 dB or less, so -20 dB leaves 7 dB of margin to the highest 808 and 13 dB
+to the 1st percentile of real kits. It catches at most 0.3 % of the kicks, snares, hi-hats
+and cymbals on Tier A, the structured songs and Tier B.
+
+**What the guard catches is better at the detector's time.** Error to the nearest true event
+of the same class (bladee: to the nearest 16th of the 150 BPM grid), for hits with a target
+within 50 ms; a proxy, not one-to-one matching:
+
+| set | class | guarded | hits | within 5 ms: detector / `stem_band` | median ms | p95 ms |
+|---|---|---|---|---|---|---|
+| bladee | kick | yes | 239 | **0.962** / 0.477 | 0.69 / 5.29 | 3.9 / 23.5 |
+| bladee | hi-hat | yes | 56 | **0.607** / 0.071 | 2.75 / 23.62 | 38.8 / 45.9 |
+| bladee | hi-hat | no | 611 | 0.900 / **0.928** | 1.40 / 0.94 | 8.0 / 8.0 |
+| bladee | tom | yes | 2 | **1.000** / 0.000 | 0.42 / 12.51 | |
+| tier_a_808 | kick | yes | 186 | **1.000** / 0.274 | 2.03 / 18.68 | 4.1 / 28.1 |
+| Tier B | tom | yes | 38 | **0.579** / 0.184 | 4.54 / 16.08 | 7.5 / 28.1 |
+| Tier B | tom | no | 105 | 0.848 / 0.857 | 2.11 / 0.59 | 6.9 / 20.6 |
+| Tier B | snare | yes | 4 | 0.250 / 0.000 | 6.93 / 7.24 | |
+| Tier B | hi-hat / kick | yes | 2 / 1 | equal | | |
+| Tier B | kick | no | 1478 | 0.539 / **0.854** | 4.54 / 1.54 | 16.4 / 17.9 |
+
+Wherever the guard fires, the detector's time is at least as good, and on bladee, the 808
+set and Tier B's toms much better; where it does not fire, nothing changes.
+
+**Rejected.**
+- An agreement guard (keep the detector's time when `stem_band` moves a kick more than G
+  ms) fixes bladee only by giving up Tier B: there the moves that help are 3 to 12 ms, the
+  same size as the harmful ones on bladee. Kicks within 5 ms of a target:
+
+| set | kicks | detector | `stem_band` | band guard | agree 3 ms | agree 5 ms | agree 8 ms | agree 12 ms |
+|---|---|---|---|---|---|---|---|---|
+| bladee | 239 | 0.962 | 0.477 | **0.962** | 0.958 | 0.950 | 0.841 | 0.741 |
+| tier_a_808 | 232 | 0.991 | 0.388 | **0.970** | 0.991 | 0.987 | 0.953 | 0.927 |
+| Tier B | 1479 | 0.538 | 0.853 | **0.853** | 0.547 | 0.588 | 0.703 | 0.790 |
+| tier_a | 762 | 0.996 | 0.974 | 0.974 | 0.996 | 1.000 | 1.000 | 0.997 |
+| tier_a_struct | 806 | 0.993 | 0.998 | 0.998 | 0.993 | 0.995 | 0.996 | 0.998 |
+
+- `hybrid` or full-band `stem` for kicks: fine on bladee (`hybrid` median 0.73 ms from the
+  grid, p95 3.59), because both fall back to the full-band drum stem, which holds hi-hats
+  and clicks on the grid there; on Tier B the full band keeps little of the kick gain
+  (kicks within 5 ms of a target: `stem` 0.58, `stem_band` 0.85, the detector 0.54).
+- The band-limited mixture for kicks: its kick band is the 808 itself, and on bladee it puts
+  kicks a median 8.35 ms off the grid (p95 30.5). Why its flux peaks there was not
+  investigated.
+- Not tried: timing kicks on the rise of the envelope, or a narrower or higher kick band.
+  The drum stem's kick band is empty on bladee, so no feature of it can help there, and a
+  higher band (the beater click) is where the drum stem's hi-hats and snares are.
+
+### The 808 set (`tier_a_808@0.1.0`)
+
+`m2m synth808` (`src/m2m/synth_808.py`) writes five trap-style songs to
+`shared/datasets/tier_a_808/` in Tier A's layout, 16 bars each (2.4 minutes, 263 kicks, 212
+of them 808s), with Tier A's hi-hat, snare and pad sounds; Tier A's generator is unchanged. Each 808
+is a `kick` on the `drums` stem with its truth at the tone's first sample: a sine whose
+pitch falls from 2.5 times the note to the note in about 30 ms, decaying with a time constant of 0.6 to 0.9 s,
+cut by the next 808 (monophonic, 5 ms fade).
+
+| case | BPM | 808 |
+|---|---|---|
+| `sine_150` | 150 | clean sine (bladee's tempo) |
+| `dist_140` | 140 | saturated (tanh, drive 4) |
+| `click_160` | 160 | with a 1.5-6 kHz click on top |
+| `layered_130` | 130 | control: a Tier A kick on the drum stem, the 808 on the bass stem (truth: bass notes) |
+| `limited_150` | 150 | `sine_150`'s kind of material 12 dB into a look-ahead limiter: -8.6 LUFS, true peak +1.2 dBTP (bladee: -7.0, +0.7) |
+
+BS-RoFormer behaves as on bladee: every 808 goes to the bass stem (drum stem's kick band
+92 to 95 dB under the mixture, median per case), and the guard catches every kick of the
+four 808 cases. In the control, the drum stem keeps the Tier A kick (-5.2 dB) and the guard
+rightly does not fire; there `stem_band` is worse than the detector (kicks within 5 ms of a
+true kick 0.81 against 0.92, p95 14.7 against 9.6 ms), which the guard does not fix (Open
+questions 8).
+
+| case | kicks (truth / ADTOF) | guarded | within 5 ms: detector / `stem_band` / guard |
+|---|---|---|---|
+| `sine_150` | 53 / 42 | 42 | 1.00 / 0.33 / 1.00 |
+| `dist_140` | 53 / 50 | 50 | 1.00 / 0.20 / 1.00 |
+| `click_160` | 54 / 50 | 50 | 1.00 / 0.34 / 1.00 |
+| `limited_150` | 52 / 49 | 49 | 0.90 / 0.20 / 0.90 |
+| `layered_130` | 51 / 48 | 0 | 0.92 / 0.81 / 0.81 |
+
+(Per detected kick, to the nearest true kick; `limited_150`'s other 10 % are ADTOF kicks with
+no true kick within 50 ms, the same for every rule.)
+
+### Measurements (before: `modular_drums`; after: `modular_drums_guard`; same commit)
+
+Tier A gates (`m2m bench --track S --keep-work shared/cache/phase2/work --reuse-work`):
+
+| set | profile | F1 5 / 10 / 20 / 50 ms | timing p95 | gate p99 | gates |
+|---|---|---|---|---|---|
+| tier_a (33) | `modular_drums` | 0.675 / 0.676 / 0.676 / 0.679 | 1.45 ms | 2.28 ms | pass |
+| tier_a (33) | `modular_drums_guard` | identical (every metric) | 1.45 ms | 2.28 ms | pass |
+| tier_a_struct flac (6) | `modular_drums` | 0.704 / 0.705 / 0.705 / 0.705 | 1.18 ms | 2.58 ms | pass |
+| tier_a_struct flac (6) | `modular_drums_guard` | identical (every metric) | 1.18 ms | 2.58 ms | pass |
+| tier_a_808 flac (5) | `modular_drums` | 0.731 / 0.740 / 0.779 / 0.849 | 24.20 ms | 27.54 ms | fail: timing, tempo |
+| tier_a_808 flac (5) | `modular_drums_guard` | 0.843 / 0.847 / 0.849 / 0.849 | 2.53 ms | 4.30 ms | fail: tempo |
+| tier_a_808 flac (5) | `no_separation` | 0.847 / 0.849 / 0.849 / 0.849 | 2.92 ms | 4.22 ms | fail: tempo |
+
+Result files in `shared/results/S/`: `modular_drums/20261208T135520Z`, `T135609Z`,
+`T141219Z`; `modular_drums_guard/20261208T135713Z`, `T135801Z`, `T141229Z`;
+`no_separation/20261208T141300Z` (all `_15d2b66.json`). The
+tempo failure on the 808 set is beat_this reading 75 BPM on both 150 BPM cases, the same
+octave as on bladee (track T's question, not the guard's).
+
+Drums only (`scripts/phase2_compare.py`, kick, snare, hi-hat, cymbal, tom; paired 95 %
+intervals over songs, guard minus `modular_drums`; `shared/cache/track_s/kick/compare_*.json`):
+
+| set | profile | F1 5 / 10 / 20 / 50 ms | p95 | F1@5 diff | F1@10 diff | p95 diff |
+|---|---|---|---|---|---|---|
+| Tier B, 32 songs | `modular_drums` | 0.671 / 0.718 / 0.768 / 0.793 | 15.58 ms | | | |
+| | `modular_drums_guard` | 0.673 / 0.721 / 0.770 / 0.793 | 14.82 ms | 0.000 to +0.005 | -0.000 to +0.007 | -1.53 to 0.00 ms |
+| Tier B, 26 unflagged | `modular_drums` | 0.751 / 0.799 / 0.844 / 0.863 | 13.16 ms | | | |
+| | `modular_drums_guard` | 0.753 / 0.802 / 0.847 / 0.863 | 12.60 ms | 0.000 to +0.006 | -0.000 to +0.009 | -1.52 to +0.04 ms |
+| tier_a_struct flac, 6 | both | 0.921 / 0.922 / 0.922 / 0.922 | 1.70 ms | 0 | 0 | 0 |
+| tier_a_808 flac, 5 | `modular_drums` | 0.832 / 0.841 / 0.886 / 0.965 | 23.76 ms | | | |
+| | `modular_drums_guard` | 0.959 / 0.962 / 0.965 / 0.965 | 2.96 ms | +0.062 to +0.170 | +0.058 to +0.163 | -23.70 to -13.92 ms |
+| | `no_separation` | 0.963 / 0.965 / 0.965 / 0.965 | 2.94 ms | +0.076 to +0.170 | +0.066 to +0.163 | -23.67 to -14.12 ms |
+
+Per class (`scripts/s_compare_classes.py`, the same matching and intervals per class;
+`shared/cache/track_s/kick/classes_*.json`):
+
+| set, class | `no_separation` | `modular_drums` | `modular_drums_guard` | guard minus `modular_drums`: F1@5 / p95 |
+|---|---|---|---|---|
+| Tier B 32, kick | 0.459 / 0.701 / 0.829 / 0.854, p95 16.44 | 0.728 / 0.771 / 0.815 / 0.853, p95 17.88 | **identical** | 0 / 0 |
+| Tier B 26 unflagged, kick | 0.482 / 0.726 / 0.860 / 0.886, p95 16.33 | 0.790 / 0.817 / 0.861 / 0.885, p95 14.56 | **identical** | 0 / 0 |
+| Tier B 32, snare | 0.546 / 0.661 / 0.705 / 0.709, p95 11.20 | 0.629 / 0.669 / 0.702 / 0.709, p95 11.50 | 0.629 / 0.669 / 0.702 / 0.709, p95 11.58 | 0.000 to +0.002 / 0.00 to +0.49 ms |
+| Tier B 32, tom | 0.407 / 0.517 / 0.525 / 0.525, p95 7.29 | 0.356 / 0.400 / 0.437 / 0.525, p95 24.67 | 0.411 / 0.481 / 0.499 / 0.525, p95 19.11 | 0.000 to +0.127 / -14.00 to 0.00 ms |
+| tier_a_808, kick | 0.916 / 0.924 / 0.924 / 0.924, p95 4.19 | 0.359 / 0.398 / 0.590 / 0.924, p95 27.76 | 0.896 / 0.912 / 0.924 / 0.924, p95 4.51 | +0.267 to +0.713 / -25.15 to -17.28 ms |
+
+F1 at 5 / 10 / 20 / 50 ms. Hi-hats and cymbals on Tier B, and snares and hi-hats on the 808
+set, are identical with and without the guard. The Tier B kick gain over `no_separation`
+(F1@5 0.459 -> 0.728, interval of `no_separation` minus `modular_drums` -0.318 to -0.219) is
+untouched. The one cost is 4 guarded Tier B snares (p95 +0.08 ms, interval up to +0.49).
+On the 808 set the guard ends 0.020 F1@5 under `no_separation` because of the layered case
+(above).
+
+bladee.mp3 at 150 BPM (`m2m run ... --bpm 150 --work shared/cache/phase3/work`, outputs in
+`shared/cache/track_s/bladee_<profile>_bpm150/`): each event's sample minus the grid sample
+of its snapped beat.
+
+| distance from the grid | `no_separation` | `modular_drums` | `modular_drums_guard` |
+|---|---|---|---|
+| kick median / p95 | 0.69 / 3.86 ms | 5.29 / 22.24 ms | **0.69 / 3.86 ms** |
+| kicks within 2 ms | 0.86 | 0.22 | **0.86** |
+| snare median / p95 | 0.73 / 2.22 ms | 0.38 / 0.98 ms | **0.38 / 0.98 ms** |
+| hi-hat median / p95 | 0.58 / 14.10 ms | 0.96 / 10.84 ms | **0.94 / 8.91 ms** |
+| hi-hats within 2 ms | 0.70 | 0.83 | **0.86** |
+| all events, p95 (stage 6 residual) | 10.92 ms | 17.37 ms | **7.12 ms** |
+| off-grid events | 42 | 85 | **17** |
+| repeat consistency, easy | 0.917 | 0.769 | **0.917** |
+
+(`no_separation` from the coordinator's run at ef41e64; `modular_drums` re-run at 15d2b66,
+identical to the coordinator's.) The guard keeps ADTOF's time for all 239 kicks, 56
+hi-hats and both toms (301 events at the detector's time, 654 on the drum stem). The kicks
+equal `no_separation`'s, the snares keep `stem_band`'s gain, and the hi-hats have the lowest
+p95 and the most within 2 ms of the three (`no_separation`'s median is lower). The tiers
+change a little: normal 433 -> 440, hard 478 -> 491, expert 488 -> 495 notes.
+
+### Versions and caches
+
+- The guard is a new opt-in setting: no existing setting behaves differently, so no
+  backend version changes, and `calibration/timing_source.json` is not re-measured (the
+  biases are measured on true stems, where the guard never fires).
+- The lattice's cache key holds its settings (which gain the key `timing_band_floor_db`)
+  and `lattice.py`'s hash, and with `timing_source` set also `timing_source.py`'s hash, so
+  every profile re-runs its lattice and later stages once after the merge (seconds per
+  song); separations, tempo and events stay cached. The chart names the profile and hashes
+  its configuration (`provenance.pipeline.config_sha256`).
+- `tier_a_808` has its own generator version (0.1.0) and dataset name.
 
 ## Recommendation
 
@@ -54,6 +302,8 @@ within 1 ms there.
    this is `timing_source: stem_band` (built here, opt-in, default off); switching it on is
    the lattice owner's call. `hybrid` brings nothing over `stem` in any matrix; its
    end-to-end gain on Tier A came from per-class biases, which every source can use.
+   Version 2: with the band guard (`timing_band_floor_db: -20`), so that a class the drum
+   stem lacks (808 kicks) keeps the detector's time (first section).
 4. **Bass timing is unsolved.** No source tested works on both tiers. The full mixture works
    when bass notes sit on drum hits (Tier A, p95 2.6 ms) and fails when the drummer plays off
    the grid (Tier B). The true bass stem works at about 151 Hz (Tier B) and fails at about
@@ -83,6 +333,9 @@ within 1 ms there.
 | Tier B | `src/m2m/egmd.py`, `m2m egmd` | E-GMD grooves (real recorded drums) mixed with synthesized backing on each groove's own grid, plain and look-ahead limited. |
 | drum sub-stems | `sepeval.drum_substems`, `m2m sepeval substems` | Harness only: MDX23C DrumSep (aufr33, jarredou) via audio-separator splits a drum stem into kick, snare, toms, hi-hat, ride, crash (ride and crash summed as `cymbals`); licence `unverified`. Timing source `substem` refines each drum class on its own sub-stem; biases in `calibration/timing_source.substem.json`. Not a chart stem (see Notes for the coordinator). |
 | ADTOF on Tier B | `scripts/s_adtof_tierb.py` | ADTOF's drum hits (main's `events_adtof`) on Tier B, refined by each timing source, scored per class; writes `diagnostics/adtof_tierb.json`. |
+| band guard (version 2) | `timing_source.band_rel_db`, `refine(..., band_floor_db)`; lattice setting `timing_band_floor_db` | Off by default. Under the floor (stem's power in the event's band relative to the mixture's, +-30 ms) the event keeps the detector's time; `lattice.json` `band_guard` counts them per class. Profile `modular_drums_guard`. |
+| 808 set (version 2) | `src/m2m/synth_808.py`, `m2m synth808` | `tier_a_808@0.1.0`: five trap-style cases whose kicks are 808s, truth at the tone's first sample; Tier A's generator unchanged. |
+| guard evidence (version 2) | `scripts/s_band_guard.py`, `scripts/s_compare_classes.py` | Band placement and guarded-hit errors on every cached item (`diagnostics/band_guard.json`); `phase2_compare` per drum class with paired intervals. |
 | profiles | `profiles/s_*.yaml` | `s_hpss`, `s_hpss_hybrid` (flux on both HPSS stems: the documented failure); `s_hpss_drums`, `s_hpss_drums_hybrid` (percussive stem only); `s_htdemucs_ft`, `s_bs_roformer` (flux on the neural stems). |
 
 How the audio-separator backends run (every choice is about time or repeatability):
@@ -874,6 +1127,20 @@ long-file chunk mode is never used.
    recommendation (RoFormer + ADTOF + `stem_band`), which would separate every Tier A
    MP3 variant.
 7. **GPU cost** is not measured; the machine has none.
+8. **A kick layered with an 808 (version 2).** When the kick and an 808 sound together, the
+   drum stem keeps the kick (-5.2 dB in the kick band) and the guard does not fire, but
+   `stem_band` is worse than ADTOF's own time there (`layered_130`: kicks within 5 ms 0.81
+   against 0.92, p95 14.7 against 9.6 ms). Tier A's kicks show a little of it: fewer within
+   5 ms on `stem_band` than at ADTOF's time (0.974 against 0.996), though a lower p95 (2.2
+   against 3.2 ms). A second rule,
+   "the drum stem's kick band holds less than the bass stem's", fixes the layered case but
+   costs Tier B (kicks within 5 ms 0.853 -> 0.801; at a -3 dB margin 0.829), because on real
+   kits the bass stem often holds as much kick-band power as the drum stem (5th percentile of
+   drums minus bass -1.9 dB, against -4.6 to -3.1 dB on `layered_130`). Not adopted. The 808
+   in a real song may also be partly in the drum stem, which neither the set nor bladee has.
+9. **Tempo octave on 808 songs (track T).** beat_this reads 75 BPM on the 808 set's two
+   150 BPM cases as on bladee, so every profile fails the 808 set's tempo gate; the guard's
+   events are unaffected (they are scored by sample).
 
 ## Notes for the coordinator
 
@@ -933,5 +1200,15 @@ Changes outside the stems stage, all needed for it; please review them at merge:
   oracle stems once; the neural and HPSS separations stay cached (their code is unchanged).
 - `scripts/s_adtof_tierb.py` is a harness script, not a pipeline stage: it imports ADTOF
   from main's `events_adtof` and changes nothing there.
+- **Version 2 (band guard), for review:** `lattice.py` gains the setting
+  `timing_band_floor_db` (default null; validated to need `timing_source` `stem` or
+  `stem_band`) and the stat `band_guard`; `timing_source.py` gains `EnvelopeBank.band_power`,
+  `band_rel_db` and `refine(..., band_floor_db)` (with the argument unset, `refine` is
+  unchanged), and `Refined` two fields. Every profile's lattice re-runs once after the merge
+  (its settings gain the key). New: `profiles/modular_drums_guard.yaml` (`default.yaml` and
+  `modular_drums.yaml` untouched), `m2m synth808` (`cli.py`), `src/m2m/synth_808.py`, the
+  two scripts, tests in `tests/test_separation.py` and `tests/test_synth_808.py`. Outputs:
+  `shared/datasets/tier_a_808/`, `shared/cache/track_s/kick/`,
+  `shared/cache/track_s/bladee_<profile>_bpm150/`, `shared/results/S/diagnostics/band_guard.json`.
 - E-GMD's audio and MIDI are offset by a constant per file (-18 to +22 ms). Anyone else
   using E-GMD for timing truth needs the same correction (`egmd.alignment_offset`).

@@ -2,7 +2,7 @@
 # BS-RoFormer's drum stem in its own band (stem_band), except where the drum stem holds less
 # than -20 dB of the mixture's power in that band around the hit: there the detector's time
 # stays. Fixes 808 kicks, whose sub-bass the separator puts in the bass stem
-# (docs/tracks/S.md, "Kick timing on 808s").
+# (docs/tracks/S.md, "Version 2: kick timing on 808s").
 name: modular_drums_guard
 description: modular_drums, but a drum hit keeps ADTOF's time where the drum stem lacks the hit's band (band guard, -20 dB).
 stems: bs_roformer_sw
