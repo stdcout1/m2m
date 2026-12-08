@@ -39,6 +39,14 @@ event (the kick lands on every other bar line), and the events were drums plus B
 notes. Mapperatorinator chose 150 BPM by itself. Nobody has listened yet: click overlays and
 plots are in `shared/cache/track_c/bladee_*_s041/`.
 
+**Phase 3 (2026-12-08, the version 1 default at ef41e64): `docs/tier_c/bladee.md`.** The
+default charts the song from the MP3 alone (75 BPM detected; 150 with `--bpm 150`), finds all
+7 confirmed section boundaries within 0.1 s, and repeats byte for byte. Its kicks are the
+failure: the drum-stem kick refinement (`stem_band`) moves this song's 808 kicks off the beat
+(median 5.3 ms, p95 22.2 ms from the 150 BPM grid; 22 % within 2 ms) where ADTOF's own times
+sit on it (0.69 ms, 86 %). Until that is fixed, the `no_separation` charts are the better ones
+for this song. Hard and expert reach 3.0 notes per second against 5 and 7.5 (drums only).
+
 ## Tier A versions
 
 | Version | Dataset name in results | Status |
