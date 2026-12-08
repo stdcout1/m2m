@@ -44,8 +44,9 @@ default charts the song from the MP3 alone (75 BPM detected; 150 with `--bpm 150
 7 confirmed section boundaries within 0.1 s, and repeats byte for byte. Its kicks are the
 failure: the drum-stem kick refinement (`stem_band`) moves this song's 808 kicks off the beat
 (median 5.3 ms, p95 22.2 ms from the 150 BPM grid; 22 % within 2 ms) where ADTOF's own times
-sit on it (0.69 ms, 86 %). Until that is fixed, the `no_separation` charts are the better ones
-for this song. Hard and expert reach 3.0 notes per second against 5 and 7.5 (drums only).
+sit on it (0.69 ms, 86 %). Fixed below (version 2 task 1): the default at 1019e34 has
+`no_separation`'s kicks and the drum stem's snares (all events p95 7.12 ms from the grid).
+Hard and expert reach about 3.1 notes per second against 5 and 7.5 (drums only).
 
 **The human's decision (2026-12-08): keep `modular_drums` as the default and fix its kick
 timing.** Version 2 task 1, given to track S (brief: rebase, find the cause on bladee, a fix a
