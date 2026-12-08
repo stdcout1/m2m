@@ -21,6 +21,14 @@ The band of an event comes from its class when the class has one, else from its 
 distance from the attack; `BiasTable` holds those distances, measured on Tier A with true
 stems (m2m.sepeval calibrate), and `refine` subtracts them, so `hybrid` compares two
 bias-corrected times.
+
+**Band guard** (`band_floor_db`, off by default). A separator can leave an instrument out of
+the stem that names it: in 808-heavy songs the kick's sub-bass goes to the bass stem, and the
+drum stem's kick band holds bleed 27 to 93 dB under the mixture's on bladee.mp3 (docs/tracks/S.md, "Kick
+timing on 808s"). The envelope maximum of an empty band is noise, so `stem` and `stem_band`
+first compare the stem's power in the event's band with the mixture's, in the refinement
+window around the detector time; below `band_floor_db` the event keeps the detector's time
+(source "detector"). `hybrid` and `substem` are not guarded.
 """
 
 from __future__ import annotations
@@ -96,6 +104,17 @@ class EnvelopeBank:
         self._logmag = np.log1p(100.0 * dsp.stft_mag(x, self.n_fft, self.hop)).astype(np.float32)
         self._cache: dict[tuple[int, int] | None, dsp.Envelope] = {}
 
+    def band_power(self, band: tuple[float, float] | None, center: float, radius: float) -> float:
+        """Power of the signal in `band`, summed over the frames centred within +-radius
+        samples of `center` (the magnitude is recovered from the stored log; same STFT as
+        the envelopes)."""
+        bins = band_bins(band, self.n_fft, self.sr)
+        lo = max(0, int(np.floor((center - radius) / self.hop)))
+        hi = min(self._logmag.shape[0], int(np.ceil((center + radius) / self.hop)) + 1)
+        s = self._logmag[lo:hi] if bins is None else self._logmag[lo:hi, bins[0] : bins[1]]
+        mag = np.expm1(s.astype(np.float64)) / 100.0
+        return float(np.sum(mag * mag))
+
     def envelope(self, band: tuple[float, float] | None) -> dsp.Envelope:
         bins = band_bins(band, self.n_fft, self.sr)
         if bins not in self._cache:
@@ -166,6 +185,26 @@ class Refined:
     source: str  # mixture_full | mixture | stem | stem_band | substem | detector
     prominence: float | None
     agreement_ms: float | None = None  # hybrid only: |mixture - stem| after bias removal
+    band_rel_db: float | None = None  # band guard: stem power in the band relative to the mix
+    guarded: bool = False  # the band guard kept the detector's time
+
+
+def band_rel_db(
+    stem_bank: EnvelopeBank,
+    mix_bank: EnvelopeBank,
+    band: tuple[float, float] | None,
+    center: float,
+    radius: float,
+) -> float:
+    """The stem's power in `band` relative to the mixture's, in dB, within +-radius of
+    `center` (-200 when the stem is silent there, +200 when only the mixture is)."""
+    ps = stem_bank.band_power(band, center, radius)
+    pm = mix_bank.band_power(band, center, radius)
+    if ps <= 0.0:
+        return -200.0
+    if pm <= 0.0:
+        return 200.0
+    return float(10.0 * np.log10(ps / pm))
 
 
 def _peak(env: dsp.Envelope, start: float, radius: float, bias_samples: float):
@@ -185,11 +224,13 @@ def refine(
     biases: BiasTable,
     cfg: dict,
     stem_offset_ms: dict[str, float] | None = None,
+    band_floor_db: float | None = None,
 ) -> Refined:
     """Refine one event that a detector placed at `start` (its own bias already removed).
 
     `stem_offset_ms`: a separator's measured shift per stem (separated minus true stem),
-    removed from stem-derived times in addition to the envelope's own bias."""
+    removed from stem-derived times in addition to the envelope's own bias.
+    `band_floor_db`: the band guard (module docstring) for `stem` and `stem_band`; None: off."""
     sr = mix_bank.sr
     radius = cfg["window_ms"] * sr / 1000.0
     to_s = sr / 1000.0
@@ -219,6 +260,12 @@ def refine(
     if source == "mixture":
         return done(mixture(False), "mixture")
     if source in ("stem", "stem_band"):
+        if band_floor_db is not None and stem in stem_banks:
+            rel = band_rel_db(
+                stem_banks[stem], mix_bank, band if source == "stem_band" else None, start, radius
+            )
+            if rel < band_floor_db:
+                return Refined(int(start), "detector", None, band_rel_db=rel, guarded=True)
         hit = from_stem(source == "stem_band")
         if hit is None and stem not in stem_banks:  # no stem: the lattice falls back to the mix
             return done(mixture(True), "mixture_full")

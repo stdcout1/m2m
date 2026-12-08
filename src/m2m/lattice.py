@@ -66,6 +66,10 @@ DEFAULTS = {
     # refines with that module instead (per-class biases, separator shift removed).
     "timing_source": None,
     "timing_agree_ms": 3.0,
+    # Track S: with timing_source stem or stem_band, keep the detector's time when the stem
+    # holds less than this (dB) of the mixture's power in the event's band around it (the
+    # band guard in m2m.timing_source). None: off.
+    "timing_band_floor_db": None,
 }
 
 REFINE_INFO = BackendInfo(
@@ -140,6 +144,12 @@ def settings(overrides: dict | None) -> dict:
                 "timing_source chooses the signal and peak itself; leave refine_rule and "
                 "refine_on at their defaults ('max', 'auto') when it is set"
             )
+    floor = s["timing_band_floor_db"]
+    if floor is not None:
+        if isinstance(floor, bool) or not isinstance(floor, (int, float)):
+            raise ValueError("timing_band_floor_db must be null or a number (dB)")
+        if s["timing_source"] not in ("stem", "stem_band"):
+            raise ValueError("timing_band_floor_db guards timing_source stem or stem_band only")
     return s
 
 
@@ -365,6 +375,7 @@ def build(
                 pcm.astype(np.float64).mean(axis=1) / 32768.0, sr, ts_cfg
             )
 
+    guarded: dict[str, int] = defaultdict(int)
     refined = []
     for c in candidates:
         raw = int(c["sample"])
@@ -382,7 +393,10 @@ def build(
                 ts_biases,
                 ts_cfg,
                 stem_offset_ms,
+                cfg["timing_band_floor_db"],
             )
+            if r.guarded:
+                guarded[c["class"]] += 1
             if r.source != "detector":
                 sample, timing_conf = r.sample, r.prominence
                 timing_source = "mixture" if r.source.startswith("mixture") else "stem"
@@ -493,6 +507,15 @@ def build(
         },
         "merged_models": merged_models,
         "timing_source_rule": chosen,
+        "band_guard": (
+            None
+            if cfg["timing_band_floor_db"] is None
+            else {
+                "floor_db": cfg["timing_band_floor_db"],
+                "n_guarded": sum(guarded.values()),
+                "by_class": dict(sorted(guarded.items())),
+            }
+        ),
         "stem_offset_ms": stem_offset_ms if chosen is not None else None,
         "settings": cfg,
     }

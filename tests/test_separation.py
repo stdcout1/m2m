@@ -222,6 +222,50 @@ def test_lattice_timing_source_hook(tmp_path):
         assert max(abs(a - b) for a, b in zip(out[rule], out[None], strict=True)) <= 60
 
 
+def test_band_guard_keeps_the_detector_time_when_the_stem_lacks_the_band():
+    """An 808 whose sub-bass went to the bass stem: the drum stem's kick band holds bleed
+    only, so stem_band would time the kick on noise; the guard keeps the detector's time."""
+    import pytest
+
+    from m2m import lattice
+
+    rng = np.random.default_rng(1)
+    n = SR * 3
+    hits = [SR // 2 + k * (SR // 2) for k in range(4)]
+    t = np.arange(int(0.4 * SR)) / SR
+    tone = np.sin(2 * np.pi * np.cumsum(50 + 60 * np.exp(-t / 0.02)) / SR) * np.exp(-t / 0.3)
+    sub = np.zeros(n)
+    for s in hits:
+        sub[s : s + len(tone)] += tone
+    hats = clicks(n, [s + SR // 4 for s in hits], freq=9000)
+    mix = sub + hats
+    without = hats + 1e-4 * rng.standard_normal(n)  # the drum stem: hats and bleed
+    with_kick = sub + hats
+    cfg = dict(DEFAULTS)
+    biases = BiasTable()
+    mb = EnvelopeBank(mix, SR, cfg)
+    for stem_x, expect_guard in ((without, True), (with_kick, False)):
+        banks = {"drums": EnvelopeBank(stem_x, SR, cfg)}
+        for s in hits:
+            start = s + 200  # the detector is 4.5 ms late
+            plain = refine(start, "drums", "kick", "stem_band", mb, banks, biases, cfg)
+            r = refine(start, "drums", "kick", "stem_band", mb, banks, biases, cfg, None, -20.0)
+            assert r.guarded is expect_guard
+            if expect_guard:
+                assert r.sample == start and r.source == "detector" and r.band_rel_db < -40
+            else:
+                assert r == plain and abs(r.sample - s) < 0.008 * SR  # no bias table here
+    # Lattice settings: the guard needs stem or stem_band and a number.
+    assert lattice.settings({"timing_source": "stem_band", "timing_band_floor_db": -20})
+    for bad in (
+        {"timing_band_floor_db": -20},
+        {"timing_source": "hybrid", "timing_band_floor_db": -20},
+        {"timing_source": "stem_band", "timing_band_floor_db": "low"},
+    ):
+        with pytest.raises(ValueError):
+            lattice.settings(bad)
+
+
 def test_clean_song_drops_soft_candidates_too():
     from m2m.sepeval import clean_song
 
