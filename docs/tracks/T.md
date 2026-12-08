@@ -49,13 +49,18 @@ downbeat probabilities and an onset envelope.
 
 1. **Beat indices.** Each beat is placed by the local median period. A beat at a
    non-integer step (more than 0.3 period off) is an extra beat and is dropped; a gap of n
-   periods means n − 1 missed beats.
+   periods means n − 1 missed beats. Since 0.4.0, intervals of 2 to 4 periods count towards
+   the local period (as interval / m), double detections do not, and of a close pair the
+   beat nearer the grid is kept ("Phase 2 fix" below).
 2. **Piecewise-linear fit.** Time against beat index, split by dynamic programming.
    - The cost of each segment is its least-squares residual over σ². Each extra segment
      costs 3 × ln(n), and a segment must span at least 16 beats.
    - σ is the detector jitter, estimated from second differences, with a floor of 6 ms
      (a 20 ms frame / √12).
    - Then a continuous spline fit, and 4 rounds of outlier rejection at max(25 ms, 4σ).
+   - Since 0.4.0, an index slip check: a segment one beat off its neighbours' common tempo
+     is tried as an inserted or dropped beat, and kept as one when re-indexing lowers the
+     penalised misfit ("Phase 2 fix" below).
 3. **Envelope refinement.** For each segment, a coarse-to-fine grid search over centre
    time and period maximises the mean onset envelope on the grid's beats.
    - The envelope is spectral flux at a 1 ms hop with an 11.6 ms window, Gaussian-smoothed
@@ -79,7 +84,7 @@ downbeat probabilities and an onset envelope.
      away and passes unchanged.
 6. **Beat 0.** The first downbeat at or after the first beat where music is present. A beat
    is present when its level is within 30 dB of the song's 95th percentile and at least 2
-   of the next 4 beats are present too. Beats up to 15 ms before sample 0, as the detector
+   of the next 4 beats are present too. Beats up to 40 ms before sample 0, as the detector
    sees them, count. Music that starts at sample 0 keeps its first downbeat, even when the
    player is ahead of the beat where the clip was cut.
 7. **Self-check and fallback.** Over windows of 8 beats, find the shift (±40 ms) that best
@@ -400,7 +405,8 @@ Three gates, in order:
 
 1. The segmentation prices jitter. σ is measured from second differences of the beats
    (floor 6 ms). A split must pay 3 ln n in residual over σ², and a segment must span 16
-   beats.
+   beats. Since 0.4.0, a segment that is one beat off its neighbours is first tried as an
+   index slip (an inserted or dropped beat).
 2. After envelope refinement, neighbours merge when one line fits both within 3 ms or loses
    at most 20 % of the envelope score. Jitter that survived step 1 rarely survives this: the
    envelope does not jitter.
@@ -604,6 +610,87 @@ No: `beat_this` stays the default.
      `dsp_comb` disagreement as a warning.
 - **The level and bar results for Beat This! are upper bounds** (training data). An unseen
   test needs GTZAN, its held-out set, or new annotations.
+
+## Phase 2 fix: an inserted beat read as a tempo change (`beat_this` 0.4.0)
+
+**The defect** (found by the coordinator on `tier_a_struct@0.2.0`, case `trap`).
+- The truth is constant 145 BPM in 4/4.
+- The map had three segments: 145, then 151 (the simple-BPM snap; 150.3 between its anchors)
+  for beats 124 to 153, then 145 again.
+- The middle segment holds 29 beats where the truth has 28. So every bar line after 63.5 s
+  was a beat late (index-matched grid_hit 0.49), and the BPM gate failed (5.34).
+
+**Cause: the beat indexing, not the fit.**
+- Beat This! hears trap's hi-hat rolls as two beats about 80 ms apart, the first about 50 ms
+  early. Right after the rolls it follows every other beat for a stretch, and misses one of
+  those beats.
+- The local period was the median of nearby intervals between 0.6 and 1.6 periods. In the
+  half-time stretch only three such intervals were left, all shortened by the rolls (0.77 to
+  0.97 beat). Their median, 0.82 beat, read a 4-beat gap as 5 beats.
+- A continuous piecewise-linear fit cannot jump a whole period. So the segmentation absorbed
+  the extra beat in a 29-beat segment, one beat off its neighbours: two knots (2 × 3 ln n)
+  cost less than the residual of one line.
+
+**Fix (`src/m2m/tempofit.py`).** There are two parts, and each fixes `trap` on its own.
+1. **Indexing (`local_periods`, `index_beats`).**
+   - The local period now also counts intervals of 2 to 4 periods, as interval / m. A
+     half-time stretch therefore keeps its estimates.
+   - A double detection (two beats under half a period apart) gives no estimate, and neither
+     do the two intervals beside it.
+   - Of such a pair, the beat nearer the grid is kept.
+2. **Slip check (`find_slip`, `repair_slips`), the safety net the coordinator asked for.**
+   It runs after the segmentation, on any segment whose span holds one beat more or fewer
+   than its neighbours' common tempo predicts. The neighbours must agree within 1.5 %; a
+   first or last segment uses its one neighbour.
+   - The slip is placed where a line through the neighbours fits best (Cauchy loss).
+   - The beats are re-indexed from there and the fit is redone.
+   - The slip is kept only when the penalised misfit is lower. The misfit is the residuals
+     capped at max(25 ms, 4σ), over σ². The penalties are 3 ln n per segment and 1 ln n per
+     slip.
+   - It handles one beat only. A real change survives, because re-indexing does not
+     straighten it. The tests use 139 BPM for 6 bars between 145s, and 151 BPM for the last
+     24 beats.
+
+With both parts, the slip check fired on none of the 71 benched items (`index_slips` in each
+run's `beats.json`), because the new indexing no longer slips on them. With the old indexing
+it finds `trap`'s slip at beat 154 and Harmonix 0142's at beat 322.
+
+**Results.** All are `beat_this+lsq+comb` (profile `t_beat_this`). Before is `bc74618`
+(main), after is `cbd7f79`. grid_hit matches beat k with beat k; grid_hit_t matches each
+true beat with the nearest predicted beat.
+
+| set | commit | gates | bpm_abs_err | downbeat | metre | grid_hit 5/10/20/50 ms | grid_hit_t 5/10/20/50 ms | file |
+|---|---|---|---|---|---|---|---|---|
+| tier_a_struct@0.2.0 (6) | bc74618 | fail | 0.8908 | 1.000 | 1.000 | 0.875/0.902/0.902/0.903 | 0.875/0.982/0.982/0.985 | `beat_this+lsq+comb/20261208T001454Z_bc74618.json` |
+| tier_a_struct@0.2.0 (6) | cbd7f79 | pass | 0.0000 | 1.000 | 1.000 | 1.000/1.000/1.000/1.000 | 1.000/1.000/1.000/1.000 | `beat_this+lsq+comb/20261208T005347Z_cbd7f79.json` |
+| tier_a@0.1.1 (33) | bc74618 | pass | 0.0076 | 1.000 | 1.000 | 0.939/0.939/0.939/0.939 | 0.939/0.939/0.939/0.939 | `beat_this+lsq+comb/20261208T002623Z_bc74618.json` |
+| tier_a@0.1.1 (33) | cbd7f79 | pass | 0.0076 | 1.000 | 1.000 | 0.939/0.939/0.939/0.939 | 0.939/0.939/0.939/0.939 | `beat_this+lsq+comb/20261208T005841Z_cbd7f79.json` |
+| tier_b_harmonix@0.2.0 (32) | bc74618 | – | 0.1209 | 0.844 | 0.875 | 0.072/0.132/0.289/0.655 | 0.073/0.174/0.461/0.940 | `beat_this+lsq+comb/20261208T004740Z_bc74618.json` |
+| tier_b_harmonix@0.2.0 (32) | cbd7f79 | – | 0.1120 | 0.844 | 0.875 | 0.072/0.132/0.289/0.654 | 0.073/0.174/0.465/0.945 | `beat_this+lsq+comb/20261208T011904Z_cbd7f79.json` |
+
+- **tier_a (33 items):** the fitted maps are identical on all 33, `song_tempo_change`
+  included.
+- **tier_a_struct:** only `trap` changes. It now has one segment at exactly 145 BPM, the
+  metre margin rises from 0.08 to 1.00, and there are no warnings.
+- **Harmonix:** 26 of 32 maps are unchanged and four moved by 1 to 2 samples.
+  - 0142_indestructible had a spurious 93.4 BPM segment from 239 s to the end; the
+    annotations are constant 90. It is now constant 90.
+  - 0233 is still anchored per bar. It lost a 159 BPM segment before the annotations start.
+- **Harmonix against the annotations** (`scripts/tempo_vs_annotated_beats.py` on the kept
+  charts):
+  - the level matches on 32 of 32, and bars are right on 27, before and after;
+  - hit rates after removing each song's median go from 0.884 / 0.936 / 0.975 / 0.991 to
+    0.887 / 0.939 / 0.978 / 0.993.
+
+**Versions.** The `beat_this` variants go from 0.3.0 to 0.4.0 and `dsp_comb` from 0.2.0 to
+0.3.0: both fit through `fit_tempo_map`. All nine are recalibrated on the Tier A clicks, and
+the biases are unchanged:
+- `beat_this` is −3.95 ms with a spread of 0.07 ms;
+- the DBN variant and `dsp_comb` are −3.99 ms;
+- the two no-refinement variants are still unstable.
+
+`dsp_comb` and the other variants were not re-benched. The kept work directories are
+`shared/cache/track_t/p2_{before,after}/{struct,tier_a,harmonix}` (1.1 GB each).
 
 ## What failed or was not built
 
