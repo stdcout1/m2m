@@ -220,8 +220,10 @@ def test_audition_renders_click_overlay(tmp_path, dataset):
 
 
 def test_default_profile_is_the_phase2_decision():
-    # docs/DECISIONS.md, "Phase 2 integration": the default is modular_drums
+    # docs/DECISIONS.md, "Phase 2 integration": the default is modular_drums, with track S's
+    # band guard since version 2 task 1 (modular_drums_guard)
     r = load_profile("default").resolved()
+    assert r["lattice"]["timing_band_floor_db"] == -20
     assert r["stems"]["backend"] == "bs_roformer_sw"
     assert r["tempo"]["backend"] == "beat_this"
     assert [e["backend"] for e in r["events"]] == ["adtof_mix"]
