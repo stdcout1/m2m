@@ -82,6 +82,11 @@ cases), `tempo.comb` -16.1 ms but unstable (-21.2 ms at 174 BPM, probably a half
   beats within each tolerance of the predicted grid (invariant 6 for tempo; asked for by
   track T). Results from earlier commits lack the keys; the per-item `grid_errs_ms` in
   their `.items.json` files give the same numbers.
+- **2026-12-07, e49fdff: tempo hit rates matched by time.** `grid_err_t_ms_{median,p95}` and
+  `grid_hit_t_{5,10,20,50}ms` measure each true beat to the nearest predicted beat, whatever
+  its index; rule 2 ranks tempo on `grid_err_t_ms_p95` for real songs. Blind to octave and
+  whole-beat phase errors (`octave_ok`, `downbeat_phase_ok` report those). The index-based
+  keys are unchanged, so Tier A results stay comparable. Answers track T's contract question.
 
 ## Phase 1 merges
 
@@ -112,6 +117,26 @@ The human's answers to track R (2026-12-07):
   is copyrighted: it stays in `shared/datasets/`, private, never committed or uploaded.
   Rule 7's 5 GB limit still applies per download.
 
+## Phase 2 integration
+
+Whole-pipeline profiles (bc74618), each from the merged tracks' recommendations:
+
+| Profile | Stems | Tempo | Events | Lattice timing | Notes |
+|---|---|---|---|---|---|
+| `dsp_only` | none | comb | SuperFlux on the mixture | Phase 0 rule | Phase 0 baseline |
+| `no_separation` | none | `beat_this` | ADTOF on the mixture | refine hi-hat, cymbal only (E) | |
+| `modular_drums` | BS-RoFormer | `beat_this` | ADTOF on the mixture | every drum class on the drum stem, in its band (`stem_band`, S) | isolates what separation does to timing |
+| `modular_full` | BS-RoFormer | `beat_this` | ADTOF + SuperFlux notes on the pitched stems | `stem_band` for drums; notes keep the detector's time | |
+| `modular_full_e` | BS-RoFormer | `beat_this` | as `modular_full` | E's `adtof_dsp_selrefine` rules on separated stems | |
+| `permissive_only` | HPSS percussive | `dsp_comb` | SuperFlux on the percussive stem | refine hi-hat, cymbal only | MIT code and ffmpeg (GPL-3.0) only |
+| `e2e_reference` | | | Mapperatorinator | | the reference (C) |
+
+All but `dsp_only` and `e2e_reference` use structure `bars_selfsim` and selector `heuristic_v1`.
+
+| Merge | Commit | What | Decision |
+|---|---|---|---|
+| T tempo, Phase 2 fix | 54089cb | `tempofit`: the local period also counts intervals of 2 to 4 periods and ignores double detections; a slip check re-indexes a segment one beat off its neighbours' common tempo when that lowers the penalised misfit. `beat_this` 0.4.0, `dsp_comb` 0.3.0, all nine recalibrated (biases unchanged). | Found by the coordinator running `beat_this` on track R's structured songs: on `trap` (constant 145 BPM) the map inserted a 150.3 BPM segment (51.9 to 63.5 s, one beat inserted), so every later bar line was a beat late and the BPM gate failed (5.34). Cause: trap's hi-hat rolls read as double beats, and the local period read a 4-beat gap as 5. After the fix: `tier_a_struct` passes every gate (grid_hit 1.000 at every tolerance, was 0.875 / 0.902 / 0.902 / 0.903); `tier_a` maps identical on all 33 items; Harmonix 26 of 32 maps unchanged, one spurious 93.4 BPM tail removed (0142), level 32 of 32 and bars 27 of 32 as before. |
+
 ## Operations
 
 - **2026-12-07 10:03 EST: power cut.** Every agent and job died; the agents were resumed with
@@ -138,6 +163,7 @@ The human's answers to track R (2026-12-07):
   (pickups, video intros) they rarely do, so Harmonix showed `grid_hit` 0.07 / 0.13 / 0.29 /
   0.66 for a near-perfect grid. Tier B needs beats matched by time (as
   `scripts/tempo_vs_annotated_beats.py` does), with the index-based figure kept for Tier A.
+  **Resolved in e49fdff** (`grid_err_t_*`, `grid_hit_t_*`; "Benchmark protocol changes").
   Also: human beat annotations carry a per-song convention offset (Harmonix: IQR about 16 ms),
   so Tier B tempo timing should be read with and without each song's offset removed.
 - **Leaderboard primaries.** `m2m leaderboard` has no primary metric for structure (track R
