@@ -153,6 +153,20 @@ Result files are in `bench/results/P/` (and `C/e2e_reference*/` for the referenc
 (`--reuse-work`); costs are each profile's own. Like-for-like event subsets and paired
 intervals come from `scripts/phase2_compare.py` (outputs in `shared/cache/phase2/compare/`).
 
+**Winners per stage (version 1).** Every backend in the last column stays selectable
+(rule 4); `m2m backends` lists licences and measured biases.
+
+| Stage | Default (`modular_drums`) | Permissive (`permissive_only`) | Also selectable | Evidence |
+|---|---|---|---|---|
+| 0 decode | ffmpeg to canonical FLAC | the same | | Phase 0 |
+| 1 stems | `bs_roformer_sw` (weights unverified) | `hpss`, percussive stem only | `htdemucs_ft`, `none` | S; Phase 2 below |
+| 2 tempo | `beat_this` 0.4.0 (checkpoint unverified) | `dsp_comb` (fails Tier A: octave and phase) | `beat_this_dbn` and other variants, `comb`, `--bpm` / `--tempo-map` override | T; T's Phase 2 fix |
+| 3 events | `adtof_mix`, ADTOF drums on the mixture (weights CC-BY-NC-SA-4.0) | `dsp_onsets` on the percussive stem | `adtof_drumstem`, `flux`; `basic_pitch_stems` (fails the gate) | E; Phase 2 below |
+| lattice timing | `stem_band`: each drum class on the drum stem, in its band | `nearest` on hi-hat and cymbal | `rise`, `centroid`, `nearest` | S, E; Phase 2 below |
+| 4 structure | `bars_selfsim` 0.4.1 | the same | `songformer_snap` (non-commercial; leads on real songs, needs a length guard) | R |
+| 5 select | `heuristic_v1` 1.1.0 | the same | `density`, `hybrid_teacher` | C |
+| end to end | | | `e2e_reference` (Mapperatorinator), the reference only | C; Phase 2 below |
+
 **Rule 1, Tier A gates.** Only two profiles pass on all three item lists.
 
 | Profile | tier_a (33) | tier_a songs (6) | tier_a_struct (6) | Clean p99 (33) | Why it fails |
