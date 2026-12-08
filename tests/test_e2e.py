@@ -180,6 +180,31 @@ def test_bench_writes_a_valid_result_and_leaderboard(tmp_path, dataset):
     assert "Track P" in text and "Track E" in text and "default+oracle_tempo" in text
 
 
+def test_bench_reuse_work_shares_stages_and_keeps_cost(tmp_path, dataset):
+    work = tmp_path / "work"
+    kw = dict(dataset=dataset, variants=("flac",), out_root=tmp_path / "r", log=lambda m: None)
+    _, first = run_bench("default", keep_work=work, **kw)
+    _, again = run_bench("default", keep_work=work, reuse_work=True, **kw)
+    assert again["metrics"] == first["metrics"]
+    assert "stages reused" in again["notes"] and "lower bound" not in again["notes"]
+    # the reused stages' recorded time is added back, so cost is not near zero
+    assert again["cost"]["wall_s_per_audio_min"] > 0.5 * first["cost"]["wall_s_per_audio_min"]
+    with pytest.raises(ValueError):
+        run_bench("default", reuse_work=True, **kw)
+
+
+def test_unreadable_stage_manifest_is_a_cache_miss(tmp_path, dataset):
+    song = dataset / "song_short" / "mix.flac"
+    pipe = Pipeline(load_profile("default"), tmp_path / "w")
+    first = pipe.run(song)
+    manifests = sorted((tmp_path / "w").rglob("stage.json"))
+    assert manifests
+    manifests[0].write_bytes(b"\0" * 64)  # what a power cut leaves
+    again = Pipeline(load_profile("default"), tmp_path / "w").run(song)
+    assert json.loads(manifests[0].read_text())["key"]
+    assert again.chart["events"] == first.chart["events"]
+
+
 def test_audition_renders_click_overlay(tmp_path, dataset):
     out = tmp_path / "out"
     Pipeline(load_profile("default"), tmp_path / "w").run(

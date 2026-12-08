@@ -87,6 +87,14 @@ cases), `tempo.comb` -16.1 ms but unstable (-21.2 ms at 174 BPM, probably a half
   its index; rule 2 ranks tempo on `grid_err_t_ms_p95` for real songs. Blind to octave and
   whole-beat phase errors (`octave_ok`, `downbeat_phase_ok` report those). The index-based
   keys are unchanged, so Tier A results stay comparable. Answers track T's contract question.
+- **2026-12-07: `m2m bench --reuse-work`** (with `--keep-work`). The bench recomputed every
+  stage of every item (`force`), so each separated profile separated every item again
+  (BS-RoFormer about 13 s per audio second here). With the flag, stages whose cache keys
+  match are served from the shared work directory; a key covers the backend's version,
+  parameters, code files, bias and upstream keys. Cost stays the profile's own: each stage
+  manifest now records its compute seconds, and a reused stage adds them back (stems
+  manifests from before fall back to their recorded separation time). Results say so in
+  `notes`. Also: an unreadable `stage.json` (a power cut) is now a cache miss, not an error.
 
 ## Phase 1 merges
 

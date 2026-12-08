@@ -65,7 +65,16 @@ def run_bench(
     keep_work: Path | None = None,
     notes: str = "",
     log=print,
+    reuse_work: bool = False,
 ) -> tuple[Path, dict]:
+    """Benchmark one profile on a dataset and write a result file.
+
+    `reuse_work` (needs `keep_work`): serve stages from the work directory's cache when
+    their keys match, instead of recomputing every stage. Profiles that share a stage (a
+    separation, say) then compute it once. Cost stays each profile's own: a reused stage
+    adds the compute time recorded when it was computed."""
+    if reuse_work and not keep_work:
+        raise ValueError("reuse_work needs keep_work (a shared work directory)")
     dataset = Path(dataset or tier_a_dir())
     index = read_json(dataset / "index.json")
     items = [
@@ -86,15 +95,20 @@ def run_bench(
     tier_rows: dict[str, list[dict]] = {}  # track C chart metrics, per tier
     per_song_f1, per_song_offset, per_song_bpm, gate_fail = [], [], [], []
     wall, audio_s = 0.0, 0.0
+    cost_s, unrecorded = 0.0, set()  # wall plus reused stages' recorded compute time
     item_rows: list[dict] = []
     try:
         for item in items:
             truth_path = dataset / item["truth"]
             truth = read_json(truth_path)
             t0 = time.perf_counter()
-            res = Pipeline(profile, work, force=True, truth=truth_path).run(dataset / item["file"])
+            pipe = Pipeline(profile, work, force=not reuse_work, truth=truth_path)
+            res = pipe.run(dataset / item["file"])
             item_wall = time.perf_counter() - t0
             wall += item_wall
+            reused = sum(v for v in pipe.reused_s.values() if v is not None)
+            unrecorded |= {k for k, v in pipe.reused_s.items() if v is None}
+            cost_s += item_wall + reused
             chart = res.chart
             sr, n = chart["audio"]["sample_rate"], chart["audio"]["num_samples"]
             audio_s += n / sr
@@ -139,6 +153,7 @@ def run_bench(
                     "id": item["id"],
                     "soft": soft,
                     "wall_s": item_wall,
+                    **({"reused_s": reused} if reuse_work else {}),
                     **{
                         k: t[k]
                         for k in (
@@ -217,7 +232,7 @@ def run_bench(
         "metrics": {k: (None if v is None else float(v)) for k, v in m.items()},
         "intervals": intervals,
         "cost": {
-            "wall_s_per_audio_min": wall / (audio_s / 60.0),
+            "wall_s_per_audio_min": cost_s / (audio_s / 60.0),
             "device": "cpu",
             "peak_rss_mb": _peak_rss_mb(),
             "peak_vram_mb": None,
@@ -225,7 +240,27 @@ def run_bench(
         },
         "license_class": license_class,
         "components": components,
-        "notes": "; ".join(x for x in [notes, *(f"gate failed: {g}" for g in gate_fail[:20])] if x),
+        "notes": "; ".join(
+            x
+            for x in [
+                notes,
+                *(
+                    [
+                        "stages reused from a shared work directory; cost adds their recorded "
+                        "compute time"
+                        + (
+                            f" (none recorded for {', '.join(sorted(unrecorded))}: a lower bound)"
+                            if unrecorded
+                            else ""
+                        )
+                    ]
+                    if reuse_work
+                    else []
+                ),
+                *(f"gate failed: {g}" for g in gate_fail[:20]),
+            ]
+            if x
+        ),
     }
     if gates_passed is not None:
         result["gates_passed"] = gates_passed

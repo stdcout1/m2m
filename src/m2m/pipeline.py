@@ -254,6 +254,10 @@ class Pipeline:
         self.notices: list[str] = []
         self.models: dict[str, dict] = {}
         self.timings: dict[str, float] = {}
+        # Stages served from the cache: label -> the compute seconds recorded when the stage
+        # was computed (None if its manifest predates the record). m2m.bench adds these to a
+        # run's wall time when it reuses a shared work directory, so cost stays the profile's.
+        self.reused_s: dict[str, float | None] = {}
 
     # -- caching ------------------------------------------------------------------------
 
@@ -261,12 +265,18 @@ class Pipeline:
         key = sha256_json(material)
         manifest_path = out_dir / "stage.json"
         if not self.force and manifest_path.exists():
-            manifest = read_json(manifest_path)
+            try:
+                manifest = read_json(manifest_path)
+            except (OSError, ValueError):  # e.g. emptied by a power cut: recompute
+                manifest = {}
+            if not isinstance(manifest, dict):
+                manifest = {}
             if manifest.get("key") == key and all(
                 (out_dir / f).exists() and sha256_file(out_dir / f) == h
                 for f, h in manifest.get("outputs", {}).items()
             ):
                 self.log(f"  {label}: cached")
+                self.reused_s[label] = manifest.get("seconds")
                 return key, manifest.get("info", {})
         if out_dir.exists():
             shutil.rmtree(out_dir)
@@ -276,7 +286,14 @@ class Pipeline:
         self.timings[label] = time.perf_counter() - t0
         outputs = {p.name: sha256_file(p) for p in sorted(out_dir.iterdir()) if p.is_file()}
         write_json(
-            manifest_path, {"key": key, "material": material, "outputs": outputs, "info": info}
+            manifest_path,
+            {
+                "key": key,
+                "material": material,
+                "outputs": outputs,
+                "info": info,
+                "seconds": round(self.timings[label], 3),
+            },
         )
         self.log(f"  {label}: {self.timings[label]:.2f} s")
         return key, info
@@ -331,12 +348,14 @@ class Pipeline:
             return {"separate_wall_s": wall, "audio_s": audio.duration_s}
 
         d_stems = inp.work_dir / STAGE_DIRS["stems"] / dir_name(b)
-        k_stems, _ = self._cached(
+        k_stems, stems_info = self._cached(
             "stems",
             d_stems,
             self._material(b, [k_audio, sha256_file(Path(separation.__file__))], None),
             do_stems,
         )
+        if "stems" in self.reused_s and self.reused_s["stems"] is None:
+            self.reused_s["stems"] = stems_info.get("separate_wall_s")  # older manifests
         # Energy flags (m2m.stem_flags) are computed from the cached stems, outside the
         # separator's cache key, and folded into the key later stages see.
         meta = read_json(d_stems / "stems.json")

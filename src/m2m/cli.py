@@ -167,6 +167,7 @@ def cmd_bench(a) -> int:
         Path(a.results) if a.results else None,
         Path(a.keep_work) if a.keep_work else None,
         a.notes or "",
+        reuse_work=a.reuse_work,
     )
     m = result["metrics"]
     print(f"{path}")
@@ -470,6 +471,12 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--oracle", help="stages fed from ground truth: stems,tempo,events,structure")
     b.add_argument("--results", help="default shared/results")
     b.add_argument("--keep-work", help="keep per-song work directories here")
+    b.add_argument(
+        "--reuse-work",
+        action="store_true",
+        help="with --keep-work: reuse cached stages whose keys match (profiles sharing a "
+        "separation compute it once); cost adds the reused stages' recorded time",
+    )
     b.add_argument("--notes")
     b.set_defaults(func=cmd_bench)
 
