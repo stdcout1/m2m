@@ -2,39 +2,62 @@
 
 Branch `track-r-structure`. Question: are sections and repeats reliable enough to drive
 selection? Short answer:
-- **Boundaries and repeat clusters:** yes when the tempo map's bar lines and metre are
-  right. On real songs, though, boundaries mark where change is allowed, not where it
-  must happen: the stage finds most of them but adds about half as many again.
+- **Boundaries and repeat clusters:** yes, when the tempo map's bar lines and metre are
+  right. On real songs SongFormer's are the ones to use. On 32 Harmonix pop songs its
+  boundaries land within 3 s of an annotated one 80% of the time and find 85% of them.
 - **Intensity:** yes.
-- **Functional labels:** display only.
+- **Functional labels:** SongFormer's `chorus` with a check, on verse-chorus songs; the
+  rest display only.
 
-- **Recommended default: `bars_selfsim` 0.4.1** (permissive, no weights, a few seconds
-  per song). With the true tempo map and stems it scores boundary F 0.97 to 0.98 on the
-  exact bar line and repeat-aligned F 0.98 to 1.00, on Tier A and on a new six-song
-  synthetic structure set. The Phase 0 floor scored boundary F 0.00 and 0.73.
-- **Real songs are harder.** On 32 Harmonix songs, given the annotated beats:
-  - boundary F is 0.60 at the bar line and 0.66 within 3 s (floor: 0.29 and 0.41);
-  - repeat-aligned F is 0.42 (floor: 0.11);
-  - the main error is too many sections (1.5×): 4-bar loops inside one section.
+- **The recommendation changed with the real songs: `songformer_snap` (profile
+  `r_songformer`) for the `research` default.** `bars_selfsim` 0.4.1 stays as the
+  permissive structure and the fallback for songs too long for memory. On both real
+  annotated sets and with either tempo map, SongFormer + bar snap beats `bars_selfsim`
+  on every measure:
 
-  On 16 SALAMI live recordings it scores 0.48 within 3 s, against the floor's 0.28 and
-  a second annotator's 0.74.
+  | 32 Harmonix songs, true beats | SongFormer | `bars_selfsim` | Phase 0 floor |
+  |---|---|---|---|
+  | boundary F at the bar line | 0.75 | 0.60 | 0.29 |
+  | boundary F within 3 s | 0.80 | 0.66 | 0.41 |
+  | repeat pair F | 0.80 | 0.63 | 0.47 |
+  | repeat aligned F | 0.56 | 0.42 | 0.11 |
+  | label accuracy | 0.77 | 0.39 | 0.37 |
+  | sections per annotated section | 1.13 | 1.50 | 0.54 |
+
+  It is ahead on 27 of the 32 songs (boundary F within 3 s). On 16 SALAMI live
+  recordings it scores 0.62 within 3 s (`bars_selfsim` 0.48, a second human annotator
+  0.74) and label accuracy 0.59 (0.15; the second annotator 0.67). It never trained on
+  these Harmonix songs; its sources do not mention SALAMI.
+- **Its cost is memory.** Peak memory grows with the song's length, about 2.7 GiB per
+  audio minute: 10 GiB at 4 minutes, 13 GiB at 5, about 15.6 GiB at 6. This machine has
+  15.3 GiB. It runs at about real time on 6 threads, holding the shared heavy lock. Its
+  weights are non-commercial, which `docs/DECISIONS.md` allows for this project. A
+  length guard that falls back to `bars_selfsim` is not built yet.
+- **Where SongFormer is behind.**
+  - On the synthetic structure set, which is out of its domain: boundary F 0.77
+    against 0.95.
+  - On `bladee.mp3`, the one song the human annotated by ear: it finds 4 of 7 confirmed
+    boundaries against 7 of 7, and repeat-aligned F is 0.20 against 1.00.
+
+  That is one song, but it is the human's own music. A few more Tier C songs would show
+  whether the human's library is closer to it or to Harmonix.
+- **`bars_selfsim` 0.4.1** (permissive, no weights, a few seconds per song) is the best
+  on synthetic songs. With the true map and stems, on Tier A and on the six-song
+  structure set, it scores boundary F 0.97 to 0.98 on the exact bar line and
+  repeat-aligned F 0.98 to 1.00. On real songs it cuts too finely: 1.5× the Harmonix
+  annotators' sections, mostly 4-bar loops inside one section.
 - **At the human's tempo for `bladee.mp3` (150 BPM)**, 0.3.0 cut the song into 24
   sections. 0.4.1 counts in bar pairs when bars are short and its bar-level cut shows
   loops. It then finds 9 sections and every confirmed boundary, as on the 75 BPM map
   (boundary F 0.93). The repeats are weaker there (aligned F 0.33 against 1.00).
-- **The tempo map decides.** A wrong metre wipes out repeat alignment (aligned F 1.00 to
-  0.00 on Tier A). A doubled tempo doubled the number of sections until 0.4.0. Now
-  short bars that cut sections into their own loops are counted in pairs.
-- **SongFormer + bar snap** works and is wired in, but it is not the default. On the
-  synthetic set it is clearly behind (boundary F 0.77, aligned F 0.28, labels 0.32).
-  That set is out of its domain, though. On the one real song the human annotated by
-  ear, it is behind as well: 4 of 7 confirmed boundaries against `bars_selfsim`'s 7, and
-  repeat-aligned F 0.20 against 1.00. It is 20 to 30× slower, needs 4 to 6 GB, and its
-  weights are non-commercial.
-  Its one measured strength is that its boundaries do not depend on the tempo map.
-  On the real annotated songs it is **not measured yet**: inference stopped after 2 of
-  48 songs when the machine ran low on memory.
+- **The tempo map decides `bars_selfsim`'s results.** A wrong metre wipes out repeat
+  alignment (aligned F 1.00 to 0.00 on Tier A). A doubled tempo doubled the number of
+  sections until 0.4.0. Now short bars that cut sections into their own loops are
+  counted in pairs.
+- **SongFormer's boundaries do not depend on the map**, but its snap does. With the comb
+  tracker's own map instead of the true beats, it still scores F 0.80 within 3 s. But
+  its boundaries land a beat or two off: F 0.44 within 0.5 s, against 0.75 with the
+  true beats.
 - **Labels for the selector:** see "What the selector can trust" below.
 
 ## What was built
@@ -296,7 +319,8 @@ against the true bars.
 **Cost.** `bars_selfsim` takes 2.7 to 8.6 s per audio minute in the result files, which
 includes loading the cached upstream stages, with a peak RSS of 0.7 GB. SongFormer
 inference alone took 1.3× to 1.7× real time (about 80 to 100 s per audio minute) with
-6 threads, and 3.8 to 6.4 GB peak RSS (worker's own timings, eight songs). Two runs on
+6 threads, and 3.8 to 6.4 GB peak RSS (worker's own timings, eight songs). On the
+real songs of Tier B it needed up to 13 GiB: see "SongFormer's memory and time". Two runs on
 `pop_long` gave identical segments. The `songformer_snap` result files' wall times are
 not comparable with each other. The first run of each song includes waiting for the
 shared heavy lock (155.9 s per audio minute). Later variants reuse the saved raw output
@@ -556,7 +580,8 @@ two annotators' sections and no beats.
 
 Result files are at `f7c4a7b` for `bars_selfsim` 0.4.1 and for `bars_phase0` without
 oracle on Harmonix. `bars_phase0` with true beats is at `2f3df3f`, and on SALAMI at
-`4916cc7`. Both are earlier commits whose structure code is the same. The columns follow the tables
+`4916cc7`. Both are earlier commits whose structure code is the same. The SongFormer
+rows are at `1539da3`, whose code is that of `f7c4a7b`. The columns follow the tables
 above, but the boundary hit rate is given three ways:
 - **bar line:** within half a true bar;
 - **0.5 s:** within 0.5 s;
@@ -571,10 +596,13 @@ annotator):
 | backend | tempo map | bound F (bar line) | 0.5 s | 3 s P / R / F | repeat pair F | repeat aligned F | label acc | peak F | sections |
 |---|---|---|---|---|---|---|---|---|---|
 | `bars_phase0` | true beats | 0.29 | 0.29 | 0.66 / 0.32 / 0.41 [0.33, 0.48] | 0.47 [0.44, 0.50] | 0.11 | 0.37 | 0.36 | 0.54 |
-| **`bars_selfsim`** | true beats | 0.60 | 0.60 | 0.57 / 0.82 / 0.66 [0.61, 0.70] | 0.63 [0.59, 0.68] | 0.42 | 0.39 | 0.66 | 1.50 |
+| `bars_selfsim` | true beats | 0.60 | 0.60 | 0.57 / 0.82 / 0.66 [0.61, 0.70] | 0.63 [0.59, 0.68] | 0.42 | 0.39 | 0.66 | 1.50 |
+| **`songformer_snap` (labels)** | true beats | 0.75 | 0.75 | 0.80 / 0.85 / 0.80 [0.76, 0.85] | 0.80 [0.74, 0.85] | 0.56 | 0.77 | 0.87 | 1.13 |
+| `songformer_snap` (hybrid) | true beats | 0.75 | 0.75 | 0.80 / 0.85 / 0.80 [0.76, 0.85] | 0.71 [0.66, 0.75] | 0.54 | 0.77 | 0.87 | 1.13 |
 | `bars_phase0` | own tempo | 0.23 | 0.10 | 0.54 / 0.30 / 0.36 [0.28, 0.43] | 0.46 [0.43, 0.49] | 0.05 | 0.38 | 0.32 | 0.59 |
 | `bars_selfsim` | own tempo | 0.49 | 0.33 | 0.56 / 0.79 / 0.63 [0.58, 0.68] | 0.57 [0.52, 0.62] | 0.33 | 0.40 | 0.55 | 1.55 |
-| `songformer_snap` (labels, hybrid) | both | not measured yet: see below | | | | | | | |
+| **`songformer_snap` (labels)** | own tempo | 0.70 | 0.44 | 0.79 / 0.85 / 0.80 [0.75, 0.85] | 0.79 [0.73, 0.84] | 0.47 | 0.77 | 0.87 | 1.15 |
+| `songformer_snap` (hybrid) | own tempo | 0.70 | 0.44 | 0.79 / 0.85 / 0.80 [0.75, 0.85] | 0.67 [0.62, 0.71] | 0.48 | 0.77 | 0.87 | 1.15 |
 
 **SALAMI** (`tier_b_salami@0.1.0/songs`, 16 live recordings, own tempo only; scored
 against annotator 1. The bar-line and aligned columns use a pseudo map and mean little
@@ -584,8 +612,9 @@ here):
 |---|---|---|---|---|---|---|---|---|---|
 | annotator 2 (human ceiling) | – | – | 0.68 | – / – / 0.74 | 0.74 | – | 0.67 | – | – |
 | `bars_phase0` | own tempo | 0.04 | 0.06 | 0.38 / 0.24 / 0.28 [0.21, 0.36] | 0.51 [0.47, 0.55] | 0.01 | 0.31 | 0.22 | 0.73 |
-| **`bars_selfsim`** | own tempo | 0.11 | 0.17 | 0.39 / 0.71 / 0.48 [0.41, 0.54] | 0.37 [0.30, 0.45] | 0.05 | 0.15 | 0.10 | 1.87 |
-| `songformer_snap` (labels, hybrid) | own tempo | not measured yet: see below | | | | | | | |
+| `bars_selfsim` | own tempo | 0.11 | 0.17 | 0.39 / 0.71 / 0.48 [0.41, 0.54] | 0.37 [0.30, 0.45] | 0.05 | 0.15 | 0.10 | 1.87 |
+| **`songformer_snap` (labels)** | own tempo | 0.22 | 0.33 | 0.61 / 0.70 / 0.62 [0.56, 0.66] | 0.64 [0.59, 0.69] | 0.10 | 0.59 | 0.54 | 1.22 |
+| `songformer_snap` (hybrid) | own tempo | 0.22 | 0.33 | 0.61 / 0.70 / 0.62 [0.56, 0.66] | 0.46 [0.37, 0.54] | 0.08 | 0.59 | 0.54 | 1.22 |
 
 What these say about `bars_selfsim`:
 
@@ -626,14 +655,108 @@ What these say about `bars_selfsim`:
   The peak (chorus or drop) scores F 0.66 on Harmonix with true beats and 0.55 with own
   tempo.
 
-**SongFormer on these songs: not measured yet.** SongFormer inference (one job at a
-time, under the shared heavy lock) is needed once per song; the scoring runs then reuse
-its saved output. The first attempt queued per song behind other tracks' benches for
-hours. The second filled the saved output for all 48 songs under one hold of the lock.
-Claude Code stopped it after 2 of 48 because the machine ran critically low on memory
-(the worker peaks at 4 to 6 GB beside the other tracks' jobs). The remaining 46 take
-about 3 hours under the lock. Until they run, the comparison with SongFormer is the one
-above: synthetic songs and the Tier C song, where SongFormer is behind.
+What these say about SongFormer:
+
+- **Better on every measure, on both sets.** Per song, with the true beats, it beats
+  `bars_selfsim` on 27 of the 32 Harmonix songs for boundary F within 3 s, 26 for repeat
+  pair F and 31 for labels. On SALAMI it is ahead on 11 of 16 within 3 s, 15 for pairs
+  and all 16 for labels. The SALAMI numbers are still below the second annotator's:
+  0.62 against 0.74 within 3 s, 0.64 against 0.74 for pairs, 0.59 against 0.67 for
+  labels.
+- **It does not cut into loops.** It places 1.13× as many sections as the Harmonix
+  annotators and 1.22× as many as SALAMI's annotator 1 (`bars_selfsim`: 1.50× and
+  1.87×). The largest gains, within 3 s:
+  - `0001_12step`: 1.00 against 0.52;
+  - `0374_drunkonyou`: 0.84 against 0.43;
+  - `0233_rocknrollnightmare`: 0.80 against 0.40.
+
+  These are songs `bars_selfsim` cut into 4-bar pieces. It is behind on 4 songs; the
+  largest gap is `0332_alejandro`, 0.50 against 0.82.
+- **Its labels work as clusters on real songs.** On the synthetic set, the hybrid
+  (SongFormer's boundaries, `bars_selfsim`'s clusters) doubled aligned F. On real songs
+  it goes the other way. SongFormer's own labels give repeat pair F 0.80 against the
+  hybrid's 0.71 on Harmonix, and 0.64 against 0.46 on SALAMI. Aligned F is about the
+  same (0.56 and 0.54).
+- **The peak.** Its "chorus" is the annotated chorus:
+  - Harmonix: peak P 0.87, R 0.90;
+  - SALAMI: P 0.54, R 0.86, against `bars_selfsim`'s F 0.10.
+- **Own tempo.** Within 3 s nothing changes (F 0.80), because its boundaries come from
+  the audio. Snapped to the comb's bar lines, which start on the wrong beat, they land a
+  beat or two off: F 0.44 within 0.5 s against 0.75 with the true beats, and aligned F
+  0.47 against 0.56. A map with the right downbeat should recover most of this. Track
+  T's `beat_this` is the candidate; it was not run here.
+- **Caveats.**
+  - The 32 Harmonix songs are SongFormBench's Harmonix part, the benchmark SongFormer's
+    authors report on. It never trained on them: its paper says the benchmark was
+    checked against the training set by audio fingerprint. But it is the test its
+    design was judged by.
+  - Harmonix is pop, dance, hip-hop and rock with verse-chorus forms, SongFormer's home
+    ground. SALAMI's live recordings are further from it, and the gap to `bars_selfsim`
+    holds there too.
+
+#### SongFormer's memory and time
+
+On this machine SongFormer's limit is memory, and its peak grows with the song's length.
+Peak resident memory (`VmHWM`, the kernel's high-water mark for the worker process) was
+recorded for 37 of the 48 Tier B songs; the other 11 had run before recording started.
+Peak RSS is 2.41 to 2.71 GiB per audio minute (median 2.55). A line fits every song to
+within 1.0 GiB:
+
+    peak RSS ≈ 2.69 GiB × audio minutes − 0.5 GiB
+
+So a 4-minute song needs about 10 GiB, 5 minutes 13 GiB and 6 minutes 15.6 GiB. The
+machine has 15.3 GiB. Claude Code's memory guard stopped the runs three times, with
+other tracks' jobs beside them. Each time SongFormer was on one of the two longest
+songs: SALAMI 1111 (5:27, 13.2 GiB) or SALAMI 956 (5:20, 13.0 GiB). The worker reaches
+its peak early: on 956 it was at 12.9 GiB 71 s into the run.
+
+Time, without waiting for the lock: 0.9 to 1.2× the audio's length on 6 threads
+(median about 1.05×). The earlier figures above (1.3× to 1.7×, 3.8 to 6.4 GB) are from
+the synthetic songs and `bladee.mp3`.
+
+<details><summary>Peak RSS per song (37 songs)</summary>
+
+| song | audio | peak RSS | GiB per audio minute |
+|---|---|---|---|
+| `0001_12step` (harmonix) | 2:22 | 5.9 GiB | 2.47 |
+| `1358` (salami) | 2:38 | 6.4 GiB | 2.45 |
+| `0272_teachmehowtojerk` (harmonix) | 2:41 | 6.5 GiB | 2.43 |
+| `0081_downonme` (harmonix) | 2:42 | 6.6 GiB | 2.44 |
+| `0557_alligator` (harmonix) | 2:49 | 6.9 GiB | 2.45 |
+| `0516_thisorthat` (harmonix) | 3:05 | 7.6 GiB | 2.46 |
+| `0474_pleasedontgo` (harmonix) | 3:16 | 8.0 GiB | 2.45 |
+| `0555_allaroundme` (harmonix) | 3:21 | 8.4 GiB | 2.52 |
+| `0782_lifeafteryou` (harmonix) | 3:25 | 8.6 GiB | 2.50 |
+| `0477_poundthealarm` (harmonix) | 3:26 | 8.7 GiB | 2.52 |
+| `1000_yourloveismydrug` (harmonix) | 3:28 | 8.7 GiB | 2.52 |
+| `0623_comeongethigher` (harmonix) | 3:31 | 8.9 GiB | 2.53 |
+| `1315` (salami) | 3:32 | 9.0 GiB | 2.53 |
+| `0794_lovegamedave` (harmonix) | 3:32 | 8.5 GiB | 2.41 |
+| `0374_drunkonyou` (harmonix) | 3:35 | 9.1 GiB | 2.55 |
+| `0525_venus` (harmonix) | 3:37 | 9.2 GiB | 2.55 |
+| `0799_lovesexmagic` (harmonix) | 3:40 | 9.4 GiB | 2.55 |
+| `0922_suffocate` (harmonix) | 3:40 | 9.3 GiB | 2.54 |
+| `0406_honeybee` (harmonix) | 3:40 | 9.4 GiB | 2.56 |
+| `1420` (salami) | 3:45 | 9.6 GiB | 2.57 |
+| `0886_rudeboy` (harmonix) | 3:45 | 9.6 GiB | 2.57 |
+| `0517_tilltheworldends` (harmonix) | 3:56 | 10.3 GiB | 2.63 |
+| `0346_birthdaydress` (harmonix) | 3:57 | 10.2 GiB | 2.57 |
+| `1435` (salami) | 3:57 | 10.3 GiB | 2.61 |
+| `0233_rocknrollnightmare` (harmonix) | 3:58 | 10.4 GiB | 2.63 |
+| `0484_rockthatbody` (harmonix) | 3:58 | 10.4 GiB | 2.62 |
+| `1362` (salami) | 3:60 | 10.4 GiB | 2.61 |
+| `0512_theshowgoeson` (harmonix) | 4:00 | 10.6 GiB | 2.65 |
+| `1414` (salami) | 4:00 | 10.6 GiB | 2.64 |
+| `0453_mygirl` (harmonix) | 4:05 | 10.9 GiB | 2.66 |
+| `0724_hotmessdj` (harmonix) | 4:08 | 11.1 GiB | 2.68 |
+| `1415` (salami) | 4:11 | 11.2 GiB | 2.67 |
+| `0456_nohands` (harmonix) | 4:23 | 11.9 GiB | 2.71 |
+| `0142_indestructible` (harmonix) | 4:38 | 12.3 GiB | 2.65 |
+| `0415_illbewaiting` (harmonix) | 4:41 | 12.4 GiB | 2.64 |
+| `956` (salami) | 5:20 | 13.0 GiB | 2.44 |
+| `1111` (salami) | 5:27 | 13.2 GiB | 2.42 |
+
+</details>
 
 ## What the selector can trust
 
@@ -643,37 +766,55 @@ only what two independent methods agree on.
 
 | Output | Use | Why |
 |---|---|---|
-| Section boundaries | **Drive**, as places where density **may** change or a pattern **may** restart, not where it must | Synthetic: boundary F 0.95 to 0.98 at the bar line with the true map. Real songs (Harmonix, true beats): recall 0.73 at the bar line and 0.82 within 3 s, but precision 0.52 and 0.57: about 1.5 boundaries per annotated one, the extra ones mostly 4-bar loop cuts inside a section. Every boundary is a bar line by construction. |
-| `repeat_cluster` | **Drive** pattern reuse, copying bar *k* of one section to bar *k* of another in the same cluster, only when both have the same bar count | Synthetic: aligned F 0.98 to 1.00 with stems, 0.78 to 1.00 without; 0.00 to 0.43 with a wrong metre. Real songs: two bars the stage puts in one cluster are in one annotated cluster 77% (Harmonix) and 80% (SALAMI) of the time (repeat pair precision). Bar-for-bar alignment is right 45% of the time; part of the rest is 4-bar loop pieces aligned at a 4-bar offset, which the annotation cannot confirm. `structure_detail.json` has the segment similarity for a stricter threshold. |
+| Section boundaries | **Drive**, as places where density **may** change or a pattern **may** restart | SongFormer on Harmonix (true beats): precision 0.75 and recall 0.80 at the bar line, 0.80 and 0.85 within 3 s, 1.13 sections per annotated one. `bars_selfsim` there: 0.52 and 0.73 at the bar line, 1.5 sections per annotated one, the extra ones mostly 4-bar loop cuts inside a section; 0.95 to 0.98 on synthetic songs. Every boundary is a bar line by construction, so the map's downbeat must be right. |
+| `repeat_cluster` | **Drive** pattern reuse, copying bar *k* of one section to bar *k* of another in the same cluster, only when both have the same bar count | Synthetic: aligned F 0.98 to 1.00 with stems, 0.78 to 1.00 without; 0.00 to 0.43 with a wrong metre. Real songs: two bars the stage puts in one cluster are in one annotated cluster 77% (Harmonix) and 80% (SALAMI) of the time (repeat pair precision). Bar-for-bar alignment is right 45% of the time; part of the rest is 4-bar loop pieces aligned at a 4-bar offset, which the annotation cannot confirm. SongFormer's labels as clusters on Harmonix: pair precision 0.78, aligned P / R 0.52 / 0.68. `structure_detail.json` has the segment similarity for a stricter threshold. |
 | `intensity` | **Drive** density pacing, as an order within the song (not across songs) | Spearman 0.93 with stems, 0.74 to 0.93 without. The low end (stops, breaks: intensity near 0) is the most robust. A flat master compresses the rest (Tier C: 0.8 to 1.0 for nearly every section). |
 | `silence` | **Drive**: no notes | From signal level, not a guess. |
-| `chorus` / `drop` (the peak) | **Only with a check**: use it when `m2m structreview` gives no "peak label uncertain" warning (the top two repeated clusters at least 0.1 apart in intensity); otherwise use intensity directly | Synthetic: peak F 0.83 to 1.00 with oracle inputs, 0.61 to 0.91 without. Harmonix: precision 0.70, recall 0.65 with true beats (F 0.55 with own tempo); SALAMI 0.10. On the Tier C song it changed with the tempo octave and caught one of the two high points each time (peak recall 0.60 at 75 BPM, 0.33 at 150). |
+| `chorus` / `drop` (the peak) | **Only with a check**: use it when `m2m structreview` gives no "peak label uncertain" warning (the top two repeated clusters at least 0.1 apart in intensity); otherwise use intensity directly | Synthetic: peak F 0.83 to 1.00 with oracle inputs, 0.61 to 0.91 without. `bars_selfsim` on Harmonix: precision 0.70, recall 0.65 with true beats (F 0.55 with own tempo); SALAMI F 0.10. SongFormer's `chorus`: P 0.87, R 0.90 on Harmonix; 0.54 and 0.86 on SALAMI. On the Tier C song both missed: `bars_selfsim`'s peak changed with the tempo octave and caught one of the two high points each time (peak recall 0.60 at 75 BPM, 0.33 at 150); SongFormer called the high points "verse" (peak F 0.09). |
 | `drop` vs `chorus` | Display | One synthetic EDM song behind the rule. On `trap` without oracle inputs, chorus and verse came out as drop and build (label accuracy 0.12). |
 | `intro`, `outro` | Display (a weak prior at most) | Position plus "quiet and unrepeated". Right on the synthetic songs; on real songs they are part of the label accuracy below. |
 | `verse`, `pre-chorus`, `bridge`, `breakdown`, `build` | Display only | Heuristic names for "repeated, not the peak" and "unrepeated". Label accuracy 0.65 to 0.75 on the synthetic forms the heuristics were written for, 0.39 on Harmonix and 0.15 on SALAMI. |
-| SongFormer labels | Display only | Label accuracy 0.32 on the synthetic set (out of domain). 0.00 agreement with `bars_selfsim` on the Tier C song. No build, drop or breakdown in its vocabulary. |
+| SongFormer labels | `chorus`: the peak row above. The others: display | Label accuracy 0.77 on Harmonix and 0.59 on SALAMI (second annotator 0.67), but 0.32 on the synthetic set and wrong on the Tier C song's high points. No build, drop or breakdown in its vocabulary. |
 | `confidence` | Do not threshold on it yet | A mix of boundary novelty and within-cluster similarity. Never calibrated against errors. |
 
 ## Recommendation
 
-`bars_selfsim` 0.4.1 as the structure stage of `default` (it already is, through
-`dsp_only`). It is the best measured, permissive, needs no weights, and runs in seconds.
-Keep `r_songformer_hybrid` as an opt-in profile. If a selector later wants a second
-opinion when the tempo map's confidence is low, SongFormer's tempo-independent
-boundaries are the natural cross-check (see the Tier C comparison). Do not use
-SongFormer's labels as cluster identities: the hybrid, with `bars_selfsim`'s clustering,
-doubles its aligned F. Whether SongFormer does better on real songs is still open: it
-has not been run on the Tier B sets yet.
+**For the `research` default: `songformer_snap` with its own labels as clusters (profile
+`r_songformer`).** Real songs are what the pipeline is for. On both real annotated sets
+it beats `bars_selfsim` on every measure, by a wide margin:
+- boundary F within 3 s: 0.80 against 0.66 on Harmonix, 0.62 against 0.48 on SALAMI;
+- label accuracy: 0.77 against 0.39 on Harmonix.
 
-For a selector on real songs, treat `bars_selfsim`'s boundaries as places where density
-may change, not where it must. On Harmonix, given the annotated beats, it finds 82% of
-the annotated boundaries within 3 s, and 43% of its own boundaries are not annotated.
-The next improvement to try is open question 6. Run it on a tuning split, not on these
-test songs.
+Three conditions:
 
-Stems matter more than anything else inside this stage (aligned F 0.78 to 0.98 on the
-structure set). The default profile should give the structure stage real stems once
-track S has a separator.
+1. **A length guard, not built yet.** Peak memory is about 2.7 GiB per audio minute.
+   The stage should fall back to `bars_selfsim` when a song is longer than about
+   5 minutes on this machine, or when less memory is free than the song needs. Until
+   then, a long song can be stopped by Claude Code's memory guard, or exhaust the
+   machine.
+2. **The heavy lock.** It runs at about real time on 6 threads and holds the shared lock
+   for that long.
+3. **A tempo map with the right downbeat.** Its boundaries are right within 3 s whatever
+   the map, but they are snapped to the map's bar lines. With the comb tracker's map
+   they land a beat or two off (F 0.44 within 0.5 s, against 0.75 with the true beats).
+   Pair it with track T's tempo, not `dsp_comb`.
+
+Use its labels as clusters, not the hybrid. On real songs `bars_selfsim`'s clustering
+lowers repeat pair F: 0.80 to 0.71 on Harmonix, 0.64 to 0.46 on SALAMI. The hybrid was
+ahead only on the synthetic set.
+
+Keep `bars_selfsim` 0.4.1 for `permissive_only`, for the fallback and for synthetic
+material. Its open problem on real songs is cutting into loops (open question 6). Its
+boundaries are places where density may change, not where it must.
+
+The one caution is `bladee.mp3`, the only song the human annotated. There SongFormer
+found 4 of 7 confirmed boundaries and `bars_selfsim` all 7. If the human's songs are
+more like it than like Harmonix pop, the choice could flip back. A few more Tier C songs
+would settle it cheaply.
+
+Stems matter more than anything else inside `bars_selfsim` (aligned F 0.78 to 0.98 on
+the structure set). SongFormer reads the mix. With either backend, stems feed only the
+intensity, computed from the same bar features.
 
 ## What failed
 
@@ -701,6 +842,9 @@ Beyond the dead ends under "How it got there":
   two off (F 0.33 within 0.5 s, against 0.60 with the true beats).
 - **Clusters at 150 BPM on the Tier C song.** The boundaries survive the faster beat
   level; the repeats do not (aligned F 1.00 to 0.33).
+- **SongFormer's memory on long songs.** About 2.7 GiB per audio minute. Claude Code's
+  memory guard stopped the Tier B runs three times on the two longest songs (5:20 and
+  5:27, 13 GiB), with other tracks' jobs running.
 - **SongFormer on synthetic songs**: under-segments the waltz and the irregular form,
   swaps verse and chorus on `pop_varied`. Setting it up also cost three fixes: a CPU
   torchvision build, msaf's `scipy.inf`, and a Hub config MusicFM reads at load time.
@@ -708,9 +852,9 @@ Beyond the dead ends under "How it got there":
 ## Open questions
 
 1. **Answered by the human**: `bladee.mp3` by ear (the Tier C reference above).
-2. **Partly answered**: `bars_selfsim` is now measured on real music ("Real annotated
-   songs" above). The SongFormer side is not measured yet: its inference was stopped
-   (low memory) after 2 of 48 songs.
+2. **Answered by measurement**: on real annotated songs SongFormer + bar snap is ahead
+   of `bars_selfsim` on every measure ("Real annotated songs" above). Still open is
+   whether that holds for the human's own songs (one Tier C song says no).
 3. **Tempo confidence as a gate.** Should the selector ignore `repeat_cluster` when the
    tempo map's confidence is below some level? Track T's confidence would need
    calibrating against downbeat and metre errors first. On Harmonix the comb's bar
@@ -734,6 +878,12 @@ Beyond the dead ends under "How it got there":
    bar-level similarity at 1.6 s bars puts the two hooks and the second drop in one
    cluster. If more songs are charted at the faster level, clustering on bar pairs
    too is the next thing to try.
+8. **SongFormer's length guard and tempo.** Two things are needed before it is the
+   default:
+   - a fallback to `bars_selfsim` above a memory budget (about 2.7 GiB per audio minute);
+   - its snap measured on track T's `beat_this` map instead of the comb's.
+
+   Neither needs SongFormer to run again: the scoring reuses its saved output.
 
 ## Reproduce
 
@@ -747,6 +897,7 @@ python -m m2m.tier_b_harmonix build  # needs shared/datasets/harmonixset/{repo,m
 python -m m2m.tier_b_salami build    # needs shared/datasets/salami/repo
 m2m structbench --profile r_selfsim --dataset shared/datasets/tier_b_harmonix --variants yt --oracle tempo
 m2m structbench --profile r_selfsim --dataset shared/datasets/tier_b_salami --variants mp3 --oracle ''
+m2m structbench --profile r_songformer --dataset shared/datasets/tier_b_harmonix --variants yt --oracle tempo
 m2m structbench --profile r_selfsim --dataset shared/datasets/tier_c_struct --variants mp3 --bpm 150
 ```
 
