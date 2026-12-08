@@ -47,6 +47,12 @@ failure: the drum-stem kick refinement (`stem_band`) moves this song's 808 kicks
 sit on it (0.69 ms, 86 %). Until that is fixed, the `no_separation` charts are the better ones
 for this song. Hard and expert reach 3.0 notes per second against 5 and 7.5 (drums only).
 
+**The human's decision (2026-12-08): keep `modular_drums` as the default and fix its kick
+timing.** Version 2 task 1, given to track S (brief: rebase, find the cause on bladee, a fix a
+profile can choose, measured against `modular_drums` on Tier A gates, Tier B drums with paired
+intervals, bladee's distance from the 150 BPM grid, and a synthetic 808 set if feasible). The
+default switches after review.
+
 ## Tier A versions
 
 | Version | Dataset name in results | Status |
