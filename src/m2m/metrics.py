@@ -12,6 +12,12 @@ Interpretations the protocol leaves open, fixed here so every track computes the
 - grid_err_ms_*: every true integer beat inside the audio, |predicted - true| time of the
   same beat index, pooled over songs. grid_hit_{5,10,20,50}ms: the share of those beats
   within each tolerance (added 2026-12-07, asked for by track T: invariant 6 for tempo).
+- grid_err_t_ms_*, grid_hit_t_{5,10,20,50}ms: the same beats, each measured to the nearest
+  predicted grid beat whatever its index (added 2026-12-07 for real songs, whose beat
+  numbering rarely matches the truth's: pickups, video intros; found by track T on Harmonix).
+  Blind to octave and whole-beat phase errors by construction; octave_ok and
+  downbeat_phase_ok report those. Human-annotated truth also carries a per-song convention
+  offset, which these keys include.
 - bpm_abs_err: per true segment, |predicted BPM at the segment's midpoint - true BPM|,
   mean over segments, then over songs.
 - downbeat_phase_ok: the true beat nearest to predicted beat 0 is a true bar line.
@@ -79,6 +85,11 @@ def tempo_song(pred_tm: dict, truth_tm: dict, sample_rate: int, num_samples: int
         abs(P.grid_sample(Fraction(k)) - T.grid_sample(Fraction(k))) * ms
         for k in range(first, last + 1)
     ]
+    grid_errs_t = []
+    for k in range(first, last + 1):
+        t = T.grid_sample(Fraction(k))
+        j = round(P.beat_exact(t))
+        grid_errs_t.append(abs(P.grid_sample(Fraction(j)) - t) * ms)
 
     pred0 = P.grid_sample(Fraction(0))
     true_beat = Fraction(round(T.beat_exact(pred0)))
@@ -96,6 +107,7 @@ def tempo_song(pred_tm: dict, truth_tm: dict, sample_rate: int, num_samples: int
         "offset_err_ms": float(offset),
         "beat_offset_err_ms": float(beat_offset),
         "grid_errs_ms": grid_errs,
+        "grid_errs_t_ms": grid_errs_t,
         "downbeat_phase_ok": bool(phase_ok),
         "meter_ok": bool(meter_ok),
         "octave_ok": bool(abs(ratio - 1.0) < 0.04),
@@ -112,6 +124,10 @@ def aggregate_tempo(songs: list[dict]) -> dict:
         else np.array([])
     )
     pct = (lambda q: float(np.percentile(grid, q))) if grid.size else (lambda q: None)
+    grid_t = np.concatenate(
+        [np.asarray(s.get("grid_errs_t_ms", []), dtype=float) for s in songs] + [np.array([])]
+    )
+    pct_t = (lambda q: float(np.percentile(grid_t, q))) if grid_t.size else (lambda q: None)
     bpm = [s["bpm_abs_err"] for s in songs if s["bpm_abs_err"] is not None]
     return {
         "bpm_abs_err": float(np.mean(bpm)) if bpm else None,
@@ -126,6 +142,12 @@ def aggregate_tempo(songs: list[dict]) -> dict:
         "octave_ok": float(np.mean([s["octave_ok"] for s in songs])),
         **{
             f"grid_hit_{tol}ms": (float(np.mean(grid <= tol)) if grid.size else None)
+            for tol in TOLERANCES_MS
+        },
+        "grid_err_t_ms_median": pct_t(50),
+        "grid_err_t_ms_p95": pct_t(95),
+        **{
+            f"grid_hit_t_{tol}ms": (float(np.mean(grid_t <= tol)) if grid_t.size else None)
             for tol in TOLERANCES_MS
         },
     }

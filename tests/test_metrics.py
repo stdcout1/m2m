@@ -45,9 +45,26 @@ def test_tempo_grid_hits_at_every_tolerance():
     agg = metrics.aggregate_tempo([late, exact])
     assert agg["grid_hit_5ms"] == pytest.approx(0.5)
     assert agg["grid_hit_10ms"] == agg["grid_hit_20ms"] == agg["grid_hit_50ms"] == 1.0
-    assert [k for k in agg if k.startswith("grid_hit_")] == [
+    assert [k for k in agg if k.startswith("grid_hit_") and not k.startswith("grid_hit_t_")] == [
         f"grid_hit_{t}ms" for t in metrics.TOLERANCES_MS
     ]
+    assert [k for k in agg if k.startswith("grid_hit_t_")] == [
+        f"grid_hit_t_{t}ms" for t in metrics.TOLERANCES_MS
+    ]
+    assert agg["grid_hit_t_5ms"] == pytest.approx(0.5) and agg["grid_hit_t_10ms"] == 1.0
+
+
+def test_tempo_time_matched_grid_ignores_beat_numbering():
+    # A grid numbered one beat later (as on a real song with a pickup or an intro): by index
+    # every beat is a whole period (500 ms) off, by time it is exact; a 7 ms shift shows in both.
+    renumbered = metrics.tempo_song(tm(shift=22050), tm(), SR, N)
+    assert min(renumbered["grid_errs_ms"]) == pytest.approx(500.0)
+    assert max(renumbered["grid_errs_t_ms"]) == 0
+    late = metrics.tempo_song(tm(shift=22050 + round(0.007 * SR)), tm(), SR, N)
+    assert max(late["grid_errs_t_ms"]) == pytest.approx(7.0, abs=0.03)
+    agg = metrics.aggregate_tempo([renumbered, late])
+    assert agg["grid_hit_5ms"] == 0.0 and agg["grid_hit_t_5ms"] == pytest.approx(0.5)
+    assert agg["grid_err_t_ms_median"] is not None and agg["grid_err_t_ms_p95"] <= 7.03
 
 
 def test_tempo_wrong_phase_metre_and_octave():

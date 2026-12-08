@@ -88,6 +88,7 @@ Names are fixed. Report `null` for a metric a track cannot compute.
 | `offset_err_ms` | Signed error of the first anchor's time. |
 | `grid_err_ms_median`, `grid_err_ms_p95`, `grid_err_ms_p99` | For every ground-truth beat, absolute distance to the predicted grid position of the same beat index. |
 | `grid_hit_5ms`, `grid_hit_10ms`, `grid_hit_20ms`, `grid_hit_50ms` | Share of those ground-truth beats whose distance is within the tolerance. |
+| `grid_err_t_ms_median`, `grid_err_t_ms_p95`, `grid_hit_t_5ms` ... `grid_hit_t_50ms` | The same ground-truth beats, each measured to the nearest predicted grid beat whatever its index. For real songs (Tier B), whose beat numbering rarely matches the truth's. Blind to octave and whole-beat phase errors, which `octave_ok` and `downbeat_phase_ok` report. Human-annotated truth carries a per-song convention offset, included here. |
 | `downbeat_phase_ok` | Fraction of songs where beat 0 lands on a true downbeat. |
 | `meter_ok` | Fraction of songs with the right beats per bar. |
 | `octave_ok` | Fraction of songs at the right metrical level (not half or double tempo). |
@@ -153,7 +154,7 @@ so two variants are only ranked against each other on identical items.
 
 1. A variant must pass every Tier A gate to be eligible.
 2. Rank on Tier B and C. Primary: `timing_p95_ms` (events) or `grid_err_ms_p95`
-   (tempo). Then `f1_10ms`. Then cost. Then licence class.
+   (tempo; `grid_err_t_ms_p95` on real songs). Then `f1_10ms`. Then cost. Then licence class.
 3. A variant wins only if its lead exceeds the bootstrap 95% interval over songs.
    Otherwise keep the simpler or more permissive one.
 4. Keep every eligible variant selectable as a backend. Profiles choose among them.
