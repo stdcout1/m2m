@@ -118,6 +118,22 @@ def cmd_structsynth(a) -> int:
     return 0
 
 
+def cmd_synth808(a) -> int:
+    from m2m import synth_808
+    from m2m.paths import datasets_dir
+
+    cases = synth_808.CASES
+    if a.cases:
+        wanted = set(_csv(a.cases))
+        cases = tuple(c for c in cases if c.id in wanted)
+    out = Path(a.out or datasets_dir() / "tier_a_808")
+    print(f"track S 808 set -> {out}")
+    index = synth_808.generate(out, cases)
+    for cid, info in index["cases"].items():
+        print(f"  {cid}: {info['n_kicks']} kicks, {info['duration_s']:.1f} s")
+    return 0
+
+
 def cmd_calibrate(a) -> int:
     from m2m import lattice
     from m2m.calibrate import DEFAULT_CASES, calibrate
@@ -446,6 +462,11 @@ def main(argv: list[str] | None = None) -> int:
     ss.add_argument("--out", help="default shared/datasets/tier_a_struct")
     ss.add_argument("--cases", help="comma-separated case ids (default all)")
     ss.set_defaults(func=cmd_structsynth)
+
+    s8 = sub.add_parser("synth808", help="track S: generate the 808-kick set (tier_a_808)")
+    s8.add_argument("--out", help="default shared/datasets/tier_a_808")
+    s8.add_argument("--cases", help="comma-separated case ids (default all)")
+    s8.set_defaults(func=cmd_synth808)
 
     sr_ = sub.add_parser(
         "structref", help="track R: build Tier C structure references from the human's answers"

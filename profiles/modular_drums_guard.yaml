@@ -1,0 +1,22 @@
+# Track S, version 2: modular_drums with the band guard. Each drum class is still timed on
+# BS-RoFormer's drum stem in its own band (stem_band), except where the drum stem holds less
+# than -20 dB of the mixture's power in that band around the hit: there the detector's time
+# stays. Fixes 808 kicks, whose sub-bass the separator puts in the bass stem
+# (docs/tracks/S.md, "Kick timing on 808s").
+name: modular_drums_guard
+description: modular_drums, but a drum hit keeps ADTOF's time where the drum stem lacks the hit's band (band guard, -20 dB).
+stems: bs_roformer_sw
+tempo: beat_this
+events:
+  - backend: adtof_mix
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  timing_band_floor_db: -20
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+structure: bars_selfsim
+select: heuristic_v1
