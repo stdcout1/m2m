@@ -1,3 +1,7 @@
-# The profile `m2m run` uses when none is named. Phase 2 points it at the winning pipeline.
+# The profile `m2m run` uses when none is named. Phase 2 decision (docs/DECISIONS.md, "Phase 2
+# integration"): modular_drums, the only separated profile that passes every Tier A gate, and
+# ahead of no_separation on Tier B drums at 5 and 10 ms. It takes minutes per song on CPU
+# (BS-RoFormer); `--profile no_separation` is the fast alternative, `permissive_only` the
+# permissive one.
 name: default
-extends: dsp_only
+extends: modular_drums

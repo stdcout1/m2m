@@ -1,0 +1,87 @@
+{
+  "schema": "m2m-bench-result/0.1",
+  "track": "R",
+  "variant": "r_selfsim+oracle_stems+oracle_events+wrong_meter",
+  "profile": "r_selfsim",
+  "git_sha": "f7c4a7b",
+  "created_utc": "2026-12-07T14:45:49Z",
+  "dataset": {
+    "name": "tier_a_struct@0.2.0/songs",
+    "tier": "A",
+    "n_items": 6,
+    "items_sha256": "7894aa0c99d0d763b3ee01060c6da41e62f75954d64fc3af62008d380866433f"
+  },
+  "metrics": {
+    "boundary_p_bar0": 0.855556,
+    "boundary_r_bar0": 0.804233,
+    "boundary_f_bar0": 0.819182,
+    "boundary_p_bar1": 0.855556,
+    "boundary_r_bar1": 0.804233,
+    "boundary_f_bar1": 0.819182,
+    "boundary_p_0.5s": 0.52328,
+    "boundary_r_0.5s": 0.468254,
+    "boundary_f_0.5s": 0.491871,
+    "boundary_p_3s": 0.855556,
+    "boundary_r_3s": 0.804233,
+    "boundary_f_3s": 0.819182,
+    "n_sections_ratio": 0.972619,
+    "repeat_pair_p": 0.691828,
+    "repeat_pair_r": 0.844173,
+    "repeat_pair_f": 0.759242,
+    "repeat_aligned_p": 0.589798,
+    "repeat_aligned_r": 0.391667,
+    "repeat_aligned_f": 0.429788,
+    "label_acc": 0.597793,
+    "peak_p": 0.775433,
+    "peak_r": 0.939236,
+    "peak_f": 0.840276,
+    "intensity_spearman": 0.783673,
+    "intensity_mae": 0.186987
+  },
+  "intervals": {
+    "boundary_f_bar0": [0.741725, 0.890443],
+    "boundary_f_bar1": [0.741725, 0.890443],
+    "boundary_f_3s": [0.741725, 0.890443],
+    "repeat_pair_f": [0.655995, 0.858538],
+    "repeat_aligned_f": [0.212595, 0.646981],
+    "label_acc": [0.401455, 0.751582],
+    "peak_f": [0.71024, 0.955454],
+    "intensity_spearman": [0.662002, 0.881502]
+  },
+  "cost": {
+    "wall_s_per_audio_min": 4.672908,
+    "device": "cpu",
+    "peak_rss_mb": 1621.671875,
+    "peak_vram_mb": null,
+    "download_mb": 0.0
+  },
+  "license_class": "permissive",
+  "components": [
+    {
+      "name": "stems.oracle",
+      "version": "0.1.1",
+      "license": "MIT"
+    },
+    {
+      "name": "tempo.comb",
+      "version": "0.1.0",
+      "license": "MIT"
+    },
+    {
+      "name": "events.oracle",
+      "version": "0.1.0",
+      "license": "MIT"
+    },
+    {
+      "name": "structure.bars_selfsim",
+      "version": "0.4.1",
+      "license": "MIT"
+    },
+    {
+      "name": "select.density",
+      "version": "0.1.0",
+      "license": "MIT"
+    }
+  ],
+  "notes": "oracle: stems,events; tempo map perturbed: wrong_meter; wall time includes cached upstream stages"
+}

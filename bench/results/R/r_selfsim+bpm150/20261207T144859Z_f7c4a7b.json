@@ -1,0 +1,78 @@
+{
+  "schema": "m2m-bench-result/0.1",
+  "track": "R",
+  "variant": "r_selfsim+bpm150",
+  "profile": "r_selfsim",
+  "git_sha": "f7c4a7b",
+  "created_utc": "2026-12-07T14:48:59Z",
+  "dataset": {
+    "name": "tier_c_struct@0.1.0/songs",
+    "tier": "C",
+    "n_items": 1,
+    "items_sha256": "121cca55e9bbb8d9361246eaa25e3fffd4a0bca940d3c6bb0d8169859f6e3acf"
+  },
+  "metrics": {
+    "boundary_p_bar0": 0.875,
+    "boundary_r_bar0": 1.0,
+    "boundary_f_bar0": 0.933333,
+    "boundary_p_bar1": 0.875,
+    "boundary_r_bar1": 1.0,
+    "boundary_f_bar1": 0.933333,
+    "boundary_p_0.5s": 0.875,
+    "boundary_r_0.5s": 1.0,
+    "boundary_f_0.5s": 0.933333,
+    "boundary_p_3s": 0.875,
+    "boundary_r_3s": 1.0,
+    "boundary_f_3s": 0.933333,
+    "n_sections_ratio": 1.125,
+    "repeat_pair_p": 0.698113,
+    "repeat_pair_r": 0.606557,
+    "repeat_pair_f": 0.649123,
+    "repeat_aligned_p": 0.333333,
+    "repeat_aligned_r": 0.333333,
+    "repeat_aligned_f": 0.333333,
+    "label_acc": 0.0,
+    "peak_p": 0.555556,
+    "peak_r": 0.333333,
+    "peak_f": 0.416667,
+    "intensity_spearman": null,
+    "intensity_mae": null
+  },
+  "intervals": {},
+  "cost": {
+    "wall_s_per_audio_min": 10.036734,
+    "device": "cpu",
+    "peak_rss_mb": 1811.140625,
+    "peak_vram_mb": null,
+    "download_mb": 0.0
+  },
+  "license_class": "permissive",
+  "components": [
+    {
+      "name": "stems.none",
+      "version": "0.1.0",
+      "license": "MIT"
+    },
+    {
+      "name": "tempo.override",
+      "version": "0.2.1",
+      "license": "MIT"
+    },
+    {
+      "name": "events.flux",
+      "version": "0.1.0",
+      "license": "MIT"
+    },
+    {
+      "name": "structure.bars_selfsim",
+      "version": "0.4.1",
+      "license": "MIT"
+    },
+    {
+      "name": "select.density",
+      "version": "0.1.0",
+      "license": "MIT"
+    }
+  ],
+  "notes": "oracle: none; tempo: user override --bpm 150; wall time includes cached upstream stages"
+}

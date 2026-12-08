@@ -145,6 +145,93 @@ All but `dsp_only` and `e2e_reference` use structure `bars_selfsim` and selector
 |---|---|---|---|
 | T tempo, Phase 2 fix | 54089cb | `tempofit`: the local period also counts intervals of 2 to 4 periods and ignores double detections; a slip check re-indexes a segment one beat off its neighbours' common tempo when that lowers the penalised misfit. `beat_this` 0.4.0, `dsp_comb` 0.3.0, all nine recalibrated (biases unchanged). | Found by the coordinator running `beat_this` on track R's structured songs: on `trap` (constant 145 BPM) the map inserted a 150.3 BPM segment (51.9 to 63.5 s, one beat inserted), so every later bar line was a beat late and the BPM gate failed (5.34). Cause: trap's hi-hat rolls read as double beats, and the local period read a 4-beat gap as 5. After the fix: `tier_a_struct` passes every gate (grid_hit 1.000 at every tolerance, was 0.875 / 0.902 / 0.902 / 0.903); `tier_a` maps identical on all 33 items; Harmonix 26 of 32 maps unchanged, one spurious 93.4 BPM tail removed (0142), level 32 of 32 and bars 27 of 32 as before. |
 
+### Phase 2 results (9cb1dac, every profile at one commit)
+
+Result files are in `bench/results/P/` (and `C/e2e_reference*/` for the reference);
+`docs/LEADERBOARD.md` ranks them. Separations were computed once and reused across profiles
+(`--reuse-work`); costs are each profile's own. Like-for-like event subsets and paired
+intervals come from `scripts/phase2_compare.py` (outputs in `shared/cache/phase2/compare/`).
+
+**Rule 1, Tier A gates.** Only two profiles pass on all three item lists.
+
+| Profile | tier_a (33) | tier_a songs (6) | tier_a_struct (6) | Clean p99 (33) | Why it fails |
+|---|---|---|---|---|---|
+| `no_separation` | pass | pass | pass | 4.34 ms | |
+| `modular_drums` | pass | pass | pass | 2.28 ms | |
+| `modular_full` | fail | fail | fail | 15.69 ms | SuperFlux notes on separated pitched stems (p99 24.0 ms on the structured songs) |
+| `modular_full_e` | fail | fail | fail | 20.33 ms | the same notes, refined on their own stem |
+| `permissive_only` | fail | fail | fail | 28.74 ms | `dsp_comb` octave and phase (click_174, song_34, edm, trap) and HPSS-stem timing |
+| `dsp_only` | fail | fail | fail | 1.68 ms | comb tempo phase and octave (Phase 0) |
+
+**Rule 2, Tier B** (`tier_b_egmd_mix` flac: E-GMD drummers under BabySlakh accompaniment, 32
+songs; 26 without S's "ambiguous drum attacks" flag). Drum classes only, so profiles that add
+notes are compared on the same events. Differences are against `no_separation` with the paired
+95% interval over songs.
+
+| Drums, 32 songs | F1 5 / 10 / 20 / 50 ms | p95 | F1@5 diff | F1@10 diff | p95 diff |
+|---|---|---|---|---|---|
+| `no_separation` | 0.585 / 0.700 / 0.773 / 0.793 | 15.60 ms | | | |
+| `modular_drums` | 0.671 / 0.718 / 0.768 / 0.793 | 15.58 ms | +0.068 to +0.105 | +0.004 to +0.034 | -1.81 to +2.05 ms |
+| `modular_full_e` | 0.581 / 0.698 / 0.772 / 0.793 | 15.79 ms | -0.006 to -0.001 | -0.005 to -0.001 | 0.00 to +0.57 ms |
+| `permissive_only` | 0.376 / 0.462 / 0.508 / 0.524 | 16.44 ms | -0.279 to -0.145 | -0.310 to -0.172 | -1.09 to +4.97 ms |
+
+On the 26 unflagged songs: `no_separation` 0.651 / 0.772 / 0.845 / 0.863, p95 14.30 ms;
+`modular_drums` 0.751 / 0.799 / 0.844 / 0.863, p95 13.16 ms (F1@5 +0.083 to +0.117, F1@10
++0.012 to +0.044, p95 -2.93 to +0.18 ms). `modular_full` has the same drums as `modular_drums`;
+its pitched notes reach 0.147 / 0.522 / 0.642 / 0.656 (p95 13.8 ms), but it fails rule 1. Tempo
+is the same `beat_this` map in every eligible profile; Tier B tempo keys on E-GMD are not
+meaningful (the truth is the MIDI's nominal tempo under a human drummer: `grid_err_t_ms_p95`
+45 ms for every profile), so tempo on real songs rests on track T's Harmonix results.
+
+**Default: `modular_drums`** (`profiles/default.yaml`). Ruling under rules 2 and 3: on the
+primary key, `timing_p95_ms`, the interval includes 0 (a tie); on the next key, `f1_10ms`,
+`modular_drums` leads and the interval excludes 0, on all 32 songs and on the 26 unflagged.
+At 5 ms its lead is 7 to 12 points. Cost is the next key, so it does not decide: 355 to 450 s
+of CPU per audio minute against 19 to 20 for `no_separation` (about 24x; 18 to 23 min for a
+3-minute song here). `no_separation` stays the fast profile (`--profile no_separation`);
+every other profile stays selectable.
+
+**Does separation precede timing? Yes, for drums.** The same ADTOF hits timed on the
+BS-RoFormer drum stem, each class in its own band (S's `stem_band`), beat the mixture at 5 and
+10 ms on real drums, tie at 20 and 50 ms (same detector, same hits), and are 1.0 to 1.3 ms
+better at p95 on the structured synthetic songs (interval -1.27 to -0.98 ms). E's rules applied
+to separated stems (`modular_full_e`) gain nothing for drums, because they do not retime kicks
+and snares. Separation also makes pitched notes possible, but no pitched-note backend is yet
+eligible (E's finding, confirmed end to end): pitched notes are the largest gap for version 2.
+
+**Modular pipeline against the end-to-end reference** (the 12 items C ran Mapperatorinator on;
+`e2e_reference` results from 39408cb, track C's directory, so the leaderboard shows them in
+separate tables):
+
+| Same 12 items (tier_a songs / tier_a_struct) | `e2e_reference` | `no_separation` | `modular_drums` |
+|---|---|---|---|
+| F1 at 10 ms | 0.612 / 0.495 | 0.750 / 0.705 | 0.746 / 0.705 |
+| Precision at 10 ms | 0.583 / 0.505 | 0.994 / 0.979 | 0.989 / 0.979 |
+| Timing p95 | 8.73 / 10.31 ms | 2.81 / 2.28 ms | 1.53 / 1.18 ms |
+| Tier subset consistency | 0.370 / 0.274 | 1.000 / 1.000 | 1.000 / 1.000 |
+| Repeat consistency | 0.715 / 0.464 | 0.997 / 0.955 | 0.994 / 0.945 |
+| Density follows sections (pacing) | 0.555 / 0.784 | 0.861 / 0.953 | 0.865 / 0.956 |
+| Density error | 0.474 / 0.359 | 0.148 / 0.059 | 0.145 / 0.058 |
+| Tier A gates | fail / fail | pass / pass | pass / pass |
+| s per audio min | 481 / 752 | 10 / 7 | 374 / 362 |
+
+The modular pipeline is better on every measure at lower cost. Mapperatorinator stays the
+reference only.
+
+**Licences (acceptance 8).** Every chart lists each backend with its licence in
+`provenance.models`. The default's licence class is `unverified`: BS-RoFormer weights and the
+Beat This! checkpoint are unverified, ADTOF's weights CC-BY-NC-SA-4.0 (allowed: the charts are
+private). `permissive_only` contains MIT code and the ffmpeg decoder (GPL-3.0-or-later),
+nothing non-commercial or unverified, but it fails the Tier A gates. **Stated gap:** no
+permissive tempo backend passes them (`dsp_comb` makes octave and phase errors), and no
+permissive pitched-note backend exists.
+
+**Repeatability (acceptance 7).** `no_separation` run twice from empty work directories gives
+byte-identical `audio.flac` and `validation.json`, and a `chart.json` that differs only in
+`provenance.created_utc`. BS-RoFormer's stems for one song, separated twice in independent
+runs, are byte-identical (only the timing records in `separation.json` differ). Checked end to
+end on the default in Phase 3.
+
 ## Operations
 
 - **2026-12-07 10:03 EST: power cut.** Every agent and job died; the agents were resumed with
@@ -155,6 +242,12 @@ All but `dsp_only` and `e2e_reference` use structure `bars_selfsim` and selector
 - **11:50 EST: Claude Code's memory guard** stopped every idle session's background jobs while
   SongFormer (6.4 GB peak) held the heavy lock. The morning's stop of track S's chain also came
   during a SongFormer run. From here SongFormer runs only when nothing else heavy is queued.
+- **18:39 EST:** the guard stopped track R's SongFormer batch again (a 327 s song peaks at
+  9.3 GB). R then took the heavy lock per song. **20:55 EST to 01:51:** R's batch waited on
+  `shared/cache/phase2/heavy_priority` so the Phase 2 separations ran first (flock is not FIFO).
+- **2026-12-08 02:44 EST:** the guard stopped the coordinator's Phase 2 comparison while
+  SongFormer held 11.7 GB. The Tier B and structured-song comparisons had finished; the Tier A
+  rescoring had not and was not rerun (Tier A eligibility comes from the bench's gates).
 
 ## Contract questions for Phase 2
 
@@ -182,5 +275,8 @@ All but `dsp_only` and `e2e_reference` use structure `bars_selfsim` and selector
   Result files carry no bootstrap interval for `timing_p95_ms`, so rule 3 cannot judge a lead
   either. Proposal: compare timing on the classes both variants detect, or require F@10 within
   the leader's interval before the timing primary counts; add an interval for the primary.
+  **Phase 2 practice:** `scripts/phase2_compare.py` scores fixed truth subsets (drums, notes,
+  all) with paired intervals for every key, and the default was decided on drums alone. The
+  bench and `bench/BENCHMARK.md` are unchanged; folding this into the result files is open.
 - **The gate does not see bias** (track E): a consistently late detector passes. `vocal_proxy`
   and `calib_tones` are labelled tier A, so the bench reports gates for them.

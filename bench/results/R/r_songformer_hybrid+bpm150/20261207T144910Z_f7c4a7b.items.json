@@ -1,0 +1,37 @@
+{
+  "result": "20261207T144910Z_f7c4a7b.json",
+  "variant": "r_songformer_hybrid+bpm150",
+  "items": [
+    {
+      "id": "bladee/mp3",
+      "n_sections": 11,
+      "labels": ["intro", "verse", "verse", "chorus", "chorus", "verse", "verse", "verse", "verse", "chorus", "chorus"],
+      "clusters": [null, "A", "B", "B", null, "A", "A", null, null, "B", null],
+      "boundary_p_bar0": 0.4,
+      "boundary_r_bar0": 0.571429,
+      "boundary_f_bar0": 0.470588,
+      "boundary_p_bar1": 0.4,
+      "boundary_r_bar1": 0.571429,
+      "boundary_f_bar1": 0.470588,
+      "boundary_p_0.5s": 0.4,
+      "boundary_r_0.5s": 0.571429,
+      "boundary_f_0.5s": 0.470588,
+      "boundary_p_3s": 0.4,
+      "boundary_r_3s": 0.571429,
+      "boundary_f_3s": 0.470588,
+      "n_sections_ratio": 1.375,
+      "repeat_pair_p": 0.662222,
+      "repeat_pair_r": 0.488525,
+      "repeat_pair_f": 0.562264,
+      "repeat_aligned_p": 0.333333,
+      "repeat_aligned_r": 0.666667,
+      "repeat_aligned_f": 0.444444,
+      "label_acc": 0.039216,
+      "peak_p": 0.117647,
+      "peak_r": 0.066667,
+      "peak_f": 0.085106,
+      "intensity_spearman": null,
+      "intensity_mae": null
+    }
+  ]
+}

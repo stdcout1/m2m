@@ -1,0 +1,87 @@
+{
+  "schema": "m2m-bench-result/0.1",
+  "track": "R",
+  "variant": "r_selfsim+oracle_stems+oracle_events+shift_beat",
+  "profile": "r_selfsim",
+  "git_sha": "f7c4a7b",
+  "created_utc": "2026-12-07T14:44:57Z",
+  "dataset": {
+    "name": "tier_a_struct@0.2.0/songs",
+    "tier": "A",
+    "n_items": 6,
+    "items_sha256": "7894aa0c99d0d763b3ee01060c6da41e62f75954d64fc3af62008d380866433f"
+  },
+  "metrics": {
+    "boundary_p_bar0": 1.0,
+    "boundary_r_bar0": 0.939153,
+    "boundary_f_bar0": 0.966346,
+    "boundary_p_bar1": 1.0,
+    "boundary_r_bar1": 0.939153,
+    "boundary_f_bar1": 0.966346,
+    "boundary_p_0.5s": 0.666667,
+    "boundary_r_0.5s": 0.666667,
+    "boundary_f_0.5s": 0.666667,
+    "boundary_p_3s": 1.0,
+    "boundary_r_3s": 0.939153,
+    "boundary_f_3s": 0.966346,
+    "n_sections_ratio": 0.945833,
+    "repeat_pair_p": 0.904187,
+    "repeat_pair_r": 0.954023,
+    "repeat_pair_f": 0.926637,
+    "repeat_aligned_p": 0.869444,
+    "repeat_aligned_r": 0.837037,
+    "repeat_aligned_f": 0.839683,
+    "label_acc": 0.943182,
+    "peak_p": 0.920635,
+    "peak_r": 0.944444,
+    "peak_f": 0.931624,
+    "intensity_spearman": 0.920413,
+    "intensity_mae": 0.186619
+  },
+  "intervals": {
+    "boundary_f_bar0": [0.924679, 1.0],
+    "boundary_f_bar1": [0.924679, 1.0],
+    "boundary_f_3s": [0.924679, 1.0],
+    "repeat_pair_f": [0.841968, 0.992714],
+    "repeat_aligned_f": [0.661905, 0.97619],
+    "label_acc": [0.859848, 1.0],
+    "peak_f": [0.820513, 1.0],
+    "intensity_spearman": [0.903297, 0.936935]
+  },
+  "cost": {
+    "wall_s_per_audio_min": 4.358202,
+    "device": "cpu",
+    "peak_rss_mb": 1618.023438,
+    "peak_vram_mb": null,
+    "download_mb": 0.0
+  },
+  "license_class": "permissive",
+  "components": [
+    {
+      "name": "stems.oracle",
+      "version": "0.1.1",
+      "license": "MIT"
+    },
+    {
+      "name": "tempo.comb",
+      "version": "0.1.0",
+      "license": "MIT"
+    },
+    {
+      "name": "events.oracle",
+      "version": "0.1.0",
+      "license": "MIT"
+    },
+    {
+      "name": "structure.bars_selfsim",
+      "version": "0.4.1",
+      "license": "MIT"
+    },
+    {
+      "name": "select.density",
+      "version": "0.1.0",
+      "license": "MIT"
+    }
+  ],
+  "notes": "oracle: stems,events; tempo map perturbed: shift_beat; wall time includes cached upstream stages"
+}

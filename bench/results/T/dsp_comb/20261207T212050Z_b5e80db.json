@@ -1,0 +1,113 @@
+{
+  "schema": "m2m-bench-result/0.1",
+  "track": "T",
+  "variant": "dsp_comb",
+  "profile": "t_dsp_comb",
+  "git_sha": "b5e80db",
+  "created_utc": "2026-12-07T21:20:50Z",
+  "dataset": {
+    "name": "tier_b_harmonix@0.2.0",
+    "tier": "B",
+    "n_items": 32,
+    "items_sha256": "7c8ab008d197f03fb364d0dfac3ea5f1fb2891904d10537158a74a97c50002fa"
+  },
+  "metrics": {
+    "bpm_abs_err": 7.203937,
+    "offset_err_ms": -4348.592018,
+    "offset_abs_err_ms_max": 49330.333333,
+    "beat_offset_err_ms": -11.953346,
+    "grid_err_ms_median": 772.645833,
+    "grid_err_ms_p95": 60560.65625,
+    "grid_err_ms_p99": 175687.885417,
+    "downbeat_phase_ok": 0.40625,
+    "meter_ok": 0.875,
+    "octave_ok": 0.84375,
+    "grid_hit_5ms": 0.007704,
+    "grid_hit_10ms": 0.0705,
+    "grid_hit_20ms": 0.192125,
+    "grid_hit_50ms": 0.352424,
+    "precision_5ms": 0.0,
+    "recall_5ms": null,
+    "f1_5ms": null,
+    "precision_10ms": 0.0,
+    "recall_10ms": null,
+    "f1_10ms": null,
+    "precision_20ms": 0.0,
+    "recall_20ms": null,
+    "f1_20ms": null,
+    "precision_50ms": 0.0,
+    "recall_50ms": null,
+    "f1_50ms": null,
+    "timing_bias_ms": null,
+    "timing_mad_ms": null,
+    "timing_sd_ms": null,
+    "timing_p95_ms": null,
+    "timing_p99_ms": null,
+    "events_class_aware": 0.0,
+    "raw_precision_5ms": 0.0,
+    "raw_recall_5ms": null,
+    "raw_f1_5ms": null,
+    "raw_precision_10ms": 0.0,
+    "raw_recall_10ms": null,
+    "raw_f1_10ms": null,
+    "raw_precision_20ms": 0.0,
+    "raw_recall_20ms": null,
+    "raw_f1_20ms": null,
+    "raw_precision_50ms": 0.0,
+    "raw_recall_50ms": null,
+    "raw_f1_50ms": null,
+    "raw_timing_bias_ms": null,
+    "raw_timing_mad_ms": null,
+    "raw_timing_sd_ms": null,
+    "raw_timing_p95_ms": null,
+    "raw_timing_p99_ms": null,
+    "raw_events_class_aware": 0.0,
+    "gate_timing_p99_ms": null,
+    "anchored_offset_ms": -1.288612,
+    "density_err": 0.241956,
+    "subset_consistency": 1.0,
+    "repeat_consistency": 0.44421,
+    "supported_notes": 0.511118,
+    "ref_f1_25ms": null
+  },
+  "intervals": {
+    "offset_err_ms": [-8485.100048, -1160.437392],
+    "bpm_abs_err": [1.701647, 14.234855]
+  },
+  "cost": {
+    "wall_s_per_audio_min": 7.357184,
+    "device": "cpu",
+    "peak_rss_mb": 3090.570312,
+    "peak_vram_mb": null,
+    "download_mb": 0.0
+  },
+  "license_class": "permissive",
+  "components": [
+    {
+      "name": "stems.none",
+      "version": "0.1.0",
+      "license": "MIT"
+    },
+    {
+      "name": "tempo.dsp_comb",
+      "version": "0.2.0",
+      "license": "MIT"
+    },
+    {
+      "name": "events.flux",
+      "version": "0.1.0",
+      "license": "MIT"
+    },
+    {
+      "name": "structure.bars_selfsim",
+      "version": "0.4.1",
+      "license": "MIT"
+    },
+    {
+      "name": "select.density",
+      "version": "0.1.0",
+      "license": "MIT"
+    }
+  ],
+  "notes": "gate failed: 0483_ridinsolo/yt: offset -15493.38 ms; gate failed: 0483_ridinsolo/yt: BPM error 30.5620; gate failed: 0483_ridinsolo/yt: downbeat phase; gate failed: 0770_kingofmycastle/yt: offset -209.00 ms; gate failed: 0332_alejandro/yt: offset -22665.19 ms; gate failed: 0332_alejandro/yt: BPM error 0.2939; gate failed: 0332_alejandro/yt: downbeat phase; gate failed: 0273_technologic/yt: offset 973.96 ms; gate failed: 0273_technologic/yt: BPM error 0.6818; gate failed: 0273_technologic/yt: downbeat phase; gate failed: 0517_tilltheworldends/yt: offset 1369.52 ms; gate failed: 0517_tilltheworldends/yt: BPM error 66.0001; gate failed: 0517_tilltheworldends/yt: downbeat phase; gate failed: 0415_illbewaiting/yt: offset -49330.33 ms; gate failed: 0415_illbewaiting/yt: BPM error 0.0476; gate failed: 0415_illbewaiting/yt: downbeat phase; gate failed: 0484_rockthatbody/yt: offset 984.85 ms; gate failed: 0484_rockthatbody/yt: BPM error 0.2002; gate failed: 0484_rockthatbody/yt: downbeat phase; gate failed: 0474_pleasedontgo/yt: offset 471.48 ms"
+}

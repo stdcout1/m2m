@@ -1,0 +1,86 @@
+{
+  "schema": "m2m-bench-result/0.1",
+  "track": "R",
+  "variant": "r_songformer",
+  "profile": "r_songformer",
+  "git_sha": "1539da3",
+  "created_utc": "2026-12-08T07:45:39Z",
+  "dataset": {
+    "name": "tier_b_harmonix@0.2.0/songs",
+    "tier": "B",
+    "n_items": 32,
+    "items_sha256": "7c8ab008d197f03fb364d0dfac3ea5f1fb2891904d10537158a74a97c50002fa"
+  },
+  "metrics": {
+    "boundary_p_bar0": 0.697986,
+    "boundary_r_bar0": 0.742377,
+    "boundary_f_bar0": 0.700933,
+    "boundary_p_bar1": 0.797497,
+    "boundary_r_bar1": 0.854278,
+    "boundary_f_bar1": 0.804528,
+    "boundary_p_0.5s": 0.42907,
+    "boundary_r_0.5s": 0.473991,
+    "boundary_f_0.5s": 0.439072,
+    "boundary_p_3s": 0.794025,
+    "boundary_r_3s": 0.849069,
+    "boundary_f_3s": 0.800362,
+    "n_sections_ratio": 1.153668,
+    "repeat_pair_p": 0.770845,
+    "repeat_pair_r": 0.831215,
+    "repeat_pair_f": 0.789163,
+    "repeat_aligned_p": 0.424251,
+    "repeat_aligned_r": 0.587812,
+    "repeat_aligned_f": 0.468884,
+    "label_acc": 0.769081,
+    "peak_p": 0.872526,
+    "peak_r": 0.897831,
+    "peak_f": 0.87247,
+    "intensity_spearman": null,
+    "intensity_mae": null
+  },
+  "intervals": {
+    "boundary_f_bar0": [0.642843, 0.752843],
+    "boundary_f_bar1": [0.757541, 0.848987],
+    "boundary_f_3s": [0.752244, 0.846136],
+    "repeat_pair_f": [0.734903, 0.840074],
+    "repeat_aligned_f": [0.39245, 0.544055],
+    "label_acc": [0.704843, 0.83022],
+    "peak_f": [0.804488, 0.931723]
+  },
+  "cost": {
+    "wall_s_per_audio_min": 2.67047,
+    "device": "cpu",
+    "peak_rss_mb": 3103.464844,
+    "peak_vram_mb": null,
+    "download_mb": null
+  },
+  "license_class": "non_commercial",
+  "components": [
+    {
+      "name": "stems.none",
+      "version": "0.1.0",
+      "license": "MIT"
+    },
+    {
+      "name": "tempo.comb",
+      "version": "0.1.0",
+      "license": "MIT"
+    },
+    {
+      "name": "events.flux",
+      "version": "0.1.0",
+      "license": "MIT"
+    },
+    {
+      "name": "structure.songformer_snap",
+      "version": "0.1.0",
+      "license": "CC-BY-4.0 (SongFormer code, head); CC-BY-NC-4.0 (MuQ weights); MusicFM MSD weights unverified"
+    },
+    {
+      "name": "select.density",
+      "version": "0.1.0",
+      "license": "MIT"
+    }
+  ],
+  "notes": "oracle: none; wall time includes cached upstream stages"
+}
