@@ -41,6 +41,31 @@ def test_index_beats_tolerates_missed_and_extra_beats():
     assert keep.sum() == len(t) - 1
 
 
+def trap_like_beats(k_end=140, seed=0, sr=SR):
+    """Detector beats at 145 BPM as Beat This! gave them on tier_a_struct trap: a hi-hat
+    roll read as two beats (0.12 beat early, 0.08 late), then a stretch where the detector
+    follows every other beat and misses one of those."""
+    period = 60 * sr / 145
+    beat = lambda k: 1000 + k * period  # noqa: E731
+    det = [beat(k) for k in range(55)]
+    for k in range(55, 60):
+        det += [beat(k - 0.12), beat(k + 0.08)]
+    det += [beat(60)] + [beat(k) for k in range(64, 100, 2)] + [beat(k) for k in range(100, k_end)]
+    rng = np.random.default_rng(seed)
+    return np.array(det) + rng.normal(0, 0.002 * sr, len(det)), period
+
+
+def test_index_beats_counts_through_double_detections_and_half_time():
+    det, period = trap_like_beats()
+    idx, keep = tempofit.index_beats(det)
+    k = idx[keep]
+    true_k = np.rint((det[keep] - 1000) / period).astype(int)
+    assert np.array_equal(k - k[0], true_k - true_k[0])
+    assert keep.sum() == len(det) - 5  # one beat of each pair
+    late = np.abs((det[keep] - 1000) / period - true_k) < 0.1
+    assert late.all()  # of each pair, the beat nearer the grid
+
+
 def test_fit_segments_splits_only_at_a_real_tempo_change():
     rng = np.random.default_rng(0)
     p = dict(tempofit.FIT_DEFAULTS)
@@ -52,6 +77,62 @@ def test_fit_segments_splits_only_at_a_real_tempo_change():
     assert fit.knots and abs(fit.knots[0] - 56) <= 2
     const = 5000 + k * p1 + jitter
     assert tempofit.fit_segments(k, const, SR, p).knots == []
+
+
+def _slip_case(seg_bpm=None, seg=(150, 178), shift_at=None, seed=3, n=240):
+    """Beats at 145 BPM with 8 ms jitter. seg_bpm: a real tempo over beats seg[0]..seg[1]
+    (or to the end when seg[1] is None); shift_at: indices from this beat on are one too
+    high (the indexing inserted a beat)."""
+    rng = np.random.default_rng(seed)
+    p0 = 60 * SR / 145
+    k = np.arange(n)
+    per = np.full(n - 1, p0)
+    if seg_bpm is not None:
+        a, b = seg[0], n - 1 if seg[1] is None else seg[1]
+        per[a:b] = 60 * SR / seg_bpm
+    t = 5000 + np.concatenate([[0.0], np.cumsum(per)]) + rng.normal(0, 0.008 * SR, n)
+    if shift_at is not None:
+        k = np.where(k >= shift_at, k + 1, k)
+    return k, t
+
+
+def test_an_index_slip_is_repaired_not_taken_for_a_tempo_change():
+    p = dict(tempofit.FIT_DEFAULTS)
+    k, t = _slip_case(shift_at=160)
+    fit = tempofit.fit_segments(k, t, SR, p)
+    assert len(fit.segments) > 1  # the segmentation alone takes it for a tempo change
+    k2, t2, fit2, log = tempofit.repair_slips(k, t, fit, SR, p)
+    assert len(fit2.segments) == 1 and len(log) == 1
+    assert log[0]["shift"] == -1 and abs(log[0]["beat"] - 161) <= 1
+    assert abs(60 * SR / fit2.segments[0].period - 145) < 0.05
+
+
+@pytest.mark.parametrize(
+    "seg_bpm, seg",
+    [
+        (139.0, (150, 174)),  # slower for 6 bars, back to 145: about one beat fewer
+        (151.0, (216, None)),  # faster for the last 24 beats: about one beat more
+        (132.0, (150, 190)),  # a larger change, back to 145
+    ],
+)
+def test_a_real_tempo_change_is_not_taken_for_a_slip(seg_bpm, seg):
+    p = dict(tempofit.FIT_DEFAULTS)
+    k, t = _slip_case(seg_bpm=seg_bpm, seg=seg)
+    fit = tempofit.fit_segments(k, t, SR, p)
+    assert len(fit.segments) > 1
+    _, _, fit2, log = tempofit.repair_slips(k, t, fit, SR, p)
+    assert log == [] and len(fit2.segments) == len(fit.segments)
+
+
+def test_trap_like_detector_beats_give_one_constant_tempo():
+    det, period = trap_like_beats(k_end=200)
+    x, times, _ = click_track("145", 200, lead_s=1000 / SR)
+    env = tempofit.flux_envelope(x, SR)
+    loud = tempofit.loudness_db(x, SR)
+    p = {**tempofit.FIT_DEFAULTS, "accent_weight": 1.5, "accent_margin_db": 3.0}
+    diag, tm = tempofit.fit_tempo_map(det, SR, len(x), env, p, loud=loud)
+    assert len(diag["segments"]) == 1 and diag["segments"][0]["exact_bpm"] == "145"
+    assert tm["warnings"] == []
 
 
 def _fit_clicks(bpm: str, n_beats=64, lead_s=0.5, **overrides):

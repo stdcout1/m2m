@@ -3,10 +3,14 @@
 The baseline's steps 2 to 7, shared by every track-T tempo backend:
 
 1. `index_beats`: integer beat indices for detector beats, tolerant to missed and extra
-   beats (local-period walk, then a robust line check).
+   beats and to double detections (a walk with a local period that also counts intervals
+   of 2 to 4 periods, so half-time stretches keep the count).
 2. `fit_segments`: robust, continuous piecewise-linear fit of time against beat index.
    A new segment costs a BIC-style penalty and must span `min_segment_beats`, so the map
-   splits only where one constant tempo cannot explain the beats.
+   splits only where one constant tempo cannot explain the beats. `repair_slips` then
+   undoes a beat the indexing inserted or dropped: such a slip looks like a segment one
+   beat off its neighbours' common tempo, and is kept as a slip when re-indexing explains
+   the beats with fewer segments (penalised misfit).
 3. `refine_segment`: per segment, a coarse-to-fine grid search over (centre time, period)
    that maximises a high-rate onset envelope summed on the grid (an inversion of the
    nine-or-null sync fingerprint: instead of measuring a chart's bias, find the grid that
@@ -45,6 +49,11 @@ FIT_DEFAULTS: dict = {
     "max_drift_ms": 8.0,  # music drifting more than this from the map: same (envelope_drift_ms)
     "drift_window_beats": 8,
     "max_fit_rms_ms": 20.0,  # detector residual RMS at which the confidence reaches 0
+    # index slips: a beat inserted or dropped by the indexing is not a tempo change
+    "slip_repair": True,
+    "slip_tempo_tol": 0.015,  # the tempos on both sides agree within this (relative)
+    "slip_beats_tol": 0.3,  # the segment holds one beat more or less than they predict, +- this
+    "slip_penalty": 1.0,  # times ln(n): a slip's cost (its position) against a segment's 3
     # envelope refinement: (smoothing sigma ms, half range ms, step ms) per level
     "refine": True,
     "refine_levels": [[6.0, 35.0, 1.0], [2.0, 4.0, 0.2], [0.75, 0.8, 0.05]],
@@ -161,13 +170,40 @@ def _global_period(t: np.ndarray) -> float:
     return float(np.median(sel)) if len(sel) else p
 
 
+def local_periods(t: np.ndarray, p_glob: float, half_window: int = 9) -> np.ndarray:
+    """Local beat period at every detector beat: the median of the period estimates from
+    nearby intervals. An interval of about one period (0.6 to 1.6 global periods) gives
+    itself; one of about m = 2 to 4 periods (within 15 %) gives interval / m, so a stretch
+    where the detector follows every other beat still has estimates. A close pair (a double
+    detection, under half a period apart) gives none, and neither do the intervals on
+    either side of it: one ends early and the other starts late. With fewer than 3
+    estimates nearby, the global period."""
+    ioi = np.diff(t)
+    r = ioi / p_glob
+    m = np.where(r < 1.6, 1.0, np.rint(r))
+    ok = ((r >= 0.6) & (r < 1.6)) | ((m >= 2) & (m <= 4) & (np.abs(r / m - 1.0) <= 0.15))
+    double = r < 0.5
+    near_double = double.copy()
+    near_double[1:] |= double[:-1]
+    near_double[:-1] |= double[1:]
+    est = np.where(ok & ~near_double, ioi / np.maximum(m, 1.0), np.nan)
+    out = np.full(len(t), p_glob)
+    for i in range(1, len(t)):
+        lo, hi = max(0, i - half_window), min(len(est), i + half_window - 1)
+        near = est[lo:hi][np.isfinite(est[lo:hi])]
+        if len(near) >= 3:
+            out[i] = float(np.median(near))
+    return out
+
+
 def index_beats(t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Integer beat indices for sorted detector beat times (samples).
 
-    Walks the beats with a local period (median of nearby plausible intervals). An interval
-    of n periods advances the index by n; a beat closer than half a period to the last kept
-    beat, or far off any whole number of periods, is dropped. Returns (indices, kept mask);
-    indices of dropped beats are -1.
+    Walks the beats with a local period (`local_periods`). An interval of n periods advances
+    the index by n; a beat far off any whole number of periods from the last kept beat is
+    dropped. Of a close pair (a double detection, the two within half a period), the beat
+    nearer the expected position is kept. Returns (indices, kept mask); indices of dropped
+    beats are -1.
     """
     t = np.asarray(t, dtype=np.float64)
     n = len(t)
@@ -175,19 +211,18 @@ def index_beats(t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     keep = np.zeros(n, dtype=bool)
     if n < 4:
         raise ValueError("fewer than 4 beats: cannot fit a tempo")
-    p_glob = _global_period(t)
-    ioi = np.diff(t)
-    plaus = (ioi > 0.6 * p_glob) & (ioi < 1.6 * p_glob)
+    p_loc = local_periods(t, _global_period(t))
     idx[0], keep[0] = 0, True
     last_t, last_k = t[0], 0
     for i in range(1, n):
-        lo, hi = max(0, i - 9), min(len(ioi), i + 8)
-        near = ioi[lo:hi][plaus[lo:hi]]
-        p_loc = float(np.median(near)) if len(near) >= 3 else p_glob
-        steps = (t[i] - last_t) / p_loc
+        steps = (t[i] - last_t) / p_loc[i]
         r = int(round(steps))
         if r < 1 or abs(steps - r) > 0.3:
             continue
+        if i + 1 < n and t[i + 1] - t[i] < 0.5 * p_loc[i]:
+            s2 = (t[i + 1] - last_t) / p_loc[i]
+            if int(round(s2)) == r and abs(s2 - r) < abs(steps - r):
+                continue  # the next beat of the pair fits the grid better
         last_k += r
         last_t = t[i]
         idx[i], keep[i] = last_k, True
@@ -334,6 +369,139 @@ def fit_segments(k: np.ndarray, t: np.ndarray, sr: int, p: dict) -> FitResult:
     return FitResult(
         segments, knots, coef, sigma, rms, int(use.sum()), int((~use).sum()), holds, reason
     )
+
+
+def robust_cost(
+    k: np.ndarray, t: np.ndarray, knots: list[int], coef: np.ndarray, sigma: float, thr: float
+) -> float:
+    """sum(min(residual, thr)^2) / sigma^2: the fit's misfit with each beat's share capped
+    (an outlier costs the same whichever fit leaves it out)."""
+    res = t - spline_eval(coef, knots, k)
+    return float(np.sum(np.minimum(res**2, thr**2)) / sigma**2)
+
+
+def _robust_line(k: np.ndarray, t: np.ndarray, thr: float) -> tuple[float, float]:
+    """(intercept, slope) of a line through the points, refitted once without the points
+    further than thr from the first fit."""
+    c1, c0 = np.polyfit(k.astype(np.float64), t, 1)
+    ok = np.abs(t - c0 - c1 * k) <= thr
+    if ok.sum() >= 2 and not ok.all():
+        c1, c0 = np.polyfit(k[ok].astype(np.float64), t[ok], 1)
+    return float(c0), float(c1)
+
+
+def _apply_slip(k: np.ndarray, t: np.ndarray, q: int, shift: int):
+    """Indices from position q on moved by -shift; of two beats left on one index, the one
+    further from the line through their neighbours is dropped."""
+    k2 = k.copy()
+    k2[q:] -= shift
+    keep = np.ones(len(k2), dtype=bool)
+    dup = np.nonzero(np.diff(k2) <= 0)[0]
+    for i in dup:  # i and i + 1 share an index (shift +1 only)
+        lo, hi = max(0, i - 4), min(len(k2), i + 6)
+        sel = np.arange(lo, hi)
+        sel = sel[(sel != i) & (sel != i + 1)]
+        if len(sel) >= 2:
+            c1, c0 = np.polyfit(k2[sel].astype(np.float64), t[sel], 1)
+            r = np.abs(t[[i, i + 1]] - (c0 + c1 * k2[[i, i + 1]]))
+            keep[i + int(r[1] > r[0])] = False
+        else:
+            keep[i + 1] = False
+    return k2[keep], t[keep]
+
+
+def find_slip(k: np.ndarray, t: np.ndarray, fit: FitResult, sr: int, p: dict):
+    """An index slip the segmentation took for a tempo change, or None.
+
+    The indexing can insert or drop one beat (a double detection read as a beat, a gap read
+    as one beat too many or too few). A continuous piecewise-linear fit cannot jump a whole
+    period, so it absorbs the slip in a segment whose tempo differs from both neighbours'
+    by one beat over its span, and the tempo after it returns to the tempo before. For each
+    such segment (both neighbours within slip_tempo_tol of each other; at the first or last
+    segment, its one neighbour), the slip is placed where one line through the segment and
+    its neighbours fits best, and the whole fit is redone on the corrected indices. Kept
+    when the misfit plus penalties (3 ln n a segment, slip_penalty ln n a slip) is lower.
+    Returns (k, t, record) or None."""
+    segs = fit.segments
+    if len(segs) < 2:
+        return None
+    ms = sr / 1000.0
+    thr = max(p["outlier_ms"] * ms, 4.0 * fit.sigma)
+    ln_n = np.log(max(len(k), 2))
+    pen = p["segment_penalty"] * ln_n
+    base = robust_cost(k, t, fit.knots, fit.coef, fit.sigma, thr) + pen * len(fit.knots)
+    best = None
+    for j, b in enumerate(segs):
+        nb = [segs[i] for i in (j - 1, j + 1) if 0 <= i < len(segs)]
+        per = np.array([s.period for s in nb])
+        if per.max() - per.min() > p["slip_tempo_tol"] * per.mean():
+            continue
+        w = np.array([s.k1 - s.k0 for s in nb], dtype=np.float64)
+        p_ref = float(np.sum(w * per) / max(w.sum(), 1.0))
+        extra = (b.k1 - b.k0) * (1.0 - b.period / p_ref)  # index steps beyond the beats
+        shift = int(round(extra))
+        if abs(shift) != 1 or abs(extra - shift) > p["slip_beats_tol"]:
+            continue
+        # Where in the segment: the line through the neighbours' beats (the shift applied
+        # after the segment), then the position that puts each beat on its nearer side
+        # (Cauchy loss with scale thr, so beats far off both sides decide nothing)
+        lo_k, hi_k = min(s.k0 for s in [b, *nb]), max(s.k1 for s in [b, *nb])
+        m = int(p["knot_move_beats"])
+        pos = np.arange(len(k))
+        qr = pos[(k > b.k0 - m) & (k < b.k1 + m)]
+        if len(qr) == 0:
+            continue
+        span = (k >= lo_k) & (k <= hi_k)
+        before, after = span & (pos < qr[0]), span & (pos > qr[-1])
+        if before.sum() + after.sum() < 4:
+            continue
+        c0, c1 = _robust_line(
+            np.concatenate([k[before], k[after] - shift]),
+            np.concatenate([t[before], t[after]]),
+            thr,
+        )
+        rho0 = np.log1p(((t[qr] - c0 - c1 * k[qr]) / thr) ** 2)
+        rho1 = np.log1p(((t[qr] - c0 - c1 * (k[qr] - shift)) / thr) ** 2)
+        cost_q = np.concatenate([[0.0], np.cumsum(rho0)]) + np.concatenate(
+            [np.cumsum(rho1[::-1])[::-1], [0.0]]
+        )
+        jq = int(np.argmin(cost_q))
+        q = int(qr[jq]) if jq < len(qr) else int(qr[-1]) + 1
+        if q >= len(k):
+            continue
+        k2, t2 = _apply_slip(k, t, q, shift)
+        fit2 = fit_segments(k2, t2, sr, p)
+        cost = (
+            robust_cost(k2, t2, fit2.knots, fit2.coef, fit.sigma, thr)
+            + pen * len(fit2.knots)
+            + p["slip_penalty"] * ln_n
+            + (len(t) - len(t2)) * thr**2 / fit.sigma**2  # a dropped beat counts as an outlier
+        )
+        if cost < base and (best is None or cost < best[0]):
+            rec = {
+                "beat": int(k[q]),  # first beat index moved (before the move)
+                "shift": -shift,
+                "segment": [b.k0, b.k1],
+                "segment_bpm": b.bpm(sr),
+                "neighbour_bpm": 60.0 * sr / p_ref,
+                "cost_before": base,
+                "cost_after": cost,
+            }
+            best = (cost, k2, t2, rec)
+    return None if best is None else best[1:]
+
+
+def repair_slips(k: np.ndarray, t: np.ndarray, fit: FitResult, sr: int, p: dict, max_slips=4):
+    """Apply find_slip until none is left: returns (k, t, fit, records)."""
+    log = []
+    for _ in range(max_slips):
+        found = find_slip(k, t, fit, sr, p)
+        if found is None:
+            break
+        k, t, rec = found
+        fit = fit_segments(k, t, sr, p)
+        log.append(rec)
+    return k, t, fit, log
 
 
 # ------------------------------------------------------------------------------------ #
@@ -963,6 +1131,9 @@ def fit_tempo_map(
     idx, keep = index_beats(beat_t)
     k, t = idx[keep], beat_t[keep]
     fit = fit_segments(k, t, sr, p)
+    slips: list[dict] = []
+    if p["slip_repair"]:
+        k, t, fit, slips = repair_slips(k, t, fit, sr, p)
     segs = fit.segments
     lsq = [Segment(s.k0, s.k1, s.kc, s.tc, s.period) for s in segs]
     merges: list[dict] = []
@@ -1031,6 +1202,7 @@ def fit_tempo_map(
         "n_indexed": int(keep.sum()),
         "n_used": fit.n_used,
         "n_outliers": fit.n_dropped,
+        "index_slips": slips,
         "jitter_sigma_ms": fit.sigma / ms,
         "fit_rms_ms": fit.rms / ms,
         "drift_ms": drift,
