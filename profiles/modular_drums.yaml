@@ -1,0 +1,20 @@
+# Phase 2: no_separation plus track S's recommendation for drum timing. Same detector (ADTOF on
+# the mixture); every drum class is timed on BS-RoFormer's drum stem, in its own band
+# (timing_source: stem_band, per-class biases from calibration/timing_source.json). Against
+# no_separation this isolates what separation does to drum timing.
+name: modular_drums
+description: BS-RoFormer stems; beat_this tempo; ADTOF drums timed on the drum stem per band (stem_band); bars_selfsim; heuristic_v1.
+stems: bs_roformer_sw
+tempo: beat_this
+events:
+  - backend: adtof_mix
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+structure: bars_selfsim
+select: heuristic_v1

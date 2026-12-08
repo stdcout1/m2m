@@ -1,0 +1,19 @@
+# Phase 2 (bench/BENCHMARK.md, whole-pipeline profiles): neural tracker and drum transcriber on
+# the mixture only. Track T's tempo, track E's events default (ADTOF drums, refinement of hi-hat
+# and cymbal only), track R's structure, track C's selector. No stems, so no pitched notes.
+name: no_separation
+description: beat_this tempo, ADTOF drums on the mixture with selective refinement, bars_selfsim, heuristic_v1. No separation.
+stems: none
+tempo: beat_this
+events:
+  - backend: adtof_mix
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  refine_rule: nearest
+  refine_classes: [hihat, cymbal, onset, click, vocal_note]
+structure: bars_selfsim
+select: heuristic_v1

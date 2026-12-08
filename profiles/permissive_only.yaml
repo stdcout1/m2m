@@ -1,0 +1,26 @@
+# Phase 2 (bench/BENCHMARK.md: permissive_only): only permissively licensed code and weights.
+# HPSS percussive stem (MIT, no weights; track S: never time on the harmonic stem), dsp_comb
+# tempo (track T, no model), dsp_onsets drums on that stem (track E, MIT), bars_selfsim
+# (track R), heuristic_v1 (track C). No pitched notes: no permissive separator is benched for
+# pitched stems, and Basic Pitch notes failed track E's gate.
+name: permissive_only
+description: HPSS percussive stem, dsp_comb tempo, dsp_onsets drums with selective refinement, bars_selfsim, heuristic_v1. Permissive licences only.
+stems:
+  backend: hpss
+  params: {emit: [drums]}
+tempo: dsp_comb
+events:
+  - backend: dsp_onsets
+    params:
+      "on": [stems]
+      stems: [drums]
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  refine_rule: nearest
+  refine_classes: [hihat, cymbal, onset, click, vocal_note]
+structure: bars_selfsim
+select: heuristic_v1

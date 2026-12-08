@@ -1,0 +1,24 @@
+# Phase 2 (bench/BENCHMARK.md: modular_full): separation, neural tracker, transcribers,
+# refinement, structure, selector. modular_drums plus SuperFlux notes on the pitched stems
+# (track E's eligible notes); notes keep the detector's time (track E: pitched notes are
+# better unrefined; track S: no timing source works for bass on both tiers).
+name: modular_full
+description: BS-RoFormer stems; beat_this; ADTOF drums timed per band on the drum stem, SuperFlux notes on pitched stems; bars_selfsim; heuristic_v1.
+stems: bs_roformer_sw
+tempo: beat_this
+events:
+  - backend: adtof_mix
+  - backend: dsp_onsets
+    params:
+      "on": [stems]
+      stems: [bass, other, vocals, guitar, piano]
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+structure: bars_selfsim
+select: heuristic_v1

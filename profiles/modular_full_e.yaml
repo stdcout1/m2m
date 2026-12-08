@@ -1,0 +1,14 @@
+# Phase 2: modular_full with track E's measured lattice rules (adtof_dsp_selrefine: nearest-peak
+# refinement of hi-hat, cymbal, note, onset, click, vocal_note on each event's own stem) instead
+# of stem_band. E measured this with true stems; here the stems are BS-RoFormer's.
+name: modular_full_e
+extends: modular_full
+description: modular_full with track E's adtof_dsp_selrefine lattice rules instead of stem_band.
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  refine_rule: nearest
+  refine_classes: [hihat, cymbal, note, onset, click, vocal_note]
