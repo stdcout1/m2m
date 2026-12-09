@@ -26,15 +26,19 @@ whole-chart shifts and kind to looping. Track C adds:
 Holds (long notes; docs/tracks/C.md, "Long notes"). A hold starts at its note's judged time
 and ends at the grid time of its `end_beat`. A truth sustained sound is a truth event with
 `duration_samples`, one per (stem, class, onset) (a chord is one sound), ending at its longest
-voice.
+voice; on track S's 808 set the 808s are derived from the case's spec (truth_sustains). Holds
+and sounds are matched, covered and spilled only within a stem family (bass, drums, melodic;
+a kick's measured length is a bass sound: sound_family), as track E's long-note scorer.
 
 - hold_precision_{5,10,20,50}ms: share of holds matched one-to-one to a truth sustained sound
   whose onset is within the tolerance of the hold's start and whose end is within
   max(100 ms, 20 % of its duration) of the hold's end.
 - hold_recall_{5,10,20,50}ms: share of truth sustained sounds at least the tier's minimum
-  length (HOLD_MIN_BEATS, beats on the chart's tempo map) matched that way.
-- sustain_coverage: share of the time inside those sustained sounds (their union) that the
-  tier's holds cover. hold_spill: share of hold time outside every truth sustained sound.
+  length (HOLD_MIN_BEATS, beats on the truth's tempo map when the bench gives it, so a wrong
+  beat level does not move a sound across the line) matched that way.
+- sustain_coverage: share of the time inside those sustained sounds (their union per family)
+  that the tier's holds of the same family cover. hold_spill: share of hold time outside every
+  truth sustained sound of its family.
 - hold_overlap: share of holds inside whose span another note of the tier starts (a hold
   overlapping a note: needs a second lane, since lanes are null).
 - hold_repeat_consistency: as repeat_consistency, on holds' section-relative (start, end).
@@ -44,9 +48,9 @@ voice.
 `corruption_table` applies the protocol's corruptions (shift every note by 15, 30, 60 ms;
 loop one bar; delete a tier's downbeats) plus four of its own (thin one section of each repeat
 cluster; mark half the notes' events unsupported; move every other note to a co-located event
-of another stem; thin the louder half of the sections) and five for holds (holds become taps;
-hold lengths halved; doubled; every drum tap a 2-beat hold; the second section of each repeat
-cluster loses its holds) and reports every metric on each, so a metric that does not react to
+of another stem; thin the louder half of the sections) and six for holds (holds become taps;
+hold lengths halved; doubled; every drum tap a 2-beat hold; every hold's event moved to
+another stem family; the second section of each repeat cluster loses its holds) and reports every metric on each, so a metric that does not react to
 its corruption is caught before it is reported.
 """
 
@@ -72,6 +76,11 @@ HOLD_MIN_BEATS = {"easy": 2, "normal": 1.5, "hard": 1, "expert": 1}
 HOLD_BEATS_PER_NOTE = 2
 HOLD_END_TOL_MS = 100.0
 HOLD_END_TOL_FRAC = 0.2
+# A drum hit's measured length (lattice `sustain`, track E's long_kick808) is the sound it
+# starts on this stem.
+DRUM_SUSTAIN_STEM = "bass"
+DRUM_CLASSES = frozenset({"kick", "snare", "hihat", "cymbal", "tom", "click"})
+SOUND_FAMILIES = {"bass": "bass", "drums": "drums"}  # any other stem: melodic
 
 
 def note_times(chart: dict, by_id: dict[str, dict], tempo_map: dict) -> np.ndarray:
@@ -194,26 +203,79 @@ def hold_spans(chart: dict, by_id: dict[str, dict], tempo_map: dict) -> list[tup
     return out
 
 
-def truth_sustains(truth_events: list[dict]) -> list[tuple[int, int, str]]:
-    """Distinct truth sustained sounds: (onset, end, stem), one per (stem, class, onset), so a
-    chord is one sound and a pad and a bowed note starting together are two."""
+def sound_family(stem: str, cls: str) -> str:
+    """The stem family a sustained sound is matched in: bass, drums or melodic (other, guitar,
+    piano, vocals, the mixture), as track E's long-note scorer. A drum hit with a length belongs
+    to the stem its length was measured on (DRUM_SUSTAIN_STEM): a kick's 808 is a bass sound,
+    never the pad that starts on the same downbeat."""
+    if cls in DRUM_CLASSES:
+        stem = DRUM_SUSTAIN_STEM
+    return SOUND_FAMILIES.get(stem, "melodic")
+
+
+def hold_families(chart: dict, by_id: dict[str, dict]) -> list[str]:
+    """sound_family of each hold's event, in note order (parallel to hold_spans)."""
+    return [
+        sound_family(by_id[n["event"]]["stem"], by_id[n["event"]]["class"])
+        for n in chart["notes"]
+        if n["type"] == "hold"
+    ]
+
+
+def truth_sustains(
+    truth_events: list[dict],
+    case_spec: dict | None = None,
+    sr: int | None = None,
+    num_samples: int | None = None,
+) -> list[tuple[int, int, str, str]]:
+    """Distinct truth sustained sounds: (onset, end, stem, family), one per (stem, class,
+    onset), so a chord is one sound and a pad and a bowed note starting together are two.
+
+    On track S's 808 set (`case_spec` with `decay_s`; needs `sr` and `num_samples`) the 808s
+    carry no duration: each 808 (a pitched kick, or the layered case's bass note) lasts to the
+    next 808's start, which cuts it (synth_808.render), and the last one for 4 decay times.
+    They replace the bass stem's truth there, as in track E's scorer."""
+    s808 = bool(case_spec) and "decay_s" in case_spec
     best: dict[tuple[str, str, int], int] = {}
     for e in truth_events:
         d = e.get("duration_samples")
-        if d:
+        if d and not (s808 and e["stem"] == "bass"):
             k = (e["stem"], e["class"], int(e["sample"]))
             best[k] = max(best.get(k, 0), int(e["sample"]) + int(d))
-    return sorted((s, end, stem) for (stem, _c, s), end in best.items())
+    out = [(s, end, stem, sound_family(stem, c)) for (stem, c, s), end in best.items()]
+    if s808:
+        layered = bool(case_spec.get("layered"))
+        starts = sorted(
+            {
+                int(e["sample"])
+                for e in truth_events
+                if (e["class"] == "kick" and not layered) or e["stem"] == "bass"
+            }
+        )
+        ring = int(4 * float(case_spec["decay_s"]) * sr)
+        for k, s in enumerate(starts):
+            end = starts[k + 1] if k + 1 < len(starts) else min(num_samples, s + ring)
+            out.append((s, end, "bass", "bass"))
+    return sorted(out)
 
 
-def hold_match(holds: list[tuple], sustains: list[tuple], sr: int, tol_ms: float) -> int:
+def hold_match(
+    holds: list[tuple],
+    sustains: list[tuple],
+    sr: int,
+    tol_ms: float,
+    families: list[str] | None = None,
+) -> int:
     """Holds matched one-to-one to sustained sounds (onset within tol_ms of the start, end
-    within max(HOLD_END_TOL_MS, HOLD_END_TOL_FRAC of the duration)); closest starts first."""
+    within max(HOLD_END_TOL_MS, HOLD_END_TOL_FRAC of the duration)); closest starts first.
+    With `families` (one per hold), a hold matches only a sound of its own family."""
     starts = [s[0] for s in sustains]
     tol = tol_ms * sr / 1000.0
     pairs = []
     for i, (hs, he, *_r) in enumerate(holds):
         for j in range(bisect_left(starts, hs - tol), bisect_right(starts, hs + tol)):
+            if families is not None and sustains[j][3] != families[i]:
+                continue
             ts, te = sustains[j][0], sustains[j][1]
             if abs(he - te) <= max(HOLD_END_TOL_MS * sr / 1000.0, HOLD_END_TOL_FRAC * (te - ts)):
                 pairs.append((abs(hs - ts), i, j))
@@ -292,9 +354,17 @@ def hold_repeat_consistency(
     return float(np.mean(scores)) if scores else None
 
 
-def hold_rows(chart: dict, by_id: dict[str, dict], doc: dict, sustains: list[tuple] | None) -> dict:
+def hold_rows(
+    chart: dict,
+    by_id: dict[str, dict],
+    doc: dict,
+    sustains: list[tuple] | None,
+    beat_map: dict | None = None,
+) -> dict:
     """The hold metrics of one tier; with truth sustains, also the counts behind precision,
-    recall, coverage and spill (pooled over songs by aggregate_bench)."""
+    recall, coverage and spill (pooled over songs by aggregate_bench). Sounds are matched,
+    covered and spilled within their stem family (sound_family). `beat_map` (the truth's
+    tempo map) measures the sounds against the tier's minimum length; default the chart's."""
     sr = doc["audio"]["sample_rate"]
     tm = doc["tempo_map"]
     stats = chart.get("stats", {})
@@ -313,22 +383,28 @@ def hold_rows(chart: dict, by_id: dict[str, dict], doc: dict, sustains: list[tup
     }
     if sustains is None:
         return row
-    t = TempoMap(tm["anchors"])
+    t = TempoMap((beat_map or tm)["anchors"])
     min_beats = Fraction(str(HOLD_MIN_BEATS.get(chart["id"], 1)))
     long_ = [x for x in sustains if t.beat_exact(x[1]) - t.beat_exact(x[0]) >= min_beats]
-    sus_u = _union((a, b) for a, b, _s in long_)
-    all_u = _union((a, b) for a, b, _s in sustains)
-    hold_u = _union((s, e) for s, e, *_r in spans)
+    fams = hold_families(chart, by_id)
     hold_time = math.fsum(e - s for s, e, *_r in spans)
+    sustain_time = covered = in_truth = 0.0
+    for f in sorted(set(fams) | {x[3] for x in sustains}):
+        sus_u = _union((x[0], x[1]) for x in long_ if x[3] == f)
+        all_u = _union((x[0], x[1]) for x in sustains if x[3] == f)
+        hold_u = _union((h[0], h[1]) for h, g in zip(spans, fams, strict=True) if g == f)
+        sustain_time += math.fsum(b - a for a, b in sus_u)
+        covered += _overlap(sus_u, hold_u)
+        in_truth += _overlap(hold_u, all_u)
     raw = {
         "n_holds": len(spans),
         "n_sustains": len(long_),
-        "precision": {tol: hold_match(spans, sustains, sr, tol) for tol in TOLERANCES_MS},
-        "recall": {tol: hold_match(spans, long_, sr, tol) for tol in TOLERANCES_MS},
-        "sustain_time": math.fsum(b - a for a, b in sus_u),
-        "covered": _overlap(sus_u, hold_u),
+        "precision": {tol: hold_match(spans, sustains, sr, tol, fams) for tol in TOLERANCES_MS},
+        "recall": {tol: hold_match(spans, long_, sr, tol, fams) for tol in TOLERANCES_MS},
+        "sustain_time": sustain_time,
+        "covered": covered,
         "hold_time": hold_time,
-        "spill": hold_time - _overlap(hold_u, all_u),
+        "spill": hold_time - in_truth,
     }
     row["_hold_match"] = raw
     row.update(aggregate_hold_match([raw]))
@@ -357,16 +433,34 @@ def chart_song(
     doc: dict,
     env: Envelope | None,
     truth_events: list[dict] | None = None,
+    *,
+    truth: dict | None = None,
+    case_spec: dict | None = None,
 ) -> dict[str, dict]:
-    """Per tier: the track C metrics plus stage 6's, for one chart document."""
+    """Per tier: the track C metrics plus stage 6's, for one chart document. `truth` (the
+    truth chart document) supersedes `truth_events`: its tempo map then measures sustained
+    sounds against a tier's minimum hold length, and `case_spec` (the case's synthesis spec,
+    case.json "spec") derives the 808s of track S's 808 set (truth_sustains)."""
     sr = doc["audio"]["sample_rate"]
     by_id = {e["id"]: e for e in doc["events"]}
     tm = doc["tempo_map"]
     charts = sorted(doc["charts"], key=lambda c: c["level"])
+    if truth is not None:
+        truth_events = truth["events"]
     onsets = (
         np.array([e["sample"] for e in truth_events], dtype=np.float64) if truth_events else None
     )
-    sustains = truth_sustains(truth_events) if truth_events else None
+    sustains = (
+        truth_sustains(
+            truth_events,
+            case_spec,
+            (truth or doc)["audio"]["sample_rate"],
+            (truth or doc)["audio"]["num_samples"],
+        )
+        if truth_events
+        else None
+    )
+    beat_map = truth["tempo_map"] if truth is not None else None
     out: dict[str, dict] = {}
     for c in charts:
         t = note_times(c, by_id, tm)
@@ -391,7 +485,7 @@ def chart_song(
         if onsets is not None:
             row["_onset_match"] = onset_match(t, onsets, sr)
             row.update({k: v for k, v in aggregate_onset_match([row["_onset_match"]]).items()})
-        row.update(hold_rows(c, by_id, doc, sustains))
+        row.update(hold_rows(c, by_id, doc, sustains, beat_map))
         out[c["id"]] = row
     for easier, harder in zip(charts, charts[1:], strict=False):
         out[easier["id"]]["subset_consistency"] = metrics.subset_consistency(easier, harder)
@@ -604,6 +698,21 @@ def corrupt_holds_on_drums(doc: dict, beats: Fraction = Fraction(2)) -> dict:
     return out
 
 
+def corrupt_holds_cross_family(doc: dict) -> dict:
+    """Every hold's event moves to another stem family, times unchanged: a melodic sound
+    becomes a kick (whose length is a bass sound), a bass or drum sound a pad on `other`."""
+    out = copy.deepcopy(doc)
+    by_id = {e["id"]: e for e in out["events"]}
+    held = {n["event"] for c in out["charts"] for n in c["notes"] if n["type"] == "hold"}
+    for i in held:
+        e = by_id[i]
+        if sound_family(e["stem"], e["class"]) == "melodic":
+            e["stem"], e["class"] = "drums", "kick"
+        else:
+            e["stem"], e["class"] = "other", "pad"
+    return out
+
+
 def corrupt_thin_repeat_holds(doc: dict) -> dict:
     """In every repeat cluster, the second section's holds become taps."""
     out = copy.deepcopy(doc)
@@ -626,9 +735,15 @@ def corrupt_thin_repeat_holds(doc: dict) -> dict:
 
 
 def corruption_table(
-    doc: dict, env: Envelope | None, truth_events: list[dict] | None = None
+    doc: dict,
+    env: Envelope | None,
+    truth_events: list[dict] | None = None,
+    *,
+    truth: dict | None = None,
+    case_spec: dict | None = None,
 ) -> dict[str, dict[str, dict]]:
-    """{corruption: {tier: metrics}} for the original and each corruption."""
+    """{corruption: {tier: metrics}} for the original and each corruption (truth arguments
+    as chart_song's)."""
     hardest = max(doc["charts"], key=lambda c: c["level"])["id"]
     variants = {
         "original": doc,
@@ -645,11 +760,12 @@ def corruption_table(
         "hold_ends_half": corrupt_hold_ends(doc, Fraction(1, 2)),
         "hold_ends_double": corrupt_hold_ends(doc, Fraction(2)),
         "holds_on_drums": corrupt_holds_on_drums(doc),
+        "holds_cross_family": corrupt_holds_cross_family(doc),
         "thin_repeat_holds": corrupt_thin_repeat_holds(doc),
     }
     table = {}
     for name, d in variants.items():
-        rows = chart_song(d, env, truth_events)
+        rows = chart_song(d, env, truth_events, truth=truth, case_spec=case_spec)
         for r in rows.values():
             r.pop("_onset_match", None)
             r.pop("_hold_match", None)

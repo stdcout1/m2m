@@ -300,8 +300,10 @@ def cmd_chartcheck(a) -> int:
     from m2m import chartmetrics as cm
 
     doc = read_json(a.chart)
-    truth = read_json(a.truth)["events"] if a.truth else None
-    table = cm.corruption_table(doc, cm.envelope_for(a.chart), truth)
+    truth = read_json(a.truth) if a.truth else None
+    case_json = Path(a.truth).parent / "case.json" if a.truth else None
+    spec = read_json(case_json).get("spec") if case_json and case_json.exists() else None
+    table = cm.corruption_table(doc, cm.envelope_for(a.chart), truth=truth, case_spec=spec)
     keys = [
         "notes",
         "anchored_offset_ms",

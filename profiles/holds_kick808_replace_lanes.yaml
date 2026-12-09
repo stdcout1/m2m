@@ -1,0 +1,13 @@
+# holds_kick808_replace, but normal, hard and expert keep their taps inside a hold (a game with
+# at least two lanes: the hold in one, taps in another); easy stays single-lane.
+name: holds_kick808_replace_lanes
+extends: holds_kick808_replace
+description: holds_kick808_replace; harder tiers may put taps inside a hold (two lanes assumed).
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 2, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_drum_classes: [kick]
+    hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}

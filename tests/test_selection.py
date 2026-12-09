@@ -546,6 +546,11 @@ def test_hold_metrics_react_to_their_corruptions(tmp_path):
     assert table["holds_on_drums"]["easy"]["hold_precision_50ms"] < 0.5
     assert table["holds_on_drums"]["easy"]["hold_overlap"] > 0
     assert table["thin_repeat_holds"]["easy"]["hold_repeat_consistency"] < 1.0
+    cross = table["holds_cross_family"]["easy"]
+    assert cross["holds"] == orig["holds"]
+    assert cross["hold_precision_50ms"] < orig["hold_precision_50ms"]
+    assert cross["sustain_coverage"] < orig["sustain_coverage"]
+    assert cross["hold_spill"] > orig["hold_spill"]
 
 
 def test_hold_budget_keeps_the_density_budget(tmp_path):
@@ -578,4 +583,36 @@ def test_truth_sustains_count_a_chord_once_and_two_sounds_twice():
         {"sample": 100, "duration_samples": 200, "stem": "other", "class": "bowed"},
         {"sample": 100, "stem": "drums", "class": "kick"},
     ]
-    assert cm.truth_sustains(ev) == [(100, 300, "other"), (100, 520, "other")]
+    assert cm.truth_sustains(ev) == [(100, 300, "other", "melodic"), (100, 520, "other", "melodic")]
+
+
+def test_truth_sustains_derive_the_808s_from_the_case_spec():
+    ev = [
+        {"sample": 0, "stem": "drums", "class": "kick"},
+        {"sample": 600, "stem": "drums", "class": "kick"},
+        {"sample": 0, "duration_samples": 1000, "stem": "other", "class": "pad"},
+    ]
+    spec = {"decay_s": 0.01, "layered": False}  # 4 decay times: 400 samples at 10 kHz
+    got = cm.truth_sustains(ev, spec, 10_000, 5_000)
+    assert got == [
+        (0, 600, "bass", "bass"),
+        (0, 1000, "other", "melodic"),
+        (600, 1000, "bass", "bass"),
+    ]
+    # Layered: the bass notes are the 808s (their own durations ignored), not the kicks.
+    ev_l = [*ev[:2], {"sample": 10, "duration_samples": 50, "stem": "bass", "class": "note"}]
+    assert cm.truth_sustains(ev_l, {**spec, "layered": True}, 10_000, 5_000) == [
+        (10, 410, "bass", "bass")
+    ]
+
+
+def test_a_kick_hold_matches_its_808_never_the_pad_on_its_downbeat():
+    sr = 1000
+    pad = (0, 2000, "other", cm.sound_family("other", "pad"))
+    b808 = (0, 1500, "bass", cm.sound_family("bass", "808"))
+    kick_family = cm.sound_family("drums", "kick")
+    assert kick_family == "bass"
+    on_pad = [(0.0, 2000.0)]
+    assert cm.hold_match(on_pad, [pad], sr, 10, [kick_family]) == 0
+    assert cm.hold_match(on_pad, [pad], sr, 10) == 1  # what a scorer without families says
+    assert cm.hold_match([(0.0, 1500.0)], sorted([pad, b808]), sr, 10, [kick_family]) == 1

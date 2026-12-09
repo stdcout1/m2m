@@ -1,0 +1,13 @@
+# holds_kick808_replace with hold_budget: a replacing hold in easy must also displace at least
+# as many notes as it counts for (1 + length / 2 beats), so easy keeps its density.
+name: holds_kick808_replace_budget
+extends: holds_kick808_replace
+description: holds_kick808_replace; a replacing hold frees at least the notes it counts for.
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 2, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_drum_classes: [kick]
+    hold_budget: true

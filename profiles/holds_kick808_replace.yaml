@@ -1,0 +1,29 @@
+# Long notes (version 2): the default's drums (modular_drums_guard_gate) with track E's kick
+# sustain (long_kick808: a kick that starts an 808 in the bass stem carries the 808's measured
+# length), and track C's hold planner: a kick with a length may hold (hold_drum_classes). In
+# easy a hold replaces the taps inside it when it scores higher (replace); the other tiers hold
+# where no note starts inside. Minimum hold length 2 / 1.5 / 1 / 1 beats, easy to expert.
+# The full lattice block is repeated because `extends` replaces a key, it does not merge it.
+name: holds_kick808_replace
+extends: modular_drums_guard_gate
+description: the default plus 808 lengths on kicks (track E); heuristic_v1 holds, replace in easy.
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  timing_band_floor_db: -20
+  timing_level_gate_db: 15
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+  sustain:
+    classes: [kick]
+    stem: bass
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 2, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_drum_classes: [kick]

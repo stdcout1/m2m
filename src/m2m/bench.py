@@ -145,7 +145,10 @@ def run_bench(
             chart_rows.extend(chart["validation"].get("charts", {}).values())
             if chart["charts"]:
                 env = chartmetrics.envelope_for(res.chart_path)
-                for tier, row in chartmetrics.chart_song(chart, env, truth["events"]).items():
+                case_json = truth_path.parent / "case.json"
+                spec = read_json(case_json).get("spec") if case_json.exists() else None
+                rows = chartmetrics.chart_song(chart, env, truth=truth, case_spec=spec)
+                for tier, row in rows.items():
                     tier_rows.setdefault(tier, []).append(row)
             song_events = metrics.aggregate_events([e])
             item_rows.append(

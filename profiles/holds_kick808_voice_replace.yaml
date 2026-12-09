@@ -1,0 +1,20 @@
+# holds_kick808_replace plus track E's voice events (long_kick808_voice: pYIN voiced,
+# pitch-stable segments of the vocal stem, a beat or more). Their onsets are loose (p95 about
+# 29 ms on vocal_proxy), so they are hold candidates only, never taps (sustain_only), and the
+# taps stay the default's.
+name: holds_kick808_voice_replace
+extends: holds_kick808_replace
+description: holds_kick808_replace plus held sung notes (pYIN voiced segments) as hold-only candidates.
+events:
+  - backend: adtof_mix
+  - backend: sustain_voice
+    params:
+      min_beats: 1
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 2, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_drum_classes: [kick]
+    sustain_only: [vocal_note, bowed]
