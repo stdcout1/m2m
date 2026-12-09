@@ -43,6 +43,8 @@ Tier A per-class tables use the 11 flac items with oracle stems: until main 7ecf
 `stems.oracle` refused song_34's MP3 items, so those runs used `--variants flac`. I did not
 re-run them on all 33 items. The gate table has 33-item rows for every profile I recommend.
 
+**Version 2, long notes** (events with a measured end) is the last section, "Long notes".
+
 ## Answers
 
 Definitions (from `m2m.metrics`): F@t is the class-aware F-measure at ±t ms; **spread** is
@@ -794,12 +796,6 @@ All additive; no change to `spec/`, `bench/BENCHMARK.md` or the result schema
   scripts quoted above).
 - `scripts/track_e/conf_bins.py` and `neighbour.py` now use `m2m.metrics._match` (they
   called `mir_eval` directly before, contrary to the README).
-- `scripts/track_e/conf_bins.py` and `neighbour.py` now use `m2m.metrics._match` (they
-  called `mir_eval` directly before, contrary to the README).
-- `scripts/track_e/conf_bins.py` and `neighbour.py` now use `m2m.metrics._match` (they
-  called `mir_eval` directly before, contrary to the README).
-- `scripts/track_e/conf_bins.py` and `neighbour.py` now use `m2m.metrics._match` (they
-  called `mir_eval` directly before, contrary to the README).
 
 ## Contract questions
 
@@ -853,19 +849,261 @@ m2m bench --profile dsp_onsets --oracle tempo,stems --variants flac --track E
 m2m bench --profile adtof_mix_selrefine --oracle tempo --variants flac,mp3_128,mp3_320 --track E   # gate, mixture
 m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --variants flac,mp3_128,mp3_320 --track E
 m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --dataset shared/datasets/tier_b_egmd --track E
-# Gates (all 33 Tier A items) and the recommended profile. On the shared machine, prefix each
-# model bench with: flock "$M2M_SHARED/cache/heavy.lock"
-m2m bench --profile adtof_mix_selrefine --oracle tempo --variants flac,mp3_128,mp3_320 --track E   # gate, mixture
-m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --variants flac,mp3_128,mp3_320 --track E
-m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --dataset shared/datasets/tier_b_egmd --track E
-# Gates (all 33 Tier A items) and the recommended profile. On the shared machine, prefix each
-# model bench with: flock "$M2M_SHARED/cache/heavy.lock"
-m2m bench --profile adtof_mix_selrefine --oracle tempo --variants flac,mp3_128,mp3_320 --track E   # gate, mixture
-m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --variants flac,mp3_128,mp3_320 --track E
-m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --dataset shared/datasets/tier_b_egmd --track E
-# Gates (all 33 Tier A items) and the recommended profile. On the shared machine, prefix each
-# model bench with: flock "$M2M_SHARED/cache/heavy.lock"
-m2m bench --profile adtof_mix_selrefine --oracle tempo --variants flac,mp3_128,mp3_320 --track E   # gate, mixture
-m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --variants flac,mp3_128,mp3_320 --track E
-m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --dataset shared/datasets/tier_b_egmd --track E
+```
+
+## Long notes (version 2, part A: events with a measured end)
+
+The human: "For easy, I can hear some things that should be long notes." Part A is events
+whose end is measured, with onsets that keep the Tier A gate; part B (which become holds) is
+track C's. Every profile below writes `duration_samples` (measured, an integer sample count
+from the event's sample) and `end_beat` (the lattice's existing `Snapper.end_beat`) on
+events. No profile changes the selector, so the charts' notes are still taps. Each idea is a
+profile that extends `modular_drums_guard`. Results were made at 146bbc4 (`long_kick808_voice`
+at 5620900, which only adds that profile and the scorer).
+
+### The ideas
+
+| Profile | Idea | Events that carry a length | Onsets |
+|---|---|---|---|
+| `long_kick808` | 1: kick + 808 sustain | the default's `kick` events: the length of the sound each starts in the bass stem | the default's, unchanged |
+| `long_bp` | 2: Basic Pitch on stems | new `note` (struck; bass and vocal stems only; kept when the stem's flux peaks 0–16 ms before Basic Pitch's onset) and `pad`/`bowed` (slow attack, any stem); 1 beat or more | struck: Basic Pitch's onset; soft: the audible attack |
+| `long_env` | 3: envelope segmentation per stem | new `note`/`pad`/`bowed` from level jumps of each stem; 1 beat or more | struck: flux peak; soft: audible attack |
+| `long_voice` | 4: voiced segments on the vocal stem | new `vocal_note`/`bowed`: pYIN voiced, pitch-stable runs of the vocal stem; 1 beat or more | struck: the nearest flux peak within 30 ms; soft: audible attack |
+| `long_kick808_voice` | 1 + 4 | both of the above | as above |
+
+Idea 5 (Mapperatorinator's long notes as candidates) was not tried: its output is a game
+map, so it can propose where holds go but cannot give a measured end.
+
+**Classing.** A sound's attack is measured from the valley 15 dB under its peak to within
+1 dB of the peak. Longer than 100 ms is soft: `pad`, or `bowed` on the vocal stem, timed at
+the audible attack (the first frame within 6 dB of the peak; DECISIONS answer 6). Otherwise
+it is struck: `note`, or `vocal_note` on the vocal stem. Struck notes are kept only on the
+bass and vocal stems (and the mixture when no stem has energy): in the prototype, struck
+notes from the other and piano stems matched bass truth across stems with p99 25–50 ms.
+
+**How an end is measured.**
+- Kick sustain (`m2m.sustain`): the bass stem's 20–300 Hz level (STFT 2048, hop 5 ms). A
+  kick gets a length only if a band onset lies within 40 ms of it and the sound's peak is
+  within 15 dB of the stem's loud level. The sound stops at the earliest of the next kick, a
+  retrigger (a band onset at least 80 ms later whose level jumps 2 dB or more), and the end
+  of the audio. The retrigger's time is moved by −16 ms: band flux peaks lead the sound they
+  mark by that much on track S's 808 set (interquartile range within 2 ms). The end is the
+  start of the first 50 ms run 10 dB under the peak, else the stop. A length under 100 ms
+  is dropped.
+- `sustain_bp`: Basic Pitch's note end. Chord tones that start together (struck within
+  40 ms; soft within 500 ms while the first still sounds) merge into one event, with the
+  loudest tone's onset and pitch and the latest end.
+- `sustain_env`: the kick sustain's rule on each stem's broadband level, with cuts at level
+  jumps of 3 dB or more.
+- `sustain_voice`: the end of the voiced run (pYIN, hop 256 at 22.05 kHz; gaps under 50 ms
+  bridged, runs split where the pitch moves 0.75 semitone).
+- Truth: note-off. The synthesizer then releases linearly (bass 40 ms, other notes 60 ms,
+  pads 500 ms, bowed 300 ms), so an end found from the level lands after note-off: 10 dB
+  down a linear release is 68 % of it (+27 ms on bass, +340 ms on pads). On the 808 set the
+  truth end is the next 808, which cuts the last one.
+
+**Calibration** (`m2m calibrate` on calib_tones, half-beat struck tones on the mixture):
+`events.sustain_bp` −3.27 ms, flagged unstable (spread 1.4 ms between the two cases);
+`events.sustain_env` and `events.sustain_voice` −15.56 ms (their struck onsets are flux
+peaks, as for SuperFlux). Ends are not calibrated. The pipeline removes a backend's bias
+from `sample` only, so a backend event's end moves with its onset (+3.3 ms for
+`sustain_bp`, +15.6 ms for the other two). The kick sustain is measured in the lattice from
+the corrected, refined kick, so its ends are not shifted.
+
+### Results
+
+Scored by `scripts/track_e/long_notes.py` (its docstring has the definitions), in
+`shared/results/E/long_notes/` (a first, class-agnostic scoring of the same charts is in
+`superseded_v1/` there: it paired a kick's 808 with the pad on the same downbeat). Truth sustained sounds are truth events with a duration,
+one per stem and onset (a pad chord is one sound). On the 808 set the 808s are derived as
+above, and its pads are added. Sounds match only within a stem family: bass (with the kicks
+whose length was measured in the bass stem), or melodic (other, guitar, piano, vocals). The
+separator puts tier_a_struct's synthetic bowed "vocals" into the other and piano stems.
+Recall and precision use an onset window of 50 ms for struck truth and 250 ms for soft
+truth (soft events are timed at the audible attack, 50–170 ms after the truth's start of
+the ramp). A found sound's end is right within max(50 ms, 20 % of the true duration)
+(mir_eval's offset rule): "end recall" and "end precision" count those. For the long
+subset, recall counts truth sounds of a beat or more found by an estimate of any length,
+and precision counts estimates of a beat or more that found a truth sound of any length;
+end precision is the number that says a hold would be right. Onset F1 is for struck sounds
+only; soft ones have no 5–50 ms onset score.
+
+**Gates with these events in the chart** (oracle-free benches, `shared/results/E/<profile>/`).
+The 808 set fails its gates for every profile, as for the default: Beat This reads its
+150 BPM cases at 75.
+
+| Profile | tier_a (33) gate p99 | tier_a_struct (6) gate p99 | tier_a `note` p95 / p99 / bias | struct `note` p95 / p99 / bias | egmd_mix F1 at 5 / 10 / 20 / 50 ms |
+|---|---|---|---|---|---|
+| `modular_drums_guard` | 2.28 ms (pass) | 2.58 ms (pass) | – | – | 0.418 / 0.447 / 0.478 / 0.492 |
+| `long_kick808` | 2.28 ms (pass) | 2.58 ms (pass) | – | – | 0.418 / 0.447 / 0.478 / 0.492 |
+| `long_bp` | 11.27 ms (pass) | 4.53 ms (pass) | 9.15 / 11.70 / +5.66 ms | 10.08 / 11.62 / +2.60 ms | 0.403 / 0.433 / 0.468 / 0.490 |
+| `long_env` | 3.96 ms (pass) | 3.83 ms (pass) | 27.86 / 27.90 / +11.30 ms | 9.96 / 11.69 / +6.38 ms | 0.415 / 0.445 / 0.476 / 0.492 |
+| `long_voice` | 2.28 ms (pass) | 2.58 ms (pass) | – | – | 0.418 / 0.447 / 0.478 / 0.492 |
+| `long_kick808_voice` | 2.28 ms (pass) | 2.58 ms (pass) | – | – | 0.418 / 0.447 / 0.478 / 0.492 |
+| diagnostic: `long_bp` without the 1-beat limit | **12.82 ms (fails)** | 8.50 ms (pass) | 10.05 / 14.05 / +4.76 ms | 11.34 / 18.31 / +4.44 ms | 0.425 / 0.487 / 0.531 / 0.555 |
+| diagnostic: `long_env` without the 1-beat limit | 8.21 ms (pass) | 5.93 ms (pass) | 9.87 / 30.29 / +8.88 ms | 9.77 / 11.23 / +6.54 ms | 0.403 / 0.433 / 0.464 / 0.481 |
+
+The kick sustain and the voice segments add no onset on Tier A and B (the synthetic vocals
+leave every vocal stem silent), so those rows equal the default to the digit. Basic Pitch's
+struck notes pass with the one-beat limit and fail without it: shorter bass notes carry the
+tail. Their bias on Tier A (+5.7 ms, +2.6 on struct, +0.2 on egmd_mix) is not the
+calibrated one: the tone calibration does not transfer to separated stems.
+
+**Sustained sounds of a beat or more** (estimates and truth each of at least one beat).
+
+| Set | Profile | truth / estimates | struck onset F1 5 / 10 / 20 / 50 ms | recall / precision | end recall / end precision | end error median / p95 (signed median) | ends within 50 / 100 / 200 ms, mir |
+|---|---|---|---|---|---|---|---|
+| tier_a_808 (5) | `long_kick808` | 257 / 133 | 0.90 / 0.90 / 0.91 / 0.91 | 0.58 / 0.99 | 0.54 / 0.89 | 2 / 344 (−2) ms | 0.93 / 0.93 / 0.93, 0.93 |
+| | `long_bp` | 257 / 99 | 0.02 / 0.02 / 0.02 / 0.02 | 0.05 / 0.12 | 0.02 / 0.04 | 924 / 1969 (−187) ms | 0.00 / 0.17 / 0.17, 0.33 |
+| | `long_env` | 257 / 25 | 0.11 / 0.11 / 0.11 / 0.11 | 0.04 / 1.00 | 0.04 / 0.40 | 1 / 2 (+1) ms | 1.00 / 1.00 / 1.00, 1.00 |
+| tier_a_struct (6) | `long_kick808` | 701 / 113 | 0.93 / 0.93 / 0.93 / 0.93 | 0.10 / 1.00 | 0.08 / 0.85 | 31 / 412 (+1) ms | 0.77 / 0.77 / 0.77, 0.77 |
+| | `long_bp` | 701 / 1042 | 0.43 / 0.60 / 0.62 / 0.62 | 0.51 / 0.64 | 0.12 / 0.12 | 326 / 1507 (+249) ms | 0.09 / 0.11 / 0.17, 0.24 |
+| | `long_env` | 701 / 169 | 0.48 / 0.60 / 0.78 / 0.78 | 0.14 / 0.80 | 0.05 / 0.27 | 639 / 1150 (+47) ms | 0.34 / 0.36 / 0.38, 0.36 |
+| tier_a (33) | `long_kick808` | 330 / 269 | – | 0.00 / 1.00 | 0.00 / 0.82 | – | – |
+| | `long_bp` | 330 / 1047 | – | 0.28 / 0.63 | 0.10 / 0.27 | 388 / 3101 (+256) ms | 0.03 / 0.04 / 0.11, 0.35 |
+| | `long_env` | 330 / 75 | – | 0.01 / 0.55 | 0.00 / 0.01 | 1204 / 1225 (−1204) ms | 0.00 / 0.00 / 0.00, 0.00 |
+| egmd_mix (32) | `long_kick808` | 498 / 140 | – | 0.00 / 0.96 | 0.00 / 0.00 | – | – |
+| | `long_bp` | 498 / 2064 | – | 0.15 / 0.67 | 0.00 / 0.00 | 1434 / 1765 (−1434) ms | 0.00 / 0.00 / 0.00, 0.00 |
+| | `long_env` | 498 / 187 | – | 0.01 / 0.81 | 0.00 / 0.00 | 1663 / 2004 (−1663) ms | 0.00 / 0.00 / 0.00, 0.00 |
+
+`long_voice` has no events on these sets, and `long_kick808_voice` scores exactly as
+`long_kick808` on all four. Long truth by set: 808 set, 177 808s and 80
+pads; struct, 80 bass notes of 2 beats, 348 pads, 273 bowed; tier_a, 306 pads and 24
+bowed (no struck sound lasts a beat); egmd_mix, 498 pads (its bass notes are 0.2 s
+staccato).
+
+By truth class (long subset, recall and share of found ends within the mir tolerance,
+signed median end error):
+- `long_kick808`: 808s 0.84, 0.93, −2 ms; struct bass notes under a kick 0.88, 0.77, +1 ms.
+  On tier_a and egmd_mix its long estimates sit on bass notes shorter than a beat; on
+  tier_a 82 % of those ends are still within the tolerance (its longest bass notes last
+  0.9 beat).
+- `long_bp`: tier_a bowed 0.92, 0.27, +308 ms; tier_a pads 0.23, 0.38, +12 ms; struct
+  bowed 0.57, 0.03, +339 ms; struct pads 0.46, 0.39, +3 ms; struct bass 0.56, 0.42,
+  +174 ms; egmd_mix pads 0.15, 0.00, −1434 ms.
+- `long_env`: struct bass 0.70, 0.57, +49 ms; pads and bowed 0.00–0.08.
+
+**All sustained sounds** (any length; the profiles emit only sounds of a beat or more, so
+the diagnostic rows without that limit are the fair ones here).
+
+| Set | Profile | truth / estimates | struck onset F1 5 / 10 / 20 / 50 ms | recall / precision | end recall / end precision | end error median / p95 (signed median) | ends within 50 / 100 / 200 ms, mir |
+|---|---|---|---|---|---|---|---|
+| tier_a_808 (5) | `long_kick808` | 343 / 231 | 0.89 / 0.90 / 0.91 / 0.91 | 0.66 / 0.98 | 0.60 / 0.90 | 2 / 480 (−2) ms | 0.92 / 0.92 / 0.92, 0.92 |
+| tier_a (33) | `long_kick808` | 1803 / 650 | 0.61 / 0.61 / 0.61 / 0.61 | 0.36 / 1.00 | 0.28 / 0.77 | 62 / 258 (+61) ms | 0.35 / 0.80 / 0.83, 0.77 |
+| | `long_bp`, no limit | 1803 / 1726 | 0.30 / 0.48 / 0.57 / 0.57 | 0.60 / 0.63 | 0.25 / 0.26 | 121 / 1388 (+77) ms | 0.10 / 0.47 / 0.57, 0.41 |
+| | `long_env`, no limit | 1803 / 249 | 0.02 / 0.04 / 0.06 / 0.06 | 0.09 / 0.66 | 0.02 / 0.16 | 140 / 11601 (+54) ms | 0.23 / 0.48 / 0.54, 0.25 |
+| tier_a_struct (6) | `long_kick808` | 2359 / 252 | 0.26 / 0.26 / 0.26 / 0.26 | 0.10 / 0.96 | 0.08 / 0.70 | 42 / 412 (+29) ms | 0.63 / 0.81 / 0.86, 0.73 |
+| | `long_bp`, no limit | 2359 / 1422 | 0.12 / 0.22 / 0.25 / 0.25 | 0.38 / 0.63 | 0.10 / 0.17 | 301 / 1642 (+241) ms | 0.18 / 0.26 / 0.31, 0.28 |
+| egmd_mix (32) | `long_kick808` | 6294 / 756 | 0.03 / 0.06 / 0.12 / 0.20 | 0.11 / 0.88 | 0.06 / 0.47 | 51 / 371 (+46) ms | 0.49 / 0.55 / 0.67, 0.53 |
+| | `long_bp`, no limit | 6294 / 4127 | 0.29 / 0.43 / 0.45 / 0.45 | 0.47 / 0.71 | 0.08 / 0.12 | 324 / 1114 (+315) ms | 0.17 / 0.23 / 0.31, 0.17 |
+
+**Vocals** (vocal_proxy, 12 items, oracle tempo and stems; diagnostic profiles with only
+the long-note backend and no length limit; long subset). Its truth is 168 vocal notes and
+72 pads of a beat or more.
+
+| Profile | estimates | struck onset F1 5 / 10 / 20 / 50 ms | vocal notes: recall, ends within mir (signed median) | precision / end precision | `vocal_note` timing p95 / p99 / bias (bench) |
+|---|---|---|---|---|---|
+| `sustain_voice` alone | 136 | 0.10 / 0.46 / 0.52 / 0.58 | 0.46, 0.88 (+60 ms) | 0.89 / 0.55 | 28.6 / 30.9 / +8.4 ms |
+| `sustain_bp` alone | 318 | 0.21 / 0.33 / 0.36 / 0.42 | 0.31, 0.71 (+32 ms) | 0.77 / 0.42 | 19.0 / 29.2 / +7.5 ms |
+
+pYIN's voiced segments give the best ends of any idea on non-drum sounds, but its struck
+onsets are loose: a voice `vocal_note` would not pass a 12 ms gate. Nothing on Tier A tests
+this (no item has a vocal stem with energy), so the gate rows above cannot show it.
+
+**bladee** (`m2m run ... --bpm 150`, events of a beat or more; at 150 BPM a beat is
+0.4 s). The hold overlays are `shared/cache/track_e/bladee_<profile>_bpm150/holds_split.flac`
+(music left; right, a click at each onset and a tone held to the measured end, pitched by
+stem: bass 440 Hz, other 660, vocals 880, drums 330).
+
+| Profile | Sustained events (≥ 1 beat) | By stem and class | Median length |
+|---|---|---|---|
+| `long_kick808` | 239 (197) | every kick: drums/kick 239 | 1.5 beats (each 808 rings to the next kick) |
+| `long_voice` | 91 (91) | vocals/bowed 74, vocals/vocal_note 17 | 1.4 beats |
+| `long_kick808_voice` | 330 (288) | drums/kick 239, vocals/bowed 74, vocals/vocal_note 17 | as the two above |
+| `long_bp` | 227 (227) | other/pad 144, vocals/bowed 50, bass/pad 29, bass/note 3, vocals/vocal_note 1 | 1.5–1.75 beats |
+| `long_env` | 134 (134) | bass/note 29, other/pad 33, vocals/bowed 36, vocals/vocal_note 36 | bass 12.5 beats |
+
+Where, by section (events of a beat or more):
+
+| Section (start) | `long_kick808` | `long_voice` | `long_bp` |
+|---|---|---|---|
+| 0:00.4 intro | 41 | 11 | 31 |
+| 0:26.0 build | 15 | 11 | 14 |
+| 0:38.8 drop | 19 | 7 | 19 |
+| 0:51.6 build | 1 | 4 | 10 |
+| 0:58.0 drop | 45 | 21 | 45 |
+| 1:30.0 bridge | 53 | 18 | 49 |
+| 2:08.4 build | 0 | 4 | 4 |
+| 2:14.8 drop | 20 | 7 | 25 |
+| 2:27.6 outro | 3 | 8 | 30 |
+
+First held vocals (`long_voice`): 0:07.0 (2.2 beats), 0:07.9, 0:08.9, 0:12.9, 0:14.0
+(`vocal_note`, 2.6 beats), 0:19.0, 0:21.6, 0:23.7, 0:23.9, 0:25.1 (4.2 beats), 0:26.7
+(3.2 beats). The 808s: from 0:00.4 every kick, 174 of them about 1.5 beats (dotted quarters), the
+others 0.5 or 1 beat where the next kick comes sooner. `long_env` shows the failure the kick sustain avoids:
+the 808 line keeps a flat level and retriggers at each kick, so the envelope finds no cut
+and makes 29 bass "notes" with a median of 12.5 beats (up to 15.6).
+
+### Winner: `long_kick808` (with `long_kick808_voice` for the human's ear)
+
+`long_kick808` is the only idea whose ends are right where the truth has the sound it is
+built for:
+- on track S's 808 set it finds 84 % of the 808s of a beat or more, with precision 0.99,
+  and 93 % of their ends within 50 ms (median 2 ms);
+- under the struct songs' 2-beat bass notes it finds 88 %, with 77 % of the ends within
+  50 ms (signed median +1 ms);
+- it creates and moves no onset, so every gate and F1 is the default's to the digit;
+- it is what bladee has: the bass stem holds most of the energy, and an 808 starts at
+  every kick (docs/tier_c/bladee.md).
+
+What it does not do: it gives a kick the length of whatever starts with it in the bass
+stem. Over a band's bass line that is a bass note: ends run +46 to +61 ms (the release).
+On egmd_mix it finds 17 % of the bass notes this way. So "has a length" does not mean
+"is an 808"; the selector should make holds only where the length is long, as C decides.
+
+For pads, bowed sounds and voices no idea is good enough to be a default:
+- `long_bp` finds the most soft sounds (bowed 0.57–0.92, pads 0.15–0.46), but most of
+  its ends are wrong: 24–35 % of the long sounds it finds end within the tolerance
+  (signed median about +250 ms), because Basic Pitch's ends include the release and merge
+  repeated notes; egmd_mix pads are cut when a struck chord repeats a pad pitch. Its struck notes leave the tier_a gate at 11.27 ms, and at 12.82 ms (fail)
+  without the one-beat limit.
+- `long_env` finds few sounds anywhere (recall 0.01–0.14 of a beat or more), and its
+  struck notes are 6–14 ms late.
+- `long_voice` has the best non-drum ends (vocal_proxy: 88 % of the vocal notes it finds
+  end within the tolerance) but finds half of them, with loose onsets (p95 29 ms). On
+  bladee it holds 91 vocal phrases, 74 of them `bowed` (ungated). Whether those are the
+  long notes the human hears is for the ear: `long_kick808_voice` is the profile to try.
+
+### Changes outside the events stage (version 2)
+
+- `src/m2m/lattice.py` (minimal, opt-in): settings key `sustain` (default `None`, off).
+  When set, `m2m.sustain.apply` runs after the merge and before snapping. It sets
+  `duration_samples` on events of the listed classes and adds `sustain` stats. It creates
+  and moves no time; `end_beat` comes from the existing `Snapper.end_beat`.
+- `src/m2m/pipeline.py`: the lattice cache key includes the hash of `src/m2m/sustain.py`
+  when `sustain` is set (one line).
+- New: `src/m2m/sustain.py`, `src/m2m/backends/events_sustain.py`,
+  `src/m2m/envs/pyin_runner.py` (runs in `shared/envs/basic_pitch`, which has librosa),
+  calibration files for the three backends, five profiles, `scripts/track_e/long_notes.py`
+  and `hold_overlay.py`, tests in `tests/test_track_e.py`.
+
+### Reproducing (version 2)
+
+```sh
+# Work directories: hard-linked copies of the cached work (no new separations)
+cp -al shared/cache/phase2/work shared/cache/track_e/work
+cp -al shared/cache/phase3/work shared/cache/track_e/work_bladee
+# Per profile P and set (tier_a; tier_a_struct, tier_a_808, tier_b_egmd_mix with --variants flac);
+# score right away, the next profile overwrites the charts:
+m2m bench --profile P --dataset shared/datasets/tier_a_struct --variants flac --track E \
+  --keep-work shared/cache/track_e/work --reuse-work
+python scripts/track_e/long_notes.py --dataset shared/datasets/tier_a_struct --variants flac \
+  --work shared/cache/track_e/work --profile P --out shared/results/E/long_notes/P__tier_a_struct__SHA.json
+# Diagnostics: the profile without `min_beats: 1`; for vocal_proxy, `events: [{backend: sustain_voice}]`
+# (or sustain_bp) alone, with --oracle tempo,stems.
+# bladee (under the heavy lock):
+m2m run shared/datasets/user_songs/bladee.mp3 --bpm 150 --profile P \
+  --work shared/cache/track_e/work_bladee --out shared/cache/track_e/bladee_P_bpm150
+python scripts/track_e/long_notes.py --chart shared/cache/track_e/bladee_P_bpm150/chart.json --out ...
+python scripts/track_e/hold_overlay.py shared/cache/track_e/bladee_P_bpm150/chart.json --min-beats 1
 ```
