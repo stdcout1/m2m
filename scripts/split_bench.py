@@ -13,6 +13,9 @@ hardest tier (or --tier).
 
 `table`: markdown tables of split files, per instrument and tier.
 
+`pivot`: one markdown table per instrument, one row per split file, on one tier and on the
+songs every file has (identical items for every row).
+
 `rescore`: recompute a split file from the charts `run` kept under
 shared/cache/split/charts/<variant>/ (after a metrics change).
 
@@ -20,6 +23,7 @@ Usage:
   split_bench.py run --profile P --dataset D --work W [--oracle tempo,stems] [--variant V]
   split_bench.py compare A.split.json B.split.json [--tier expert] [--boot 1000]
   split_bench.py table A.split.json [B.split.json ...] [--tier expert]
+  split_bench.py pivot A.split.json B.split.json ... [--tier expert] [--names a,b,...]
 """
 
 from __future__ import annotations
@@ -259,6 +263,51 @@ def cmd_table(a) -> int:
     return 0
 
 
+PIVOT = (
+    ("F1 5", "f1_5ms", "{:.3f}"),
+    ("F1 10", "f1_10ms", "{:.3f}"),
+    ("F1 20", "f1_20ms", "{:.3f}"),
+    ("F1 50", "f1_50ms", "{:.3f}"),
+    ("F1t 5", "f1_tight_5ms", "{:.3f}"),
+    ("F1t 10", "f1_tight_10ms", "{:.3f}"),
+    ("P 10", "precision_10ms", "{:.3f}"),
+    ("P 50", "precision_50ms", "{:.3f}"),
+    ("R 50", "recall_50ms", "{:.3f}"),
+    ("bias ms", "timing_bias_ms", "{:+.1f}"),
+    ("p95 ms", "timing_p95_ms", "{:.1f}"),
+    ("p95t ms", "timing_p95_ms_tight", "{:.1f}"),
+    ("bleed", "bleed_rate", "{:.3f}"),
+    ("contour", "lane_contour_agreement", "{:.2f}"),
+    ("reversal", "lane_reversal_rate", "{:.2f}"),
+    ("kit", "drum_lane_accuracy", "{:.2f}"),
+    ("holds ok", "hold_precision", "{:.2f}"),
+)
+
+
+def cmd_pivot(a) -> int:
+    docs = [load(p) for p in a.files]
+    names = a.names.split(",") if a.names else [d["variant"] for d in docs]
+    cases = sorted(set.intersection(*(set(d["songs"]) for d in docs)))
+    insts = [i for i in (*split.INSTRUMENTS, split.LEAD) if any(i in d["summary"] for d in docs)]
+    print(f"{len(cases)} songs common to all files; tier {a.tier}\n")
+    for inst in insts:
+        rows = []
+        for name, d in zip(names, docs, strict=True):
+            rs = _rows(d, inst, a.tier, cases)
+            if not rs:
+                continue
+            r = sm.pooled(rs)
+            cells = ["-" if r.get(k) is None else f.format(r[k]) for _h, k, f in PIVOT]
+            rows.append(f"| {name} | {r['n_chart']} | " + " | ".join(cells) + " |")
+        if not rows:
+            continue
+        print(f"**{inst}**\n")
+        print("| variant | notes | " + " | ".join(h for h, _k, _f in PIVOT) + " |")
+        print("|---|---|" + "---|" * len(PIVOT))
+        print("\n".join(rows) + "\n")
+    return 0
+
+
 def cmd_rescore(a) -> int:
     """Recompute a split file's metrics from the charts `run` kept (current metrics code)."""
     doc = read_json(a.split_file)
@@ -300,11 +349,21 @@ def main(argv=None) -> int:
     t = sub.add_parser("table")
     t.add_argument("files", nargs="+")
     t.add_argument("--tier")
+    pv = sub.add_parser("pivot")
+    pv.add_argument("files", nargs="+")
+    pv.add_argument("--tier", default="expert")
+    pv.add_argument("--names", help="comma-separated row names (default: variants)")
     rs = sub.add_parser("rescore")
     rs.add_argument("split_file")
     rs.add_argument("--dataset", required=True)
     a = ap.parse_args(argv)
-    cmds = {"run": cmd_run, "compare": cmd_compare, "table": cmd_table, "rescore": cmd_rescore}
+    cmds = {
+        "run": cmd_run,
+        "compare": cmd_compare,
+        "table": cmd_table,
+        "pivot": cmd_pivot,
+        "rescore": cmd_rescore,
+    }
     return cmds[a.cmd](a)
 
 
