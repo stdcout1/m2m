@@ -5,10 +5,12 @@ counts as found. A split chart must play its own instrument, so here a chart of 
 X is matched only against truth events whose `stem` is X (the dataset's parts: Tier A's
 true stems, tier_b_slakh_split's summed Slakh parts).
 
-Onsets. Chart notes at one time are one onset (a chord, a kick with a hi-hat); truth events
-of one part within MERGE_MS of the first are one onset (the lattice merges at 20 ms too), so
-a strummed chord or a flam is one thing to hit. Times are what a player is judged against:
-the note's `time_basis` (grid or measured sample).
+Onsets. Chart notes and truth events of one part within MERGE_MS of the first are one onset
+at the first one's time (the lattice merges at 20 ms too), so a chord, a kick with a hi-hat,
+a strummed chord or a flam is one thing to hit. On the grid a chord's notes share one time;
+judged on measured time they sit a few ms apart, and without the same merge as the truth each
+of them but one would count as a false onset. Times are what a player is judged against: the
+note's `time_basis` (grid or measured sample).
 
 Tight truth. Timing statistics at 5 and 10 ms mean something only where the truth is timed
 that well: an onset is tight unless one of its events comes from a stem whose audio start
@@ -109,15 +111,19 @@ def truth_onsets(events: list[dict], part: str | set[str], sr: int) -> list[Onse
     return out
 
 
-def chart_onsets(chart: dict, by_id: dict[str, dict], tempo_map: dict) -> ChartOnsets:
+def chart_onsets(chart: dict, by_id: dict[str, dict], tempo_map: dict, sr: int) -> ChartOnsets:
     tm = TempoMap(tempo_map["anchors"])
     times = metrics.note_samples(chart, by_id, tempo_map) if chart["notes"] else np.array([])
-    by_time: dict[float, list[tuple[dict, dict]]] = {}
-    for t, n in zip(times, chart["notes"], strict=True):
-        by_time.setdefault(float(t), []).append((n, by_id[n["event"]]))
+    w = MERGE_MS * sr / 1000.0
+    groups: list[tuple[float, list[tuple[dict, dict]]]] = []
+    for t, n in sorted(
+        zip((float(x) for x in times), chart["notes"], strict=True), key=lambda x: x[0]
+    ):
+        if not groups or t - groups[-1][0] > w:
+            groups.append((t, []))
+        groups[-1][1].append((n, by_id[n["event"]]))
     out = ChartOnsets(split.chart_instrument(chart), chart["tier"], chart["level"])
-    for t in sorted(by_time):
-        notes = by_time[t]
+    for t, notes in groups:
         holds = []
         for n, e in notes:
             if n["type"] == "hold" and "end_beat" in n:
@@ -138,8 +144,9 @@ def chart_onsets(chart: dict, by_id: dict[str, dict], tempo_map: dict) -> ChartO
 def song_charts(doc: dict) -> dict[str, list[ChartOnsets]]:
     """Parsed charts per instrument (MIX included), easiest first."""
     by_id = {e["id"]: e for e in doc["events"]}
+    sr = doc["audio"]["sample_rate"]
     return {
-        inst: [chart_onsets(c, by_id, doc["tempo_map"]) for c in group]
+        inst: [chart_onsets(c, by_id, doc["tempo_map"], sr) for c in group]
         for inst, group in split.group_by_instrument(doc["charts"]).items()
     }
 

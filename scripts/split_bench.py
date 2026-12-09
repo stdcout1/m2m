@@ -40,8 +40,9 @@ import numpy as np
 
 from m2m import bench, split
 from m2m import splitmetrics as sm
-from m2m.jsonio import read_json, sha256_file, write_json
+from m2m.jsonio import read_json, sha256_file, utc_now, write_json
 from m2m.paths import results_dir, shared_dir
+from m2m.pipeline import git_sha
 
 CHARTS = shared_dir() / "cache" / "split" / "charts"
 KEYS = (
@@ -321,7 +322,12 @@ def cmd_rescore(a) -> int:
         with gzip.open(keep, "rt") as fh:
             chart = json.load(fh)
         songs[item_id] = sm.score_song(chart, truth, tuple(doc["parts"]))
-    doc.update(songs=songs, presence=sm.presence(list(songs.values())), summary=summary(songs))
+    doc.update(
+        songs=songs,
+        presence=sm.presence(list(songs.values())),
+        summary=summary(songs),
+        rescored={"git_sha": git_sha(), "utc": utc_now()},
+    )
     write_json(a.split_file, doc)
     print(f"rescored {a.split_file}")
     return 0
