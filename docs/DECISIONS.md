@@ -399,6 +399,53 @@ length runs past the bass note, so its holds are wrong (E-GMD: 7 easy holds in 3
 for E's voice events and holds that may start where no tap is (track C's report). Split
 beatmaps must carry these holds (the human's request).
 
+## Version 2: split beatmaps (2026-12-09)
+
+The human: "look into split beatmaps, i.e. beatmaps for each main stem line (instrument)";
+then "when split beatmaps finishes, ensure you incorporate [the 808 long notes] into it".
+Track SPLIT (an Opus agent with its own subagents and worktrees): docs/tracks/SPLIT.md, all
+tables in docs/tracks/SPLIT/tables.md, research with sources in docs/tracks/SPLIT/research.md.
+
+- **Research.** No legal benchmark of human per-instrument charts with audio exists (8 Frets
+  on Fire guitar songs in Debian; YARG's setlist is licensed for YARG only; osu! forbids AI
+  use and mass fetching; BMS has no terms). Conventions come from the Rock Band Network
+  authoring guides (reduction by deletion, 5 pitch-contour lanes, kit lanes). STRUM (arXiv
+  2605.12135) scores at +-100 ms after an offset search; nobody reports 5 to 50 ms.
+- **Benchmark.** `tier_b_slakh_split`: 20 BabySlakh excerpts (CC BY 4.0), 60 s, parts drums,
+  bass, guitar, piano, other, truth from each stem's MIDI shifted by its measured latency (1 to
+  20 ms). Caveats: Basic Pitch was trained on Slakh; the timing backends were tuned on these
+  songs' true stems (the separated stems were not used for tuning).
+- **Built.** `split_v1` selector (each instrument its own tiers, density relative to the
+  instrument, RBN reductions, pitch-rank and kit lanes, the default's hold planner and 808
+  lengths), four Basic Pitch retiming backends (`bp_subframe`, `bp_noteband`, `bp_fluxpair`,
+  `bp_attack`), per-instrument metrics including hold metrics matched within a part.
+- **Contract change (coordinator, 5ab59dd + this commit).** Charts gain optional `instrument`
+  and `lanes`; I9 checks `(instrument, tier)` unique, a stem chart's events on that stem, lanes
+  below the count. BENCHMARK.md gains `tier_b_slakh_split`, the split-chart metrics, a
+  per-instrument timing gate and per-instrument ranking; result.schema.json gains track SPLIT.
+- **Gate: per instrument** (the coordinator's ruling). A split chart is played on its own, so
+  a pooled gate would let a failing part hide behind good ones ("other" has p99 34 to 45 ms).
+  An instrument without Tier A truth (guitar, piano, vocals) is not gated, and results say so.
+- **Winner: `split_bp_attack_mixed` without "other"** (drums and bass on the grid, bass at
+  its attack starts; guitar, piano, vocals may be off the grid). Its bass is the only pitched
+  bass that passes Tier A on both sets (p99 11.44 and 8.01 ms). Against `split_bp_fluxpair_mixed`
+  (the pooled-gate winner) on 20 separated songs, bass F1@10 +0.080 [+0.022, +0.160], F1@5
+  +0.151 [+0.045, +0.266], tight p95 -11.5 ms [-13.0, -5.0]; it plays fewer bass notes (recall
+  at 50 ms -0.32). Drums and piano tie.
+
+| End to end (separated, detected), expert | F1 5 / 10 / 20 / 50 | p95 |
+|---|---|---|
+| drums | 0.624 / 0.696 / 0.721 / 0.721 | 7.7 ms |
+| bass | 0.363 / 0.566 / 0.637 / 0.702 | 25.7 ms (12.3 on tight truth) |
+| guitar | 0.301 / 0.498 / 0.594 / 0.739 | 29.5 ms |
+| piano | 0.452 / 0.785 / 0.860 / 0.870 | 11.1 ms |
+
+- **Holds in split charts.** Every split profile extends the default (808 lengths, holds
+  from 1.5 beats in easy). Onsets unchanged. On bladee the split drum chart keeps 86 of the
+  default's 144 easy 808 holds (its easy is sparser: density relative to the instrument) and
+  the bass chart misses most 808s (Basic Pitch starts them 28 to 62 ms late). Both are follow-ups.
+- **Cost.** About 36 to 38 s per audio minute after separation; separation stays 95 % of it.
+
 ## Version 2: beat level (2026-12-09)
 
 **The human's decision:** "I want a warning when confidence is low and the option to quickly

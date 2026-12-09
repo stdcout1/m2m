@@ -97,6 +97,14 @@ MUTATIONS = [
     lambda d: d["events"][-1].__setitem__("on_grid", True),
     lambda d: d["charts"][0]["notes"][0].__setitem__("event", "nope"),
     lambda d: d.__setitem__("bogus", 1),
+    # split charts (FORMAT.md, charts: instrument, lanes)
+    lambda d: d["charts"][0].__setitem__("instrument", d["events"][0]["stem"]),
+    lambda d: d["charts"][0].__setitem__("instrument", "vocals"),
+    lambda d: d["charts"].append({**copy.deepcopy(d["charts"][0]), "id": "dup_tier"}),
+    lambda d: (
+        d["charts"][0].__setitem__("lanes", {"count": 1, "scheme": "x"}),
+        d["charts"][0]["notes"][0].__setitem__("lane", 3),
+    ),
     lambda d: None,
 ]
 

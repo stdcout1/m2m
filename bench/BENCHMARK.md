@@ -60,6 +60,7 @@ dataset's own page before use, and ask the human before any download over about 
 | E-GMD | Drum onset timing at tight tolerances | 444.5 hours, audio aligned to MIDI within 2 ms, CC BY 4.0. Use a fixed random subset. |
 | Slakh2100 | Events inside mixes, separation effect | Synthesised mixes with MIDI. Licence and size not verified in the research. |
 | MDB Drums, ENST | Drum classes in real mixes | Annotation timing is looser; report at 20 and 50 ms only. |
+| `tier_b_slakh_split` | Split charts: each instrument's notes in a mix | 20 BabySlakh excerpts (CC BY 4.0), 60 s, true parts as stems, per-stem MIDI truth shifted by each stem's measured onset latency (docs/tracks/SPLIT.md). Timing at 5 and 10 ms on aligned stems only. Training split of Slakh: Basic Pitch saw it. |
 
 To test separation, build mixes whose drum part comes from E-GMD and whose backing
 comes from Tier A or Slakh, so the drum ground truth stays exact.
@@ -125,6 +126,25 @@ moves. A metric that does not react to its corruption is not reported. This foll
 ChartGenEval finding that chart-only statistics can miss whole-chart shifts and reward
 looping.
 
+### Split charts
+
+For files with per-instrument charts (`instrument` set). A chart of instrument X is matched
+one-to-one only against truth events of part X. An onset is a chart's notes, or a part's
+truth events, within 20 ms of the first of them (a chord, a strum, a flam); a chart's notes
+are timed by its `time_basis`. Keys carry the instrument and tier:
+`<key>@<instrument>.<tier>`.
+
+| Key | Definition |
+|---|---|
+| `part_precision_*ms`, `part_recall_*ms`, `part_f1_*ms` | At 5, 10, 20, 50 ms, against the chart's own part. `*_tight`: truth whose timing is known to 3 ms only (others and their matches ignored). |
+| `part_timing_bias_ms`, `part_timing_p95_ms`, `part_timing_p99_ms` | Of pairs matched at 50 ms, as in Events; `_tight` as above. |
+| `part_precision_pitched_*ms` | Pitched charts against every pitched part: the gap to `part_precision` is notes given to the wrong instrument. |
+| `bleed_rate` | Unmatched chart onsets within 50 ms of another part's truth. Busy songs put onsets of some part near any time, so report it beside the same variant on true stems (`--oracle stems`), its floor. |
+| `presence_precision`, `presence_recall` | Over (song, part): charted versus playing (at least 16 truth onsets). |
+| `lane_contour_agreement`, `lane_reversal_rate` | Successive single-note onsets where the true pitch moves: the lane moves the same way; the opposite way. |
+| `drum_lane_accuracy` | Drum notes whose lane's kit piece sounds at that onset. |
+| `part_hold_precision_*ms`, `part_hold_recall_*ms`, `part_sustain_coverage`, `part_hold_spill` | Track C's hold metrics (`m2m.chartmetrics`: a hold matches a sustained truth sound whose onset is within the tolerance of its start and whose end is within max(100 ms, 20 %) of its end; recall over sounds at least the tier's minimum length), with a chart's holds matched only to its own part's sustained sounds, and a drum chart's kick holds to the bass part's (the 808 or bass note the kick starts). |
+
 ### Cost and licence
 
 | Key | Definition |
@@ -152,9 +172,16 @@ so two variants are only ranked against each other on identical items.
 
 ## Decision rules
 
-1. A variant must pass every Tier A gate to be eligible.
+1. A variant must pass every Tier A gate to be eligible. Split charts take the event
+   timing gate per instrument instead: `part_timing_p99_ms_tight` of the instrument's hardest
+   chart, on the clean cases, under the same limit. A variant is eligible for the
+   instruments that pass; the tempo gates apply to it whole. An instrument without Tier A
+   truth (today guitar, piano, vocals) is not gated, and results say so.
 2. Rank on Tier B and C. Primary: `timing_p95_ms` (events) or `grid_err_ms_p95`
    (tempo; `grid_err_t_ms_p95` on real songs). Then `f1_10ms`. Then cost. Then licence class.
+   Split charts rank per instrument on the hardest tier, on truth known to 3 ms:
+   `part_timing_p95_ms_tight`, then `part_f1_tight_10ms`, then cost, then licence class.
+   A variant may win some instruments only.
 3. A variant wins only if its lead exceeds the bootstrap 95% interval over songs.
    Otherwise keep the simpler or more permissive one.
 4. Keep every eligible variant selectable as a backend. Profiles choose among them.

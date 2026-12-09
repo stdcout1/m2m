@@ -7,7 +7,7 @@
   "required": ["schema", "track", "variant", "git_sha", "created_utc", "dataset", "metrics", "cost", "license_class"],
   "properties": {
     "schema": { "const": "m2m-bench-result/0.1" },
-    "track": { "description": "T (tempo/sync), S (separation), E (events), R (structure), C (charts), P (whole-pipeline profile).", "enum": ["T", "S", "E", "R", "C", "P"] },
+    "track": { "description": "T (tempo/sync), S (separation), E (events), R (structure), C (charts), P (whole-pipeline profile), SPLIT (per-instrument charts).", "enum": ["T", "S", "E", "R", "C", "P", "SPLIT"] },
     "variant": { "description": "Stable short name, e.g. 'beat_this+lsq+comb'.", "type": "string", "minLength": 1 },
     "profile": { "description": "Profile name when track is P.", "type": "string" },
     "git_sha": { "type": "string" },

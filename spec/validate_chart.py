@@ -292,11 +292,17 @@ def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[
     # I9: charts reference real events; holds have an end; (event, lane) is unique;
     #     notes are in time order.
     seen_charts: set[str] = set()
+    seen_tiers: set[tuple[str | None, str]] = set()
     for ci, c in enumerate(doc["charts"]):
         path = f"charts/{ci}"
         if c["id"] in seen_charts:
             err(f"I9 {path}: duplicate id {c['id']!r}")
         seen_charts.add(c["id"])
+        inst = c.get("instrument")
+        if (inst, c["tier"]) in seen_tiers:
+            err(f"I9 {path}: duplicate (instrument, tier) {(inst, c['tier'])}")
+        seen_tiers.add((inst, c["tier"]))
+        n_lanes = c.get("lanes", {}).get("count")
         if c["selector"] not in models:
             err(f"I9 {path}: selector {c['selector']!r} missing from provenance.models")
         seen_pairs: set[tuple[str, int | None]] = set()
@@ -310,6 +316,13 @@ def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[
             for other in n.get("merged_events", []):
                 if other not in events_by_id:
                     err(f"I9 {npath}: unknown merged event {other!r}")
+            if inst not in (None, "lead"):
+                for eid in [n["event"], *n.get("merged_events", [])]:
+                    stem = events_by_id[eid]["stem"] if eid in events_by_id else inst
+                    if stem != inst:
+                        err(f"I9 {npath}: event {eid!r} is on stem {stem!r}, not {inst!r}")
+            if n_lanes is not None and n["lane"] is not None and n["lane"] >= n_lanes:
+                err(f"I9 {npath}: lane {n['lane']} not below lanes.count {n_lanes}")
             pair = (n["event"], n["lane"])
             if pair in seen_pairs:
                 err(f"I9 {npath}: duplicate (event, lane) {pair}")

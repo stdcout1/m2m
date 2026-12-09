@@ -13,6 +13,7 @@ __pycache__/
 # tool state
 .workmux/
 .claude/settings.local.json
+.claude/worktrees/
 # devenv / direnv
 .devenv*
 devenv.local.nix

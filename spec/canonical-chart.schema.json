@@ -161,6 +161,16 @@
       "required": ["id", "tier", "level", "time_basis", "selector", "notes"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
+        "instrument": { "description": "The part the chart plays: a stem name or 'lead'. Absent: the whole song.", "enum": ["drums", "bass", "vocals", "other", "guitar", "piano", "lead"] },
+        "lanes": {
+          "description": "How notes[].lane is assigned.",
+          "type": "object",
+          "required": ["count", "scheme"],
+          "properties": {
+            "count": { "type": "integer", "minimum": 1 },
+            "scheme": { "type": "string", "minLength": 1 }
+          }
+        },
         "tier": { "description": "Human name of the difficulty tier.", "type": "string" },
         "level": { "description": "Numeric difficulty; scale is defined by the selector and recorded in provenance.", "type": "number" },
         "time_basis": { "description": "Which time a consumer should judge against: the event's grid position or its measured sample.", "enum": ["grid", "measured"] },
