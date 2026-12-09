@@ -1,0 +1,24 @@
+# Track E, version 2, long notes: ideas 1 and 4 together. A kick that starts an 808 in the
+# bass stem carries the 808's measured length (lattice sustain), and the vocal stem's voiced,
+# pitch-stable segments of a beat or more are added as events (sustain_voice). The kick
+# onsets are the default's; voice events exist only where a vocal stem has energy.
+name: long_kick808_voice
+extends: modular_drums_guard
+description: long_kick808 plus held sung notes (pYIN voiced segments of a beat or more) on the vocal stem.
+events:
+  - backend: adtof_mix
+  - backend: sustain_voice
+    params:
+      min_beats: 1
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  timing_band_floor_db: -20
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+  sustain:
+    classes: [kick]
+    stem: bass

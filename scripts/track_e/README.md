@@ -10,3 +10,5 @@ bench result files; the numbers they print are quoted in `docs/tracks/E.md`.
 | `conf_bins.py PROFILE DATASET VARIANT N` | Precision by `confidence` and `timing_confidence` bin, per class. |
 | `neighbour.py PROFILE VARIANT N` | Tier B drums: raw versus refined error by distance to the nearest other candidate. |
 | `refine_eval.py PROFILE DATASET N` | Per-class metrics for a profile (name or YAML path) on the first N items. |
+| `long_notes.py --dataset D --work W --profile P [--variants V] --out F` | Version 2: sustained events (long notes) of a bench work directory against truth with durations: onsets, recall and precision, end errors (module docstring). `--chart C` summarises one chart without truth. |
+| `hold_overlay.py OUT/chart.json [--min-beats 1]` | Version 2: the canonical audio with a click and a held tone for every event that carries a length, to judge long-note candidates by ear. |

@@ -5,29 +5,41 @@
     python scripts/track_e/long_notes.py --chart out/chart.json --out RESULT.json   # no truth
 
 Run it right after `m2m bench --keep-work WORK` for the profile: each song's chart.json in
-WORK is the last profile run there, and run.json must name the profile.
+WORK is the last profile run there, and run.json must name the profile. (A copy of
+WORK/<sid>/{chart,run}.json made then works as WORK later.)
 
 Truth sustained sounds are truth events with a duration, one per (stem, onset) (a pad chord
-is one sound; its end is the latest). On track S's 808 set the truth has no durations: each
+is one sound; its end is the latest). On track S's 808 set the 808s carry no duration: each
 808 (a pitched kick, or the layered case's bass note) lasts to the next 808 start, which cuts
-it (synth_808.render), and the last one rings for 4 decay times. Estimated sustained sounds
-are chart events with duration_samples, one per stem within 30 ms (chord tones, or a kick and
-its 808). Lengths in beats use the true tempo map for both, so a wrong beat level of the
+it (synth_808.render), and the last one rings for 4 decay times; its pads are read as above.
+Estimated sustained sounds are chart events with duration_samples, one per stem within 30 ms
+(chord tones). Lengths in beats use the true tempo map for both, so a wrong beat level of the
 detected map (beat_this reads the 150 BPM 808 cases at 75) does not move them across the
 one-beat line.
 
-Keys, for all sustained sounds and for those of at least one beat (`long_`), truth and
-estimate each filtered by their own length:
-- onset_f1_{5,10,20,50}ms: class-agnostic onset matching (metrics._match).
+Sounds are matched within a stem family only: bass, or melodic (other, guitar, piano, vocals,
+and the mixture when no stem had energy). Vocals are melodic because the separator puts
+tier_a_struct's synthetic bowed "vocals" into other and piano (their vocal stems are silent).
+A drum hit with a length (lattice `sustain`) belongs to the family of the stem its length was
+measured on (--drum-sustain-stem, bass). Without families a kick's 808 would pair with the
+pad that starts on the same downbeat.
+
+For all sounds (`all`) and for sounds of at least one beat (`long`): recall counts long truth
+sounds found by an estimate of any length, precision counts long estimates that found a truth
+sound of any length, so a 0.95-beat estimate of a 1.05-beat sound is neither a miss nor a
+false alarm. Keys:
+- onset_f1_struck_{5,10,20,50}ms: struck truth (note, 808) against struck estimates (note,
+  vocal_note, kick), onset matching of metrics._match. Soft sounds (pad, bowed) are timed at
+  their audible attack (docs/DECISIONS.md, answer 6), some 100-200 ms after the truth's start
+  of the ramp, so they have no 5-50 ms onset score; they count in recall and precision.
 - recall, precision: a truth sound is found when an estimate starts within 50 ms of it, or
-  within 250 ms for a soft truth class (pad, bowed: the chart times their audible attack,
-  docs/DECISIONS.md answer 6). end_recall, end_precision: found with the end within
+  within 250 ms for a soft truth class. end_recall, end_precision: found with the end within
   max(50 ms, 20 % of the true duration) (mir_eval's offset rule).
 - end_err_ms_{median,p95} (absolute), end_err_ms_signed_median, end_within_{50,100,200}ms,
-  end_within_mir: over found pairs.
+  end_within_mir: over found pairs of the subset's truth.
 - onset_err_ms_*: signed onset error of found pairs, struck and soft truth apart.
-- by_class: per truth class, n, recall, signed median end error.
-- est_by: estimated sounds per (stem, class), with lengths.
+- by_class: per truth family/class: n, recall, end_within_mir, signed median end error.
+- by_est: per estimated stem/class: n, precision.
 """
 
 from __future__ import annotations
@@ -51,6 +63,14 @@ SOFT = {"pad", "bowed"}
 TOLS = (5, 10, 20, 50)
 SOFT_WINDOW_MS = 250.0
 MERGE_MS = 30.0
+FAMILY = {"bass": "bass", "drums": "drums"}
+DRUM_CLASSES = {"kick", "snare", "hihat", "cymbal", "tom", "click"}
+
+
+def family(stem: str, cls: str, drum_sustain_stem: str = "bass") -> str:
+    if cls in DRUM_CLASSES:
+        stem = drum_sustain_stem
+    return FAMILY.get(stem, "melodic")
 
 
 def sha16(path: Path) -> str:
@@ -82,26 +102,25 @@ def truth_sounds(truth: dict, case_dir: Path) -> list[dict]:
             )
             out.append({"stem": "bass", "class": "808", "onset": s, "end": end})
     else:
-        groups: dict[tuple, dict] = {}
-        for e in truth["events"]:
-            if not e.get("duration_samples"):
-                continue
-            k = (e["stem"], e["sample"])
-            end = e["sample"] + e["duration_samples"]
-            if k not in groups or end > groups[k]["end"]:
-                groups[k] = {
-                    "stem": e["stem"],
-                    "class": e["class"],
-                    "onset": e["sample"],
-                    "end": end,
-                }
-        out = list(groups.values())
+        out = []
+    groups: dict[tuple, dict] = {}
+    for e in truth["events"]:
+        if not e.get("duration_samples") or ("decay_s" in spec and e["stem"] == "bass"):
+            continue
+        k = (e["stem"], e["sample"])
+        end = e["sample"] + e["duration_samples"]
+        if k not in groups or end > groups[k]["end"]:
+            groups[k] = {"stem": e["stem"], "class": e["class"], "onset": e["sample"], "end": end}
+    out += list(groups.values())
     for g in out:
+        g["family"] = family(g["stem"], g["class"])
         g["beats"] = float(T.beat_exact(g["end"]) - T.beat_exact(g["onset"]))
     return sorted(out, key=lambda g: g["onset"])
 
 
-def est_sounds(events: list[dict], tempo_map: dict, sr: int) -> list[dict]:
+def est_sounds(
+    events: list[dict], tempo_map: dict, sr: int, drum_sustain_stem: str = "bass"
+) -> list[dict]:
     T = TempoMap(tempo_map["anchors"])
     out: list[dict] = []
     for e in sorted(events, key=lambda e: (e["stem"], e["sample"])):
@@ -112,6 +131,7 @@ def est_sounds(events: list[dict], tempo_map: dict, sr: int) -> list[dict]:
             "class": e["class"],
             "onset": e["sample"],
             "end": e["sample"] + e["duration_samples"],
+            "family": family(e["stem"], e["class"], drum_sustain_stem),
         }
         last = out[-1] if out else None
         if (
@@ -128,59 +148,93 @@ def est_sounds(events: list[dict], tempo_map: dict, sr: int) -> list[dict]:
 
 
 def pairs(tg: list[dict], eg: list[dict], sr: int) -> list[tuple[int, int]]:
-    """Struck truth within 50 ms first, then soft truth within SOFT_WINDOW_MS of the rest."""
-    ref = np.array([g["onset"] for g in tg], dtype=float)
-    est = np.array([g["onset"] for g in eg], dtype=float)
-    hard = [i for i, g in enumerate(tg) if g["class"] not in SOFT]
-    soft = [i for i, g in enumerate(tg) if g["class"] in SOFT]
-    out = [(hard[i], j) for i, j in _match(ref[hard], est, sr, 50)] if hard else []
-    used = {j for _, j in out}
-    rest = [j for j in range(len(eg)) if j not in used]
-    if soft and rest:
-        out += [(soft[i], rest[j]) for i, j in _match(ref[soft], est[rest], sr, SOFT_WINDOW_MS)]
+    """Per family: struck truth within 50 ms first, then soft truth within SOFT_WINDOW_MS."""
+    out = []
+    for fam in {g["family"] for g in tg} & {g["family"] for g in eg}:
+        ti = [i for i, g in enumerate(tg) if g["family"] == fam]
+        ej = [j for j, g in enumerate(eg) if g["family"] == fam]
+        est = np.array([eg[j]["onset"] for j in ej], dtype=float)
+        hard = [i for i in ti if tg[i]["class"] not in SOFT]
+        soft = [i for i in ti if tg[i]["class"] in SOFT]
+        got = []
+        if hard:
+            ref = np.array([tg[i]["onset"] for i in hard], dtype=float)
+            got = [(hard[a], ej[b]) for a, b in _match(ref, est, sr, 50)]
+        used = {j for _, j in got}
+        rest = [j for j in ej if j not in used]
+        if soft and rest:
+            ref = np.array([tg[i]["onset"] for i in soft], dtype=float)
+            est_r = np.array([eg[j]["onset"] for j in rest], dtype=float)
+            got += [(soft[a], rest[b]) for a, b in _match(ref, est_r, sr, SOFT_WINDOW_MS)]
+        out += got
+    return out
+
+
+def struck_matches(tg: list[dict], eg: list[dict], sr: int, tol: float) -> list[tuple[int, int]]:
+    out = []
+    for fam in {g["family"] for g in tg} & {g["family"] for g in eg}:
+        ti = [i for i, g in enumerate(tg) if g["family"] == fam and g["class"] not in SOFT]
+        ej = [j for j, g in enumerate(eg) if g["family"] == fam and g["class"] not in SOFT]
+        if ti and ej:
+            ref = np.array([tg[i]["onset"] for i in ti], dtype=float)
+            est = np.array([eg[j]["onset"] for j in ej], dtype=float)
+            out += [(ti[a], ej[b]) for a, b in _match(ref, est, sr, tol)]
     return out
 
 
 def score(songs: list[tuple[list[dict], list[dict], int]], min_beats: float) -> dict:
-    counts = {t: [0, 0, 0] for t in TOLS}
-    n_t = n_e = found = found_end = 0
+    tp_r = {t: 0 for t in TOLS}
+    tp_p = {t: 0 for t in TOLS}
+    n_t = n_e = n_ts = n_es = found_t = found_e = end_t = end_e = 0
     end_err, end_ok, on_struck, on_soft = [], [], [], []
-    by_class: dict[str, list] = defaultdict(lambda: [0, 0, []])
+    by_class: dict[str, list] = defaultdict(lambda: [0, 0, 0, []])
+    by_est: dict[str, list] = defaultdict(lambda: [0, 0])
     for tg, eg, sr in songs:
-        tg = [g for g in tg if g["beats"] >= min_beats]
-        eg = [g for g in eg if g["beats"] >= min_beats]
-        n_t, n_e = n_t + len(tg), n_e + len(eg)
-        ref = np.array([g["onset"] for g in tg], dtype=float)
-        est = np.array([g["onset"] for g in eg], dtype=float)
+        lt = [g["beats"] >= min_beats for g in tg]
+        le = [g["beats"] >= min_beats for g in eg]
+        n_t, n_e = n_t + sum(lt), n_e + sum(le)
+        n_ts += sum(x and g["class"] not in SOFT for x, g in zip(lt, tg, strict=True))
+        n_es += sum(x and g["class"] not in SOFT for x, g in zip(le, eg, strict=True))
         for t in TOLS:
-            m = _match(ref, est, sr, t)
-            counts[t][0] += len(m)
-            counts[t][1] += len(eg) - len(m)
-            counts[t][2] += len(tg) - len(m)
-        for g in tg:
-            by_class[g["class"]][1] += 1
+            m = struck_matches(tg, eg, sr, t)
+            tp_r[t] += sum(lt[i] for i, _ in m)
+            tp_p[t] += sum(le[j] for _, j in m)
+        for i, g in enumerate(tg):
+            if lt[i]:
+                by_class[f"{g['family']}/{g['class']}"][1] += 1
+        for j, g in enumerate(eg):
+            if le[j]:
+                by_est[f"{g['stem']}/{g['class']}"][1] += 1
         for i, j in pairs(tg, eg, sr):
             t, e = tg[i], eg[j]
-            found += 1
             err = (e["end"] - t["end"]) * 1000.0 / sr
             ok = abs(err) <= max(50.0, 0.2 * (t["end"] - t["onset"]) * 1000.0 / sr)
-            found_end += ok
+            if le[j]:
+                found_e += 1
+                end_e += ok
+                by_est[f"{e['stem']}/{e['class']}"][0] += 1
+            if not lt[i]:
+                continue
+            found_t += 1
+            end_t += ok
             end_err.append(err)
             end_ok.append(ok)
             on = (e["onset"] - t["onset"]) * 1000.0 / sr
             (on_soft if t["class"] in SOFT else on_struck).append(on)
-            by_class[t["class"]][0] += 1
-            by_class[t["class"]][2].append(err)
-    out: dict = {"n_truth": n_t, "n_est": n_e}
+            c = by_class[f"{t['family']}/{t['class']}"]
+            c[0] += 1
+            c[2] += ok
+            c[3].append(err)
+    out: dict = {"n_truth": n_t, "n_est": n_e, "n_truth_struck": n_ts, "n_est_struck": n_es}
     for t in TOLS:
-        tp, fp, fn = counts[t]
-        p = tp / (tp + fp) if tp + fp else None
-        r = tp / (tp + fn) if tp + fn else None
-        out[f"onset_f1_{t}ms"] = 2 * p * r / (p + r) if p and r else (0.0 if n_t and n_e else None)
-    out["recall"] = found / n_t if n_t else None
-    out["precision"] = found / n_e if n_e else None
-    out["end_recall"] = found_end / n_t if n_t else None
-    out["end_precision"] = found_end / n_e if n_e else None
+        p = tp_p[t] / n_es if n_es else None
+        r = tp_r[t] / n_ts if n_ts else None
+        f1 = 2 * p * r / (p + r) if p and r else (0.0 if p is not None and r is not None else None)
+        out[f"onset_f1_struck_{t}ms"] = f1
+    out["recall"] = found_t / n_t if n_t else None
+    out["precision"] = found_e / n_e if n_e else None
+    out["end_recall"] = end_t / n_t if n_t else None
+    out["end_precision"] = end_e / n_e if n_e else None
     if end_err:
         a = np.abs(end_err)
         out["end_err_ms_median"] = float(np.median(a))
@@ -197,9 +251,14 @@ def score(songs: list[tuple[list[dict], list[dict], int]], min_beats: float) -> 
         c: {
             "n": v[1],
             "recall": v[0] / v[1] if v[1] else None,
-            "end_err_ms_signed_median": float(np.median(v[2])) if v[2] else None,
+            "end_within_mir": v[2] / v[0] if v[0] else None,
+            "end_err_ms_signed_median": float(np.median(v[3])) if v[3] else None,
         }
         for c, v in sorted(by_class.items())
+    }
+    out["by_est"] = {
+        c: {"n": v[1], "precision": v[0] / v[1] if v[1] else None}
+        for c, v in sorted(by_est.items())
     }
     return out
 
@@ -228,6 +287,7 @@ def main() -> None:
     ap.add_argument("--profile")
     ap.add_argument("--variants", default=None)
     ap.add_argument("--chart", help="a chart without truth: summary only")
+    ap.add_argument("--drum-sustain-stem", default="bass")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
@@ -276,7 +336,7 @@ def main() -> None:
         truth = read_json(dataset / it["truth"])
         sr = chart["audio"]["sample_rate"]
         tg = truth_sounds(truth, audio.parent)
-        eg = est_sounds(chart["events"], truth["tempo_map"], sr)
+        eg = est_sounds(chart["events"], truth["tempo_map"], sr, a.drum_sustain_stem)
         songs.append((tg, eg, sr))
         est_all += eg
         per_item[it["id"]] = {
