@@ -1,7 +1,10 @@
 # Track SPLIT: every result table
 
 Generated from the split files under `shared/results/SPLIT/` with `scripts/split_bench.py`
-(`gate`, then `pivot`). Expert tier, pooled over the songs every file of a block has.
+(`gate`, then `pivot`). Expert tier unless a block names others, pooled over the songs
+every file of a block has. Hold blocks show track C's hold metrics per instrument
+(`pivot --holds`: holds, truth sustains, hold precision and recall at 10 and 50 ms,
+sustain coverage, spill, overlap, share of time held).
 Columns and variant letters as in SPLIT.md (sections 3 and 6). Each block names its files.
 
 ## Tier A (`tier_a`, 33 items: 11 cases as FLAC, MP3 128 and MP3 320; full pipeline)
@@ -653,3 +656,1056 @@ Files: `split_bp+sep/20261209T220929Z_fd01e13.split.json`, `split_flux+sep/20261
 | E-att mixed | 2823 | 0.065 | 0.167 | 0.286 | 0.399 | 0.041 | 0.140 | 0.136 | 0.325 | 0.517 | +5.7 | 39.2 | 22.6 | 0.290 | 0.68 | 0.10 | - | 0.42 |
 | B timed | 365 | 0.076 | 0.118 | 0.141 | 0.204 | 0.170 | 0.241 | 0.301 | 0.521 | 0.127 | +13.4 | 29.0 | 30.5 | 0.353 | 0.00 | 0.00 | - | 0.80 |
 | B measured | 573 | 0.068 | 0.121 | 0.191 | 0.270 | 0.156 | 0.243 | 0.248 | 0.553 | 0.178 | +12.3 | 30.2 | 30.1 | 0.318 | 0.00 | 0.00 | - | 0.78 |
+
+## Holds (split_v1 0.3.0) against 0.2.1: Tier A (`tier_a`, 33 items), onsets
+
+0.3.0 runs on the default's lattice (level gate, kick sustain) with the default's hold planner; 0.2.1 on modular_drums_guard with Rock Band Network holds.
+
+Files: `split_bp_fluxpair_mixed/20261209T221039Z_7a6bc46.split.json`, `split_bp_fluxpair_mixed+holds/20261209T230243Z_9e06e03.split.json`, `split_bp_attack_mixed/20261209T221315Z_7a6bc46.split.json`, `split_bp_attack_mixed+holds/20261209T230452Z_9e06e03.split.json`
+
+gate: p99 < 12.0 ms on tight truth, non-soft items; tiers easy, expert
+
+| variant | tier | drums p99 ms | bass p99 ms | piano p99 ms | other p99 ms | passed |
+|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | easy | 6.08 | 9.43 | - | 26.43 (fail) | no |
+| E-pair mixed 0.2.1 | expert | 2.60 | 9.64 | - | 45.28 (fail) | no |
+| E-pair mixed 0.3.0 | easy | 5.30 | 9.43 | - | 27.05 (fail) | no |
+| E-pair mixed 0.3.0 | expert | 2.34 | 9.64 | - | 45.28 (fail) | no |
+| E-att mixed 0.2.1 | easy | 6.08 | 11.03 | - | 26.43 (fail) | no |
+| E-att mixed 0.2.1 | expert | 2.60 | 11.44 | - | 45.28 (fail) | no |
+| E-att mixed 0.3.0 | easy | 5.30 | 11.03 | - | 27.05 (fail) | no |
+| E-att mixed 0.3.0 | expert | 2.34 | 11.44 | - | 45.28 (fail) | no |
+
+33 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 2553 | 0.993 | 0.995 | 0.995 | 0.995 | 0.993 | 0.995 | 1.000 | 1.000 | 0.990 | +0.3 | 1.0 | 1.0 | 0.000 | - | - | 1.00 | - |
+| E-pair mixed 0.3.0 | 2553 | 0.994 | 0.995 | 0.995 | 0.995 | 0.994 | 0.995 | 1.000 | 1.000 | 0.990 | +0.3 | 1.0 | 1.0 | 0.000 | - | - | 1.00 | - |
+| E-att mixed 0.2.1 | 2554 | 0.993 | 0.995 | 0.995 | 0.995 | 0.993 | 0.995 | 1.000 | 1.000 | 0.990 | +0.3 | 1.0 | 1.0 | 0.000 | - | - | 1.00 | - |
+| E-att mixed 0.3.0 | 2554 | 0.994 | 0.995 | 0.995 | 0.995 | 0.994 | 0.995 | 1.000 | 1.000 | 0.990 | +0.3 | 1.0 | 1.0 | 0.000 | - | - | 1.00 | - |
+
+**bass**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 1081 | 0.555 | 0.896 | 0.915 | 0.916 | 0.555 | 0.896 | 0.977 | 0.998 | 0.846 | -2.1 | 8.1 | 8.1 | 0.001 | 1.00 | 0.00 | - | 0.85 |
+| E-pair mixed 0.3.0 | 1081 | 0.555 | 0.896 | 0.915 | 0.916 | 0.555 | 0.896 | 0.977 | 0.998 | 0.846 | -2.1 | 8.1 | 8.1 | 0.001 | 1.00 | 0.00 | - | 0.93 |
+| E-att mixed 0.2.1 | 961 | 0.546 | 0.799 | 0.857 | 0.860 | 0.546 | 0.799 | 0.929 | 1.000 | 0.754 | -3.5 | 9.2 | 9.2 | 0.000 | 1.00 | 0.00 | - | 0.75 |
+| E-att mixed 0.3.0 | 961 | 0.546 | 0.799 | 0.857 | 0.860 | 0.546 | 0.799 | 0.929 | 1.000 | 0.754 | -3.5 | 9.2 | 9.2 | 0.000 | 1.00 | 0.00 | - | 0.88 |
+
+**piano**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 162 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.951 | - | - | - | - |
+| E-pair mixed 0.3.0 | 162 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.951 | - | - | - | - |
+| E-att mixed 0.2.1 | 162 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.951 | - | - | - | - |
+| E-att mixed 0.3.0 | 162 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.951 | - | - | - | - |
+
+**other**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 656 | 0.101 | 0.269 | 0.377 | 0.427 | 0.062 | 0.228 | 0.242 | 0.386 | 0.479 | -4.4 | 29.7 | 31.5 | 0.322 | 0.81 | 0.10 | - | 0.70 |
+| E-pair mixed 0.3.0 | 656 | 0.101 | 0.269 | 0.377 | 0.427 | 0.062 | 0.228 | 0.242 | 0.386 | 0.479 | -4.4 | 29.7 | 31.5 | 0.322 | 0.81 | 0.10 | - | 0.49 |
+| E-att mixed 0.2.1 | 656 | 0.101 | 0.269 | 0.377 | 0.427 | 0.062 | 0.228 | 0.242 | 0.386 | 0.479 | -4.4 | 29.7 | 31.5 | 0.322 | 0.81 | 0.10 | - | 0.70 |
+| E-att mixed 0.3.0 | 656 | 0.101 | 0.269 | 0.377 | 0.427 | 0.062 | 0.228 | 0.242 | 0.386 | 0.479 | -4.4 | 29.7 | 31.5 | 0.322 | 0.81 | 0.10 | - | 0.49 |
+
+## Holds (split_v1 0.3.0): Tier A (`tier_a`, 33 items), hold metrics per instrument
+
+Files: `split_bp_fluxpair_mixed+holds/20261209T230243Z_9e06e03.split.json`, `split_bp_attack_mixed+holds/20261209T230452Z_9e06e03.split.json`
+
+Holds, tier easy:
+
+33 songs common to all files; tier easy
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 643 | 0 | 0 | - | - | - | - | - | - | - | 0.000 |
+| E-att mixed 0.3.0 | 643 | 0 | 0 | - | - | - | - | - | - | - | 0.000 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 269 | 0 | 0 | - | - | - | - | - | - | - | 0.000 |
+| E-att mixed 0.3.0 | 236 | 0 | 0 | - | - | - | - | - | - | - | 0.000 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 44 | 1 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.007 |
+| E-att mixed 0.3.0 | 44 | 1 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.007 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 113 | 45 | 354 | 0.067 | 0.067 | 0.008 | 0.008 | 0.162 | 0.011 | 0.000 | 0.174 |
+| E-att mixed 0.3.0 | 113 | 45 | 354 | 0.067 | 0.067 | 0.008 | 0.008 | 0.162 | 0.011 | 0.000 | 0.174 |
+
+Holds, tier normal:
+
+33 songs common to all files; tier normal
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1161 | 0 | 0 | - | - | - | - | - | - | - | 0.000 |
+| E-att mixed 0.3.0 | 1161 | 0 | 0 | - | - | - | - | - | - | - | 0.000 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 486 | 0 | 0 | - | - | - | - | - | - | - | 0.000 |
+| E-att mixed 0.3.0 | 431 | 0 | 0 | - | - | - | - | - | - | - | 0.000 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 75 | 1 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.007 |
+| E-att mixed 0.3.0 | 75 | 1 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.007 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 203 | 44 | 354 | 0.114 | 0.114 | 0.014 | 0.014 | 0.137 | 0.018 | 0.000 | 0.149 |
+| E-att mixed 0.3.0 | 204 | 44 | 354 | 0.114 | 0.114 | 0.014 | 0.014 | 0.137 | 0.018 | 0.000 | 0.149 |
+
+Holds, tier hard:
+
+33 songs common to all files; tier hard
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1801 | 82 | 0 | 0.707 | 0.707 | - | - | - | 0.100 | 0.000 | 0.081 |
+| E-att mixed 0.3.0 | 1803 | 82 | 0 | 0.707 | 0.707 | - | - | - | 0.100 | 0.000 | 0.081 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 756 | 476 | 0 | 0.857 | 0.863 | - | - | - | 0.104 | 0.000 | 0.516 |
+| E-att mixed 0.3.0 | 674 | 438 | 0 | 0.849 | 0.849 | - | - | - | 0.108 | 0.000 | 0.477 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 118 | 32 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.119 |
+| E-att mixed 0.3.0 | 118 | 32 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.119 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 355 | 109 | 354 | 0.046 | 0.046 | 0.014 | 0.014 | 0.293 | 0.028 | 0.000 | 0.323 |
+| E-att mixed 0.3.0 | 356 | 110 | 354 | 0.045 | 0.045 | 0.014 | 0.014 | 0.297 | 0.027 | 0.000 | 0.325 |
+
+Holds, tier expert:
+
+33 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2553 | 0 | 0 | - | - | - | - | - | - | - | 0.000 |
+| E-att mixed 0.3.0 | 2554 | 0 | 0 | - | - | - | - | - | - | - | 0.000 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1081 | 531 | 0 | 0.921 | 0.927 | - | - | - | 0.104 | 0.000 | 0.576 |
+| E-att mixed 0.3.0 | 961 | 560 | 0 | 0.875 | 0.875 | - | - | - | 0.107 | 0.000 | 0.612 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 162 | 31 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.115 |
+| E-att mixed 0.3.0 | 162 | 31 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.115 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 656 | 138 | 354 | 0.029 | 0.043 | 0.011 | 0.017 | 0.288 | 0.030 | 0.000 | 0.310 |
+| E-att mixed 0.3.0 | 656 | 138 | 354 | 0.029 | 0.043 | 0.011 | 0.017 | 0.288 | 0.030 | 0.000 | 0.310 |
+
+## Holds (split_v1 0.3.0) against 0.2.1: Tier A (`tier_a_struct`, 6 songs), onsets
+
+0.3.0 runs on the default's lattice (level gate, kick sustain) with the default's hold planner; 0.2.1 on modular_drums_guard with Rock Band Network holds.
+
+Files: `split_bp_fluxpair_mixed/20261209T221530Z_7a6bc46.split.json`, `split_bp_fluxpair_mixed+holds/20261209T230636Z_9e06e03.split.json`, `split_bp_attack_mixed/20261209T221725Z_7a6bc46.split.json`, `split_bp_attack_mixed+holds/20261209T230813Z_9e06e03.split.json`
+
+gate: p99 < 12.0 ms on tight truth, non-soft items; tiers easy, expert
+
+| variant | tier | drums p99 ms | bass p99 ms | piano p99 ms | other p99 ms | passed |
+|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | easy | 4.49 | 18.91 (fail) | - | 26.93 (fail) | no |
+| E-pair mixed 0.2.1 | expert | 2.72 | 21.66 (fail) | - | 34.53 (fail) | no |
+| E-pair mixed 0.3.0 | easy | 4.49 | 18.91 (fail) | - | 26.99 (fail) | no |
+| E-pair mixed 0.3.0 | expert | 2.65 | 21.66 (fail) | - | 34.49 (fail) | no |
+| E-att mixed 0.2.1 | easy | 4.49 | 8.10 | - | 26.93 (fail) | no |
+| E-att mixed 0.2.1 | expert | 2.72 | 8.01 | - | 34.53 (fail) | no |
+| E-att mixed 0.3.0 | easy | 4.49 | 8.10 | - | 26.99 (fail) | no |
+| E-att mixed 0.3.0 | expert | 2.65 | 8.01 | - | 34.49 (fail) | no |
+
+6 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 3505 | 0.931 | 0.933 | 0.933 | 0.933 | 0.931 | 0.933 | 1.000 | 1.000 | 0.874 | +0.5 | 1.1 | 1.1 | 0.000 | - | - | 0.99 | - |
+| E-pair mixed 0.3.0 | 3505 | 0.931 | 0.933 | 0.933 | 0.933 | 0.931 | 0.933 | 1.000 | 1.000 | 0.874 | +0.5 | 1.1 | 1.1 | 0.000 | - | - | 0.99 | 0.00 |
+| E-att mixed 0.2.1 | 3505 | 0.931 | 0.933 | 0.933 | 0.933 | 0.931 | 0.933 | 1.000 | 1.000 | 0.874 | +0.5 | 1.1 | 1.1 | 0.000 | - | - | 0.99 | - |
+| E-att mixed 0.3.0 | 3505 | 0.931 | 0.933 | 0.933 | 0.933 | 0.931 | 0.933 | 1.000 | 1.000 | 0.874 | +0.5 | 1.1 | 1.1 | 0.000 | - | - | 0.99 | 0.00 |
+
+**bass**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 494 | 0.491 | 0.685 | 0.704 | 0.714 | 0.491 | 0.685 | 0.852 | 0.889 | 0.596 | -1.1 | 9.0 | 9.0 | 0.097 | 0.36 | 0.18 | - | 0.97 |
+| E-pair mixed 0.3.0 | 494 | 0.491 | 0.685 | 0.704 | 0.714 | 0.491 | 0.685 | 0.852 | 0.889 | 0.596 | -1.1 | 9.0 | 9.0 | 0.097 | 0.36 | 0.18 | - | 0.98 |
+| E-att mixed 0.2.1 | 365 | 0.527 | 0.625 | 0.629 | 0.629 | 0.527 | 0.625 | 0.942 | 0.948 | 0.470 | -1.9 | 6.5 | 6.5 | 0.044 | 0.56 | 0.00 | - | 0.97 |
+| E-att mixed 0.3.0 | 365 | 0.527 | 0.625 | 0.629 | 0.629 | 0.527 | 0.625 | 0.942 | 0.948 | 0.470 | -1.9 | 6.5 | 6.5 | 0.044 | 0.56 | 0.00 | - | 0.98 |
+
+**piano**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 476 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.861 | - | - | - | - |
+| E-pair mixed 0.3.0 | 476 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.861 | - | - | - | - |
+| E-att mixed 0.2.1 | 476 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.861 | - | - | - | - |
+| E-att mixed 0.3.0 | 476 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.861 | - | - | - | - |
+
+**other**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 1541 | 0.126 | 0.287 | 0.356 | 0.377 | 0.056 | 0.181 | 0.199 | 0.262 | 0.677 | -6.2 | 23.2 | 20.6 | 0.544 | 0.62 | 0.12 | - | 0.59 |
+| E-pair mixed 0.3.0 | 1542 | 0.126 | 0.288 | 0.356 | 0.377 | 0.056 | 0.182 | 0.200 | 0.261 | 0.677 | -6.2 | 23.1 | 20.6 | 0.544 | 0.62 | 0.12 | - | 0.81 |
+| E-att mixed 0.2.1 | 1541 | 0.126 | 0.287 | 0.356 | 0.377 | 0.056 | 0.181 | 0.199 | 0.262 | 0.677 | -6.2 | 23.2 | 20.6 | 0.544 | 0.62 | 0.12 | - | 0.59 |
+| E-att mixed 0.3.0 | 1542 | 0.126 | 0.288 | 0.356 | 0.377 | 0.056 | 0.182 | 0.200 | 0.261 | 0.677 | -6.2 | 23.1 | 20.6 | 0.544 | 0.62 | 0.12 | - | 0.81 |
+
+## Holds (split_v1 0.3.0): Tier A (`tier_a_struct`, 6 songs), hold metrics per instrument
+
+Files: `split_bp_fluxpair_mixed+holds/20261209T230636Z_9e06e03.split.json`, `split_bp_attack_mixed+holds/20261209T230813Z_9e06e03.split.json`
+
+Holds, tier easy:
+
+6 songs common to all files; tier easy
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 845 | 50 | 13 | 0.960 | 0.960 | 0.000 | 0.000 | 0.001 | 0.006 | 0.000 | 0.051 |
+| E-att mixed 0.3.0 | 845 | 50 | 13 | 0.960 | 0.960 | 0.000 | 0.000 | 0.001 | 0.006 | 0.000 | 0.051 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 125 | 28 | 13 | 0.429 | 0.429 | 0.000 | 0.000 | 0.001 | 0.169 | 0.000 | 0.057 |
+| E-att mixed 0.3.0 | 97 | 29 | 13 | 0.414 | 0.414 | 0.000 | 0.000 | 0.001 | 0.199 | 0.000 | 0.059 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 114 | 18 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.083 |
+| E-att mixed 0.3.0 | 114 | 18 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.083 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 364 | 126 | 348 | 0.111 | 0.111 | 0.040 | 0.040 | 0.223 | 0.001 | 0.000 | 0.253 |
+| E-att mixed 0.3.0 | 364 | 126 | 348 | 0.111 | 0.111 | 0.040 | 0.040 | 0.223 | 0.001 | 0.000 | 0.253 |
+
+Holds, tier normal:
+
+6 songs common to all files; tier normal
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1573 | 0 | 47 | - | - | 0.000 | 0.000 | 0.000 | - | - | 0.000 |
+| E-att mixed 0.3.0 | 1573 | 0 | 47 | - | - | 0.000 | 0.000 | 0.000 | - | - | 0.000 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 214 | 48 | 47 | 0.479 | 0.521 | 0.213 | 0.213 | 0.345 | 0.147 | 0.000 | 0.095 |
+| E-att mixed 0.3.0 | 167 | 44 | 47 | 0.432 | 0.432 | 0.170 | 0.170 | 0.310 | 0.182 | 0.000 | 0.090 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 211 | 10 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.048 |
+| E-att mixed 0.3.0 | 211 | 10 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.048 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 679 | 102 | 348 | 0.108 | 0.108 | 0.032 | 0.032 | 0.175 | 0.000 | 0.000 | 0.196 |
+| E-att mixed 0.3.0 | 679 | 102 | 348 | 0.108 | 0.108 | 0.032 | 0.032 | 0.175 | 0.000 | 0.000 | 0.196 |
+
+Holds, tier hard:
+
+6 songs common to all files; tier hard
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2450 | 5 | 80 | 1.000 | 1.000 | 0.000 | 0.000 | 0.000 | 0.100 | 0.000 | 0.005 |
+| E-att mixed 0.3.0 | 2451 | 5 | 80 | 1.000 | 1.000 | 0.000 | 0.000 | 0.000 | 0.100 | 0.000 | 0.005 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 334 | 175 | 80 | 0.714 | 0.726 | 0.338 | 0.362 | 0.772 | 0.179 | 0.000 | 0.338 |
+| E-att mixed 0.3.0 | 251 | 160 | 80 | 0.750 | 0.756 | 0.362 | 0.362 | 0.682 | 0.159 | 0.000 | 0.306 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 332 | 89 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.282 |
+| E-att mixed 0.3.0 | 332 | 89 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.282 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1036 | 278 | 348 | 0.029 | 0.029 | 0.023 | 0.023 | 0.318 | 0.010 | 0.000 | 0.339 |
+| E-att mixed 0.3.0 | 1035 | 278 | 348 | 0.029 | 0.029 | 0.023 | 0.023 | 0.319 | 0.010 | 0.000 | 0.341 |
+
+Holds, tier expert:
+
+6 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 3505 | 5 | 80 | 1.000 | 1.000 | 0.000 | 0.000 | 0.000 | 0.100 | 0.000 | 0.005 |
+| E-att mixed 0.3.0 | 3505 | 5 | 80 | 1.000 | 1.000 | 0.000 | 0.000 | 0.000 | 0.100 | 0.000 | 0.005 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 494 | 216 | 80 | 0.750 | 0.806 | 0.325 | 0.463 | 0.830 | 0.168 | 0.000 | 0.411 |
+| E-att mixed 0.3.0 | 365 | 200 | 80 | 0.760 | 0.765 | 0.425 | 0.425 | 0.891 | 0.165 | 0.000 | 0.392 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 476 | 76 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.230 |
+| E-att mixed 0.3.0 | 476 | 77 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.233 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1542 | 183 | 348 | 0.005 | 0.005 | 0.003 | 0.003 | 0.218 | 0.017 | 0.000 | 0.232 |
+| E-att mixed 0.3.0 | 1542 | 183 | 348 | 0.005 | 0.005 | 0.003 | 0.003 | 0.218 | 0.017 | 0.000 | 0.232 |
+
+## Holds (split_v1 0.3.0) against 0.2.1: Slakh, true stems, tempo detected, onsets
+
+0.3.0 runs on the default's lattice (level gate, kick sustain) with the default's hold planner; 0.2.1 on modular_drums_guard with Rock Band Network holds.
+
+Files: `split_bp_fluxpair_mixed+oracle_stems/20261209T215848Z_7a6bc46.split.json`, `split_bp_fluxpair_mixed+holds+oracle_stems/20261209T230359Z_9e06e03.split.json`, `split_bp_attack_mixed+oracle_stems/20261209T220321Z_7a6bc46.split.json`, `split_bp_attack_mixed+holds+oracle_stems/20261209T230734Z_9e06e03.split.json`
+
+20 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 2590 | 0.640 | 0.701 | 0.723 | 0.724 | 0.640 | 0.701 | 0.903 | 0.932 | 0.592 | +1.0 | 7.1 | 7.1 | 0.029 | - | - | 0.64 | - |
+| E-pair mixed 0.3.0 | 2599 | 0.634 | 0.701 | 0.725 | 0.725 | 0.634 | 0.701 | 0.900 | 0.932 | 0.594 | +1.1 | 8.0 | 8.0 | 0.029 | - | - | 0.64 | 0.00 |
+| E-att mixed 0.2.1 | 2593 | 0.641 | 0.702 | 0.723 | 0.724 | 0.641 | 0.702 | 0.903 | 0.932 | 0.592 | +1.0 | 7.1 | 7.1 | 0.029 | - | - | 0.64 | - |
+| E-att mixed 0.3.0 | 2602 | 0.635 | 0.701 | 0.725 | 0.726 | 0.635 | 0.701 | 0.900 | 0.932 | 0.594 | +1.1 | 8.0 | 8.0 | 0.029 | - | - | 0.64 | 0.00 |
+
+**bass**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 2651 | 0.461 | 0.646 | 0.828 | 0.919 | 0.578 | 0.785 | 0.621 | 0.883 | 0.957 | +3.2 | 23.0 | 15.9 | 0.066 | 0.73 | 0.12 | - | 0.99 |
+| E-pair mixed 0.3.0 | 2652 | 0.461 | 0.647 | 0.829 | 0.919 | 0.579 | 0.785 | 0.621 | 0.883 | 0.958 | +3.2 | 23.0 | 15.9 | 0.066 | 0.73 | 0.12 | - | 0.99 |
+| E-att mixed 0.2.1 | 1859 | 0.620 | 0.722 | 0.766 | 0.827 | 0.762 | 0.811 | 0.813 | 0.930 | 0.744 | -0.3 | 24.9 | 8.5 | 0.030 | 0.85 | 0.07 | - | 0.98 |
+| E-att mixed 0.3.0 | 1859 | 0.620 | 0.722 | 0.766 | 0.827 | 0.762 | 0.811 | 0.813 | 0.930 | 0.744 | -0.3 | 24.9 | 8.5 | 0.030 | 0.85 | 0.07 | - | 0.99 |
+
+**guitar**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 3802 | 0.333 | 0.466 | 0.550 | 0.785 | 0.493 | 0.595 | 0.496 | 0.836 | 0.740 | +6.9 | 26.1 | 17.1 | 0.057 | 0.66 | 0.14 | - | 0.97 |
+| E-pair mixed 0.3.0 | 3803 | 0.333 | 0.466 | 0.550 | 0.785 | 0.493 | 0.595 | 0.496 | 0.836 | 0.740 | +6.9 | 26.1 | 17.1 | 0.057 | 0.66 | 0.14 | - | 0.72 |
+| E-att mixed 0.2.1 | 3797 | 0.333 | 0.465 | 0.549 | 0.785 | 0.493 | 0.595 | 0.496 | 0.836 | 0.740 | +7.0 | 26.1 | 17.1 | 0.056 | 0.66 | 0.14 | - | 0.97 |
+| E-att mixed 0.3.0 | 3798 | 0.333 | 0.465 | 0.549 | 0.785 | 0.493 | 0.594 | 0.496 | 0.836 | 0.740 | +7.0 | 26.0 | 17.1 | 0.056 | 0.66 | 0.14 | - | 0.72 |
+
+**piano**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 2607 | 0.624 | 0.917 | 0.930 | 0.932 | 0.624 | 0.917 | 0.941 | 0.956 | 0.909 | -3.0 | 6.3 | 6.3 | 0.018 | 0.61 | 0.03 | - | 0.91 |
+| E-pair mixed 0.3.0 | 2607 | 0.624 | 0.917 | 0.930 | 0.932 | 0.624 | 0.917 | 0.941 | 0.956 | 0.909 | -3.0 | 6.3 | 6.3 | 0.018 | 0.61 | 0.03 | - | 0.70 |
+| E-att mixed 0.2.1 | 2607 | 0.624 | 0.917 | 0.930 | 0.932 | 0.624 | 0.917 | 0.940 | 0.956 | 0.909 | -3.1 | 6.4 | 6.4 | 0.018 | 0.60 | 0.03 | - | 0.91 |
+| E-att mixed 0.3.0 | 2607 | 0.624 | 0.917 | 0.930 | 0.932 | 0.624 | 0.917 | 0.940 | 0.956 | 0.909 | -3.1 | 6.4 | 6.4 | 0.018 | 0.60 | 0.03 | - | 0.70 |
+
+**other**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 4792 | 0.106 | 0.208 | 0.279 | 0.409 | 0.049 | 0.142 | 0.173 | 0.341 | 0.510 | +4.9 | 42.8 | 31.6 | 0.213 | 0.60 | 0.13 | - | 0.63 |
+| E-pair mixed 0.3.0 | 4794 | 0.106 | 0.208 | 0.279 | 0.409 | 0.049 | 0.142 | 0.173 | 0.341 | 0.510 | +4.9 | 42.8 | 31.6 | 0.213 | 0.60 | 0.13 | - | 0.60 |
+| E-att mixed 0.2.1 | 4794 | 0.106 | 0.208 | 0.279 | 0.409 | 0.049 | 0.143 | 0.174 | 0.341 | 0.511 | +4.9 | 42.8 | 31.6 | 0.213 | 0.60 | 0.13 | - | 0.63 |
+| E-att mixed 0.3.0 | 4796 | 0.106 | 0.208 | 0.279 | 0.409 | 0.049 | 0.143 | 0.173 | 0.341 | 0.511 | +4.9 | 42.8 | 31.6 | 0.212 | 0.60 | 0.13 | - | 0.60 |
+
+## Holds (split_v1 0.3.0): Slakh, true stems, tempo detected, hold metrics per instrument
+
+Files: `split_bp_fluxpair_mixed+holds+oracle_stems/20261209T230359Z_9e06e03.split.json`, `split_bp_attack_mixed+holds+oracle_stems/20261209T230734Z_9e06e03.split.json`
+
+Holds, tier easy:
+
+20 songs common to all files; tier easy
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 665 | 29 | 69 | 0.379 | 0.724 | 0.116 | 0.145 | 0.167 | 0.014 | 0.000 | 0.033 |
+| E-att mixed 0.3.0 | 664 | 29 | 69 | 0.379 | 0.724 | 0.116 | 0.145 | 0.167 | 0.014 | 0.000 | 0.033 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 631 | 109 | 69 | 0.587 | 0.798 | 0.420 | 0.478 | 0.471 | 0.084 | 0.000 | 0.111 |
+| E-att mixed 0.3.0 | 478 | 76 | 65 | 0.724 | 0.829 | 0.338 | 0.354 | 0.330 | 0.092 | 0.000 | 0.087 |
+
+**guitar**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 853 | 64 | 212 | 0.484 | 0.672 | 0.061 | 0.099 | 0.267 | 0.033 | 0.000 | 0.075 |
+| E-att mixed 0.3.0 | 853 | 64 | 212 | 0.484 | 0.672 | 0.061 | 0.099 | 0.267 | 0.033 | 0.000 | 0.075 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 650 | 147 | 264 | 0.585 | 0.605 | 0.227 | 0.239 | 0.432 | 0.076 | 0.000 | 0.216 |
+| E-att mixed 0.3.0 | 652 | 151 | 264 | 0.576 | 0.596 | 0.231 | 0.242 | 0.437 | 0.074 | 0.000 | 0.220 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 836 | 119 | 685 | 0.084 | 0.118 | 0.006 | 0.010 | 0.150 | 0.065 | 0.000 | 0.129 |
+| E-att mixed 0.3.0 | 837 | 119 | 685 | 0.076 | 0.109 | 0.006 | 0.010 | 0.151 | 0.065 | 0.000 | 0.129 |
+
+Holds, tier normal:
+
+20 songs common to all files; tier normal
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1180 | 32 | 191 | 0.344 | 0.656 | 0.047 | 0.073 | 0.110 | 0.015 | 0.000 | 0.035 |
+| E-att mixed 0.3.0 | 1181 | 32 | 191 | 0.344 | 0.656 | 0.047 | 0.073 | 0.110 | 0.015 | 0.000 | 0.035 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1092 | 149 | 191 | 0.570 | 0.819 | 0.304 | 0.387 | 0.430 | 0.082 | 0.000 | 0.153 |
+| E-att mixed 0.3.0 | 798 | 120 | 171 | 0.758 | 0.850 | 0.304 | 0.351 | 0.389 | 0.079 | 0.000 | 0.140 |
+
+**guitar**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1480 | 54 | 327 | 0.500 | 0.685 | 0.040 | 0.061 | 0.189 | 0.038 | 0.000 | 0.061 |
+| E-att mixed 0.3.0 | 1479 | 54 | 327 | 0.500 | 0.685 | 0.040 | 0.061 | 0.189 | 0.038 | 0.000 | 0.061 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1135 | 157 | 398 | 0.650 | 0.662 | 0.224 | 0.226 | 0.437 | 0.062 | 0.000 | 0.231 |
+| E-att mixed 0.3.0 | 1137 | 158 | 398 | 0.646 | 0.658 | 0.224 | 0.226 | 0.437 | 0.062 | 0.000 | 0.231 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1120 | 78 | 918 | 0.077 | 0.103 | 0.003 | 0.004 | 0.074 | 0.084 | 0.000 | 0.074 |
+| E-att mixed 0.3.0 | 1119 | 76 | 918 | 0.066 | 0.092 | 0.003 | 0.004 | 0.072 | 0.085 | 0.000 | 0.073 |
+
+Holds, tier hard:
+
+20 songs common to all files; tier hard
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1833 | 156 | 422 | 0.372 | 0.686 | 0.073 | 0.142 | 0.184 | 0.025 | 0.000 | 0.103 |
+| E-att mixed 0.3.0 | 1830 | 156 | 422 | 0.372 | 0.686 | 0.073 | 0.142 | 0.184 | 0.025 | 0.000 | 0.103 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1706 | 445 | 423 | 0.611 | 0.867 | 0.392 | 0.551 | 0.604 | 0.076 | 0.000 | 0.318 |
+| E-att mixed 0.3.0 | 1245 | 300 | 361 | 0.750 | 0.820 | 0.393 | 0.435 | 0.491 | 0.086 | 0.000 | 0.249 |
+
+**guitar**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2398 | 167 | 531 | 0.383 | 0.521 | 0.064 | 0.094 | 0.257 | 0.148 | 0.000 | 0.116 |
+| E-att mixed 0.3.0 | 2393 | 166 | 531 | 0.386 | 0.524 | 0.064 | 0.094 | 0.256 | 0.149 | 0.000 | 0.116 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1812 | 376 | 626 | 0.455 | 0.460 | 0.225 | 0.228 | 0.503 | 0.132 | 0.000 | 0.348 |
+| E-att mixed 0.3.0 | 1814 | 377 | 626 | 0.451 | 0.456 | 0.225 | 0.228 | 0.504 | 0.132 | 0.000 | 0.349 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2062 | 184 | 1205 | 0.120 | 0.196 | 0.008 | 0.015 | 0.120 | 0.080 | 0.000 | 0.128 |
+| E-att mixed 0.3.0 | 2064 | 184 | 1205 | 0.120 | 0.196 | 0.008 | 0.015 | 0.120 | 0.080 | 0.000 | 0.127 |
+
+Holds, tier expert:
+
+20 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2599 | 134 | 422 | 0.313 | 0.694 | 0.050 | 0.116 | 0.151 | 0.029 | 0.000 | 0.089 |
+| E-att mixed 0.3.0 | 2602 | 134 | 422 | 0.313 | 0.694 | 0.050 | 0.118 | 0.153 | 0.028 | 0.000 | 0.090 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2652 | 507 | 423 | 0.540 | 0.819 | 0.400 | 0.626 | 0.715 | 0.084 | 0.000 | 0.377 |
+| E-att mixed 0.3.0 | 1859 | 364 | 361 | 0.687 | 0.799 | 0.427 | 0.518 | 0.598 | 0.093 | 0.000 | 0.301 |
+
+**guitar**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 3803 | 193 | 531 | 0.394 | 0.539 | 0.081 | 0.121 | 0.309 | 0.153 | 0.000 | 0.142 |
+| E-att mixed 0.3.0 | 3798 | 192 | 531 | 0.396 | 0.542 | 0.081 | 0.121 | 0.309 | 0.151 | 0.000 | 0.141 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2607 | 417 | 626 | 0.415 | 0.420 | 0.254 | 0.257 | 0.543 | 0.157 | 0.000 | 0.379 |
+| E-att mixed 0.3.0 | 2607 | 417 | 626 | 0.412 | 0.417 | 0.252 | 0.256 | 0.542 | 0.157 | 0.000 | 0.379 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 4794 | 138 | 1205 | 0.094 | 0.138 | 0.009 | 0.012 | 0.090 | 0.208 | 0.000 | 0.111 |
+| E-att mixed 0.3.0 | 4796 | 139 | 1205 | 0.094 | 0.137 | 0.009 | 0.012 | 0.091 | 0.207 | 0.000 | 0.111 |
+
+## Holds (split_v1 0.3.0) against 0.2.1: Slakh, separated stems, everything detected, onsets
+
+0.3.0 runs on the default's lattice (level gate, kick sustain) with the default's hold planner; 0.2.1 on modular_drums_guard with Rock Band Network holds.
+
+Files: `split_bp_fluxpair_mixed+sep/20261209T223202Z_7a6bc46.split.json`, `split_bp_fluxpair_mixed+holds+sep/20261209T230632Z_9e06e03.split.json`, `split_bp_attack_mixed+sep/20261209T223439Z_7a6bc46.split.json`, `split_bp_attack_mixed+holds+sep/20261209T231045Z_9e06e03.split.json`
+
+13 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 2003 | 0.685 | 0.766 | 0.793 | 0.794 | 0.685 | 0.766 | 0.900 | 0.933 | 0.690 | +1.6 | 7.9 | 7.9 | 0.023 | - | - | 0.62 | - |
+| E-pair mixed 0.3.0 | 2002 | 0.681 | 0.764 | 0.793 | 0.793 | 0.681 | 0.764 | 0.899 | 0.933 | 0.690 | +1.7 | 7.8 | 7.8 | 0.023 | - | - | 0.62 | 0.00 |
+| E-att mixed 0.2.1 | 2004 | 0.685 | 0.765 | 0.793 | 0.793 | 0.685 | 0.765 | 0.900 | 0.933 | 0.690 | +1.6 | 7.9 | 7.9 | 0.023 | - | - | 0.62 | - |
+| E-att mixed 0.3.0 | 2003 | 0.681 | 0.764 | 0.792 | 0.793 | 0.681 | 0.764 | 0.898 | 0.933 | 0.690 | +1.7 | 7.8 | 7.8 | 0.023 | - | - | 0.62 | 0.00 |
+
+**bass**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 1709 | 0.192 | 0.406 | 0.728 | 0.863 | 0.219 | 0.508 | 0.387 | 0.824 | 0.906 | +3.8 | 22.9 | 22.6 | 0.093 | 0.72 | 0.06 | - | 0.99 |
+| E-pair mixed 0.3.0 | 1709 | 0.192 | 0.406 | 0.728 | 0.863 | 0.219 | 0.508 | 0.387 | 0.824 | 0.906 | +3.8 | 22.9 | 22.6 | 0.093 | 0.72 | 0.06 | - | 0.99 |
+| E-att mixed 0.2.1 | 984 | 0.314 | 0.477 | 0.570 | 0.663 | 0.389 | 0.533 | 0.615 | 0.856 | 0.541 | -0.4 | 26.5 | 16.2 | 0.063 | 0.81 | 0.03 | - | 0.99 |
+| E-att mixed 0.3.0 | 984 | 0.314 | 0.477 | 0.570 | 0.663 | 0.389 | 0.533 | 0.615 | 0.856 | 0.541 | -0.4 | 26.5 | 16.2 | 0.063 | 0.81 | 0.03 | - | 0.99 |
+
+**guitar**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 2360 | 0.375 | 0.545 | 0.638 | 0.721 | 0.374 | 0.547 | 0.582 | 0.769 | 0.678 | +0.8 | 30.0 | 20.9 | 0.100 | 0.88 | 0.02 | - | 0.88 |
+| E-pair mixed 0.3.0 | 2360 | 0.375 | 0.545 | 0.638 | 0.721 | 0.374 | 0.547 | 0.582 | 0.769 | 0.678 | +0.8 | 30.0 | 20.9 | 0.100 | 0.88 | 0.02 | - | 0.85 |
+| E-att mixed 0.2.1 | 2353 | 0.372 | 0.543 | 0.635 | 0.718 | 0.372 | 0.544 | 0.581 | 0.768 | 0.675 | +0.8 | 30.0 | 21.0 | 0.100 | 0.88 | 0.02 | - | 0.88 |
+| E-att mixed 0.3.0 | 2353 | 0.372 | 0.543 | 0.635 | 0.718 | 0.372 | 0.544 | 0.581 | 0.768 | 0.675 | +0.8 | 30.0 | 21.0 | 0.100 | 0.88 | 0.02 | - | 0.85 |
+
+**piano**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 2085 | 0.409 | 0.781 | 0.859 | 0.869 | 0.409 | 0.781 | 0.780 | 0.869 | 0.870 | -3.9 | 11.0 | 11.0 | 0.113 | 0.56 | 0.04 | - | 0.98 |
+| E-pair mixed 0.3.0 | 2085 | 0.409 | 0.781 | 0.859 | 0.869 | 0.409 | 0.781 | 0.780 | 0.869 | 0.870 | -3.9 | 11.0 | 11.0 | 0.113 | 0.56 | 0.04 | - | 0.93 |
+| E-att mixed 0.2.1 | 2084 | 0.409 | 0.781 | 0.859 | 0.869 | 0.409 | 0.781 | 0.780 | 0.869 | 0.870 | -3.9 | 11.0 | 11.0 | 0.113 | 0.56 | 0.04 | - | 0.98 |
+| E-att mixed 0.3.0 | 2084 | 0.409 | 0.781 | 0.859 | 0.869 | 0.409 | 0.781 | 0.780 | 0.869 | 0.870 | -3.9 | 11.0 | 11.0 | 0.113 | 0.56 | 0.04 | - | 0.93 |
+
+**vocals**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 4 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.250 | - | - | - | - |
+| E-pair mixed 0.3.0 | 4 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.250 | - | - | - | - |
+| E-att mixed 0.2.1 | 4 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.250 | - | - | - | - |
+| E-att mixed 0.3.0 | 4 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | - | - | - | - | 0.250 | - | - | - | - |
+
+**other**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.2.1 | 2822 | 0.065 | 0.167 | 0.286 | 0.399 | 0.041 | 0.141 | 0.136 | 0.325 | 0.516 | +5.6 | 39.2 | 22.7 | 0.291 | 0.68 | 0.10 | - | 0.42 |
+| E-pair mixed 0.3.0 | 2823 | 0.065 | 0.167 | 0.287 | 0.399 | 0.041 | 0.142 | 0.136 | 0.325 | 0.517 | +5.6 | 39.2 | 22.7 | 0.290 | 0.68 | 0.10 | - | 0.47 |
+| E-att mixed 0.2.1 | 2823 | 0.065 | 0.167 | 0.286 | 0.399 | 0.041 | 0.140 | 0.136 | 0.325 | 0.517 | +5.7 | 39.2 | 22.6 | 0.290 | 0.68 | 0.10 | - | 0.42 |
+| E-att mixed 0.3.0 | 2824 | 0.065 | 0.167 | 0.287 | 0.400 | 0.041 | 0.141 | 0.136 | 0.325 | 0.517 | +5.7 | 39.2 | 22.7 | 0.290 | 0.68 | 0.10 | - | 0.45 |
+
+## Holds (split_v1 0.3.0): Slakh, separated stems, everything detected, hold metrics per instrument
+
+Files: `split_bp_fluxpair_mixed+holds+sep/20261209T230632Z_9e06e03.split.json`, `split_bp_attack_mixed+holds+sep/20261209T231045Z_9e06e03.split.json`
+
+Holds, tier easy:
+
+20 songs common to all files; tier easy
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 656 | 30 | 69 | 0.433 | 0.800 | 0.116 | 0.145 | 0.153 | 0.013 | 0.000 | 0.035 |
+| E-att mixed 0.3.0 | 654 | 29 | 69 | 0.448 | 0.793 | 0.116 | 0.145 | 0.153 | 0.012 | 0.000 | 0.034 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 642 | 123 | 69 | 0.488 | 0.805 | 0.275 | 0.449 | 0.445 | 0.080 | 0.000 | 0.122 |
+| E-att mixed 0.3.0 | 407 | 87 | 69 | 0.690 | 0.828 | 0.348 | 0.391 | 0.397 | 0.062 | 0.000 | 0.099 |
+
+**guitar**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 721 | 32 | 167 | 0.500 | 0.594 | 0.018 | 0.024 | 0.128 | 0.034 | 0.000 | 0.039 |
+| E-att mixed 0.3.0 | 721 | 32 | 167 | 0.500 | 0.594 | 0.018 | 0.024 | 0.128 | 0.034 | 0.000 | 0.039 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 635 | 122 | 253 | 0.418 | 0.434 | 0.115 | 0.123 | 0.291 | 0.080 | 0.000 | 0.166 |
+| E-att mixed 0.3.0 | 639 | 122 | 253 | 0.410 | 0.434 | 0.115 | 0.126 | 0.297 | 0.083 | 0.000 | 0.167 |
+
+**vocals**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 18 | 3 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.021 |
+| E-att mixed 0.3.0 | 18 | 3 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.021 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 937 | 117 | 685 | 0.120 | 0.179 | 0.012 | 0.019 | 0.150 | 0.057 | 0.000 | 0.132 |
+| E-att mixed 0.3.0 | 940 | 113 | 685 | 0.106 | 0.168 | 0.010 | 0.018 | 0.145 | 0.058 | 0.000 | 0.129 |
+
+Holds, tier normal:
+
+20 songs common to all files; tier normal
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1168 | 24 | 191 | 0.417 | 0.708 | 0.042 | 0.063 | 0.083 | 0.026 | 0.000 | 0.027 |
+| E-att mixed 0.3.0 | 1173 | 24 | 191 | 0.417 | 0.708 | 0.042 | 0.063 | 0.083 | 0.026 | 0.000 | 0.027 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1145 | 180 | 191 | 0.483 | 0.861 | 0.309 | 0.545 | 0.553 | 0.063 | 0.000 | 0.183 |
+| E-att mixed 0.3.0 | 689 | 127 | 183 | 0.685 | 0.866 | 0.333 | 0.432 | 0.444 | 0.058 | 0.000 | 0.143 |
+
+**guitar**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1311 | 29 | 235 | 0.517 | 0.724 | 0.021 | 0.034 | 0.092 | 0.034 | 0.000 | 0.034 |
+| E-att mixed 0.3.0 | 1309 | 29 | 235 | 0.517 | 0.724 | 0.021 | 0.034 | 0.092 | 0.034 | 0.000 | 0.034 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1149 | 136 | 385 | 0.493 | 0.493 | 0.145 | 0.145 | 0.334 | 0.054 | 0.000 | 0.184 |
+| E-att mixed 0.3.0 | 1153 | 137 | 385 | 0.489 | 0.496 | 0.145 | 0.148 | 0.341 | 0.053 | 0.000 | 0.187 |
+
+**vocals**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 22 | 4 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.025 |
+| E-att mixed 0.3.0 | 21 | 4 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.025 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1240 | 71 | 918 | 0.113 | 0.211 | 0.008 | 0.014 | 0.086 | 0.086 | 0.000 | 0.077 |
+| E-att mixed 0.3.0 | 1239 | 70 | 918 | 0.100 | 0.200 | 0.007 | 0.013 | 0.083 | 0.089 | 0.000 | 0.075 |
+
+Holds, tier hard:
+
+20 songs common to all files; tier hard
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1814 | 161 | 422 | 0.311 | 0.634 | 0.064 | 0.142 | 0.191 | 0.028 | 0.000 | 0.103 |
+| E-att mixed 0.3.0 | 1812 | 159 | 422 | 0.302 | 0.629 | 0.059 | 0.137 | 0.186 | 0.029 | 0.000 | 0.102 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1764 | 450 | 423 | 0.469 | 0.867 | 0.319 | 0.610 | 0.649 | 0.068 | 0.000 | 0.330 |
+| E-att mixed 0.3.0 | 1069 | 271 | 395 | 0.683 | 0.845 | 0.324 | 0.408 | 0.452 | 0.059 | 0.000 | 0.225 |
+
+**guitar**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2072 | 118 | 426 | 0.458 | 0.636 | 0.047 | 0.073 | 0.205 | 0.068 | 0.000 | 0.092 |
+| E-att mixed 0.3.0 | 2073 | 119 | 426 | 0.454 | 0.630 | 0.047 | 0.073 | 0.205 | 0.067 | 0.000 | 0.094 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 1809 | 365 | 610 | 0.321 | 0.342 | 0.149 | 0.161 | 0.441 | 0.108 | 0.000 | 0.311 |
+| E-att mixed 0.3.0 | 1807 | 363 | 610 | 0.314 | 0.336 | 0.148 | 0.159 | 0.444 | 0.107 | 0.000 | 0.310 |
+
+**vocals**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 61 | 7 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.042 |
+| E-att mixed 0.3.0 | 60 | 6 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.039 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2292 | 180 | 1205 | 0.067 | 0.139 | 0.002 | 0.011 | 0.125 | 0.116 | 0.000 | 0.132 |
+| E-att mixed 0.3.0 | 2303 | 179 | 1205 | 0.067 | 0.140 | 0.002 | 0.011 | 0.123 | 0.116 | 0.000 | 0.131 |
+
+Holds, tier expert:
+
+20 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2565 | 129 | 422 | 0.279 | 0.612 | 0.040 | 0.102 | 0.151 | 0.029 | 0.000 | 0.083 |
+| E-att mixed 0.3.0 | 2572 | 129 | 422 | 0.279 | 0.612 | 0.040 | 0.102 | 0.151 | 0.029 | 0.000 | 0.083 |
+
+**bass**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2692 | 503 | 423 | 0.414 | 0.841 | 0.293 | 0.669 | 0.742 | 0.076 | 0.000 | 0.379 |
+| E-att mixed 0.3.0 | 1648 | 315 | 395 | 0.629 | 0.813 | 0.332 | 0.443 | 0.510 | 0.070 | 0.000 | 0.257 |
+
+**guitar**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 3333 | 121 | 426 | 0.463 | 0.661 | 0.061 | 0.103 | 0.252 | 0.063 | 0.000 | 0.103 |
+| E-att mixed 0.3.0 | 3328 | 121 | 426 | 0.463 | 0.661 | 0.061 | 0.103 | 0.252 | 0.063 | 0.000 | 0.103 |
+
+**piano**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 2561 | 371 | 610 | 0.291 | 0.310 | 0.151 | 0.162 | 0.431 | 0.122 | 0.000 | 0.299 |
+| E-att mixed 0.3.0 | 2560 | 372 | 610 | 0.285 | 0.304 | 0.149 | 0.161 | 0.433 | 0.123 | 0.000 | 0.301 |
+
+**vocals**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 218 | 16 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.126 |
+| E-att mixed 0.3.0 | 216 | 14 | 0 | 0.000 | 0.000 | - | - | - | 1.000 | 0.000 | 0.122 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 5126 | 148 | 1205 | 0.047 | 0.068 | 0.002 | 0.004 | 0.081 | 0.201 | 0.000 | 0.102 |
+| E-att mixed 0.3.0 | 5134 | 148 | 1205 | 0.041 | 0.061 | 0.001 | 0.003 | 0.078 | 0.205 | 0.000 | 0.100 |
+
+## Holds (split_v1 0.3.0): track S's 808 set (`tier_a_808`, 5 cases, FLAC; full pipeline), onsets
+
+Files: `split_bp_fluxpair_mixed+holds/20261209T232757Z_9e06e03.split.json`, `split_bp_attack_mixed+holds/20261209T232825Z_9e06e03.split.json`
+
+gate: p99 < 12.0 ms on tight truth, non-soft items; tiers easy, expert
+
+| variant | tier | drums p99 ms | other p99 ms | passed |
+|---|---|---|---|---|
+| E-pair mixed 0.3.0 | easy | 3.72 | - | yes |
+| E-pair mixed 0.3.0 | expert | 3.53 | - | yes |
+| E-att mixed 0.3.0 | easy | 3.72 | - | yes |
+| E-att mixed 0.3.0 | expert | 3.53 | - | yes |
+
+5 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 722 | 0.933 | 0.933 | 0.933 | 0.933 | 0.933 | 0.933 | 1.000 | 1.000 | 0.875 | -0.6 | 2.2 | 2.2 | 0.000 | - | - | 1.00 | - |
+| E-att mixed 0.3.0 | 722 | 0.933 | 0.933 | 0.933 | 0.933 | 0.933 | 0.933 | 1.000 | 1.000 | 0.875 | -0.6 | 2.2 | 2.2 | 0.000 | - | - | 1.00 | - |
+
+**other**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 71 | 0.019 | 0.039 | 0.039 | 0.136 | 0.000 | 0.000 | 0.028 | 0.099 | 0.219 | -3.3 | 31.0 | - | 0.465 | - | - | - | - |
+| E-att mixed 0.3.0 | 71 | 0.019 | 0.039 | 0.039 | 0.136 | 0.000 | 0.000 | 0.028 | 0.099 | 0.219 | -3.3 | 31.0 | - | 0.465 | - | - | - | - |
+
+## Holds (split_v1 0.3.0): track S's 808 set, hold metrics per instrument
+
+A drum chart's holds are kicks held for their 808s: matched to the bass part's sustains (the 808s the case spec derives).
+
+Files: `split_bp_fluxpair_mixed+holds/20261209T232757Z_9e06e03.split.json`, `split_bp_attack_mixed+holds/20261209T232825Z_9e06e03.split.json`
+
+Holds, tier easy:
+
+5 songs common to all files; tier easy
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 183 | 20 | 5 | 0.850 | 0.850 | 0.000 | 0.000 | 0.131 | 0.000 | 0.000 | 0.106 |
+| E-att mixed 0.3.0 | 183 | 20 | 5 | 0.850 | 0.850 | 0.000 | 0.000 | 0.131 | 0.000 | 0.000 | 0.106 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 6 | 3 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.137 | 0.001 | 0.000 | 0.136 |
+| E-att mixed 0.3.0 | 6 | 3 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.137 | 0.001 | 0.000 | 0.136 |
+
+Holds, tier normal:
+
+5 songs common to all files; tier normal
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 329 | 5 | 59 | 0.600 | 0.600 | 0.034 | 0.034 | 0.095 | 0.000 | 0.000 | 0.039 |
+| E-att mixed 0.3.0 | 329 | 5 | 59 | 0.600 | 0.600 | 0.034 | 0.034 | 0.095 | 0.000 | 0.000 | 0.039 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 9 | 2 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.141 | 0.001 | 0.000 | 0.151 |
+| E-att mixed 0.3.0 | 9 | 2 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.141 | 0.001 | 0.000 | 0.151 |
+
+Holds, tier hard:
+
+5 songs common to all files; tier hard
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 516 | 7 | 177 | 0.714 | 0.714 | 0.028 | 0.028 | 0.045 | 0.000 | 0.000 | 0.036 |
+| E-att mixed 0.3.0 | 516 | 7 | 177 | 0.714 | 0.714 | 0.028 | 0.028 | 0.045 | 0.000 | 0.000 | 0.036 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 24 | 10 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.325 | 0.032 | 0.000 | 0.346 |
+| E-att mixed 0.3.0 | 24 | 10 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.325 | 0.032 | 0.000 | 0.346 |
+
+Holds, tier expert:
+
+5 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 722 | 0 | 177 | - | - | 0.000 | 0.000 | 0.000 | - | - | 0.000 |
+| E-att mixed 0.3.0 | 722 | 0 | 177 | - | - | 0.000 | 0.000 | 0.000 | - | - | 0.000 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 | 71 | 9 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.264 | 0.072 | 0.000 | 0.309 |
+| E-att mixed 0.3.0 | 71 | 9 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.264 | 0.072 | 0.000 | 0.309 |
+
+## Holds (split_v1 0.3.0): track S's 808 set with the true tempo (`--oracle tempo`), onsets
+
+Files: `split_bp_fluxpair_mixed+holds+oracle_tempo/20261209T232933Z_9e06e03.split.json`, `split_bp_attack_mixed+holds+oracle_tempo/20261209T233001Z_9e06e03.split.json`
+
+gate: p99 < 12.0 ms on tight truth, non-soft items; tiers easy, expert
+
+| variant | tier | drums p99 ms | other p99 ms | passed |
+|---|---|---|---|---|
+| E-pair mixed 0.3.0 (oracle tempo) | easy | 3.79 | - | yes |
+| E-pair mixed 0.3.0 (oracle tempo) | expert | 3.53 | - | yes |
+| E-att mixed 0.3.0 (oracle tempo) | easy | 3.79 | - | yes |
+| E-att mixed 0.3.0 (oracle tempo) | expert | 3.53 | - | yes |
+
+5 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 (oracle tempo) | 733 | 0.941 | 0.941 | 0.941 | 0.941 | 0.941 | 0.941 | 1.000 | 1.000 | 0.888 | -0.6 | 2.2 | 2.2 | 0.000 | - | - | 1.00 | - |
+| E-att mixed 0.3.0 (oracle tempo) | 733 | 0.941 | 0.941 | 0.941 | 0.941 | 0.941 | 0.941 | 1.000 | 1.000 | 0.888 | -0.6 | 2.2 | 2.2 | 0.000 | - | - | 1.00 | - |
+
+**other**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 5 | F1t 10 | P 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms | bleed | contour | reversal | kit | holds ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 (oracle tempo) | 71 | 0.019 | 0.039 | 0.039 | 0.136 | 0.000 | 0.000 | 0.028 | 0.099 | 0.219 | -3.3 | 31.0 | - | 0.465 | - | - | - | - |
+| E-att mixed 0.3.0 (oracle tempo) | 71 | 0.019 | 0.039 | 0.039 | 0.136 | 0.000 | 0.000 | 0.028 | 0.099 | 0.219 | -3.3 | 31.0 | - | 0.465 | - | - | - | - |
+
+## Holds (split_v1 0.3.0): track S's 808 set with the true tempo, hold metrics per instrument
+
+Files: `split_bp_fluxpair_mixed+holds+oracle_tempo/20261209T232933Z_9e06e03.split.json`, `split_bp_attack_mixed+holds+oracle_tempo/20261209T233001Z_9e06e03.split.json`
+
+Holds, tier easy:
+
+5 songs common to all files; tier easy
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 (oracle tempo) | 181 | 34 | 5 | 0.765 | 0.765 | 0.000 | 0.000 | 0.123 | 0.000 | 0.000 | 0.171 |
+| E-att mixed 0.3.0 (oracle tempo) | 181 | 34 | 5 | 0.765 | 0.765 | 0.000 | 0.000 | 0.123 | 0.000 | 0.000 | 0.171 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 (oracle tempo) | 9 | 8 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.402 | 0.027 | 0.000 | 0.410 |
+| E-att mixed 0.3.0 (oracle tempo) | 9 | 8 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.402 | 0.027 | 0.000 | 0.410 |
+
+Holds, tier normal:
+
+5 songs common to all files; tier normal
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 (oracle tempo) | 333 | 12 | 59 | 0.750 | 0.750 | 0.136 | 0.136 | 0.188 | 0.000 | 0.000 | 0.074 |
+| E-att mixed 0.3.0 (oracle tempo) | 333 | 12 | 59 | 0.750 | 0.750 | 0.136 | 0.136 | 0.188 | 0.000 | 0.000 | 0.074 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 (oracle tempo) | 22 | 9 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.317 | 0.032 | 0.000 | 0.337 |
+| E-att mixed 0.3.0 (oracle tempo) | 22 | 9 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.317 | 0.032 | 0.000 | 0.337 |
+
+Holds, tier hard:
+
+5 songs common to all files; tier hard
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 (oracle tempo) | 515 | 10 | 177 | 0.700 | 0.700 | 0.040 | 0.040 | 0.067 | 0.000 | 0.000 | 0.054 |
+| E-att mixed 0.3.0 (oracle tempo) | 515 | 10 | 177 | 0.700 | 0.700 | 0.040 | 0.040 | 0.067 | 0.000 | 0.000 | 0.054 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 (oracle tempo) | 39 | 15 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.388 | 0.029 | 0.000 | 0.410 |
+| E-att mixed 0.3.0 (oracle tempo) | 39 | 15 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.388 | 0.029 | 0.000 | 0.410 |
+
+Holds, tier expert:
+
+5 songs common to all files; tier expert
+
+**drums**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 (oracle tempo) | 733 | 0 | 177 | - | - | 0.000 | 0.000 | 0.000 | - | - | 0.000 |
+| E-att mixed 0.3.0 (oracle tempo) | 733 | 0 | 177 | - | - | 0.000 | 0.000 | 0.000 | - | - | 0.000 |
+
+**other**
+
+| variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E-pair mixed 0.3.0 (oracle tempo) | 71 | 13 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.311 | 0.064 | 0.000 | 0.356 |
+| E-att mixed 0.3.0 (oracle tempo) | 71 | 13 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.311 | 0.064 | 0.000 | 0.356 |
