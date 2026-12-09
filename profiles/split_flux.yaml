@@ -1,10 +1,12 @@
-# Track SPLIT, approach B ("onsets per stem"): modular_drums_guard's drums plus SuperFlux onsets
-# on every pitched stem (modular_full's pitched events: no pitch, so pitched charts get no lane
-# contour); split_v1 charts per instrument (docs/tracks/SPLIT.md). Same drums as split_bp, so
-# the two differ only in their pitched events.
+# Track SPLIT, approach B ("onsets per stem"): the default's drums and lattice
+# (holds_kick808_replace_easy1p5) plus SuperFlux onsets on every pitched stem (modular_full's
+# pitched events: no pitch, so pitched charts get no lane contour, and no length, so only kicks
+# hold); split_v1 charts per instrument (docs/tracks/SPLIT.md). Same drums as split_bp, so the
+# two differ only in their pitched events. Until split_v1 0.3.0 (holds) this extended
+# modular_drums_guard; every result before it did.
 name: split_flux
-extends: modular_drums_guard
-description: modular_drums_guard plus SuperFlux onsets on pitched stems; split_v1 per-instrument charts.
+extends: holds_kick808_replace_easy1p5
+description: the default's drums and 808 lengths plus SuperFlux onsets on pitched stems; split_v1 per-instrument charts.
 events:
   - backend: adtof_mix
   - backend: dsp_onsets

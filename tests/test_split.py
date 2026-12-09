@@ -16,6 +16,7 @@ import pytest
 from m2m import split
 from m2m import splitmetrics as sm
 from m2m.audio import CanonicalAudio
+from m2m.backends.select_split import DEFAULT_HOLDS
 from m2m.stages import StageInputs, make_backend
 from m2m.timebase import TempoMap, beat_to_fraction, fraction_to_beat
 from m2m.validate import validate
@@ -154,25 +155,82 @@ def test_easy_drums_prefer_snare_and_cymbal(selected):
             assert by_id[n["event"]]["class"] in {"snare", "cymbal"}
 
 
-def test_holds_leave_a_gap(selected):
-    charts, inp, _ = selected
-    by_id = {e["id"]: e for e in inp.events}
-    gap = {"easy": 1, "normal": 1, "hard": Fraction(1, 4), "expert": Fraction(1, 4)}
-    n_holds = 0
+def assert_holds_well_formed(charts, events) -> dict[str, int]:
+    """Every hold ends at its own event's measured end, at least the tier's minimum length
+    after its start, and no other note of its chart starts inside it. Returns holds per chart."""
+    by_id = {e["id"]: e for e in events}
+    min_beats = DEFAULT_HOLDS["hold_min_beats"]
+    count = {}
     for c in charts:
-        if split.chart_instrument(c) in (split.MIX, "drums"):
-            continue
-        beats = sorted({beat_to_fraction(by_id[n["event"]]["beat"]) for n in c["notes"]})
+        starts = sorted({beat_to_fraction(by_id[n["event"]]["beat"]) for n in c["notes"]})
+        count[c["id"]] = 0
         for n in c["notes"]:
             if n["type"] != "hold":
                 continue
-            n_holds += 1
-            b = beat_to_fraction(by_id[n["event"]]["beat"])
-            end = beat_to_fraction(n["end_beat"])
-            assert end - b > Fraction(1, 2)  # 120 BPM: longer than a dotted 8th
-            later = [x for x in beats if x > b]
-            assert not later or end + gap[c["tier"]] <= later[0], (c["id"], b)
-    assert n_holds > 0
+            count[c["id"]] += 1
+            e = by_id[n["event"]]
+            b, end = beat_to_fraction(e["beat"]), beat_to_fraction(n["end_beat"])
+            assert end == beat_to_fraction(e["end_beat"]), (c["id"], n)
+            assert end - b >= Fraction(str(min_beats[c["tier"]])), (c["id"], n)
+            assert not [x for x in starts if b < x < end], (c["id"], n)
+    return count
+
+
+def test_holds_follow_the_default_planner(selected):
+    charts, inp, _ = selected
+    count = assert_holds_well_formed(charts, inp.events)
+    assert count["vocals.expert"] > 0 and count["vocals.easy"] > 0
+    assert sum(count[c] for c in count if c.startswith("drums.")) == 0  # no kick lengths here
+    # The whole-song charts are heuristic_v1's with the same settings.
+    mix = make_backend("select", "heuristic_v1", dict(DEFAULT_HOLDS))
+    out = inp.work_dir / "mix_ref"
+    out.mkdir(exist_ok=True)
+    ref = {c["id"]: c["notes"] for c in mix.select(inp, out)}
+    for c in charts:
+        if split.chart_instrument(c) == split.MIX:
+            assert c["notes"] == ref[c["id"]]
+
+
+def kick_808_events() -> list[dict]:
+    """The test lattice with an 808 under every section-A kick (2 beats, as track E's sustain
+    gives a kick in the bass stem), and a crash on the first one."""
+    events = events_with_guitar()
+    for e in events:
+        if e["class"] == "kick" and e["strength"] == 0.7:
+            e["duration_samples"] = 2 * SPB
+            e["end_beat"] = fraction_to_beat(beat_to_fraction(e["beat"]) + 2)
+    first = next(e for e in events if e["class"] == "kick")
+    crash = {**first, "id": "crash0", "class": "cymbal", "strength": 0.9}
+    for k in ("duration_samples", "end_beat"):
+        crash.pop(k, None)
+    events.append(crash)
+    events.sort(key=lambda e: (e["sample"], e["id"]))
+    return events
+
+
+def test_kick_808_holds_in_the_drums_chart(tmp_path):
+    events = kick_808_events()
+    by_id = {e["id"]: e for e in events}
+    charts, inp, _ = run_split(tmp_path / "a", events)
+    count = assert_holds_well_formed(charts, events)
+    assert count["drums.expert"] > 0 and count["drums.easy"] > 0
+    for c in charts:
+        if split.chart_instrument(c) != "drums":
+            continue
+        for n in c["notes"]:
+            if n["type"] == "hold":
+                assert by_id[n["event"]]["class"] == "kick"
+                assert n["lane"] == split.DRUM_LANES["kick"]
+    # Easy keeps the held kick where the crash would otherwise win the single pad.
+    easy = next(c for c in charts if c["id"] == "drums.easy")
+    first = next(n for n in easy["notes"] if "crash0" in [n["event"], *n.get("merged_events", [])])
+    assert first["type"] == "hold" and by_id[first["event"]]["class"] == "kick"
+    assert validate(split_doc(charts, inp), strict=True) == []
+    # Without kick holds (`hold_drum_classes` empty) the drums chart has none.
+    params = {"heuristic": {**DEFAULT_HOLDS, "hold_drum_classes": []}}
+    charts, _, _ = run_split(tmp_path / "b", events, params)
+    count = assert_holds_well_formed(charts, events)
+    assert sum(count[c] for c in count if c.startswith("drums.")) == 0
 
 
 def test_pitched_lanes_follow_the_contour(selected):
@@ -411,5 +469,5 @@ def test_an_empty_tier_still_gets_its_lane_scheme():
     b = make_backend("select", "split_v1", {})
     tm = tempo_map()
     chart = {"id": "bass.easy", "tier": "easy", "level": 2, "notes": [], "stats": {}}
-    b._lanes(chart, "bass", {}, TempoMap(tm["anchors"]), BarGrid(tm["time_signatures"]))
+    b._lanes(chart, "bass", {}, BarGrid(tm["time_signatures"]))
     assert chart["notes"] == [] and chart["stats"]["lanes"]["count"] == 3
