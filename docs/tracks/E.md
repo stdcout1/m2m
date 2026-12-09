@@ -853,6 +853,9 @@ m2m bench --profile adtof_mix_selrefine --oracle tempo,stems --dataset shared/da
 
 ## Long notes (version 2, part A: events with a measured end)
 
+(The kick sustain's ends were fixed afterwards, in `m2m.sustain` 0.2.0: "Part A follow-up"
+at the end of this report.)
+
 The human: "For easy, I can hear some things that should be long notes." Part A is events
 whose end is measured, with onsets that keep the Tier A gate; part B (which become holds) is
 track C's. Every profile below writes `duration_samples` (measured, an integer sample count
@@ -897,7 +900,8 @@ notes from the other and piano stems matched bass truth across stems with p99 25
   of the audio. The retrigger's time is moved by −16 ms: band flux peaks lead the sound they
   mark by that much on track S's 808 set (interquartile range within 2 ms). The end is the
   start of the first 50 ms run 10 dB under the peak, else the stop. A length under 100 ms
-  is dropped.
+  is dropped. (This is `m2m.sustain` 0.1.0, which the results of this part use. Version
+  0.2.0 changed the end rules: see "Part A follow-up" at the end.)
 - `sustain_bp`: Basic Pitch's note end. Chord tones that start together (struck within
   40 ms; soft within 500 ms while the first still sounds) merge into one event, with the
   loudest tone's onset and pitch and the latest end.
@@ -1115,3 +1119,293 @@ m2m run shared/datasets/user_songs/bladee.mp3 --bpm 150 --profile P \
 python scripts/track_e/long_notes.py --chart shared/cache/track_e/bladee_P_bpm150/chart.json --out ...
 python scripts/track_e/hold_overlay.py shared/cache/track_e/bladee_P_bpm150/chart.json --min-beats 1
 ```
+
+## Part A follow-up: lengths that stop where the bass sound stops (`m2m.sustain` 0.2.0)
+
+Request (coordinator, after C's step 2, which ran holds on `long_kick808`). Three kinds of
+length error in `m2m.sustain` made wrong holds:
+1. Staccato bass: on E-GMD the kicks got lengths of 1 to 2 beats over a 0.2 s bass.
+2. Ring-outs: the measure stopped about 0.8 s before the derived end, and some lengths ran
+   past the next 808.
+3. Struct's 2-beat bass notes came out shorter.
+
+Fix the measure; keep the 808 set's and trap's recall and end accuracy. Only the lattice
+and the selection rerun.
+
+Results are at de67e18 on a clean tree, in my hard-linked work directories. The branch was
+then rebased onto main 5ab59dd, where de67e18 is f4e6bc5. Main had made
+`holds_kick808_replace_easy1p5` the default and merged the split track; neither touches
+`m2m.sustain`, the lattice or the scorer. The work directories are
+`shared/cache/track_e/work` and `work_bladee`. The before numbers are:
+- C's step 2 result files (`shared/results/C/`, at 0da5117 and 78cfa1e);
+- `long_kick808`'s 0.1.0 charts, rescored by the current scorer, so that both versions face
+  the same truth.
+
+### What was wrong
+
+1. **E-GMD's staccato bass.** The bass stem behaves exactly like the true one, so this is
+   not separation bleed.
+   - The bass plays eighths of 0.196 s, and the next note starts 20 to 40 ms after each
+     note-off. Every one of the 3952 consecutive pairs changes pitch.
+   - Each note's 40 ms release overlaps the next note, so the band level falls only 3 to
+     6 dB between notes. The 10 dB drop never comes.
+   - The band flux misses the retrigger. The bass alternates an octave (velocity 0.8 low,
+     0.6 high), and the low note's second harmonic already sounds where the high note goes.
+     The high note's onset therefore jumps 0 to 1.5 dB (the rule needs 2 dB), or the flux
+     shows no onset at all.
+   - So a length ran to the next loud note or the next kick: 140 kick lengths of a beat or
+     more on the set, none with a right end.
+2. **Ring-outs and overruns** (808 set).
+   - A ring-out is the last 808, with nothing after it. The 0.1.0 measure ended it 10 dB
+     down (1.15 decay times). The derived truth ran 4 decay times, capped by the file's end;
+     4 of the 5 are capped, so the truth was in effect "until the file ends".
+   - The overruns (the 0.75 s on `dist_140` among them) are 808s the lattice did not detect,
+     for example one a sixteenth after another. With no kick there and no flux jump, the
+     measure ran to the next detected kick.
+   - Of 0.1.0's 37 lengths of 1.5 beats or more on the set, 7 were such overruns and 5 were
+     ring-outs.
+3. **Struct's 2-beat notes.** Only `trap` has bass notes of a beat or more: 56 of 1.5 beats
+   and 24 of 2 beats.
+   - Every 2-beat note has a second kick 1 beat in, and "a new kick ends the sound" stops it
+     there: 1 of the 24 reached 2 beats.
+   - `waltz`'s wrong easy hold was a 0.9-beat note that ran on.
+
+### The fix
+
+`m2m.sustain` 0.2.0 makes these the defaults (the docstring has the full rules):
+
+- **Shape-change cut** (`change`).
+  - The measure: one minus the cosine similarity of the band's magnitude spectra 30 ms
+    apart. A cut needs 0.15 or more, at least 80 ms after the hit, while the level is still
+    within the drop depth of the peak.
+  - A new note at another pitch changes the band's shape; an 808 that only decays does not.
+    The table below gives the change measure itself, from the true sounds on each set.
+  - A change within 30 ms before the next kick is that kick's attack seen early, so the
+    kick's measured time stays the end. Without this rule, an 808 cut by the next one
+    measured 1.48 to 1.49 beats instead of 1.50.
+- **Drop 20 dB** instead of 10 (ring-outs, below).
+- **Every next kick still ends a kick's sound.** A new kick is a hit the player hears.
+  `next_hit_needs_onset` (off) makes a next kick count only if the stem starts a sound with
+  it (measured below).
+- The lattice stats count lengths by end rule (`sustain.ends`). `sustain.VERSION` is in
+  the stats and in the lattice cache key.
+
+| Set | change inside sounds (p95 / p99) | at the next note's start, pitch change (p5 / median) | same pitch (p5 / median) |
+|---|---|---|---|
+| egmd_mix | 0.005 / 0.022 | 0.39 / 0.52 | – |
+| tier_a | 0.003 / 0.014 | 0.30 / 0.50 | 0.12 / 0.24 |
+| 808 set (any next 808) | 0.013 / 0.025 | 0.25 / 0.45 | – |
+| tier_a_struct | 0.11 / 0.19 | 0.30 / 0.50 | 0.07 / 0.28 |
+
+Where a note changes pitch, the cut lands at the next note's start (thresholds 0.15 to 0.2).
+- Median offset: egmd_mix −1 ms, tier_a −3 ms, struct's songs −5 to +1 ms.
+- So the cut is 24 to 36 ms after the truth's note-off, inside the scorer's 50 ms tolerance.
+
+The exception is struct's `pop_long`, where the change also fires early inside notes that
+sit under a kick. Tier A's kick (a sweep from 155 to 45 Hz, decaying over 180 ms) leaks into
+the bass stem and moves the band's shape for about 150 ms after the hit. Those notes are
+shorter than a beat, so no hold is affected, and struct's end precision over all lengths
+stays 0.70.
+
+Tried and rejected (offline, on the lattice kicks):
+- **STFT 1024.** It finds E-GMD's notes: lengths of a beat or more fall from 140 to 21. But
+  on trap's 55 Hz notes the shorter window makes the level ripple 5 dB every 55 ms, the flux
+  fires on that ripple, and struct's long ends come out a median 469 ms early.
+- **Ignoring changes at the lattice's snares and toms.** On E-GMD the note changes fall on
+  snares, so 30 wrong lengths of a beat or more come back.
+- **Requiring the hit's strongest bin to fall.** True changes fall a median 22 dB on E-GMD
+  but only 4.7 dB on struct, so the fall does not separate them.
+- **`next_hit_needs_onset` on** (benched at 7a8c620). Struct's notes of 2 beats or more go
+  from 0 to 18, 14 of them right.
+  - It also merges 4 of trap's 1.5-beat notes with the same-pitch note that follows with no
+    gap. The audio is one tone (no onset, level within 1 dB), so the merged note measures
+    3.57 beats where the truth counts two.
+  - In `holds_kick808_replace_easy1p5` the merged holds swallow a kick tap, and the easy
+    taps change: struct notes per song 151.8 → 150.5, pacing 0.975 → 0.951, precision 0.92.
+  - So it stays an option, off.
+- **Thresholds.** A change threshold of 0.2 instead of 0.15 is the same on every set but
+  struct, where it catches 6 fewer same-pitch restarts; on bladee it differs by one kick.
+
+### Ring-outs: the truth and the measure (agreed with track C)
+
+How far down a decaying 808 "ends" has no perceptual measurement here, so the human's ear
+decides.
+- 10 dB down (loudness about halved) is too early: the 808 is plainly still sounding.
+- 35 dB down (4 decay times) is near silence under any accompaniment, and the cap makes the
+  truth depend on where the file ends.
+- **Agreed with C: 20 dB down** (amplitude a tenth), for both the truth and the measure.
+
+C pointed out that `synth_808` saturates (tanh of drive times the tone), which holds the
+level up, so the 20 dB point must include the drive:
+- `decay_end_s` is identical in C's `m2m.chartmetrics` (their commit 7a991de, not yet on
+  main) and in `scripts/track_e/long_notes.py`.
+- Every 808 ends at the next 808's start, at its 20 dB point, or at the file's end,
+  whichever comes first. On today's set only the ring-outs reach their 20 dB point.
+
+Seconds after the ring-out's start:
+
+| Case | decay | truth before (4 decay times, capped) | truth now (20 dB) | measure 0.1.0 (10 dB) | measure 0.2.0 (20 dB) |
+|---|---|---|---|---|---|
+| sine_150 | 0.9 | 2.40 (capped, −23 dB) | 2.07 | 1.04 | right |
+| dist_140 (drive 4) | 0.7 | 2.43 (capped) | 2.43 (its 20 dB point, 2.58, is past the file's end) | 0.81 | right |
+| click_160 | 0.6 | 2.40 (−35 dB) | 1.38 | 0.69 | right |
+| layered_130 | 0.9 | 2.58 (capped, −25 dB) | 2.07 | 1.04 | right |
+| limited_150 | 0.9 | 2.40 (capped, −23 dB) | 2.07 | 1.04 | right |
+
+With the new truth, all 5 ring-outs are right at 0.2.0 and none at 0.1.0. ("Right" is the
+scorer's tolerance: the larger of 50 ms and 20 % of the duration.)
+
+### Results
+
+**Holds** (no oracles). Each cell gives the holds in the whole set and how many are right
+at 50 ms; precision is the same at 5, 10, 20 and 50 ms throughout. Before: C's files.
+After: de67e18. C's chartmetrics on main still derives the 808s with 4 decay times; under
+the agreed 20 dB truth the 808 set's holds stay right.
+
+| Set | profile (`m2m.sustain`) | easy | normal | hard | expert | easy notes/song, `pacing_corr.easy` | gate p99 |
+|---|---|---|---|---|---|---|---|
+| tier_a (33) | every row | 0 | 0 | 0 | 0 | 24.9, 0.923 | 2.17 ms |
+| tier_a_struct (6) | `default` | 0 | 0 | 0 | 0 | 151.8, 0.975 | 2.54 ms |
+| | `replace` 0.1.0 | 1, 0 right | 0 | 5, 5 right | 5, 5 right | 151.8, 0.975 | 2.54 ms |
+| | `replace` 0.2.0 | 0 | 0 | 5, 5 right | 5, 5 right | 151.8, 0.975 | 2.54 ms |
+| | `easy1p5` 0.1.0 | 49, 48 right | 0 | 5, 5 right | 5, 5 right | 151.8, 0.975 | 2.54 ms |
+| | `easy1p5` 0.2.0 | 48, 48 right | 0 | 5, 5 right | 5, 5 right | 151.8, 0.975 | 2.54 ms |
+| tier_a_808 (5) | `default` | 0 | 0 | 0 | 0 | 39.8, 1.000 | 3.78 ms (fails) |
+| | `replace` 0.1.0 | 3, 0 right | 2, 0 right | 1, 1 right | 0 | 39.6, 0.933 | 3.78 ms (fails) |
+| | `replace` 0.2.0 | 3, 3 right | 3, 3 right | 1, 1 right | 0 | 39.8, 1.000 | 3.78 ms (fails) |
+| | `easy1p5` 0.1.0 | 25, 21 right | 2, 0 right | 1, 1 right | 0 | 39.6, 0.933 | 3.78 ms (fails) |
+| | `easy1p5` 0.2.0 | 24, 24 right | 3, 3 right | 1, 1 right | 0 | 39.8, 1.000 | 3.78 ms (fails) |
+| tier_b_egmd_mix (32) | `default` | 0 | 0 | 0 | 0 | 48.9, 0.799 | – |
+| | `replace` 0.1.0 | 5, 0 right | 6, 0 right | 33, 0 right | 31, 0 right | 48.8, 0.799 | – |
+| | `replace` 0.2.0 | 0 | 0 | 0 | 0 | 48.9, 0.799 | – |
+| | `easy1p5` 0.1.0 | 7, 0 right | 6, 0 right | 33, 0 right | 31, 0 right | 48.8, 0.799 | – |
+| | `easy1p5` 0.2.0 | 0 | 0 | 0 | 0 | 48.9, 0.799 | – |
+
+(`replace` is `holds_kick808_replace`; `easy1p5` is `holds_kick808_replace_easy1p5`. C's
+report quotes `pacing_corr` over all tiers instead, 0.950 for `default` on the 808 set; at
+0.2.0 both keys are the default's.)
+
+- **Every hold at 0.2.0 is right**, on every set and in every tier: 103 holds in all. At
+  0.1.0, 91 of 256 were right. E-GMD and `waltz` get no holds.
+- **The taps are the default's.** Compared with `default`'s files, every non-hold metric of
+  both profiles is identical on all four sets. The one exception is `easy1p5`'s anchored
+  offset on the 808 set: −0.0586 against −0.0584 ms.
+- The 808 set fails its gates as the default does (Beat This reads its 150 BPM cases
+  at 75).
+
+**Long-note scores of `long_kick808`** (`scripts/track_e/long_notes.py`; both versions
+scored against the agreed truth):
+
+| Set | subset | version | truth / estimates | recall / precision | end recall / end precision | end error median / p95 (signed median) | within 50 / 100 / 200 ms, mir |
+|---|---|---|---|---|---|---|---|
+| 808 set (5) | ≥ 1 beat | 0.1.0 | 257 / 133 | 0.58 / 0.99 | 0.54 / 0.89 | 2 / 344 (−2) ms | 0.93 / 0.93 / 0.93, 0.93 |
+| | | 0.2.0 | 257 / 126 | 0.58 / 0.99 | 0.56 / 0.99 | 2 / 9 (−2) ms | 0.96 / 0.97 / 0.97, 0.97 |
+| | all | 0.1.0 | 343 / 231 | 0.66 / 0.98 | 0.60 / 0.90 | 2 / 480 (−2) ms | 0.92 / 0.92 / 0.92, 0.92 |
+| | | 0.2.0 | 343 / 230 | 0.66 / 0.98 | 0.64 / 0.95 | 2 / 9 (−1) ms | 0.96 / 0.97 / 0.98, 0.97 |
+| tier_a_struct (6) | ≥ 1 beat | 0.1.0 | 701 / 113 | 0.10 / 1.00 | 0.08 / 0.85 | 31 / 412 (+1) ms | 0.77 / 0.77 / 0.77, 0.77 |
+| | | 0.2.0 | 701 / 110 | 0.10 / 1.00 | 0.08 / 0.87 | 45 / 412 (+1) ms | 0.70 / 0.77 / 0.77, 0.77 |
+| | all | 0.1.0 | 2359 / 252 | 0.10 / 0.96 | 0.08 / 0.70 | 42 / 412 (+29) ms | 0.63 / 0.81 / 0.86, 0.73 |
+| | | 0.2.0 | 2359 / 259 | 0.11 / 0.96 | 0.08 / 0.70 | 48 / 412 (+28) ms | 0.61 / 0.81 / 0.87, 0.73 |
+| tier_a (33) | ≥ 1 beat | 0.1.0 | 330 / 269 | 0.00 / 1.00 | 0.00 / 0.82 | – | – |
+| | | 0.2.0 | 330 / 220 | 0.00 / 1.00 | 0.00 / 1.00 | – | – |
+| | all | 0.1.0 | 1803 / 650 | 0.36 / 1.00 | 0.28 / 0.77 | 62 / 258 (+61) ms | 0.35 / 0.80 / 0.83, 0.77 |
+| | | 0.2.0 | 1803 / 650 | 0.36 / 1.00 | 0.34 / 0.94 | 47 / 84 (+44) ms | 0.52 / 0.95 / 0.98, 0.94 |
+| egmd_mix (32) | ≥ 1 beat | 0.1.0 | 498 / 140 | 0.00 / 0.96 | 0.00 / 0.00 | – | – |
+| | | 0.2.0 | 498 / 0 | – | – | – | – |
+| | all | 0.1.0 | 6294 / 756 | 0.11 / 0.88 | 0.06 / 0.47 | 51 / 371 (+46) ms | 0.49 / 0.55 / 0.67, 0.53 |
+| | | 0.2.0 | 6294 / 748 | 0.11 / 0.89 | 0.10 / 0.83 | 34 / 112 (+33) ms | 0.89 / 0.94 / 1.00, 0.93 |
+
+- **808 set.** Recall is unchanged: 84 % of the 808s of a beat or more are found, bounded by
+  the lattice's kicks. 97 % of their ends are within the tolerance (93 % before), and the
+  p95 error falls from 344 to 9 ms.
+  - The 7 overruns are cut at the missed 808's pitch sweep.
+  - Of the lengths of 1.5 beats or more, all 31 are right (25 of 37 before).
+  - The one wrong length of a beat or more is a kick the lattice found in `limited_150`'s
+    intro where the truth has no 808 (1.01 beats).
+- **Struct.** Trap's 1.5-beat notes are all right: 42 of 42 lengths of 1.5 beats or more.
+  - The 24 two-beat notes still measure 1 beat, cut by the second kick: 14 of them reach a
+    beat and are wrong. That is item 3, and it is the cost of "a new kick ends the sound"
+    (the alternative is above).
+  - The struck notes' signed end error is +45 ms, against +31 ms before: 20 dB down a 40 ms
+    linear release is 90 % of it.
+- **tier_a and egmd_mix.** Every length now ends at its own bass note: 94 % and 93 % within
+  the tolerance (77 % and 53 % before). None reaches a beat on egmd_mix, where the bass is
+  0.2 s.
+
+**The human's song** (`--bpm 150`; per tier: holds, all kicks):
+
+| Profile | easy | normal | hard | expert |
+|---|---|---|---|---|
+| `replace` 0.1.0 (C) | 3: 0:25.8 and 1:36.2 (2 beats), 2:37.2 (5 beats) | 37 | 46 | 45 |
+| `replace` 0.2.0 | 0 | 37 | 45 | 44 |
+| `easy1p5` 0.1.0 (C) | 144 (88.4 s held) | 37 | 46 | 45 |
+| `easy1p5` 0.2.0 | 142 (85.5 s held), all 1.5 beats | 37 | 45 | 44 |
+
+All 239 kicks still get a length. Their ends come from the next kick (202), a drop (23), a
+change (13) and a retrigger (1). As before, 175 lengths measure a dotted quarter (174 at
+0.1.0).
+
+The three long holds are gone, and in each the audio says the 808 did not sustain:
+- **0:25.8 and 1:36.2.** About 0.2 s after the kick the 808 moves to a new note, with no
+  kick on it: the bass stem's dominant frequency goes from 29 to 41 Hz.
+- **2:37.2 (the outro).** The 808 is retriggered at the same pitch every dotted quarter,
+  0.6 s apart. The lattice finds a kick only under the first, so 0.1.0's "5 beats" was four
+  808s; 0.2.0 measures the first at 1.5 beats.
+
+In the harder tiers only two holds change. The outro's 5-beat hold becomes 1.5 beats. The
+1-beat hold at 0:34.2 in hard and expert drops out: a change cuts its kick to 0.75 beats.
+
+Since cbbd498 `holds_kick808_replace_easy1p5` is the default (the human's choice by ear:
+"the 808s are exactly what the longs are"). So 0.2.0 changes the default's charts. On bladee,
+two of the 144 easy holds the human heard go (0:25.8 and 1:36.2), and the outro's hold
+becomes 1.5 beats. On the four sets the default's holds are the `easy1p5` 0.2.0 rows above:
+86 holds, all right (80 of 164 at 0.1.0), and the taps are unchanged.
+
+The easy-tier audition of the fixed `easy1p5`, to compare with C's 0.1.0 one:
+`shared/cache/track_e/v2f_bladee_holds_kick808_replace_easy1p5_bpm150/audition_easy_{mix,split}.flac`.
+
+### What is left
+
+- **Trap's 2-beat notes measure 1 beat**, because a second kick 1 beat in ends them. Whether
+  a kick hold may run through a kick the player hears is the selector's (and the ear's)
+  question. With `next_hit_needs_onset` the measure gives it, at the cost above.
+- **The ring-out convention needs the ear.** 20 dB is a reasoned choice, not a measured one.
+  Bladee's outro has no ring-out left to judge: its 808s retrigger.
+- **Split charts change too.** Since split_v1 0.3.0 every split profile extends the default,
+  so the drums chart's kick holds carry these lengths. SPLIT.md's hold numbers (Slakh kick
+  holds 61 to 79 % right; bladee's drums chart) were made at 0.1.0. I have not rerun them.
+- C's 7a991de (`decay_end_s` in `chartmetrics`) is not on main yet. Once both branches are
+  merged, `long_notes.py` should import it instead of keeping its copy (they are identical
+  today).
+
+### Changes outside the events stage (follow-up)
+
+- `src/m2m/pipeline.py`: the lattice cache key also carries `sustain.VERSION` (one line).
+- `src/m2m/sustain.py` 0.2.0 (the rules above) and `scripts/track_e/long_notes.py`
+  (`decay_end_s`, the 20 dB truth) are mine, and so are the new tests: a staccato bass ends
+  at the next note, a kick inside a held note ends it unless `next_hit_needs_onset` is on,
+  and the 20 dB ring-out.
+
+### Reproducing (follow-up)
+
+```sh
+# For P in long_kick808 holds_kick808_replace holds_kick808_replace_easy1p5, and each set
+# (tier_a; tier_a_struct, tier_a_808, tier_b_egmd_mix with --variants flac):
+m2m bench --profile P --dataset shared/datasets/tier_a_808 --variants flac --track E \
+  --variant P --keep-work shared/cache/track_e/work --reuse-work
+python scripts/track_e/long_notes.py --dataset shared/datasets/tier_a_808 --variants flac \
+  --work shared/cache/track_e/work --profile P \
+  --out shared/results/E/long_notes/P__tier_a_808__SHA.json
+# bladee, under the heavy lock (only the lattice and the selection rerun):
+m2m run shared/datasets/user_songs/bladee.mp3 --bpm 150 --profile P \
+  --work shared/cache/track_e/work_bladee --out shared/cache/track_e/v2f_bladee_P_bpm150
+m2m audition shared/cache/track_e/v2f_bladee_P_bpm150/chart.json --tier easy --mode split \
+  --out shared/cache/track_e/v2f_bladee_P_bpm150/audition_easy_split.flac
+```
+
+The result files are:
+- at de67e18: `shared/results/E/{long_kick808,holds_kick808_replace,holds_kick808_replace_easy1p5}/*_de67e18.json`
+  and `shared/results/E/long_notes/*__de67e18.json`;
+- the 0.1.0 charts rescored: `long_notes/long_kick808__*__146bbc4_rescored_de67e18.json`;
+- at 7a8c620: the same profiles with `next_hit_needs_onset` on, scored against the 4 decay
+  times truth.
