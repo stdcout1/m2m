@@ -1,0 +1,9 @@
+# Track SPLIT, note timing: split_bp with events.bp_subframe in place of basic_pitch_stems: the
+# same Basic Pitch notes, each timed by sub-frame interpolation of the onset activation
+# (m2m.backends.events_split_notes).
+name: split_bp_subframe
+extends: split_bp
+description: split_bp, Basic Pitch notes timed by sub-frame interpolation of the onset activation.
+events:
+  - backend: adtof_mix
+  - backend: bp_subframe

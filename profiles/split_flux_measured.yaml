@@ -1,0 +1,11 @@
+# Track SPLIT, note timing: split_flux (SuperFlux onsets on the pitched stems) judged on measured
+# time, as split_bp_measured judges split_bp, so the timing backends of
+# m2m.backends.events_split_notes can be compared with both baselines on one time basis.
+name: split_flux_measured
+extends: split_flux
+description: split_flux with per-instrument charts on measured time, off-grid events eligible.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: true

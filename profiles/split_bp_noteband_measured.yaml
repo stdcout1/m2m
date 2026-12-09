@@ -1,0 +1,9 @@
+# Track SPLIT, note timing: split_bp_measured (charts judged at the events' samples, off-grid
+# events eligible) with events.bp_noteband in place of basic_pitch_stems
+# (m2m.backends.events_split_notes).
+name: split_bp_noteband_measured
+extends: split_bp_measured
+description: split_bp_measured, Basic Pitch notes timed on the stem's flux in each note's harmonic bands.
+events:
+  - backend: adtof_mix
+  - backend: bp_noteband
