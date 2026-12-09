@@ -147,7 +147,7 @@ def cmd_run(a) -> int:
             or abs(ca["num_samples"] - ta["num_samples"]) > ta["sample_rate"] // 20
         ):
             raise RuntimeError(f"{item['id']}: chart and truth audio differ")
-        songs[item["id"]] = sm.score_song(doc, truth, parts)
+        songs[item["id"]] = sm.score_song(doc, truth, parts, case_spec(dataset, item))
         keep = (
             CHARTS
             / (result.get("variant") or a.profile)
@@ -312,10 +312,30 @@ PIVOT = (
     ("kit", "drum_lane_accuracy", "{:.2f}"),
     ("holds ok", "hold_precision", "{:.2f}"),
 )
+# --holds: track C's hold metrics per instrument (splitmetrics.hold_scores).
+PIVOT_HOLDS = (
+    ("holds", "n_holds", "{:d}"),
+    ("sustains", "n_sustains", "{:d}"),
+    ("HP 10", "hold_precision_10ms", "{:.3f}"),
+    ("HP 50", "hold_precision_50ms", "{:.3f}"),
+    ("HR 10", "hold_recall_10ms", "{:.3f}"),
+    ("HR 50", "hold_recall_50ms", "{:.3f}"),
+    ("coverage", "sustain_coverage", "{:.3f}"),
+    ("spill", "hold_spill", "{:.3f}"),
+    ("overlap", "hold_overlap", "{:.3f}"),
+    ("held time", "hold_time_share", "{:.3f}"),
+)
+
+
+def case_spec(dataset: Path, item: dict) -> dict | None:
+    """The synthetic case's spec (track S's 808 set derives its 808s' lengths from it)."""
+    case_json = (dataset / item["truth"]).parent / "case.json"
+    return read_json(case_json).get("spec") if case_json.exists() else None
 
 
 def cmd_pivot(a) -> int:
     docs = [load(p) for p in a.files]
+    columns = PIVOT_HOLDS if a.holds else PIVOT
     names = a.names.split(",") if a.names else [d["variant"] for d in docs]
     cases = sorted(set.intersection(*(set(d["songs"]) for d in docs)))
     insts = [i for i in (*split.INSTRUMENTS, split.LEAD) if any(i in d["summary"] for d in docs)]
@@ -327,13 +347,13 @@ def cmd_pivot(a) -> int:
             if not rs:
                 continue
             r = sm.pooled(rs)
-            cells = ["-" if r.get(k) is None else f.format(r[k]) for _h, k, f in PIVOT]
+            cells = ["-" if r.get(k) is None else f.format(r[k]) for _h, k, f in columns]
             rows.append(f"| {name} | {r['n_chart']} | " + " | ".join(cells) + " |")
         if not rows:
             continue
         print(f"**{inst}**\n")
-        print("| variant | notes | " + " | ".join(h for h, _k, _f in PIVOT) + " |")
-        print("|---|---|" + "---|" * len(PIVOT))
+        print("| variant | notes | " + " | ".join(h for h, _k, _f in columns) + " |")
+        print("|---|---|" + "---|" * len(columns))
         print("\n".join(rows) + "\n")
     return 0
 
@@ -350,7 +370,7 @@ def cmd_rescore(a) -> int:
         keep = CHARTS / doc["variant"] / f"{item_id.replace('/', '__')}.json.gz"
         with gzip.open(keep, "rt") as fh:
             chart = json.load(fh)
-        songs[item_id] = sm.score_song(chart, truth, tuple(doc["parts"]))
+        songs[item_id] = sm.score_song(chart, truth, tuple(doc["parts"]), case_spec(dataset, item))
     doc.update(
         songs=songs,
         presence=sm.presence(list(songs.values())),
@@ -480,6 +500,7 @@ def main(argv=None) -> int:
     pv = sub.add_parser("pivot")
     pv.add_argument("files", nargs="+")
     pv.add_argument("--tier", default="expert")
+    pv.add_argument("--holds", action="store_true", help="hold metrics instead of onsets")
     pv.add_argument("--names", help="comma-separated row names (default: variants)")
     rk = sub.add_parser("rank")
     rk.add_argument("files", nargs="+")
