@@ -92,7 +92,7 @@ class SplitSelector(SelectorBackend):
         name="split selector v1 (heuristic_v1 per instrument)",
         # 0.3.0: holds from heuristic_v1's planner (the default's settings), kicks included;
         # 0.2.1: `off_grid` may list instruments (same charts otherwise)
-        version="0.3.0",
+        version="0.4.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -209,6 +209,7 @@ class SplitSelector(SelectorBackend):
                 c = self._own(c)
                 c["id"] = split.chart_id(inst, c["tier"])
                 c["stats"]["instrument"] = inst
+                c["instrument"] = inst  # FORMAT.md, charts: instrument (since d9a6710)
                 if p["lanes"]:
                     self._lanes(c, inst, by_id, bars)
                 charts.append(c)
@@ -287,6 +288,7 @@ class SplitSelector(SelectorBackend):
             for _b, note, evs in positions:
                 out += self._drum_notes(note, evs, limit, prio)
             chart["stats"]["lanes"] = {"scheme": "drum_kit", "map": dict(split.DRUM_LANES)}
+            chart["lanes"] = {"count": len(split.DRUM_LANES), "scheme": "drum_kit"}
         else:
             limit = int(p["max_chord"].get(tier, 1))
             n_lanes = int(p["lanes_per_tier"].get(tier, 5))
@@ -299,6 +301,7 @@ class SplitSelector(SelectorBackend):
                 "count": n_lanes,
                 "window_bars": int(p["lane_window_bars"]),
             }
+            chart["lanes"] = {"count": n_lanes, "scheme": "pitch_rank"}
         out.sort(key=lambda x: (x[0], x[1], x[2]["lane"] if x[2]["lane"] is not None else -1))
         chart["notes"] = [n for _s, _i, n in out]
         chart["stats"]["chord_notes"] = len(chart["notes"]) - len(positions)

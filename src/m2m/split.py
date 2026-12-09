@@ -34,8 +34,9 @@ def chart_id(instrument: str, tier: str) -> str:
 
 
 def chart_instrument(chart: dict) -> str:
-    """The instrument a chart plays: stats.instrument, else its id's prefix, else MIX."""
-    inst = (chart.get("stats") or {}).get("instrument")
+    """The instrument a chart plays: its `instrument` field (FORMAT.md), else
+    stats.instrument (files before the field), else its id's prefix, else MIX."""
+    inst = chart.get("instrument") or (chart.get("stats") or {}).get("instrument")
     if inst:
         return str(inst)
     head, dot, _ = str(chart.get("id", "")).partition(".")
