@@ -351,6 +351,30 @@ def test_truth_onsets_merge_and_tightness():
     assert not sm.truth_onsets(evs, "other", SR)[0].tight  # a soft attack
 
 
+def test_chart_notes_within_the_merge_window_are_one_onset():
+    # Judged on measured time, a kick and a hi-hat of one hit sit 3 ms apart: one onset, as
+    # the truth counts it, not a second, false one.
+    def ev(i, sample, cls):
+        return {"id": i, "sample": sample, "beat": fraction_to_beat(Fraction(0)), "class": cls}
+
+    by_id = {"a": ev("a", 1000, "kick"), "b": ev("b", 1024, "hihat"), "c": ev("c", 5000, "snare")}
+    chart = {
+        "id": "drums.expert",
+        "tier": "expert",
+        "level": 9,
+        "time_basis": "measured",
+        "notes": [
+            {"event": "a", "type": "tap", "lane": 0},
+            {"event": "b", "type": "tap", "lane": 2},
+            {"event": "c", "type": "tap", "lane": 1},
+        ],
+        "stats": {"instrument": "drums"},
+    }
+    co = sm.chart_onsets(chart, by_id, tempo_map(), SR)
+    assert [o.sample for o in co.onsets] == [1000, 5000]
+    assert co.onsets[0].lanes == (0, 2) and co.onsets[0].classes == ("hihat", "kick")
+
+
 def test_beats_are_exact():
     assert beat_to_fraction(fraction_to_beat(Fraction(7, 3))) == Fraction(7, 3)
 
