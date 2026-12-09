@@ -549,7 +549,10 @@ class Pipeline:
                 "refine_bias_ms": refine.bias_ms,
                 **({"timing_source": timing_material} if timing_material else {}),
                 **(
-                    {"sustain_code": sha256_file(Path(sustain.__file__))}
+                    {
+                        "sustain_code": sha256_file(Path(sustain.__file__)),
+                        "sustain_version": sustain.VERSION,
+                    }
                     if cfg.get("sustain")
                     else {}
                 ),

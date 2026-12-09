@@ -5,19 +5,32 @@ lands in the bass stem (BS-RoFormer puts bladee's 808s there; docs/tier_c/bladee
 `lattice.sustain` set, the lattice gives such a hit the measured length of that body, so the
 event carries `duration_samples` (and `end_beat`) without a new onset: its time is untouched.
 
-For each event of a listed class, on the listed stem's low band:
+For each event of a listed class, on the listed stem's low band (STFT `n_fft`, hop `hop_ms`):
 
 1. The stem must start a sound with the hit: an onset of the band's spectral flux within
    `onset_ms` of the hit, and the band level right after the hit within `active_db` of the
    stem's loud level (its 95th percentile over frames above silence).
-2. The end is the first of: the band level staying `drop_db` under its post-attack peak for
-   `hold_ms`; the next band onset at least `guard_ms` after the hit (a new note); the next
-   event of a listed class (a new hit restarts the sound).
+2. The sound stops at the first of:
+   - `next_hit`: the next listed hit that starts a sound on the stem (by test 1's onset rule;
+     with `next_hit_needs_onset` false, any next listed hit). A kick over a bass note that
+     goes on does not end it.
+   - `retrigger`: a band onset at least `guard_ms` after the hit whose level jumps
+     `cut_jump_db` or more, moved by `onset_offset_ms`.
+   - `change`: the band's spectral shape changes, at least `change_guard_ms` after the hit,
+     while the level is still within `drop_db` of the peak. The change is one minus the
+     cosine similarity of the band's magnitude spectra `change_lag_ms` apart, and the cut
+     needs `change_cut` or more. A new note at another pitch, or an 808 retriggered without
+     a detected hit, changes the shape. A sound that only decays keeps it. A change within
+     `change_lead_ms` before a `next_hit` or `retrigger` stop is that stop's attack seen
+     early, so the stop's measured time stands.
+   - `drop`: the band level staying `drop_db` under its post-attack peak for `hold_ms`.
+   - `audio_end`.
 3. Lengths under `min_ms` are dropped.
 
-The flux only confirms that the stem starts something; it never moves a time. The end is a
-frame of the band level (hop 5 ms); its error against Tier A's note-offs is measured in
-docs/tracks/E.md ("Long notes"), not calibrated (no harness measures ends).
+The flux and the shape change only find where a sound starts or stops; they never move an
+onset. The end is a frame of the band (hop 5 ms) or a measured hit time; its error against
+the truth is measured in docs/tracks/E.md ("Long notes"), not calibrated (no harness
+measures ends). VERSION is recorded in the lattice stats and its cache key.
 """
 
 from __future__ import annotations
@@ -29,6 +42,10 @@ from scipy.ndimage import maximum_filter1d
 
 from m2m import dsp
 from m2m.audio import read_pcm16
+
+# 0.1.0: drop 10 dB, every next hit cuts, no shape change (merged at a41b28e).
+# 0.2.0: shape-change cut, a next hit cuts only if it starts a sound, drop 20 dB.
+VERSION = "0.2.0"
 
 DEFAULTS = {
     "classes": ["kick"],
@@ -43,11 +60,17 @@ DEFAULTS = {
     "onset_offset_ms": -16.0,
     "cut_jump_db": 2.0,
     "active_db": 15.0,
-    "drop_db": 10.0,
+    "drop_db": 20.0,
     "hold_ms": 50.0,
     "guard_ms": 80.0,
     "attack_ms": 60.0,
     "min_ms": 100.0,
+    "next_hit_needs_onset": True,
+    # None: no shape-change cut (version 0.1.0's rule)
+    "change_cut": 0.15,
+    "change_lag_ms": 30.0,
+    "change_guard_ms": 80.0,
+    "change_lead_ms": 30.0,
 }
 
 
@@ -64,7 +87,7 @@ def settings(cfg: dict | None) -> dict | None:
 
 
 class Band:
-    """Band level (dB) and band flux onsets of one stem, frames at hop_ms."""
+    """Band level (dB), spectral-shape change and flux onsets of one stem, frames at hop_ms."""
 
     def __init__(self, x: np.ndarray, sr: int, cfg: dict):
         self.sr = sr
@@ -73,9 +96,13 @@ class Band:
         mag = dsp.stft_mag(x, n_fft, self.hop)
         fq = np.fft.rfftfreq(n_fft, 1.0 / sr)
         lo, hi = cfg["band_hz"]
-        sel = (fq >= lo) & (fq <= hi)
-        self.level = 10 * np.log10((mag[:, sel] ** 2).sum(axis=1) + 1e-12)
-        s = np.log1p(100.0 * mag[:, sel])
+        m = mag[:, (fq >= lo) & (fq <= hi)]
+        self.level = 10 * np.log10((m**2).sum(axis=1) + 1e-12)
+        u = m / (np.linalg.norm(m, axis=1, keepdims=True) + 1e-12)
+        lag = self.frames(cfg["change_lag_ms"])
+        self.change = np.zeros(len(u))
+        self.change[lag:] = 1.0 - (u[lag:] * u[:-lag]).sum(axis=1)
+        s = np.log1p(100.0 * m)
         ref = maximum_filter1d(s, size=3, axis=1)
         d = np.zeros_like(s)
         d[1:] = s[1:] - ref[:-1]
@@ -104,53 +131,84 @@ class Band:
     def frames(self, ms: float) -> int:
         return max(1, round(ms * self.sr / 1000.0 / self.hop))
 
+    def starts(self, sample: float, within_ms: float) -> bool:
+        """Whether a band onset lies within within_ms of sample."""
+        if len(self.onsets) == 0:
+            return False
+        return float(np.min(np.abs(self.onsets - sample))) <= within_ms * self.sr / 1000.0
 
-def lengths(samples: list[int], band: Band, num_samples: int, cfg: dict) -> list[int | None]:
-    """Length in samples of the sound each hit (sorted samples) starts on the band, or None."""
+
+def lengths(
+    samples: list[int], band: Band, num_samples: int, cfg: dict, rules: list | None = None
+) -> list[int | None]:
+    """Length in samples of the sound each hit (sorted samples) starts on the band, or None.
+
+    rules, if a list, receives the rule that ended each length (None where there is none)."""
     sr, hop = band.sr, band.hop
     n = len(band.level)
     out: list[int | None] = []
     for k, s in enumerate(samples):
-        if len(band.onsets) == 0 or np.min(np.abs(band.onsets - s)) > cfg["onset_ms"] * sr / 1000:
-            out.append(None)
-            continue
+        length, rule = None, None
         f = int(round(s / hop))
-        a = min(n - 1, f + band.frames(cfg["attack_ms"]))
-        if f >= n - 1:
-            out.append(None)
-            continue
-        kpk = f + int(np.argmax(band.level[f : a + 1]))
-        peak = float(band.level[kpk])
-        if peak < band.loud - cfg["active_db"]:
-            out.append(None)
-            continue
-        stop = num_samples - 1
-        cuts = band.onsets[
-            (band.onsets >= s + cfg["guard_ms"] * sr / 1000) & (band.jumps >= cfg["cut_jump_db"])
-        ]
-        if len(cuts):
-            stop = min(stop, int(round(cuts[0] - band.offset)))
-        if k + 1 < len(samples):
-            stop = min(stop, samples[k + 1])
-        stop_f = min(n - 1, int(stop // hop))
-        end = stop
-        below = band.level[kpk : stop_f + 1] < peak - cfg["drop_db"]
-        hold = band.frames(cfg["hold_ms"])
-        if len(below) >= hold:
-            run = np.convolve(below.astype(int), np.ones(hold, dtype=int), "valid")
-            idx = np.flatnonzero(run == hold)
-            if len(idx):
-                end = min(stop, (kpk + int(idx[0])) * hop)
-        length = int(end - s)
-        out.append(length if length * 1000.0 / sr >= cfg["min_ms"] else None)
+        if band.starts(s, cfg["onset_ms"]) and f < n - 1:
+            a = min(n - 1, f + band.frames(cfg["attack_ms"]))
+            kpk = f + int(np.argmax(band.level[f : a + 1]))
+            peak = float(band.level[kpk])
+            if peak >= band.loud - cfg["active_db"]:
+                length, rule = _length(k, samples, kpk, peak, band, num_samples, cfg)
+                if length * 1000.0 / sr < cfg["min_ms"]:
+                    length, rule = None, None
+        out.append(length)
+        if rules is not None:
+            rules.append(rule)
     return out
+
+
+def _length(
+    k: int, samples: list[int], kpk: int, peak: float, band: Band, num_samples: int, cfg: dict
+) -> tuple[int, str]:
+    s = samples[k]
+    sr, hop = band.sr, band.hop
+    n = len(band.level)
+    ends = [(num_samples - 1, "audio_end")]
+    cuts = band.onsets[
+        (band.onsets >= s + cfg["guard_ms"] * sr / 1000) & (band.jumps >= cfg["cut_jump_db"])
+    ]
+    if len(cuts):
+        ends.append((int(round(cuts[0] - band.offset)), "retrigger"))
+    for s2 in samples[k + 1 :]:
+        if not cfg["next_hit_needs_onset"] or band.starts(s2, cfg["onset_ms"]):
+            ends.append((int(s2), "next_hit"))
+            break
+    stop, rule = min(ends)
+    if cfg["change_cut"] is not None:
+        g = int(np.ceil((s + cfg["change_guard_ms"] * sr / 1000) / hop))
+        sf = min(n - 1, int(stop // hop))
+        if g <= sf:
+            hit = (band.change[g : sf + 1] >= cfg["change_cut"]) & (
+                band.level[g : sf + 1] >= peak - cfg["drop_db"]
+            )
+            idx = np.flatnonzero(hit)
+            lead = 0.0 if rule == "audio_end" else cfg["change_lead_ms"] * sr / 1000
+            if len(idx) and (g + int(idx[0])) * hop < stop - lead:
+                stop, rule = (g + int(idx[0])) * hop, "change"
+    stop_f = min(n - 1, int(stop // hop))
+    below = band.level[kpk : stop_f + 1] < peak - cfg["drop_db"]
+    hold = band.frames(cfg["hold_ms"])
+    if len(below) >= hold:
+        run = np.convolve(below.astype(int), np.ones(hold, dtype=int), "valid")
+        idx = np.flatnonzero(run == hold)
+        if len(idx) and (kpk + int(idx[0])) * hop < stop:
+            stop, rule = (kpk + int(idx[0])) * hop, "drop"
+    return int(stop - s), rule
 
 
 def apply(events: list[dict], stems: dict[str, Path], num_samples: int, sr: int, cfg: dict) -> dict:
     """Set duration_samples on events (lattice dicts with sample, class) in place.
 
-    Returns stats. An event that already has a duration keeps it."""
-    stats = {"stem": cfg["stem"], "n_hits": 0, "n_sustained": 0}
+    Returns stats, with the number of lengths each end rule gave. An event that already has a
+    duration keeps it."""
+    stats = {"version": VERSION, "stem": cfg["stem"], "n_hits": 0, "n_sustained": 0}
     path = stems.get(cfg["stem"])
     if path is None:
         stats["skipped"] = f"no {cfg['stem']} stem with energy"
@@ -162,9 +220,13 @@ def apply(events: list[dict], stems: dict[str, Path], num_samples: int, sr: int,
     classes = set(cfg["classes"])
     hits = sorted((e for e in events if e["class"] in classes), key=lambda e: e["sample"])
     stats["n_hits"] = len(hits)
-    found = lengths([e["sample"] for e in hits], band, num_samples, cfg)
-    for e, length in zip(hits, found, strict=True):
+    rules: list = []
+    found = lengths([e["sample"] for e in hits], band, num_samples, cfg, rules)
+    ends: dict[str, int] = {}
+    for e, length, rule in zip(hits, found, rules, strict=True):
         if length is not None and not e.get("duration_samples"):
             e["duration_samples"] = length
             stats["n_sustained"] += 1
+            ends[rule] = ends.get(rule, 0) + 1
+    stats["ends"] = dict(sorted(ends.items()))
     return stats

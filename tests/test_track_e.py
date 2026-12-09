@@ -100,10 +100,64 @@ def test_sustain_gives_a_hit_the_length_of_the_808_it_starts():
     want = [30000, 22000, 38000]
     for got, w in zip(lengths[:3], want, strict=True):
         assert got is not None and abs(got - w) < 0.01 * SR, (lengths, want)
-    # the last one rings until it falls drop_db under its peak: 0.9 s * ln(10) / 2 = 1.04 s
-    assert lengths[3] is not None and abs(lengths[3] - 1.04 * SR) < 0.1 * SR, lengths[3]
+    # the last one rings until it falls drop_db (20 dB) under its peak: 0.9 s * ln(10) = 2.07 s
+    assert lengths[3] is not None and abs(lengths[3] - 2.07 * SR) < 0.1 * SR, lengths[3]
     # a hit with nothing starting in the bass gets no length
     assert sustain.lengths([SR // 2], band, n, cfg) == [None]
+
+
+def _bass_notes(notes, n, sr=SR, release_s=0.04):
+    """Tier A's bass voice: 10 harmonics at 1/k, 4 ms attack, linear release after note-off."""
+    x = np.zeros(n)
+    for start, dur, midi, vel in notes:
+        f0 = 440.0 * 2 ** ((midi - 69) / 12)
+        m = dur + int(release_s * sr)
+        t = np.arange(m) / sr
+        tone = sum(np.sin(2 * np.pi * k * f0 * t) / k for k in range(1, 11))
+        env = np.minimum(1.0, t / 0.004)
+        env[dur:] *= np.linspace(1.0, 0.0, m - dur)
+        x[start : start + m] += 0.3 * vel * tone * env
+    return x
+
+
+def test_sustain_stops_where_a_staccato_bass_note_stops():
+    """E-GMD's bass: eighth notes alternating an octave (velocity 0.8 low, 0.6 high), 0.2 s
+    long, the next 20 ms later. The level never falls 10 dB between them, and the flux misses
+    the quieter octave (the low note's second harmonic already sounds there), so only the
+    shape change ends the kick's sound at the next note."""
+    from m2m import sustain
+
+    cfg = sustain.settings({})
+    step, dur = 9587, 8628  # 138 BPM eighths, 0.196 s
+    notes = [(SR + i * step, dur, *((45, 0.8) if i % 2 == 0 else (57, 0.6))) for i in range(16)]
+    n = SR * 6
+    band = sustain.Band(_bass_notes(notes, n), SR, cfg)
+    kicks = [SR, SR + 8 * step]  # a kick every 2 beats, each on a low note
+    rules: list = []
+    got = sustain.lengths(kicks, band, n, cfg, rules)
+    for length in got:
+        assert length is not None and abs(length - step) < 0.03 * SR, (got, step)
+    assert rules == ["change", "change"]
+    # version 0.1.0's rules ran each over the next note, to the next loud one (a beat)
+    old = sustain.settings({"change_cut": None, "next_hit_needs_onset": False, "drop_db": 10.0})
+    first = sustain.lengths(kicks, sustain.Band(_bass_notes(notes, n), SR, old), n, old)[0]
+    assert first is not None and first > 1.8 * step
+
+
+def test_a_kick_inside_a_held_bass_note_does_not_end_it():
+    """struct's trap: a 2-beat bass note with a second kick one beat in, which starts nothing."""
+    from m2m import sustain
+
+    cfg = sustain.settings({})
+    beat = round(SR * 60 / 145)
+    n = SR * 4
+    band = sustain.Band(_bass_notes([(SR, 2 * beat, 36, 0.9)], n), SR, cfg)
+    rules: list = []
+    got = sustain.lengths([SR, SR + beat], band, n, cfg, rules)
+    assert got[1] is None  # no sound starts with the second kick
+    # the note ends 20 dB down its 40 ms linear release (90 % of it)
+    assert abs(got[0] - (2 * beat + 0.036 * SR)) < 0.015 * SR, (got, 2 * beat)
+    assert rules[0] == "drop"
 
 
 def test_lattice_sustain_is_off_by_default_and_validated():
@@ -113,7 +167,7 @@ def test_lattice_sustain_is_off_by_default_and_validated():
 
     assert lattice.settings(None)["sustain"] is None
     s = lattice.settings({"sustain": {"classes": ["kick"]}})["sustain"]
-    assert s["stem"] == "bass" and s["drop_db"] == 10.0
+    assert s["stem"] == "bass" and s["drop_db"] == 20.0 and s["change_cut"] == 0.15
     with pytest.raises(ValueError):
         lattice.settings({"sustain": {"no_such_key": 1}})
 
