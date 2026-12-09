@@ -1,0 +1,24 @@
+# Track S, version 2 task 2: modular_drums_guard (the default's drums) plus the level gate.
+# Each drum class is timed on BS-RoFormer's drum stem in its own band (stem_band), with the
+# band guard (-20 dB); and the envelope maximum must be a frame after which the band is
+# within 15 dB of the hit's loudest frame. That skips the quiet pre-echo the separator writes
+# before a kick layered on an 808 (docs/tracks/S.md, "Version 2: a kick layered on an 808").
+# The full lattice block is repeated because `extends` replaces a key, it does not merge it.
+name: modular_drums_guard_gate
+description: modular_drums_guard, but a drum hit's stem peak must be loud just after it (level gate, 15 dB), so a separator's pre-echo is not taken for the attack.
+stems: bs_roformer_sw
+tempo: beat_this
+events:
+  - backend: adtof_mix
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  timing_band_floor_db: -20
+  timing_level_gate_db: 15
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+structure: bars_selfsim
+select: heuristic_v1

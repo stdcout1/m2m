@@ -266,6 +266,99 @@ def test_band_guard_keeps_the_detector_time_when_the_stem_lacks_the_band():
             lattice.settings(bad)
 
 
+def _kick(n_ramp: int, ramp_db: float = 60.0) -> np.ndarray:
+    """A 150 -> 50 Hz kick whose level rises log-linearly over n_ramp samples before its
+    peak (0: a sharp attack), like a separator's pre-echo; the attack peak sits at n_ramp."""
+    t = np.arange(int(0.3 * SR) + n_ramp) / SR
+    tone = np.sin(2 * np.pi * np.cumsum(50 + 100 * np.exp(-t / 0.01)) / SR)
+    env = np.exp(-np.maximum(t - n_ramp / SR, 0) / 0.15)
+    if n_ramp:
+        env[:n_ramp] = 10 ** (-ramp_db * (1 - np.arange(n_ramp) / n_ramp) / 20)
+    return tone * env
+
+
+def test_level_gate_skips_a_quiet_pre_echo_and_leaves_clean_hits_alone(tmp_path):
+    """A kick layered on an 808: the separator's drum stem rises from silence over ~20 ms
+    before the kick, and the log flux peaks on that first quiet rise. The level gate takes
+    the peak where the band is loud just after it."""
+    import pytest
+
+    from m2m import audio as audio_io
+    from m2m import lattice
+    from m2m.audio import CanonicalAudio
+
+    n = SR * 3
+    hits = [SR // 2 + k * (SR // 2) for k in range(4)]
+    ramp = int(0.022 * SR)  # the pre-echo starts 18 ms before the attack (4 ms rise)
+    smeared, sharp = np.zeros(n), np.zeros(n)
+    for s in hits:
+        k = _kick(ramp)
+        smeared[s - ramp + int(0.004 * SR) : s - ramp + int(0.004 * SR) + len(k)] += k
+        k = _kick(0)
+        sharp[s : s + len(k)] += k
+    cfg = dict(DEFAULTS)
+    biases = BiasTable()  # no biases: a clean kick's stem_band peak is ~4 ms before its attack
+    mb = EnvelopeBank(sharp, SR, cfg)
+    for s in hits:
+        banks = {"drums": EnvelopeBank(smeared, SR, cfg)}
+        plain = refine(s + 100, "drums", "kick", "stem_band", mb, banks, biases, cfg)
+        gated = refine(
+            s + 100, "drums", "kick", "stem_band", mb, banks, biases, cfg, None, None, 15.0
+        )
+        assert plain.sample < s - 0.010 * SR  # on the pre-echo
+        assert gated.level_gated and abs(gated.sample - s) < 0.006 * SR
+        banks = {"drums": EnvelopeBank(sharp, SR, cfg)}
+        plain = refine(s + 100, "drums", "kick", "stem_band", mb, banks, biases, cfg)
+        gated = refine(
+            s + 100, "drums", "kick", "stem_band", mb, banks, biases, cfg, None, None, 15.0
+        )
+        assert gated == plain and not gated.level_gated
+    # Through the lattice: counted per class in the stats.
+    pcm = np.round(np.clip(np.stack([sharp, sharp], 1) * 0.5, -1, 1) * 32767).astype(np.int16)
+    audio_io.write_flac16(tmp_path / "drums.flac", np.stack([smeared, smeared], 1) * 0.5, SR)
+    tm = {
+        "kind": "piecewise_constant",
+        "anchors": [
+            {"beat": [0, 0, 1], "sample": SR // 2},
+            {"beat": [4, 0, 1], "sample": SR // 2 + 2 * SR},
+        ],
+        "time_signatures": [{"beat": [0, 0, 1], "numerator": 4, "denominator": 4}],
+    }
+    cands = [
+        {
+            "sample": s,
+            "stem": "drums",
+            "class": "kick",
+            "strength": 1.0,
+            "confidence": 1.0,
+            "source": "x",
+        }
+        for s in hits
+    ]
+    for gate, moved in ((None, None), (15, 4)):
+        cfg_l = lattice.settings({"timing_source": "stem_band", "timing_level_gate_db": gate})
+        _events, stats = lattice.build(
+            CanonicalAudio(None, pcm, SR),
+            tm,
+            cands,
+            {"drums": tmp_path / "drums.flac"},
+            cfg_l,
+            {"drums": 0.0},
+        )
+        if moved is None:
+            assert stats["level_gate"] is None
+        else:
+            assert stats["level_gate"] == {"gate_db": 15, "n_moved": 4, "by_class": {"kick": 4}}
+    for bad in (
+        {"timing_level_gate_db": 15},
+        {"timing_source": "hybrid", "timing_level_gate_db": 15},
+        {"timing_source": "stem_band", "timing_level_gate_db": 0},
+        {"timing_source": "stem_band", "timing_level_gate_db": True},
+    ):
+        with pytest.raises(ValueError):
+            lattice.settings(bad)
+
+
 def test_clean_song_drops_soft_candidates_too():
     from m2m.sepeval import clean_song
 

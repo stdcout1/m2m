@@ -29,6 +29,17 @@ bladee.mp3 the drum stem's kick band holds bleed 27 to 93 dB under the mixture's
 is noise, so `stem` and `stem_band` first compare the stem's power in the event's band with
 the mixture's, in the refinement window around the detector time; below `band_floor_db` the
 event keeps the detector's time (source "detector"). `hybrid` and `substem` are not guarded.
+
+**Level gate** (`level_gate_db`, off by default). A separator can also smear a hit backwards:
+where a kick lands on an 808 in another stem, BS-RoFormer's drum stem ramps up in the kick
+band over about 20 ms before the kick, from silence (docs/tracks/S.md, "Version 2: a kick
+layered on an 808"). The envelope is a log flux, so that quiet ramp's first rise from silence
+outweighs the attack, and the maximum lands up to 16 ms early. The gate only accepts a frame
+as the peak when the band is loud just after it: the level of the frame half an FFT later
+(the window that starts at the candidate frame, so it holds the attack) must be within
+`level_gate_db` of the loudest frame in the refinement window; the maximum is taken over the
+frames that pass. On true stems no peak fails a 15 dB gate (Tier A, the structured songs, the
+808 set), so the biases measured without it still hold. Applies to `stem` and `stem_band`.
 """
 
 from __future__ import annotations
@@ -103,6 +114,7 @@ class EnvelopeBank:
         self.hop = max(1, round(sample_rate * cfg["hop_ms"] / 1000.0))
         self._logmag = np.log1p(100.0 * dsp.stft_mag(x, self.n_fft, self.hop)).astype(np.float32)
         self._cache: dict[tuple[int, int] | None, dsp.Envelope] = {}
+        self._levels: dict[tuple[int, int] | None, np.ndarray] = {}
 
     def band_power(self, band: tuple[float, float] | None, center: float, radius: float) -> float:
         """Power of the signal in `band`, summed over the frames centred within +-radius
@@ -114,6 +126,16 @@ class EnvelopeBank:
         s = self._logmag[lo:hi] if bins is None else self._logmag[lo:hi, bins[0] : bins[1]]
         mag = np.expm1(s.astype(np.float64)) / 100.0
         return float(np.sum(mag * mag))
+
+    def level_db(self, band: tuple[float, float] | None) -> np.ndarray:
+        """Power of the signal in `band` per frame, in dB (-200 for silence); same frames as
+        the envelopes."""
+        bins = band_bins(band, self.n_fft, self.sr)
+        if bins not in self._levels:
+            s = self._logmag if bins is None else self._logmag[:, bins[0] : bins[1]]
+            mag = np.expm1(s.astype(np.float64)) / 100.0
+            self._levels[bins] = 10.0 * np.log10(np.maximum((mag * mag).sum(axis=1), 1e-20))
+        return self._levels[bins]
 
     def envelope(self, band: tuple[float, float] | None) -> dsp.Envelope:
         bins = band_bins(band, self.n_fft, self.sr)
@@ -187,6 +209,7 @@ class Refined:
     agreement_ms: float | None = None  # hybrid only: |mixture - stem| after bias removal
     band_rel_db: float | None = None  # band guard: stem power in the band relative to the mix
     guarded: bool = False  # the band guard kept the detector's time
+    level_gated: bool = False  # the level gate rejected the envelope maximum (another peak won)
 
 
 def band_rel_db(
@@ -214,6 +237,40 @@ def _peak(env: dsp.Envelope, start: float, radius: float, bias_samples: float):
     return hit[0] - bias_samples, hit[1]
 
 
+def gated_peak(
+    env: dsp.Envelope,
+    level: np.ndarray,
+    sample: float,
+    radius: float,
+    lag: int,
+    gate_db: float,
+) -> tuple[float, float, bool] | None:
+    """dsp.refine_peak with the level gate (module docstring): the envelope maximum within
+    +-radius of `sample` among the frames f whose band level at f + lag is within gate_db
+    of the loudest frame in the window (frames lo .. hi + lag). Returns (refined_sample,
+    prominence, moved: the gate rejected the plain maximum), or None as refine_peak does.
+    Where the gate rejects nothing, the result is refine_peak's exactly."""
+    v = env.values
+    lo = max(int(np.floor(env.frame_of(sample - radius))), 0)
+    hi = min(int(np.ceil(env.frame_of(sample + radius))), len(v) - 1)
+    if hi - lo < 2:
+        return None
+    last = len(level) - 1
+    loudest = level[lo : min(hi + lag, last) + 1].max()
+    after = level[np.minimum(np.arange(lo, hi + 1) + lag, last)]
+    plain = v[lo : hi + 1]
+    window = np.where(after >= loudest - gate_db, plain, 0.0)
+    k = int(np.argmax(window))
+    i = lo + k
+    if window[k] <= 0 or k == 0 or k == len(window) - 1:
+        return None
+    a, b, c = v[i - 1], v[i], v[i + 1]
+    denom = a - 2 * b + c
+    frame = i + (0.5 * (a - c) / denom if denom < 0 else 0.0)
+    prominence = float((b - plain.min()) / b) if b > 0 else 0.0
+    return float(env.sample_of(frame)), prominence, k != int(np.argmax(plain))
+
+
 def refine(
     start: int,
     stem: str,
@@ -225,12 +282,14 @@ def refine(
     cfg: dict,
     stem_offset_ms: dict[str, float] | None = None,
     band_floor_db: float | None = None,
+    level_gate_db: float | None = None,
 ) -> Refined:
     """Refine one event that a detector placed at `start` (its own bias already removed).
 
     `stem_offset_ms`: a separator's measured shift per stem (separated minus true stem),
     removed from stem-derived times in addition to the envelope's own bias.
-    `band_floor_db`: the band guard (module docstring) for `stem` and `stem_band`; None: off."""
+    `band_floor_db`: the band guard (module docstring) for `stem` and `stem_band`; None: off.
+    `level_gate_db`: the level gate (module docstring) for `stem` and `stem_band`; None: off."""
     sr = mix_bank.sr
     radius = cfg["window_ms"] * sr / 1000.0
     to_s = sr / 1000.0
@@ -243,17 +302,26 @@ def refine(
         b = biases.get(name, lab) * to_s
         return _peak(mix_bank.envelope(None if full else band), start, radius, b)
 
-    def from_stem(banded: bool):
+    def from_stem(banded: bool, gate_db: float | None = None):
         if stem not in stem_banks:
             return None
         name = "stem_band" if banded else "stem"
         b = biases.get(name, lab) * to_s + off
-        return _peak(stem_banks[stem].envelope(band if banded else None), start, radius, b)
+        bank = stem_banks[stem]
+        env_band = band if banded else None
+        if gate_db is None:
+            return _peak(bank.envelope(env_band), start, radius, b)
+        lag = max(1, round(bank.n_fft / 2 / bank.hop))
+        hit = gated_peak(
+            bank.envelope(env_band), bank.level_db(env_band), start + b, radius, lag, gate_db
+        )
+        return None if hit is None else (hit[0] - b, hit[1], hit[2])
 
     def done(hit, name, agreement=None):
         if hit is None:
             return Refined(int(start), "detector", None, agreement)
-        return Refined(int(round(hit[0])), name, float(hit[1]), agreement)
+        moved = len(hit) > 2 and hit[2]
+        return Refined(int(round(hit[0])), name, float(hit[1]), agreement, level_gated=moved)
 
     if source == "mixture_full":
         return done(mixture(True), "mixture_full")
@@ -266,7 +334,7 @@ def refine(
             )
             if rel < band_floor_db:
                 return Refined(int(start), "detector", None, band_rel_db=rel, guarded=True)
-        hit = from_stem(source == "stem_band")
+        hit = from_stem(source == "stem_band", level_gate_db)
         if hit is None and stem not in stem_banks:  # no stem: the lattice falls back to the mix
             return done(mixture(True), "mixture_full")
         return done(hit, source)

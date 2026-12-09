@@ -70,6 +70,10 @@ DEFAULTS = {
     # holds less than this (dB) of the mixture's power in the event's band around it (the
     # band guard in m2m.timing_source). None: off.
     "timing_band_floor_db": None,
+    # Track S: with timing_source stem or stem_band, take the envelope maximum only among frames
+    # after which the band is within this many dB of the window's loudest frame (the level gate
+    # in m2m.timing_source: a separator's quiet pre-echo is not the attack). None: off.
+    "timing_level_gate_db": None,
 }
 
 REFINE_INFO = BackendInfo(
@@ -150,6 +154,12 @@ def settings(overrides: dict | None) -> dict:
             raise ValueError("timing_band_floor_db must be null or a number (dB)")
         if s["timing_source"] not in ("stem", "stem_band"):
             raise ValueError("timing_band_floor_db guards timing_source stem or stem_band only")
+    gate = s["timing_level_gate_db"]
+    if gate is not None:
+        if isinstance(gate, bool) or not isinstance(gate, (int, float)) or gate <= 0:
+            raise ValueError("timing_level_gate_db must be null or a positive number (dB)")
+        if s["timing_source"] not in ("stem", "stem_band"):
+            raise ValueError("timing_level_gate_db gates timing_source stem or stem_band only")
     return s
 
 
@@ -376,6 +386,7 @@ def build(
             )
 
     guarded: dict[str, int] = defaultdict(int)
+    level_gated: dict[str, int] = defaultdict(int)
     refined = []
     for c in candidates:
         raw = int(c["sample"])
@@ -394,9 +405,12 @@ def build(
                 ts_cfg,
                 stem_offset_ms,
                 cfg["timing_band_floor_db"],
+                cfg["timing_level_gate_db"],
             )
             if r.guarded:
                 guarded[c["class"]] += 1
+            if r.level_gated:
+                level_gated[c["class"]] += 1
             if r.source != "detector":
                 sample, timing_conf = r.sample, r.prominence
                 timing_source = "mixture" if r.source.startswith("mixture") else "stem"
@@ -514,6 +528,15 @@ def build(
                 "floor_db": cfg["timing_band_floor_db"],
                 "n_guarded": sum(guarded.values()),
                 "by_class": dict(sorted(guarded.items())),
+            }
+        ),
+        "level_gate": (
+            None
+            if cfg["timing_level_gate_db"] is None
+            else {
+                "gate_db": cfg["timing_level_gate_db"],
+                "n_moved": sum(level_gated.values()),
+                "by_class": dict(sorted(level_gated.items())),
             }
         ),
         "stem_offset_ms": stem_offset_ms if chosen is not None else None,
