@@ -1,9 +1,10 @@
 # Tier C: `bladee.mp3` (Phase 3)
 
 The human's own song, charted by the default. The audio and every render stay in `shared/`
-(private; never committed or uploaded). The default is `modular_drums_guard_gate` since
-version 2 task 2 (2026-12-09; `modular_drums_guard`, task 1, before it); Phase 3 first ran
-`modular_drums`, whose kick failure is below.
+(private; never committed or uploaded). The default is `holds_kick808_replace_easy1p5` since
+2026-12-09: the drums of `modular_drums_guard_gate` (version 2 tasks 1 and 2) with the 808s as
+long notes (version 2, the human's choice). Phase 3 first ran `modular_drums`, whose kick
+failure is below.
 
 **Input.** 48 kHz stereo MP3, 2:40.5, cloud rap / electronic, heavily limited (-7.0 LUFS,
 true peak +0.7 dBTP). No human chart, so judge by ear.
@@ -12,8 +13,10 @@ true peak +0.7 dBTP). No human chart, so judge by ear.
 
 | Directory | Profile | Commit | Tempo |
 |---|---|---|---|
-| `bladee_default_detected` | default (`modular_drums_guard_gate`) | fd3e4f9 | detected: the MP3 alone (acceptance 1) |
-| `bladee_default_bpm150` | default (`modular_drums_guard_gate`) | fd3e4f9 | `--bpm 150`, the human's beat level |
+| `bladee_default_detected` | default (`holds_kick808_replace_easy1p5`) | cbbd498 | detected: the MP3 alone (acceptance 1) |
+| `bladee_default_bpm150` | default (`holds_kick808_replace_easy1p5`) | cbbd498 | `--bpm 150`, the human's beat level |
+| `bladee_modular_drums_guard_gate_detected` | `modular_drums_guard_gate` (the default until cbbd498: no holds) | fd3e4f9 | detected |
+| `bladee_modular_drums_guard_gate_bpm150` | `modular_drums_guard_gate` | fd3e4f9 | `--bpm 150` |
 | `bladee_modular_drums_guard_detected` | `modular_drums_guard` (the default until fd3e4f9) | 1019e34 | detected |
 | `bladee_modular_drums_guard_bpm150` | `modular_drums_guard` | 1019e34 | `--bpm 150` |
 | `bladee_modular_drums_detected` | `modular_drums` (the default until 1019e34) | ef41e64 | detected |
@@ -23,7 +26,8 @@ true peak +0.7 dBTP). No human chart, so judge by ear.
 
 Each holds `chart.json`, `validation.json`, `audio.flac` and click overlays for every tier:
 `audition_<tier>_mix.flac` (clicks over the music) and `audition_<tier>_split.flac` (music
-left, clicks right). Every chart passes `spec/validate_chart.py --strict`.
+left, clicks right; a hold sounds as a soft tone from its start to its end, then a tick).
+Every chart passes `spec/validate_chart.py --strict`.
 
 ## What the default produced
 
@@ -40,16 +44,23 @@ left, clicks right). Every chart passes `spec/validate_chart.py --strict`.
   stem; 301 keep ADTOF's time (the band guard: all 239 kicks, 56 hi-hats, both toms); the
   level gate moves 7 hi-hats about 5 ms later. 16 are off the grid. No pitched notes and no
   vocals: the default charts drums only (no pitched-note backend passes the Tier A gate).
-- **Tiers** (150 BPM), notes per second against the selector's targets: easy 238 (1.48 / 1.5),
-  normal 440 (2.74 / 3.0), hard 491 (3.06 / 5.0), expert 495 (3.08 / 7.5). Each tier is a
+- **Long notes** (150 BPM). All 239 kicks carry the measured length of the 808 they start in
+  the bass stem (track E); 174 last exactly 1.5 beats (dotted quarters). Holds: easy 144 (88 s
+  held, mostly back to back), normal 37, hard 46, expert 45, every one an 808; in easy a hold
+  replaces the taps inside it, the other tiers hold only where no tap falls inside (single
+  lane). `holds.txt`-style lists: `shared/cache/track_c/v2_bladee_holds_kick808_replace_easy1p5/holds.txt`
+  (the same chart). At the detected 75 BPM an 808 is 0.75 beat, under every tier's minimum, so
+  that chart holds 1 per tier: holds need the beat level (`--bpm 150` or `--double-tempo`).
+- **Tiers** (150 BPM), notes per second against the selector's targets: easy 236 (1.47 / 1.5;
+  144 of them holds), normal 440 (2.74 / 3.0), hard 491 (3.06 / 5.0), expert 495 (3.08 / 7.5). Each tier is a
   subset of the next; every note sits on a detected event. Hard and expert run short of
   eligible events: the song has 955 drum hits in 160 s, about 6 per second in all.
 - **Repeatability.** A second run from an empty work directory, separation included, gives
   identical `audio.flac` and `validation.json` and a `chart.json` that differs only in
   `provenance.created_utc` (acceptance 7), for `modular_drums` at ef41e64 and again for
-  `modular_drums_guard` at 1019e34. For `modular_drums_guard_gate` at fd3e4f9 every stage
-  after separation was recomputed in a copy of the work directory (the separation itself is
-  unchanged), with the same result.
+  `modular_drums_guard` at 1019e34. For `modular_drums_guard_gate` at fd3e4f9 and the
+  long-note default at cbbd498, every stage after separation was recomputed in a copy of the
+  work directory (the separation itself is unchanged), with the same result.
 - **Cost.** BS-RoFormer 1005 s (16.8 min) for the 2:40 song; every other stage about 20 s.
   `no_separation` takes about 20 s in all.
 
@@ -85,8 +96,8 @@ To hear the difference, play `audition_expert_split.flac` in `bladee_modular_dru
 ## Failures for version 2
 
 1. **Kick refinement on electronic kicks: fixed** (version 2 task 1, the band guard, above).
-   Still open: a real kick layered under an 808, where the drum stem keeps the kick and
-   `stem_band` is worse than the detector (track S's 808 set, `layered_130`).
+   The layered kick (`layered_130`) is fixed too (task 2, the level gate). Still open: a real
+   song with a kick layered on an 808, offset by a few ms.
 2. **No pitched notes or vocals.** Hard and expert reach 3.0 notes per second against 5 and
    7.5. Pitched-note detection that passes the gate is the largest gap (tracks E and S).
 3. **Beat level: handled by the user** (version 2, the human's decision). `m2m run` now
@@ -99,3 +110,7 @@ To hear the difference, play `audition_expert_split.flac` in `bladee_modular_dru
 5. **Structure model.** SongFormer leads on annotated pop songs but found 4 of these 7
    boundaries (track R); `bars_selfsim` found all 7. More of the human's songs, annotated by
    ear, would settle which suits this music.
+6. **Long notes: the 808s** (version 2, the human's choice by ear: "the 808s are exactly what
+   the longs are"). In the default since cbbd498. Open: holds are per beat, so they vanish at
+   the wrong beat level; kicks over staccato bass get lengths that run past it (not this
+   song; track E is fixing it); vocal holds would need more work (track C's report).

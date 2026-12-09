@@ -184,6 +184,8 @@ All but `dsp_only` and `e2e_reference` use structure `bars_selfsim` and selector
 | R structure, SongFormer on Tier B | ca99c44 (report only) | SongFormer + bar snap (`songformer_snap`, profile `r_songformer`) and the hybrid on 32 Harmonix songs and 16 SALAMI recordings; peak memory per song (VmHWM, 37 songs). | **Default structure stays `bars_selfsim` 0.4.1 for version 1; SongFormer is the leading candidate for version 2.** On real songs SongFormer leads beyond the interval: Harmonix boundary F within 3 s 0.80 [0.76, 0.85] against 0.66 [0.61, 0.70], label accuracy 0.77 against 0.39, 1.13x the annotated sections against 1.50x; SALAMI 0.62 against 0.48 (second annotator 0.74). It loses on the synthetic structured songs (0.77 against 0.95) and on the human's own annotated song, `bladee.mp3` (4 of 7 confirmed boundaries against 7 of 7; repeat-aligned F 0.20 against 1.00). Not the default yet because peak memory is about 2.69 GiB per audio minute minus 0.5 (13 GiB at 5:20, about 15.6 GiB at 6 minutes, on a 15.3 GiB machine), so `m2m run` on an arbitrary MP3 (acceptance 1) would fail on long songs; and the one Tier C song points the other way. To switch: a length guard that falls back to `bars_selfsim` by duration (deterministic, not by free memory), and a few more of the human's songs annotated by ear. |
 | S separation, version 2 task 1 | 700166c | Band guard in `m2m.timing_source` and the lattice (`timing_band_floor_db`); profile `modular_drums_guard`; `m2m synth808` and `tier_a_808@0.1.0` (five trap-style songs: clean, saturated, clicky, limited 808s, and a layered control); `scripts/s_band_guard.py`, `scripts/s_compare_classes.py`. | **Default: `modular_drums_guard`** (Phase 3, below). Open (track S): in the layered control, where the drum stem keeps a real kick under an 808, `stem_band` is worse than the detector (kicks within 5 ms 0.81 against 0.92) and the guard does not fire. |
 | S separation, version 2 task 2 | 8e327b5 | Level gate in `m2m.timing_source` and the lattice (`timing_level_gate_db`, off by default); profile `modular_drums_guard_gate`; `scripts/s_level_gate.py`. | **Default: `modular_drums_guard_gate`** (fd3e4f9; "Version 2: the layered kick", below). |
+| E events, version 2 long notes | a41b28e | `m2m.sustain` (lattice key `sustain`, opt-in): a kick that starts a sound in the bass stem carries its measured length; `events_sustain` backends (Basic Pitch, envelope, pYIN voice); five `long_*` profiles; `scripts/track_e/long_notes.py`. | **Winner `long_kick808`** (in the default since cbbd498). |
+| C selection, version 2 long notes | e0d6f19 | heuristic_v1 1.2.0 hold planner (`hold_mode` legacy/fit/replace/anchor, per-tier minimums, `hold_drum_classes`, `sustain_only`); hold metrics with corruption checks, matched within stem families; holds in `m2m audition`; `c_holds_*`, `holds_kick808_*` profiles. | **`replace`, easy minimum 1.5 beats** (the human's choice; default since cbbd498). |
 
 ### Phase 2 results (9cb1dac, every profile at one commit)
 
@@ -362,6 +364,40 @@ it. **Decision (by the rules):** every Tier A gate passes, and the Tier B timing
 the bootstrap interval, so the default becomes `modular_drums_guard_gate`. Open: no real song
 with a kick layered on an 808 has been measured, and real productions may offset the two by a
 few ms (track S's open question 8).
+
+## Version 2: long notes (2026-12-09)
+
+The human: "For easy, I can hear some things that should be long notes." Track E measured
+events' ends (part A, docs/tracks/E.md "Long notes"), track C chose which become holds (part
+B, docs/tracks/C.md "Version 2: long notes" and "Step 2"); the format already had holds.
+
+- **Part A, ends.** `long_kick808` wins: on the 808 set it finds 84 % of the 808s of a beat or
+  more (precision 0.99), 93 % of their ends within 50 ms (median 2 ms); under struct's 2-beat
+  bass notes 88 %, 77 % of ends within 50 ms. It adds and moves no onset, so every gate and F1
+  is the default's. Basic Pitch ends are wrong (24 to 35 % within tolerance, about +250 ms);
+  envelope segmentation finds little; pYIN voice segments have the best vocal ends but half
+  the recall and loose onsets.
+- **Part B, holds.** On true events `replace` (in easy a hold replaces the taps inside it when
+  it scores higher) gives the most held time of the single-lane styles with hold precision
+  1.00. On E's detected lengths, with easy's minimum at 2 beats, the four sets get 9 easy
+  holds, none right: bladee's 808s are dotted quarters (174 of 239 last 1.5 beats).
+- **The human's decision, by ear** (bladee's easy tier with 3 holds against 144): "the 808s
+  are exactly what the longs are". **Default since cbbd498: `holds_kick808_replace_easy1p5`**
+  (modular_drums_guard_gate's drums, E's kick sustain, `replace` with minimum 1.5 / 1.5 / 1 / 1
+  beats).
+
+| Easy tier, no oracles (C at 78cfa1e) | tier_a (33) | tier_a_struct (6) | tier_a_808 (5) | tier_b_egmd_mix (32) |
+|---|---|---|---|---|
+| easy holds, precision (5 to 50 ms alike) | 0 | 49, 0.98 | 25, 0.84 | 7, 0.00 |
+| taps against the previous default | identical | identical | 1 tap replaced; pacing 0.933 vs 0.950 | 48.8 vs 48.9 notes per song |
+
+Gates, note precision, subset consistency, repeat consistency and events F1 are unchanged on
+every set. On bladee: easy 144 holds (88 s held), normal 37, hard 46, expert 45, every one a
+kick's 808. **Known error:** where a kick sits over staccato bass (E-GMD, `waltz`) its measured
+length runs past the bass note, so its holds are wrong (E-GMD: 7 easy holds in 32 songs, about
+1 hard hold per song); track E is fixing it. Vocal holds would need a sound-based confidence
+for E's voice events and holds that may start where no tap is (track C's report). Split
+beatmaps must carry these holds (the human's request).
 
 ## Version 2: beat level (2026-12-09)
 
