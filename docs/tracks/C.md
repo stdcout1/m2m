@@ -27,9 +27,270 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   `learned_selector` not attempted.
 - **Failures:** no holds when drums lead the phrase; expert short of material; the loop
   corruption is weakly detected on loop-built songs.
+- **Version 2, long notes:** `heuristic_v1` 1.2.0 plans holds; the winner is `replace` (next
+  section). Not the default until the default's events carry measured ends (track E).
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 2: long notes (holds)
+
+Brief (coordinator, version 2, part B, on main `202fb7f`): the human hears things in bladee's
+easy tier that should be long notes. Try several ways to add holds, benchmark them and select
+a winner; track E does part A (events with measured ends) in parallel. All results below ran
+at `5eebf5a` (clean tree) and are in `shared/results/C/holds_*`.
+
+### Summary
+
+- **Winner: `replace`** (`profiles/c_holds_replace.yaml`; `hold_mode: replace`, minimum 2 /
+  1.5 / 1 / 1 beats from easy to expert, replacement in easy only). On true events it gives
+  easy the most held sustained time of the single-lane variants (sustain coverage 0.41, 0.46,
+  0.47, 0.26 on the four sets, 1.4 to 6.7 times `fit`'s), every hold starts and ends with a
+  true sustained sound (precision 1.00 at 5, 10, 20 and 50 ms), no note starts inside an easy
+  hold, repeats hold alike (1.00 on the synthetic songs that repeat), and every existing tap
+  metric stays within 0.013 of the default or improves, except density: easy has 3 to 10 %
+  fewer taps, replaced by held time.
+  `replace_lanes` is the same easy tier for a game with two or more lanes; its harder tiers
+  hold almost every sustain with taps inside.
+- **Not the default yet.** The default's events (ADTOF drums) carry no ends, so every mode
+  gives it no holds; the selector's default stays `legacy` (1.1.0's rule) and the default
+  profile's charts are unchanged (`c_holds_legacy` at `5eebf5a` reproduces S's
+  `modular_drums_guard` results at `2baf825` on every metric of `tier_a_struct` and
+  `tier_a_808`; S benched `tier_a` on another item list). On detected sustains (Basic Pitch, the only events with ends
+  today) holds start right but end wrong (precision 0.00 to 0.33). Rerun `replace` on track E's
+  events with measured ends before switching.
+- **The human's song gets one easy hold today** (15.76 to 16.56 s) with the winner: its
+  sustained sounds are not yet measured (Basic Pitch splits them and starts the 808s 64 ms
+  late). Renders to listen to are listed below, with true-event renders of a synthetic song
+  that show each hold style.
+- **Mapperatorinator is not a guide for holds**: its sliders are 0.5 to 1.5 beats long and
+  cover almost none of the sustained sounds a tier should hold (idea 6).
+
+### Why there were none
+
+`heuristic_v1` 1.1.0's rule 7 turned a note into a hold only when the event representing its
+slot was a pitched or vocal sound and no later note of the tier started before the sound
+ended. Both fail on real arrangements: a drum hit usually shares the slot with the sustained
+sound and represents it, and drum taps fall inside every sustain. On true events (`pop_long`,
+oracle tempo, events and structure) it gave 0 holds in every tier.
+
+### What was built
+
+| Piece | Where | What it does |
+|---|---|---|
+| Hold planner, `heuristic_v1` 1.2.0 | `src/m2m/backends/select_heuristic.py` | `hold_mode`: `legacy` (1.1.0's rule, the default), `fit`, `replace`, `anchor`; per-tier minimum length, overlap rule and replace tiers; `hold_budget`, `hold_truncate`; hold scoring; `sustain_only` event classes. |
+| Hold metrics and 5 hold corruptions | `src/m2m/chartmetrics.py` | Below; in `m2m bench` per tier and in `m2m chartcheck` on every corruption. |
+| Holds in `m2m audition` | `src/m2m/audition.py` | A quiet tone (660 Hz, -20 dB) from each hold's start to the grid time of its end, then a soft tick at the release, beside the clicks; `--hold-db`, `--no-holds`. |
+| Profiles | `profiles/c_holds_*.yaml` | One per idea, each extending `modular_drums_guard` (true events: `--oracle tempo,events,structure`); `_bp` forms add Basic Pitch sustains. |
+| Tests | `tests/test_selection.py` | Every mode keeps the format's invariants and strict subsets, ends holds on a measured end or an event's beat, keeps notes out of holds where the tier forbids it and holds repeats alike; the hold metrics react to their corruptions; `hold_budget`; chords count once. |
+
+### How the planner works
+
+Taps are chosen exactly as before. Holds are planned after them, hardest tier first.
+
+1. **Candidates.** Each slot's best *sustained* event: any event in the slot with an
+   `end_beat` that is pitched, vocal, a pad or bowed (a drum class only if listed in
+   `hold_drum_classes`, for 808s once their sustain is measured), not only the event that
+   represents the slot. Scored like a tap with a hold weight table (vocals 1.0, pad and bowed
+   0.9, notes 0.7, bass 0.6: a pad is a weak tap and a good hold), a length term (0.2 at 4
+   beats) and the layer bonus; repeated sections pool the score per section-relative position.
+2. **Per tier**, candidates at least the tier's minimum length (idea 4: 2, 1.5, 1, 1 beats) in
+   order of value (score times 1 + length / 2 beats), each repeat group as one decision:
+   - `fit`: a tap becomes a hold when no other note of the tier starts inside it.
+   - `replace` (idea 1): in easy a hold may also start on a slot of the tier above and remove
+     the taps inside it, when its value is at least the scores of the notes it displaces (those
+     inside and its own slot's tap). Elsewhere as `fit`. A hold never adds a note without
+     displacing one. `hold_budget` (idea 4's density clause) also requires it to displace at
+     least as many notes as it counts for.
+   - `anchor` (idea 2): one hold per 4-bar phrase on its longest strong sustained sound, the
+     phrase's layer first, in every tier; easy removes the taps inside it.
+   - `hold_overlap` per tier (idea 3): `none`, or `lanes` (notes may start inside a hold).
+     Holds never overlap each other.
+   - `hold_truncate`: a hold that would overlap the next note ends at that note's beat.
+3. **Consistency.** A slot that is a hold in any tier is represented by its sustained event in
+   every tier, and an easier tier chooses from the harder tier's final notes, so tiers stay
+   strict subsets. A hold ends at its event's `end_beat` or at another event's beat: the
+   selector still never creates or moves a time.
+4. **`sustain_only`** classes are hold candidates only, never taps.
+
+**Lanes** stay null. `none` is the single-lane assumption (a note inside a hold could not be
+played); `lanes` assumes a second lane for the taps. A game chooses. **Density:** taps are
+budgeted as before; `density_err_holds` counts a hold as 1 + length / 2 beats notes (a 4-beat
+hold counts 3), an assumption stated so a game can change it.
+
+### Hold metrics and their corruption checks
+
+A truth sustained sound is a truth event with `duration_samples`, one per (stem, class,
+onset): a chord is one sound, a pad and a bowed note starting together are two. A hold starts
+at its note's judged time and ends at the grid time of its `end_beat`.
+
+| Metric | Definition |
+|---|---|
+| `hold_precision_{5,10,20,50}ms` | Holds matched one-to-one to a sustained sound whose onset is within the tolerance of the hold's start and whose end is within max(100 ms, 20 % of its duration) of the hold's end. |
+| `hold_recall_{5,10,20,50}ms` | Sustained sounds at least the tier's minimum length (2, 1.5, 1, 1 beats) matched that way. |
+| `sustain_coverage` | Share of the time inside those sounds that the tier's holds cover. |
+| `hold_spill` | Share of hold time outside every sustained sound. |
+| `hold_overlap` | Share of holds inside which another note of the tier starts. |
+| `hold_repeat_consistency` | `repeat_consistency` on holds' section-relative (start, end). |
+| `hold_time_share`, `density_err_holds` | Held time over the span; density error counting holds by length. |
+
+On `pop_long`'s easy tier (`replace`, true events), each metric moves under its corruption:
+
+| Metric | original | shift 15 ms | shift 30 ms | shift 60 ms | holds to taps | ends halved | ends doubled | drum taps held 2 beats | one repeat's holds removed |
+|---|---|---|---|---|---|---|---|---|---|
+| holds | 24 | 24 | 24 | 24 | 0 | 24 | 24 | 176 | 19 |
+| precision 5 / 10 ms | 1.00 | 0.00 | 0.00 | 0.00 | – | 0.00 | 0.00 | 0.14 | 1.00 |
+| precision 20 / 50 ms | 1.00 | 1.00 | 0.00 / 1.00 | 0.00 | – | 0.00 | 0.00 | 0.14 | 1.00 |
+| recall 50 ms | 0.375 | 0.375 | 0.375 | 0.000 | 0.000 | 0.000 | 0.000 | 0.375 | 0.297 |
+| sustain coverage | 0.375 | 0.372 | 0.369 | 0.364 | 0.000 | 0.188 | 0.516 | 0.984 | 0.297 |
+| spill | 0.000 | 0.000 | 0.000 | 0.000 | – | 0.000 | 0.313 | 0.370 | 0.000 |
+| overlap | 0.000 | 0.000 | 0.000 | 0.000 | – | 0.000 | 0.958 | 0.818 | 0.000 |
+| hold repeat consistency | 1.00 | 1.00 | 1.00 | 1.00 | – | 1.00 | 1.00 | 1.00 | 0.00 |
+
+Coverage alone rewards holding everything (0.98 with every drum tap held): read it with
+precision and spill. Coverage is time-based and barely moves with a start shift; precision
+catches that.
+
+### Results on true events
+
+Oracle tempo, events and structure (E-GMD: oracle tempo and events, `bars_selfsim` sections,
+as its truth has none). Flac items: `tier_a_struct` 6 songs, `tier_a` 11 (songs and click
+tracks), `tier_a_808` 5, `tier_b_egmd_mix` 32.
+
+**Easy tier: sustain coverage (recall at 50 ms), holds per song.**
+
+| Profile | Lanes | tier_a_struct | tier_a | tier_a_808 | tier_b_egmd_mix | Precision 5/10/20/50 ms |
+|---|---|---|---|---|---|---|
+| `legacy` (1.1.0) | 1 | 0.006 (0.00), 1.7 | 0.166 (0.17), 1.8 | 0 (0), 0 | 0 (0), 0 | 1.00 where it holds |
+| `fit` | 1 | 0.188 (0.19), 11.2 | 0.334 (0.31), 3.4 | 0.223 (0.23), 3.6 | 0.039 (0.04), 0.6 | 1.00 |
+| `fit_truncate` | 1 | 0.335 (0.19), 27.0 | 0.390 (0.38), 4.1 | 0.468 (0.23), 11.4 | 0.089 (0.05), 1.8 | 0.43 / 1.00 / 0.32 / 0.42 by set |
+| **`replace`** | 1 | **0.409 (0.42), 25.2** | **0.459 (0.39), 4.2** | **0.473 (0.47), 7.6** | **0.260 (0.27), 4.2** | 1.00 |
+| `replace_budget` | 1 | 0.191 (0.19), 11.3 | 0.347 (0.32), 3.5 | 0.223 (0.23), 3.6 | 0.116 (0.12), 1.8 | 1.00 |
+| `replace_lanes` | 2 | as `replace` | as `replace` | as `replace` | as `replace` | 1.00 |
+| `anchor` | 2 | 0.254 (0.24), 14.5 | 0.287 (0.25), 2.6 | 0.312 (0.31), 5.0 | 0.191 (0.19), 3.0 | 1.00 |
+
+True events sit at exact times, so precision is the same at every tolerance; `fit_truncate`
+loses it at the ends (a cut hold no longer ends with the sound). No easy hold overlaps a note
+and spill is 0.000 in every variant. Hold repeat consistency is 1.00 on `tier_a_struct` and `tier_a` for
+every planned mode; on E-GMD, whose sections are detected, it is 0.22 (`replace`), 0.14
+(`replace_budget`), 1.00 (`anchor`), against 0.66 for the taps.
+
+**What the holds cost the existing chart metrics** (`tier_a_struct` / `tier_b_egmd_mix`):
+
+| Profile | Easy notes / song | Easy density err | Easy density err, holds counted | Repeat consistency | Pacing | Easy downbeat coverage |
+|---|---|---|---|---|---|---|
+| `legacy` | 156.7 / 53.4 | 0.012 / 0.011 | 0.007 / 0.011 | 0.998 / 0.663 | 0.971 / 0.790 | 0.998 / 0.864 |
+| `fit` | 156.7 / 53.4 | 0.012 / 0.011 | 0.137 / 0.029 | 0.998 / 0.663 | 0.971 / 0.790 | 0.998 / 0.864 |
+| `replace` | 142.5 / 48.9 | 0.101 / 0.092 | 0.218 / 0.081 | 0.998 / 0.658 | 0.960 / 0.787 | 1.000 / 0.924 |
+| `replace_budget` | 156.3 / 50.9 | 0.011 / 0.054 | 0.137 / 0.028 | 0.998 / 0.664 | 0.971 / 0.786 | 0.998 / 0.881 |
+| `anchor` | 127.7 / 45.5 | 0.181 / 0.150 | 0.026 / 0.050 | 0.998 / 0.666 | 0.970 / 0.704 | 0.998 / 0.897 |
+
+Note precision at 10 ms is within 0.001 and subset consistency 1.000 in every variant on
+every set, onset support within 0.003. On `tier_a` and `tier_a_808`, `replace` keeps 97 % and
+90 % of easy's taps, pacing -0.009 and -0.013. Where `replace` holds, the sustained sound wins
+over weak taps. On `pop_long`'s easy tier (taps / holds per section, against `legacy`'s taps):
+intro 0 / 4 (6), verses 16 / 4 (22), pre-choruses 11 / 1 (13), choruses 32 / 0 (32), bridge
+6 / 6 (18), outro 0 / 4 (4).
+
+**Harder tiers** (`tier_a_struct`, normal / hard / expert): `fit` and `replace` hold 4.3 /
+15.0 / 10.3 per song with no overlap (coverage 0.07 to 0.09: the drums fill the sustains);
+`replace_lanes` 56.7 / 60.7 / 60.7, coverage 0.98 to 1.00, with a note inside 90 to 92 % of
+holds; `anchor` 14.5 in every tier, a note inside 95 %.
+
+### Results on detected sustains (Basic Pitch, until track E's ends)
+
+The `_bp` profiles add Basic Pitch notes on the separated pitched stems as `sustain_only`
+candidates to the default's events (no oracles). They also feed `bars_selfsim` (it uses the
+events as bar features), so sections and taps shift slightly on Tier A and B (struct easy
+151.5 notes against the default's 151.8, pacing 0.934 against 0.956); on bladee the taps are
+identical. Run under one hold of the heavy lock (a run with Basic Pitch peaked at about 1.9 GB).
+
+| Easy tier | tier_a_struct | tier_a | tier_a_808 | tier_b_egmd_mix |
+|---|---|---|---|---|
+| `fit_bp`: holds / song, precision (every tolerance), coverage | 4.5, 0.04, 0.039 | 0, –, 0 | 0, –, 0 | 0.0, 0.00, 0.001 |
+| `replace_bp` | 7.0, 0.10, 0.073 | 0.3, 0.33, 0.032 | 0.8, 0.00, 0.109 | 0.5, 0.00, 0.018 |
+| `replace_budget_bp` | 4.5, 0.04, 0.039 | 0, –, 0 | 0, –, 0 | 0.0, 0.00, 0.001 |
+| `anchor_bp` | 8.2, 0.16, 0.117 | 1.3, 0.21, 0.164 | 1.8, 0.00, 0.262 | 1.6, 0.00, 0.053 |
+
+Spill is 0.00 to 0.02: the holds lie on sustained sounds and mostly start on them (on
+`tier_a_struct`, 42 of `anchor_bp`'s 49 easy holds start within 50 ms of a true sustained
+onset), but they end where Basic Pitch's note ends: hold length over the matching sound's
+length has median 1.25, 10th percentile 0.50, 90th 8.7. The selection rules are not what
+fails here; the ends are. This needs track E's part A.
+
+### Mapperatorinator's long notes (idea 6)
+
+Its sliders and spinners, scored with the same metrics from its cached generations (no new
+generation; bias -25.0 ms removed), 6 tier_a songs and the 6 structured songs:
+
+| Set, tier | Objects / song | Long objects / song | Precision 10 / 50 ms | Recall 50 ms | Sustain coverage | Spill |
+|---|---|---|---|---|---|---|
+| struct easy | 163 | 89.0 | 0.43 / 0.53 | 0.00 | 0.36 | 0.03 |
+| struct expert | 307 | 130.7 | 0.29 / 0.39 | 0.02 | 0.33 | 0.02 |
+| tier_a easy | 58 | 27.8 | 0.34 / 0.34 | 0.00 | 0.31 | 0.20 |
+| tier_a expert | 102 | 57.2 | 0.25 / 0.25 | 0.02 | 0.42 | 0.15 |
+
+About half its objects are sliders, with a median length of 0.5 to 1.5 beats in easy: a
+rhythm and flow device of osu! standard, not a mark of sustained sounds. Fewer than half
+start and end with a true sustained sound and almost none covers one the tier should hold, so
+it is not used as a teacher.
+
+### The human's song
+
+`--bpm 150`, the winner with Basic Pitch sustains (`c_holds_replace_bp`): easy 238, normal 440,
+hard 491, expert 495 notes, the default's taps exactly, and holds easy 1 (15.76 to 16.56 s),
+normal 0, hard and expert 3 (27.16, 32.96, 38.76 s, 1 beat each). The other modes give 0 or 1
+easy holds. Why so few:
+
+- Basic Pitch splits sustained sounds: of 1600 eligible notes the median lasts 0.33 beats at
+  150 BPM; 17 last 2 beats or more, 244 at least 1 beat (159 on the bass stem).
+- Its 808 notes start late: its 186 bass notes of at least 1 beat (eligible or not) start a
+  median 64 ms after the nearest kick (10th to 90th percentile 33 to 76 ms; 3 within 25 ms), so they snap 1/8
+  or 1/6 beat after it. Holds on 808s (idea 5) need the kick's own measured sustain from
+  track E (`hold_drum_classes: [kick]` is ready for it).
+- With Basic Pitch notes as ordinary events (they also become taps, ineligible ones) and a
+  1-beat minimum in every tier, easy reaches 10 holds.
+
+**To listen** (all in `shared/cache/track_c/`; `_mix` is clicks over the music, `_split` music
+left and clicks right; a hold is a soft tone with a tick at its release):
+
+| File | What it is |
+|---|---|
+| `v2_pop_long_{legacy,fit,replace,anchor}/audition_easy_{mix,split}.flac` | A synthetic structured song on true events in each style: 0, 11, 24 and 16 easy holds (194, 194, 180, 154 notes). The clearest way to judge the styles by ear. |
+| `v2_bladee_replace_bp/audition_easy_{mix,split}.flac` | The winner on bladee with today's events: one hold. |
+| `bladee_e2e_reference_bpm150_s041/audition_easy_holds_{mix,split}.flac` | Mapperatorinator's bladee easy tier with its 192 sliders sounding as holds. |
+| `../phase3/bladee_default_bpm150/audition_easy_*.flac` | The default, no holds. |
+
+`v2_bladee_{fit,replace_budget,anchor,replace_lanes}_bp/` hold the other modes' bladee charts.
+
+### Recommendation
+
+- Adopt **`replace`** (`hold_mode: replace`, `hold_min_beats` 2 / 1.5 / 1 / 1,
+  `hold_replace_tiers: [easy]`) as the hold setting of the default selector once the default's
+  events carry measured ends; `replace_lanes` if the game has two or more lanes.
+  `replace_budget` is the conservative choice if easy must keep its tap count (its easy
+  coverage is 45 to 76 % of `replace`'s, close to `fit`).
+- Not chosen: `fit_truncate` (cut holds end off the sound, precision 0.32 to 0.43 on three
+  sets), `anchor` (removes 12 to 19 % of easy's taps unconditionally, pacing -0.086 on E-GMD,
+  harder tiers need two lanes), Mapperatorinator as a teacher.
+- Next: when track E's events have measured ends, run `c_holds_replace` with them on the same
+  four sets and on bladee (only the selection reruns), then switch the default.
+
+### Failures and open questions (version 2)
+
+- **No holds on the human's song yet.** The events lack ends (above); renders of the styles on
+  a synthetic song stand in.
+- **Detected ends are wrong**: precision 0.00 to 0.33 with Basic Pitch.
+- **Hold repeat consistency on detected structure** is low (E-GMD 0.22 for `replace`): holds
+  are decided together only within the selector's repeat groups (equal length, slots 50 %
+  alike), and a held section against an unheld one scores 0.
+- **Budget rule.** Requiring a hold to free its cost accepts a long hold only where it
+  displaces enough taps; in sparse passages, where holds are wanted, `replace_budget` falls
+  back to about `fit`.
+- **No lock for one run.** The first Basic Pitch run on bladee (45 s, about 1.9 GB peak, at
+  `4c79730`) ran without the heavy lock; the benches with Basic Pitch held it.
+- Open: how should a hold count for difficulty (here 1 + length / 2 beats)? One lane or more?
+  Minimum hold length in beats or in seconds (2 beats are 0.8 s at bladee's 150 BPM)?
 
 ## What was built
 
@@ -641,6 +902,7 @@ is. Rerun section 2 and the whole-pipeline comparison on eligible events
   although the lattice has 1,106 long pitched events; with the layer rule off, easy has 10.
   On the human's song only expert has holds (6), against 173 to 227 per tier in
   Mapperatorinator's charts. The selector was not changed for this (open questions).
+  Version 2 addresses it ("Version 2: long notes").
 - **Expert is short of material.** With the confidence floor, expert's density error is 0.18
   (struct) and 0.43 (Tier A); on the human's song hard and expert reach 3.2 and 4.0 notes per
   second against 5 and 7.5. An expert tier with fewer notes was preferred to notes on nothing.
@@ -660,7 +922,8 @@ is. Rerun section 2 and the whole-pipeline comparison on eligible events
 1. **Holds and the layer.** Options: choose the layer per tier with that tier's own budget
    as K (easy can follow a sparse pitched layer that cannot carry expert); allow holds from a
    sustained event co-located with a layer note; or a hold budget per tier. Which does the
-   human want a chart to feel like?
+   human want a chart to feel like? (Version 2 takes the second option and a budget variant:
+   "Version 2: long notes".)
 2. **Time basis and slow attacks.** `grid` wins on synthetic songs and on drums; with a real
    tempo map it carries the map's error into every note (`trap`), and under the human's
    audible-attack answer a slow attack is either off-grid (never charted) or moved to a grid
@@ -687,3 +950,7 @@ merged (`463a188` became `5eebc8c`; `a6cf062` became `2203ad3`), and onto main a
 merged (`39408cb` became `3339682`). Neither rebase changed a file the selector benches use;
 the `heuristic_adtof_bp` rerun after the first is identical to the run before it. The human's
 song's final charts ran at `3339682`.
+
+Version 2 (long notes) was rebased onto main `202fb7f` and committed as `4c79730` (planner,
+hold metrics, audition), `1ab3695` (`hold_budget`, the `_bp` profiles) and `5eebf5a` (a truth
+sustained sound per stem, class and onset); every version 2 result ran at `5eebf5a`.
