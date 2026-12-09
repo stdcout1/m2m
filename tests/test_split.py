@@ -313,3 +313,13 @@ def test_truth_onsets_merge_and_tightness():
 
 def test_beats_are_exact():
     assert beat_to_fraction(fraction_to_beat(Fraction(7, 3))) == Fraction(7, 3)
+
+
+def test_an_empty_tier_still_gets_its_lane_scheme():
+    from m2m.timebase import BarGrid
+
+    b = make_backend("select", "split_v1", {})
+    tm = tempo_map()
+    chart = {"id": "bass.easy", "tier": "easy", "level": 2, "notes": [], "stats": {}}
+    b._lanes(chart, "bass", {}, TempoMap(tm["anchors"]), BarGrid(tm["time_signatures"]))
+    assert chart["notes"] == [] and chart["stats"]["lanes"]["count"] == 3
