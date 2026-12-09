@@ -31,6 +31,15 @@ Detectors decide that an event exists; this stage decides exactly when (handoff,
      coarsest candidate within tau, trying the bar's family first and the other family
      second (so a triplet fill in a binary bar still lands on its grid);
    - if none fits, the finest candidate of the bar's family, with on_grid false.
+4. Split-only candidates (track SPLIT): a profile's `split_only` event backends give notes
+   that only per-instrument charts use (Basic Pitch on the pitched stems). Their candidates
+   are built after the others and apart from them, so the others come out exactly as
+   without them: same merges, 808 lengths, bar feel votes and ids (e00000 on, in time
+   order), and a whole-song chart chosen from them is the one the profile without the
+   split-only backends gives. Split-only candidates merge and take lengths among
+   themselves; every event votes on their bars' feel (all the evidence, as when one layer
+   held them all); their ids continue the numbering. `build_layers` returns the two lists,
+   `build` one array sorted by (sample, id).
 
 Low-confidence events are kept with their scores; nothing is thresholded away here.
 """
@@ -308,20 +317,25 @@ class Snapper:
         beat, residual = self.tm.snap(sample, d)
         return beat, d, residual, abs(residual) <= self.tau
 
-    def snap_all(self, samples: list[int]) -> list[tuple[Fraction, int, int, bool]]:
+    def feel(self, samples: list[int]) -> dict[Fraction, str]:
+        """Bar start -> "triplet" or "binary", by the events' votes (bars without a vote
+        are absent: binary)."""
         votes: dict[Fraction, list[str]] = defaultdict(list)
-        bars = [self.bar_of(s) for s in samples]
-        for s, bar in zip(samples, bars, strict=True):
+        for s in samples:
             v = self.vote(s)
             if v:
-                votes[bar].append(v)
-        feel = {
+                votes[self.bar_of(s)].append(v)
+        return {
             bar: "triplet" if v.count("triplet") > v.count("binary") else "binary"
             for bar, v in votes.items()
         }
-        return [
-            self.choose(s, feel.get(bar, "binary")) for s, bar in zip(samples, bars, strict=True)
-        ]
+
+    def snap_all(
+        self, samples: list[int], voters: list[int] | None = None
+    ) -> list[tuple[Fraction, int, int, bool]]:
+        """Snap `samples`, each bar's feel voted by `voters` (default: the samples)."""
+        feel = self.feel(samples if voters is None else voters)
+        return [self.choose(s, feel.get(self.bar_of(s), "binary")) for s in samples]
 
     def end_beat(self, start_beat: Fraction, end_sample: int, divisor: int) -> Fraction:
         d = max(divisor, 4)
@@ -342,10 +356,33 @@ def build(
     stem_offset_ms: dict[str, float] | None = None,
 ) -> tuple[list[dict], dict]:
     """candidates: dicts with sample (bias removed), stem, class, strength, confidence, source;
-    optional timing_confidence, pitch_midi, duration_samples, refine (default True).
+    optional timing_confidence, pitch_midi, duration_samples, refine (default True),
+    split_only (step 4).
     stem_offset_ms: the separator's measured shift per stem (used with cfg["timing_source"]).
 
-    Returns (events, stats)."""
+    Returns (events, stats): every event, sorted by (sample, id)."""
+    events, split_events, stats = build_layers(
+        audio, tempo_map, candidates, stems, cfg, stem_offset_ms
+    )
+    return sorted_events(events + split_events), stats
+
+
+def sorted_events(events: list[dict]) -> list[dict]:
+    """In the events array's order (FORMAT.md, I5: by sample, then id)."""
+    return sorted(events, key=lambda e: (e["sample"], e["id"]))
+
+
+def build_layers(
+    audio: CanonicalAudio,
+    tempo_map: dict,
+    candidates: list[dict],
+    stems: dict[str, Path],
+    cfg: dict,
+    stem_offset_ms: dict[str, float] | None = None,
+) -> tuple[list[dict], list[dict], dict]:
+    """As `build`, with the split-only events apart (step 4): (events, split-only events,
+    stats), each list sorted by (sample, id). Without split-only candidates the first list is
+    `build`'s and the second empty."""
     sr = audio.sample_rate
     rule = cfg["refine_rule"]
     bias = refine_bias(cfg)
@@ -438,86 +475,53 @@ def build(
             }
         )
 
-    # Merge duplicates: the same (stem, class, pitch) from two different detectors within
-    # merge_ms. One detector's simultaneous events (a chord) are distinct and stay.
-    refined.sort(
-        key=lambda e: (
-            e["stem"],
-            e["class"],
-            e.get("pitch_midi") or -1,
-            e["sample"],
-            e["source"],
-            e["raw_sample"],
-        )
-    )
-    merged: list[dict] = []
-    merged_sources: list[set[str]] = []
+    # Merge duplicates (step 2), then lengths and snapping, per layer (step 4): the split-only
+    # candidates never touch the others.
+    layers = [
+        [e for e in refined if not e.get("split_only")],
+        [e for e in refined if e.get("split_only")],
+    ]
     n_merged = 0
-    for e in refined:
-        last = merged[-1] if merged else None
-        if (
-            last is not None
-            and last["stem"] == e["stem"]
-            and last["class"] == e["class"]
-            and last.get("pitch_midi") == e.get("pitch_midi")
-            and e["source"] not in merged_sources[-1]
-            and e["sample"] - last["sample"] <= merge_window
-        ):
-            n_merged += 1
-            better = max((last, e), key=lambda x: (x["timing_confidence"], x["confidence"]))
-            merged[-1] = {**better, "confidence": max(last["confidence"], e["confidence"])}
-            merged_sources[-1].add(e["source"])
-            continue
-        merged.append(e)
-        merged_sources.append({e["source"]})
-    # One source per event in the format: a merged event names a composite provenance key.
     merged_models: dict[str, list[str]] = {}
-    for e, srcs in zip(merged, merged_sources, strict=True):
-        if len(srcs) > 1:
-            key = "+".join(sorted(srcs))
-            merged_models[key] = sorted(srcs)
-            e["source"] = key
-
-    merged.sort(key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"]))
+    built: list[list[dict]] = []
+    for layer in layers:
+        merged, n, models = _merge(layer, merge_window)
+        n_merged += n
+        merged_models.update(models)
+        merged.sort(
+            key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"])
+        )
+        built.append(merged)
+    primary, split = built
     sustain_stats = None
     if cfg["sustain"] is not None:  # track E: lengths of the sounds hits start (m2m.sustain)
-        sustain_stats = sustain.apply(merged, stems, audio.num_samples, sr, cfg["sustain"])
+        sustain_stats = sustain.apply(primary, stems, audio.num_samples, sr, cfg["sustain"])
+        if any(e["class"] in set(cfg["sustain"]["classes"]) for e in split):
+            sustain_stats["split_only"] = sustain.apply(
+                split, stems, audio.num_samples, sr, cfg["sustain"]
+            )
     snapper = Snapper(tempo_map, sr, cfg)
-    snaps = snapper.snap_all([e["sample"] for e in merged])
-
-    events = []
-    for i, (e, (beat, d, residual, on_grid)) in enumerate(zip(merged, snaps, strict=True)):
-        ev = {
-            "id": f"e{i:05d}",
-            "sample": e["sample"],
-            "raw_sample": e["raw_sample"],
-            "beat": fraction_to_beat(beat),
-            "snap_divisor": d,
-            "residual_samples": residual,
-            "on_grid": on_grid,
-        }
-        if e.get("duration_samples"):
-            dur = int(e["duration_samples"])
-            ev["duration_samples"] = dur
-            ev["end_beat"] = fraction_to_beat(snapper.end_beat(beat, e["sample"] + dur, d))
-        ev["stem"] = e["stem"]
-        ev["class"] = e["class"]
-        if e.get("pitch_midi") is not None:
-            ev["pitch_midi"] = int(e["pitch_midi"])
-        ev["strength"] = _clamp01(e["strength"])
-        ev["confidence"] = _clamp01(e["confidence"])
-        ev["timing_confidence"] = e["timing_confidence"]
-        ev["timing_source"] = e["timing_source"]
-        ev["source"] = e["source"]
-        events.append(ev)
+    s_primary = [e["sample"] for e in primary]
+    s_split = [e["sample"] for e in split]
+    events = [
+        _event(e, snap, snapper, f"e{i:05d}")
+        for i, (e, snap) in enumerate(zip(primary, snapper.snap_all(s_primary), strict=True))
+    ]
+    snaps = snapper.snap_all(s_split, voters=s_primary + s_split) if split else []
+    split_events = [
+        _event(e, snap, snapper, f"e{len(events) + j:05d}")
+        for j, (e, snap) in enumerate(zip(split, snaps, strict=True))
+    ]
+    every = events + split_events
 
     stats = {
         "n_candidates": len(candidates),
-        "n_events": len(events),
+        "n_events": len(every),
+        "n_split_only": len(split_events),
         "n_merged": n_merged,
-        "n_off_grid": sum(1 for e in events if not e["on_grid"]),
+        "n_off_grid": sum(1 for e in every if not e["on_grid"]),
         "timing_source": {
-            k: sum(1 for e in events if e["timing_source"] == k)
+            k: sum(1 for e in every if e["timing_source"] == k)
             for k in ("mixture", "stem", "detector")
         },
         "refine_bias": {
@@ -550,4 +554,76 @@ def build(
         "sustain": sustain_stats,
         "settings": cfg,
     }
-    return events, stats
+    return events, split_events, stats
+
+
+def _merge(refined: list[dict], window: float) -> tuple[list[dict], int, dict[str, list[str]]]:
+    """Step 2 on one layer's refined candidates: (events, number merged, composite source
+    keys -> the detectors they name)."""
+    refined = sorted(
+        refined,
+        key=lambda e: (
+            e["stem"],
+            e["class"],
+            e.get("pitch_midi") or -1,
+            e["sample"],
+            e["source"],
+            e["raw_sample"],
+        ),
+    )
+    merged: list[dict] = []
+    merged_sources: list[set[str]] = []
+    n_merged = 0
+    for e in refined:
+        last = merged[-1] if merged else None
+        if (
+            last is not None
+            and last["stem"] == e["stem"]
+            and last["class"] == e["class"]
+            and last.get("pitch_midi") == e.get("pitch_midi")
+            and e["source"] not in merged_sources[-1]
+            and e["sample"] - last["sample"] <= window
+        ):
+            n_merged += 1
+            better = max((last, e), key=lambda x: (x["timing_confidence"], x["confidence"]))
+            merged[-1] = {**better, "confidence": max(last["confidence"], e["confidence"])}
+            merged_sources[-1].add(e["source"])
+            continue
+        merged.append(e)
+        merged_sources.append({e["source"]})
+    # One source per event in the format: a merged event names a composite provenance key.
+    models: dict[str, list[str]] = {}
+    for e, srcs in zip(merged, merged_sources, strict=True):
+        if len(srcs) > 1:
+            key = "+".join(sorted(srcs))
+            models[key] = sorted(srcs)
+            e["source"] = key
+    return merged, n_merged, models
+
+
+def _event(e: dict, snap: tuple[Fraction, int, int, bool], snapper: Snapper, eid: str) -> dict:
+    """One event of the format from a merged candidate and its snap."""
+    beat, d, residual, on_grid = snap
+    ev = {
+        "id": eid,
+        "sample": e["sample"],
+        "raw_sample": e["raw_sample"],
+        "beat": fraction_to_beat(beat),
+        "snap_divisor": d,
+        "residual_samples": residual,
+        "on_grid": on_grid,
+    }
+    if e.get("duration_samples"):
+        dur = int(e["duration_samples"])
+        ev["duration_samples"] = dur
+        ev["end_beat"] = fraction_to_beat(snapper.end_beat(beat, e["sample"] + dur, d))
+    ev["stem"] = e["stem"]
+    ev["class"] = e["class"]
+    if e.get("pitch_midi") is not None:
+        ev["pitch_midi"] = int(e["pitch_midi"])
+    ev["strength"] = _clamp01(e["strength"])
+    ev["confidence"] = _clamp01(e["confidence"])
+    ev["timing_confidence"] = e["timing_confidence"]
+    ev["timing_source"] = e["timing_source"]
+    ev["source"] = e["source"]
+    return ev

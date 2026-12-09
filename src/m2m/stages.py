@@ -74,6 +74,9 @@ class StageInputs:
     stems_meta: dict | None = None
     tempo_map: dict | None = None  # the chart's tempo_map object
     events: list[dict] | None = None  # the chart's events array (the lattice)
+    # Events of the profile's split_only event backends (m2m.lattice, step 4): in the file's
+    # events array too, but for per-instrument charts only; `events` excludes them.
+    split_events: list[dict] | None = None
     sections: list[dict] | None = None
     truth: dict | None = None  # ground-truth chart, for oracle backends (Tier A)
     truth_dir: Path | None = None
@@ -127,6 +130,11 @@ class Backend(ABC):
         if self.info.measures_time:
             record["bias_samples"] = bias_samples if bias_samples is not None else 0
         return record
+
+    def inner_backends(self) -> list[Backend]:
+        """Backends this one runs whose model ids its output names (a whole-song chart's
+        `selector`): the pipeline records them in provenance.models too."""
+        return []
 
 
 class StemsBackend(Backend):

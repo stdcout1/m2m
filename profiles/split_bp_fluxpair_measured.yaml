@@ -7,3 +7,4 @@ description: split_bp_measured, Basic Pitch notes timed by the nearest SuperFlux
 events:
   - backend: adtof_mix
   - backend: bp_fluxpair
+    split_only: true

@@ -7,3 +7,4 @@ description: split_bp_measured, Basic Pitch notes timed on the stem's flux in ea
 events:
   - backend: adtof_mix
   - backend: bp_noteband
+    split_only: true

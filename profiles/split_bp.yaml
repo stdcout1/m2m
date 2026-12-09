@@ -4,10 +4,13 @@
 # split_v1 writes one chart set per instrument (kit lanes for drums, pitch-rank lanes for
 # pitched parts, the default's holds) next to the whole-song charts (docs/tracks/SPLIT.md).
 # Until split_v1 0.3.0 (holds) this extended modular_drums_guard; every result before it did.
+# Basic Pitch's events are split_only (m2m.lattice, step 4): they feed the instruments' charts
+# only, so structure and the whole-song charts are the default's, byte for byte.
 name: split_bp
 extends: holds_kick808_replace_easy1p5
 description: the default's drums and 808 lengths plus Basic Pitch notes on pitched stems; split_v1 per-instrument charts with lanes and holds.
 events:
   - backend: adtof_mix
   - backend: basic_pitch_stems
+    split_only: true
 select: split_v1

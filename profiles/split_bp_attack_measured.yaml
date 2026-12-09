@@ -7,3 +7,4 @@ description: split_bp_measured, Basic Pitch notes timed by paired SuperFlux onse
 events:
   - backend: adtof_mix
   - backend: bp_attack
+    split_only: true

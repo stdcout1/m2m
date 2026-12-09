@@ -4,11 +4,13 @@ Charts are written within m2m-chart/0.1 as m2m.split describes ("bass.hard", sta
 The selector only chooses among lattice events (invariant 2); every choice of positions is
 heuristic_v1's (track C), run once per instrument on that instrument's events:
 
-1. Instruments. An instrument's events are the lattice events of its stems (`stems_of`).
-   It gets charts when its eligible events (heuristic_v1's eligibility: on grid, confidence
+1. Instruments. An instrument's events are the lattice events of its stems (`stems_of`),
+   the profile's split-only events included (StageInputs.split_events). It gets charts when
+   at least one of its stems has energy (the separator's stems not flagged empty, when the
+   run has stems) and its eligible events (heuristic_v1's eligibility: on grid, confidence
    and timing confidence floors) number at least `min_slots` distinct grid positions and
-   `min_nps` per second over the song's eligible span (presence; selection.json records
-   every decision).
+   `min_nps` per second over the song's eligible span (presence; split.json records every
+   decision).
 2. Density per instrument. Each tier's target is relative to the instrument's own activity:
    min(`cap` notes per second, `frac` times the instrument's eligible positions per second),
    with the tier's finest subdivision as in heuristic_v1. A sparse bass part keeps its shape
@@ -46,8 +48,12 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    that sits behind the beat (a renderer's latency, a laid-back bass) keeps its own time.
    `off_grid` may also list instruments: only their events are eligible off the grid (an
    event's instrument is the one whose stems hold it), e.g. every pitched part but the drums.
-7. Optional charts: `mix_charts` adds heuristic_v1's whole-song charts (plain tier ids);
-   `lead_chart` adds a LEAD chart set: per `lead_window_bars` window the pitched instrument
+7. Optional charts: `mix_charts` adds the whole-song charts (plain tier ids): heuristic_v1
+   with `heuristic` (the default profile's selector settings) on the lattice's `events`
+   alone, never on split-only events (m2m.lattice, step 4). On the default's lattice they
+   are the default profile's charts, byte for byte, `selector` heuristic_v1 included (the
+   pipeline records it through `inner_backends`). `lead_chart` adds a LEAD chart set: per
+   `lead_window_bars` window the pitched instrument
    (of `lead_instruments`) with the most salient eligible events (sum of strength times
    confidence), kept unless another beats it by `lead_switch_margin`; heuristic_v1 then
    chooses among those events only.
@@ -62,7 +68,8 @@ from fractions import Fraction
 from pathlib import Path
 
 from m2m import split
-from m2m.backends.select_heuristic import DEFAULT_TIERS, HeuristicSelector
+from m2m.backends import select_heuristic
+from m2m.backends.select_heuristic import HeuristicSelector
 from m2m.jsonio import write_json
 from m2m.stages import BackendInfo, SelectorBackend, StageInputs, register
 from m2m.timebase import BarGrid, TempoMap, beat_to_fraction
@@ -90,9 +97,13 @@ class SplitSelector(SelectorBackend):
     key = "split_v1"
     info = BackendInfo(
         name="split selector v1 (heuristic_v1 per instrument)",
+        # 0.5.0: whole-song charts are heuristic_v1's own on the lattice's events alone (no
+        #        split-only events, grid time basis, selector heuristic_v1); an instrument
+        #        whose stems are all flagged empty gets no charts;
+        # 0.4.0: `instrument` and `lanes` fields (the contract's split charts);
         # 0.3.0: holds from heuristic_v1's planner (the default's settings), kicks included;
         # 0.2.1: `off_grid` may list instruments (same charts otherwise)
-        version="0.4.0",
+        version="0.5.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -124,6 +135,15 @@ class SplitSelector(SelectorBackend):
 
     # ---------------------------------------------------------------------------------- #
 
+    def code_files(self) -> list[Path]:
+        """heuristic_v1 and m2m.split decide these charts too: part of the cache key."""
+        files = {*super().code_files(), Path(select_heuristic.__file__), Path(split.__file__)}
+        return sorted(files)
+
+    def inner_backends(self) -> list:
+        """The whole-song charts' selector (rule 7), for provenance.models."""
+        return [self._inner()] if self.params["mix_charts"] else []
+
     def _inner(self, tiers: list[dict] | None = None) -> HeuristicSelector:
         """heuristic_v1 with this selector's settings; `tiers=None` gives the whole-song
         (MIX) selector, exactly heuristic_v1 with `heuristic` parameters."""
@@ -141,7 +161,9 @@ class SplitSelector(SelectorBackend):
         tm = TempoMap(inp.tempo_map["anchors"])
         bars = BarGrid(inp.tempo_map["time_signatures"])
         sr = inp.audio.sample_rate
-        events = list(inp.events or [])
+        events = sorted(
+            [*(inp.events or []), *(inp.split_events or [])], key=lambda e: (e["sample"], e["id"])
+        )
         probe = self._inner()
         hp = probe.params
         inst_of = {s: i for i in (*split.INSTRUMENTS, *p["instruments"]) for s in self._stems(i)}
@@ -167,13 +189,22 @@ class SplitSelector(SelectorBackend):
             else 1.0
         )
         charts: list[dict] = []
-        report: dict = {"span_s": span, "instruments": {}}
+        report: dict = {
+            "span_s": span,
+            "events": len(inp.events or []),
+            "split_only_events": len(inp.split_events or []),
+            "instruments": {},
+        }
 
-        if p["mix_charts"]:
+        if p["mix_charts"]:  # rule 7: heuristic_v1's own charts on inp.events alone
             d = out_dir / "mix"
             d.mkdir(parents=True, exist_ok=True)
-            for c in self._inner(DEFAULT_TIERS).select(inp, d):
-                charts.append(self._own(c))
+            charts += self._inner().select(replace(inp, split_events=None), d)
+
+        # Stems with energy (rule 1); None when the run has no separated stems to judge.
+        energy = None
+        if inp.stems_meta and inp.stems_meta.get("stems"):
+            energy = {n: bool(m.get("energy", True)) for n, m in inp.stems_meta["stems"].items()}
 
         groups: dict[str, list[dict]] = {}
         for inst in p["instruments"]:
@@ -187,6 +218,10 @@ class SplitSelector(SelectorBackend):
             nps = len(positions) / span
             row = {"events": len(evs), "eligible_positions": len(positions), "nps": nps}
             row["charted"] = len(positions) >= p["min_slots"] and nps >= p["min_nps"]
+            if energy is not None and inst != split.LEAD:
+                row["stems_with_energy"] = sorted(s for s in self._stems(inst) if energy.get(s))
+                if not row["stems_with_energy"]:
+                    row["charted"] = False  # every stem of it flagged empty, or absent
             report["instruments"][inst] = row
             if not row["charted"]:
                 continue

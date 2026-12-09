@@ -7,3 +7,4 @@ description: split_bp, Basic Pitch notes timed by sub-frame interpolation of the
 events:
   - backend: adtof_mix
   - backend: bp_subframe
+    split_only: true

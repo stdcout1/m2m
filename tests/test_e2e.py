@@ -12,6 +12,7 @@ import sys
 from fractions import Fraction
 
 import pytest
+import yaml
 
 from m2m import audio as audio_io
 from m2m import leaderboard, stage0, synth
@@ -192,6 +193,57 @@ def test_oracle_profile_reproduces_truth(tmp_path, dataset):
     assert [s["start_beat"] for s in res.chart["sections"]] == [
         s["start_beat"] for s in truth["sections"]
     ]
+
+
+def test_split_only_events_leave_the_whole_song_charts_alone(tmp_path, dataset):
+    """Track SPLIT: a profile with a split_only event backend writes, beside its parts' charts,
+    the whole-song charts and sections the profile without it writes, byte for byte. The
+    split-only backend here is a second, more sensitive flux: in one lattice layer its onsets
+    would merge with the first's or shift their ids, and every tier would change (checked
+    when this test was written; m2m.lattice, step 4)."""
+    from m2m.backends.select_split import DEFAULT_HOLDS
+
+    whole = tmp_path / "whole.yaml"
+    whole.write_text(
+        yaml.safe_dump(
+            {
+                "name": "whole",
+                "extends": FAST,
+                "select": {"backend": "heuristic_v1", "params": DEFAULT_HOLDS},
+            }
+        )
+    )
+    parts = tmp_path / "parts.yaml"
+    parts.write_text(
+        yaml.safe_dump(
+            {
+                "name": "parts",
+                "extends": str(whole),
+                "events": [
+                    {"backend": "flux"},
+                    {
+                        "backend": "flux",
+                        "name": "flux_parts",
+                        "split_only": True,
+                        "params": {"rel_threshold": 0.005, "min_distance_ms": 10.0},
+                    },
+                ],
+                "select": "split_v1",
+            }
+        )
+    )
+    song = dataset / "song_short" / "mix.128.mp3"
+    a = Pipeline(load_profile(str(whole)), tmp_path / "wa").run(song).chart
+    b_res = Pipeline(load_profile(str(parts)), tmp_path / "wb").run(song)
+    assert b_res.valid, b_res.errors
+    b = b_res.chart
+    assert [c for c in b["charts"] if "instrument" not in c] == a["charts"]
+    assert b["sections"] == a["sections"]
+    assert [e for e in b["events"] if e["source"] == "events.flux"] == a["events"]
+    assert any(e["source"] == "events.flux_parts" for e in b["events"])
+    models = b["provenance"]["models"]
+    assert models["select.heuristic_v1"] == a["provenance"]["models"]["select.heuristic_v1"]
+    assert "select.split_v1" in models and "events.flux_parts" in models
 
 
 def test_bench_writes_a_valid_result_and_leaderboard(tmp_path, dataset):

@@ -7,6 +7,7 @@ moves under the corruption it is meant to catch.
 
 import copy
 import json
+from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from m2m import split
 from m2m import splitmetrics as sm
 from m2m.audio import CanonicalAudio
 from m2m.backends.select_split import DEFAULT_HOLDS
+from m2m.pipeline import BackendSpec, load_profile
 from m2m.stages import StageInputs, make_backend
 from m2m.timebase import TempoMap, beat_to_fraction, fraction_to_beat
 from m2m.validate import validate
@@ -56,15 +58,17 @@ def events_with_guitar(n_guitar_bars: int = 16) -> list[dict]:
     return events
 
 
-def run_split(tmp_path, events=None, params=None):
+def run_split(tmp_path, events=None, params=None, split_events=None, stems_meta=None):
     n = ORIGIN + N_BEATS * SPB + SR
     audio = CanonicalAudio(Path("none.flac"), np.zeros((n, 1), dtype=np.int16), SR)
     inp = StageInputs(
         audio=audio,
         audio_meta={},
         work_dir=tmp_path,
+        stems_meta=stems_meta,
         tempo_map=tempo_map(),
         events=events if events is not None else events_with_guitar(),
+        split_events=split_events,
         sections=sections(),
     )
     b = make_backend("select", "split_v1", params or {})
@@ -76,6 +80,9 @@ def run_split(tmp_path, events=None, params=None):
 
 def split_doc(charts, inp):
     doc = doc_for(charts, inp)
+    doc["events"] = sorted(
+        [*inp.events, *(inp.split_events or [])], key=lambda e: (e["sample"], e["id"])
+    )
     doc["provenance"]["models"]["select.split_v1"] = {
         "name": "s",
         "version": "0",
@@ -100,7 +107,8 @@ def test_ids_instruments_and_validation(selected):
     for c in charts:
         inst = split.chart_instrument(c)
         assert c["id"] == split.chart_id(inst, c["tier"])
-        assert c["selector"] == "select.split_v1"
+        # the whole-song charts are heuristic_v1's own (split_v1 rule 7)
+        assert c["selector"] == ("select.heuristic_v1" if inst == split.MIX else "select.split_v1")
     assert not report["instruments"]["piano"]["charted"]
     assert validate(split_doc(charts, inp), strict=True) == []
 
@@ -274,6 +282,92 @@ def test_hold_metrics_match_within_the_part(tmp_path):
     p = sm.pooled_holds(rows)
     assert p["n_holds"] == 2 * both["drums"]["expert"]["holds"]
     assert p["hold_precision_10ms"] == 0.5
+
+
+def test_whole_song_charts_ignore_split_only_events(tmp_path):
+    """Split-only events (a profile's split_only event backends) feed the instruments' charts
+    only: the whole-song charts are heuristic_v1's own on `events`, as the profile without
+    them gives (rule 7)."""
+    every = events_with_guitar()
+    guitar = [e for e in every if e["stem"] == "guitar"]
+    rest = [e for e in every if e["stem"] != "guitar"]
+    charts, inp, report = run_split(tmp_path / "split", rest, split_events=guitar)
+    assert report["events"] == len(rest) and report["split_only_events"] == len(guitar)
+    ref_dir = tmp_path / "ref"
+    ref_dir.mkdir()
+    ref = make_backend("select", "heuristic_v1", dict(DEFAULT_HOLDS)).select(
+        replace(inp, split_events=None), ref_dir
+    )
+    mix = [c for c in charts if split.chart_instrument(c) == split.MIX]
+    assert mix == ref  # whole charts: notes, holds, stats, time basis, selector
+    assert {c["selector"] for c in mix} == {"select.heuristic_v1"}
+    assert {c["time_basis"] for c in mix} == {"grid"}
+    # The guitar's charts come from the split-only events.
+    g = [c for c in charts if split.chart_instrument(c) == "guitar"]
+    assert len(g) == 4 and all(c["notes"] for c in g)
+    assert {n["event"] for c in g for n in c["notes"]} <= {e["id"] for e in guitar}
+    # With the guitar among `events`, the whole-song charts would choose it too.
+    charts_all, _, _ = run_split(tmp_path / "all", every)
+    mix_all = [c for c in charts_all if split.chart_instrument(c) == split.MIX]
+    assert mix_all != mix
+    assert validate(split_doc(charts, inp), strict=True) == []
+    # Measured time for the instruments does not reach the whole-song charts.
+    timed, _, _ = run_split(tmp_path / "m", rest, {"time_basis": "measured"}, guitar)
+    assert [c for c in timed if split.chart_instrument(c) == split.MIX] == ref
+    # The pipeline records the whole-song charts' selector in provenance.models.
+    b = make_backend("select", "split_v1", {})
+    assert [x.model_id for x in b.inner_backends()] == ["select.heuristic_v1"]
+    assert make_backend("select", "split_v1", {"mix_charts": False}).inner_backends() == []
+
+
+def test_instruments_whose_stems_are_empty_get_no_charts(tmp_path):
+    meta = {
+        "stems": {
+            "drums": {"energy": False},
+            "bass": {"energy": True},
+            "vocals": {"energy": True},
+            "guitar": {"energy": True},
+            "piano": {"energy": False},
+        }
+    }
+    charts, _, report = run_split(tmp_path, stems_meta=meta)
+    charted = {split.chart_instrument(c) for c in charts}
+    assert "drums" not in charted and {"bass", "vocals", "guitar", split.MIX} <= charted
+    row = report["instruments"]["drums"]
+    assert row["eligible_positions"] >= 16 and not row["charted"]
+    assert row["stems_with_energy"] == []
+    assert report["instruments"]["bass"]["stems_with_energy"] == ["bass"]
+    # Without separated stems there is nothing to judge: the drums are charted.
+    charts, _, report = run_split(tmp_path / "none", stems_meta={"stems": {}})
+    assert "drums" in {split.chart_instrument(c) for c in charts}
+    assert "stems_with_energy" not in report["instruments"]["drums"]
+
+
+def test_split_profile_is_the_winner_without_other():
+    """`split` (docs/DECISIONS.md, "Version 2: split beatmaps"): split_bp_attack_mixed, the
+    per-instrument winner, charting drums, bass, guitar, piano and vocals; its whole-song
+    charts take everything from the default."""
+    prof, winner, default = (load_profile(n) for n in ("split", "split_bp_attack_mixed", "default"))
+    sel = prof.select.params
+    assert prof.select.backend == "split_v1" and winner.select.backend == "split_v1"
+    assert sel["instruments"] == ["drums", "bass", "guitar", "piano", "vocals"]
+    assert sel["off_grid"] == [i for i in winner.select.params["off_grid"] if i != "other"]
+    assert sel["time_basis"] == winner.select.params["time_basis"] == "measured"
+    assert prof.events == winner.events
+    for k in ("stems", "tempo", "structure", "lattice", "sync_convention"):
+        assert getattr(prof, k) == getattr(default, k), k
+    assert [e for e in prof.events if not e.split_only] == list(default.events)
+    assert [e.backend for e in prof.events if e.split_only] == ["bp_attack"]
+    assert default.select == BackendSpec("heuristic_v1", DEFAULT_HOLDS)
+    b = make_backend("select", "split_v1", sel)
+    assert b.params["heuristic"] == default.select.params
+
+
+def test_split_only_is_for_event_backends():
+    assert BackendSpec.parse({"backend": "x", "split_only": True}).as_dict()["split_only"]
+    assert "split_only" not in BackendSpec.parse({"backend": "x"}).as_dict()  # hashes keep
+    with pytest.raises(ValueError):
+        BackendSpec.parse({"backend": "x", "split_only": "yes"})
 
 
 def test_pitched_lanes_follow_the_contour(selected):

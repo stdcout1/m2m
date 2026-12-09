@@ -169,3 +169,67 @@ def test_refine_classes_keeps_detector_time_for_other_classes():
     assert all(e["sample"] == e["raw_sample"] and e["timing_source"] == "detector" for e in kicks)
     assert all(e["timing_source"] == "mixture" for e in hats)
     assert max(abs(e["sample"] - s) for e, s in zip(hats, truth, strict=True)) < 44
+
+
+def _cand(at, stem, cls, source, tm, split_only=False, **extra):
+    c = {
+        "sample": tm.grid_sample(at) if isinstance(at, F) else at,
+        "stem": stem,
+        "class": cls,
+        "strength": 0.8,
+        "confidence": 0.9,
+        "source": source,
+        **extra,
+    }
+    if split_only:
+        c["split_only"] = True
+    return c
+
+
+def _beat(e) -> F:
+    whole, num, den = e["beat"]
+    return whole + F(num, den)
+
+
+def test_split_only_candidates_leave_the_others_as_they_were():
+    """Step 4: the split-only layer changes none of the other events (merges, feel votes, ids),
+    while its own events snap with every event's votes and continue the ids."""
+    tm_doc = tempo_map("100")
+    tm = TempoMap(tm_doc["anchors"])
+    audio = CanonicalAudio(None, np.zeros((tm.grid_sample(F(40)), 1), dtype=np.int16), SR)
+    cfg = lattice.settings({"refine_classes": []})  # detector times: snapping alone decides
+    # Bar 1 (beats 4 to 8): two straight hi-hats vote binary; a kick fits no grid point, so
+    # its divisor and beat follow the bar's feel (binary: 1/16, triplet: 1/12).
+    off_grid_kick = tm.grid_sample(F(629, 100))
+    others = [
+        _cand(F(9, 2), "drums", "hihat", "events.a", tm),
+        _cand(F(11, 2), "drums", "hihat", "events.a", tm),
+        _cand(off_grid_kick, "drums", "kick", "events.a", tm),
+        _cand(F(12), "drums", "kick", "events.a", tm),
+    ]
+    # Split-only: five triplet guitar notes in bar 1 (a triplet majority with them), and a
+    # second detector's hi-hat that would merge with the first one in a single layer.
+    split = [
+        _cand(b, "guitar", "note", "events.b", tm, True, pitch_midi=60)
+        for b in (F(13, 3), F(14, 3), F(16, 3), F(17, 3), F(20, 3))
+    ]
+    split.append(_cand(F(9, 2), "drums", "hihat", "events.b", tm, True))
+
+    alone, _ = lattice.build(audio, tm_doc, others, {}, cfg)
+    events, split_events, stats = lattice.build_layers(audio, tm_doc, others + split, {}, cfg)
+    assert events == alone  # ids, beats, divisors, sources: as without the split-only layer
+    kick = next(e for e in events if e["sample"] == off_grid_kick)
+    assert (_beat(kick), kick["snap_divisor"], kick["on_grid"]) == (F(101, 16), 16, False)
+    assert [e["id"] for e in split_events] == [f"e{len(events) + j:05d}" for j in range(6)]
+    assert {e["snap_divisor"] for e in split_events if e["stem"] == "guitar"} == {3}
+    assert {e["source"] for e in events} == {"events.a"} and stats["merged_models"] == {}
+    assert stats["n_events"] == 10 and stats["n_split_only"] == 6
+    everything, _ = lattice.build(audio, tm_doc, others + split, {}, cfg)
+    assert everything == lattice.sorted_events(events + split_events)
+    # One layer (no split_only flags): the guitar's votes turn the bar triplet and the
+    # second hi-hat merges into the first, so the other events change.
+    plain = [{k: v for k, v in c.items() if k != "split_only"} for c in others + split]
+    single, stats1 = lattice.build(audio, tm_doc, plain, {}, cfg)
+    kick1 = next(e for e in single if e["sample"] == off_grid_kick and e["class"] == "kick")
+    assert (_beat(kick1), kick1["snap_divisor"]) == (F(25, 4), 12)
+    assert stats1["merged_models"] == {"events.a+events.b": ["events.a", "events.b"]}

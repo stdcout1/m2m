@@ -3,13 +3,15 @@
 # pitched events: no pitch, so pitched charts get no lane contour, and no length, so only kicks
 # hold); split_v1 charts per instrument (docs/tracks/SPLIT.md). Same drums as split_bp, so the
 # two differ only in their pitched events. Until split_v1 0.3.0 (holds) this extended
-# modular_drums_guard; every result before it did.
+# modular_drums_guard; every result before it did. The SuperFlux events are split_only, as
+# split_bp's Basic Pitch events: the whole-song charts are the default's.
 name: split_flux
 extends: holds_kick808_replace_easy1p5
 description: the default's drums and 808 lengths plus SuperFlux onsets on pitched stems; split_v1 per-instrument charts.
 events:
   - backend: adtof_mix
   - backend: dsp_onsets
+    split_only: true
     params:
       "on": [stems]
       stems: [bass, other, vocals, guitar, piano]

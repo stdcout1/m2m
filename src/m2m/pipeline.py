@@ -5,7 +5,8 @@ work/<song_id>/                      song_id = first 16 hex chars of the source'
   10_stems/<backend>/      <stem>.flac, stems.json
   20_tempo/<backend>/      beats.json (raw tracker output), tempo_map.json (bias removed)
   30_events/<backend>/     candidates.jsonl (one detector's events, bias removed)
-  35_lattice/              events.json (merged, refined, snapped), lattice.json
+  35_lattice/              events.json (merged, refined, snapped), lattice.json;
+                           split_events.json (the profile's split_only event backends)
   40_structure/<backend>/  sections.json
   50_charts/<backend>/     charts.json
   chart.json, validation.json
@@ -60,6 +61,7 @@ SYNC_CONVENTION = {
     "against synthetic events whose ground truth is the sound's first sample (m2m calibrate).",
 }
 STEM_ENERGY_FLOOR_DBFS = separation.STEM_ENERGY_FLOOR_DBFS
+SPLIT_EVENTS = "split_events.json"
 
 
 # ------------------------------------------------------------------------------------ #
@@ -72,20 +74,30 @@ class BackendSpec:
     backend: str
     params: dict = field(default_factory=dict)
     name: str | None = None  # instance name, when one backend runs twice with other params
+    # Event backends only (track SPLIT): the backend's events serve per-instrument charts
+    # only. The lattice builds the other events as without them (m2m.lattice, step 4);
+    # structure and every selector see the others as `events`, and a split selector also
+    # gets these as `split_events`. The file's events array holds both.
+    split_only: bool = False
 
     @classmethod
     def parse(cls, raw) -> BackendSpec:
         if isinstance(raw, str):
             return cls(raw)
-        extra = set(raw) - {"backend", "params", "name"}
+        extra = set(raw) - {"backend", "params", "name", "split_only"}
         if extra:
             raise ValueError(f"unknown backend spec keys {sorted(extra)}")
-        return cls(raw["backend"], dict(raw.get("params") or {}), raw.get("name"))
+        split_only = raw.get("split_only", False)
+        if not isinstance(split_only, bool):
+            raise ValueError("split_only must be true or false")
+        return cls(raw["backend"], dict(raw.get("params") or {}), raw.get("name"), split_only)
 
     def as_dict(self) -> dict:
         d = {"backend": self.backend, "params": self.params}
         if self.name:
             d["name"] = self.name
+        if self.split_only:  # left out when false, so existing hashes keep
+            d["split_only"] = True
         return d
 
 
@@ -161,14 +173,22 @@ def load_profile(name_or_path: str = DEFAULT_PROFILE) -> Profile:
     events = raw.get("events") or []
     if isinstance(events, (str, dict)):
         events = [events]
+    specs = {k: BackendSpec.parse(raw[k]) for k in ("tempo", "structure", "select")}
+    specs["stems"] = BackendSpec.parse(raw.get("stems", "none"))
+    for k, spec in specs.items():
+        if spec.split_only:
+            raise ValueError(f"{path}: split_only applies to event backends, not {k}")
+    event_specs = tuple(BackendSpec.parse(e) for e in events)
+    if event_specs and all(e.split_only for e in event_specs):
+        raise ValueError(f"{path}: every event backend is split_only")
     return Profile(
         name=raw.get("name", path.stem),
         description=raw.get("description", ""),
-        stems=BackendSpec.parse(raw.get("stems", "none")),
-        tempo=BackendSpec.parse(raw["tempo"]),
-        events=tuple(BackendSpec.parse(e) for e in events),
-        structure=BackendSpec.parse(raw["structure"]),
-        select=BackendSpec.parse(raw["select"]),
+        stems=specs["stems"],
+        tempo=specs["tempo"],
+        events=event_specs,
+        structure=specs["structure"],
+        select=specs["select"],
         lattice=lattice.settings(raw.get("lattice")),
         sync_convention={**SYNC_CONVENTION, **(raw.get("sync_convention") or {})},
         tempo_scale=_tempo_scale(raw.get("tempo_scale", 1)),
@@ -467,6 +487,7 @@ class Pipeline:
         # Stage 3: event detectors
         candidates: list[dict] = []
         k_events = []
+        split_only: list[str] = []  # model ids of split-only event backends
         if not self.profile.events:
             raise ValueError(f"profile {self.profile.name} has no event backend")
         for spec in self.profile.events:
@@ -497,7 +518,11 @@ class Pipeline:
                 do_events,
             )
             k_events.append(k)
-            candidates += read_jsonl(d_ev / "candidates.jsonl")
+            found = read_jsonl(d_ev / "candidates.jsonl")
+            if spec.split_only:
+                split_only.append(model_id(b))
+                found = [{**c, "split_only": True} for c in found]
+            candidates += found
 
         # Stage 35: lattice
         cfg = self.profile.lattice
@@ -531,12 +556,14 @@ class Pipeline:
                 )
 
         def do_lattice(d: Path):
-            events, stats = lattice.build(
+            events, split_events, stats = lattice.build_layers(
                 audio, inp.tempo_map, candidates, inp.stems, cfg, stem_offset_ms
             )
             write_json(d / "events.json", events)
+            if split_only:
+                write_json(d / SPLIT_EVENTS, split_events)
             write_json(d / "lattice.json", stats)
-            return {"n_events": len(events)}
+            return {"n_events": len(events) + len(split_events)}
 
         d_lat = work / STAGE_DIRS["lattice"]
         k_lat, _ = self._cached(
@@ -557,10 +584,12 @@ class Pipeline:
                     else {}
                 ),
                 "upstream": [k_audio, k_stems, k_tempo, *k_events],
+                **({"split_only": split_only} if split_only else {}),
             },
             do_lattice,
         )
         inp.events = read_json(d_lat / "events.json")
+        inp.split_events = read_json(d_lat / SPLIT_EVENTS) if split_only else None
         for key, parts in read_json(d_lat / "lattice.json").get("merged_models", {}).items():
             licences = sorted({self.models[m]["license"] for m in parts})
             self.models[key] = {
@@ -590,6 +619,8 @@ class Pipeline:
         # Stage 5: selection
         b = _instance(self.profile.select, "select")
         self._record(b, None)
+        for inner in b.inner_backends():  # e.g. split_v1's whole-song charts: heuristic_v1's
+            self._record(inner, None)
 
         def do_select(d: Path):
             write_json(d / "charts.json", b.select(inp, d))
@@ -653,7 +684,7 @@ class Pipeline:
             "sync_convention": self.profile.sync_convention,
             "tempo_map": inp.tempo_map,
             "sections": inp.sections,
-            "events": inp.events,
+            "events": lattice.sorted_events([*inp.events, *(inp.split_events or [])]),
             "charts": charts,
             "provenance": {
                 "pipeline": {

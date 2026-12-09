@@ -7,3 +7,4 @@ description: split_bp_timed, Basic Pitch notes timed by the nearest SuperFlux on
 events:
   - backend: adtof_mix
   - backend: bp_fluxpair
+    split_only: true
