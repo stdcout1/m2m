@@ -1,0 +1,9 @@
+# Track SPLIT, note timing: split_bp_timed (on-grid events only, split charts judged at their
+# events' samples) with events.bp_fluxpair in place of basic_pitch_stems
+# (m2m.backends.events_split_notes).
+name: split_bp_fluxpair_timed
+extends: split_bp_timed
+description: split_bp_timed, Basic Pitch notes timed by the nearest SuperFlux onset of the same stem.
+events:
+  - backend: adtof_mix
+  - backend: bp_fluxpair
