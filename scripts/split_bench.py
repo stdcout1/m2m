@@ -1,7 +1,8 @@
 """Benchmark split charts (track SPLIT, docs/tracks/SPLIT.md).
 
 `run`: `m2m bench` for one profile (its standard result file, Tier A gates included, under
-shared/results/SPLIT/<variant>/), then each instrument's charts of every item against that
+shared/results/SPLIT/<variant>/; the file says track "P", a whole-pipeline profile, because
+bench/result.schema.json has no track SPLIT), then each instrument's charts of every item against that
 instrument's truth (m2m.splitmetrics), written beside the result as `<stem>.split.json`.
 Needs --work (the bench's --keep-work directory, reused): the charts are read from it right
 after the bench, so never run two profiles on one work directory at once.
@@ -26,7 +27,9 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -34,7 +37,7 @@ import numpy as np
 from m2m import bench, split
 from m2m import splitmetrics as sm
 from m2m.jsonio import read_json, sha256_file, write_json
-from m2m.paths import shared_dir
+from m2m.paths import results_dir, shared_dir
 
 CHARTS = shared_dir() / "cache" / "split" / "charts"
 KEYS = (
@@ -76,18 +79,25 @@ def cmd_run(a) -> int:
     dataset = Path(a.dataset)
     oracle = tuple(s for s in (a.oracle or "").split(",") if s)
     cases = tuple(a.cases.split(",")) if a.cases else None
-    result_path, result = bench.run_bench(
+    staging = Path(tempfile.mkdtemp(prefix="split-results-", dir=CHARTS.parent))
+    staged, result = bench.run_bench(
         a.profile,
         dataset=dataset,
         variants=tuple(a.variants.split(",")) if a.variants else None,
         cases=cases,
-        track="SPLIT",
+        track="P",  # the result schema's tracks are T S E R C P; the file goes under SPLIT/
         variant=a.variant,
         oracle=oracle,
+        out_root=staging,
         keep_work=Path(a.work),
         reuse_work=True,
-        notes=a.notes or "",
+        notes="; ".join(x for x in ("track SPLIT", a.notes) if x),
     )
+    result_path = results_dir() / "SPLIT" / result["variant"] / staged.name
+    result_path.parent.mkdir(parents=True, exist_ok=True)
+    for f in (staged, staged.with_name(staged.stem + ".items.json")):
+        shutil.move(f, result_path.parent / f.name)
+    shutil.rmtree(staging)
     index = read_json(dataset / "index.json")
     items = [i for i in index["items"] if not cases or i["case"] in cases]
     if a.variants:
@@ -120,6 +130,7 @@ def cmd_run(a) -> int:
         "items_sha256": result["dataset"]["items_sha256"],
         "git_sha": result["git_sha"],
         "cost": result["cost"],
+        "gates_passed": result.get("gates_passed"),
         "oracle": list(oracle),
         "parts": list(parts),
         "presence": sm.presence(list(songs.values())),
