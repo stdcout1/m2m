@@ -1,0 +1,70 @@
+"""Track SPLIT: the BabySlakh excerpt builder's MIDI clock and stem alignment."""
+
+import struct
+from fractions import Fraction
+
+import numpy as np
+
+from m2m import tier_b_slakh_split as tb
+
+
+def vlq(n: int) -> bytes:
+    out = [n & 0x7F]
+    n >>= 7
+    while n:
+        out.append(0x80 | (n & 0x7F))
+        n >>= 7
+    return bytes(reversed(out))
+
+
+def midi_file(path, division=96):
+    """Tempo 120 BPM, then 60 BPM from tick 192; notes at ticks 96 and 288."""
+    ev = b""
+    ev += vlq(0) + b"\xff\x51\x03" + (500000).to_bytes(3, "big")
+    ev += vlq(0) + b"\xff\x58\x04\x03\x02\x18\x08"  # 3/4
+    ev += vlq(96) + b"\x90\x3c\x64"  # tick 96: C4 on
+    ev += vlq(96) + b"\x80\x3c\x00"  # tick 192: off
+    ev += vlq(0) + b"\xff\x51\x03" + (1000000).to_bytes(3, "big")  # tick 192: 60 BPM
+    ev += vlq(96) + b"\x90\x40\x50"  # tick 288: E4 on (running status next)
+    ev += vlq(48) + b"\x40\x00"  # tick 336: velocity 0 = off
+    ev += vlq(0) + b"\xff\x2f\x00"
+    data = b"MThd" + struct.pack(">IHHH", 6, 0, 1, division) + b"MTrk"
+    data += struct.pack(">I", len(ev)) + ev
+    path.write_bytes(data)
+
+
+def test_midi_clock(tmp_path):
+    p = tmp_path / "a.mid"
+    midi_file(p)
+    m = tb.parse_midi(p)
+    assert [(n.on, n.off, n.pitch) for n in m["notes"]] == [(96, 192, 60), (288, 336, 64)]
+    clock = tb.TickClock(m["tempos"], m["division"])
+    assert clock.seconds(96) == Fraction(1, 2)
+    assert clock.seconds(192) == Fraction(1)
+    assert clock.seconds(288) == Fraction(2)  # one beat at 60 BPM
+    assert clock.tick_at(Fraction(2)) == 288
+    assert tb.bar_entries(m["sigs"], 96) == [(0, 3)]
+
+
+def test_clock_drift_of_a_rounded_tempo():
+    a = tb.TickClock([(0, 521738)], 96)
+    b = tb.TickClock([(0, 521739)], 96)
+    # 1 us per quarter note over 1000 quarter notes: 1 ms.
+    assert abs(tb.clock_drift_ms(a, b, 96000) - 1.0) < 1e-9
+
+
+def test_attack_start_alignment_finds_a_constant_latency():
+    sr = tb.SR
+    x = np.zeros(sr * 12)
+    rng = np.random.default_rng(0)
+    latency = int(0.004 * sr)  # 4 ms
+    onsets = [int(sr * (0.5 + 0.9 * k)) for k in range(12)]
+    t = np.arange(int(0.3 * sr)) / sr
+    for s in onsets:
+        a = s + latency
+        x[a : a + len(t)] += 0.5 * np.sin(2 * np.pi * 220 * t) * np.exp(-t / 0.08)
+    x += 1e-5 * rng.standard_normal(len(x))
+    al = tb.stem_alignment(x, onsets)
+    assert al["method"] == "attack_start"
+    assert abs(al["shift_ms"] - 4.0) < 0.3
+    assert al["mad_ms"] < 0.3

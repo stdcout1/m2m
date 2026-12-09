@@ -1,0 +1,260 @@
+"""Benchmark split charts (track SPLIT, docs/tracks/SPLIT.md).
+
+`run`: `m2m bench` for one profile (its standard result file, Tier A gates included, under
+shared/results/SPLIT/<variant>/), then each instrument's charts of every item against that
+instrument's truth (m2m.splitmetrics), written beside the result as `<stem>.split.json`.
+Needs --work (the bench's --keep-work directory, reused): the charts are read from it right
+after the bench, so never run two profiles on one work directory at once.
+
+`compare`: paired bootstrap over songs (resampled with replacement, the same draws for every
+metric) of the difference between two split files on identical items, per instrument, on the
+hardest tier (or --tier).
+
+`table`: markdown tables of split files, per instrument and tier.
+
+Usage:
+  split_bench.py run --profile P --dataset D --work W [--oracle tempo,stems] [--variant V]
+  split_bench.py compare A.split.json B.split.json [--tier expert] [--boot 1000]
+  split_bench.py table A.split.json [B.split.json ...] [--tier expert]
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from m2m import bench, split
+from m2m import splitmetrics as sm
+from m2m.jsonio import read_json, sha256_file, write_json
+
+KEYS = (
+    "precision_5ms",
+    "precision_10ms",
+    "precision_20ms",
+    "precision_50ms",
+    "recall_5ms",
+    "recall_10ms",
+    "recall_20ms",
+    "recall_50ms",
+    "f1_5ms",
+    "f1_10ms",
+    "f1_20ms",
+    "f1_50ms",
+    "f1_tight_5ms",
+    "f1_tight_10ms",
+    "f1_tight_20ms",
+    "f1_tight_50ms",
+    "timing_bias_ms",
+    "timing_p50_ms",
+    "timing_p95_ms",
+    "timing_p99_ms",
+    "timing_bias_ms_tight",
+    "timing_p95_ms_tight",
+    "timing_p99_ms_tight",
+    "bleed_rate",
+    "lane_contour_agreement",
+    "lane_reversal_rate",
+    "lane_repeat_agreement",
+    "drum_lane_accuracy",
+    "hold_precision",
+)
+
+
+def cmd_run(a) -> int:
+    dataset = Path(a.dataset)
+    oracle = tuple(s for s in (a.oracle or "").split(",") if s)
+    cases = tuple(a.cases.split(",")) if a.cases else None
+    result_path, result = bench.run_bench(
+        a.profile,
+        dataset=dataset,
+        variants=tuple(a.variants.split(",")) if a.variants else None,
+        cases=cases,
+        track="SPLIT",
+        variant=a.variant,
+        oracle=oracle,
+        keep_work=Path(a.work),
+        reuse_work=True,
+        notes=a.notes or "",
+    )
+    index = read_json(dataset / "index.json")
+    items = [i for i in index["items"] if not cases or i["case"] in cases]
+    if a.variants:
+        items = [i for i in items if i["variant"] in a.variants.split(",")]
+    songs, parts_all = {}, set()
+    for item in items:
+        truth = read_json(dataset / item["truth"])
+        parts_all |= {e["stem"] for e in truth["events"]}
+    parts = tuple(p for p in split.INSTRUMENTS if p in parts_all)
+    for item in items:
+        truth = read_json(dataset / item["truth"])
+        song_id = sha256_file(dataset / item["file"])[:16]
+        doc = read_json(Path(a.work) / song_id / "chart.json")
+        if doc["audio"]["pcm_sha256"] != truth["audio"]["pcm_sha256"]:
+            raise RuntimeError(f"{item['id']}: chart and truth audio differ")
+        songs[item["id"]] = sm.score_song(doc, truth, parts)
+    out = {
+        "result": str(result_path),
+        "profile": a.profile,
+        "variant": result.get("variant"),
+        "dataset": index.get("dataset"),
+        "items_sha256": result["dataset"]["items_sha256"],
+        "git_sha": result["git_sha"],
+        "cost": result["cost"],
+        "oracle": list(oracle),
+        "parts": list(parts),
+        "presence": sm.presence(list(songs.values())),
+        "summary": summary(songs),
+        "songs": songs,
+    }
+    path = result_path.with_name(result_path.name.replace(".json", ".split.json"))
+    write_json(path, out)
+    print(f"split metrics: {path}")
+    print(render([out], None))
+    return 0
+
+
+def summary(songs: dict) -> dict:
+    by: dict[str, dict[str, list]] = {}
+    for song in songs.values():
+        for inst, row in song.items():
+            for tier, r in row["tiers"].items():
+                by.setdefault(inst, {}).setdefault(tier, []).append(r)
+    return {inst: {t: sm.pooled(rows) for t, rows in tiers.items()} for inst, tiers in by.items()}
+
+
+def _rows(doc: dict, inst: str, tier: str, cases: list[str]) -> list[dict]:
+    out = []
+    for c in cases:
+        row = doc["songs"].get(c, {}).get(inst)
+        if row and tier in row["tiers"]:
+            out.append(row["tiers"][tier])
+    return out
+
+
+def _fix_counts(r: dict) -> dict:
+    """JSON turns tolerance keys into strings; splitmetrics wants ints."""
+    for key in ("counts", "counts_tight"):
+        r[key] = {int(k): v for k, v in r[key].items()}
+    return r
+
+
+def load(path: str) -> dict:
+    doc = read_json(path)
+    for song in doc["songs"].values():
+        for row in song.values():
+            for r in row["tiers"].values():
+                _fix_counts(r)
+    return doc
+
+
+def cmd_compare(a) -> int:
+    A, B = load(a.a), load(a.b)
+    if A["items_sha256"] != B["items_sha256"]:
+        print("items differ: not comparable", file=sys.stderr)
+        return 2
+    cases = sorted(set(A["songs"]) & set(B["songs"]))
+    rng = np.random.default_rng(a.seed)
+    draws = [rng.integers(0, len(cases), size=len(cases)) for _ in range(a.boot)]
+    insts = [i for i in (*A["parts"], split.LEAD) if i in A["summary"] or i in B["summary"]]
+    keys = a.keys.split(",") if a.keys else KEYS
+    print(f"A = {A['variant']}  B = {B['variant']}  ({len(cases)} songs, tier {a.tier})")
+    for inst in insts:
+        tier = a.tier
+        ra = {c: _rows(A, inst, tier, [c]) for c in cases}
+        rb = {c: _rows(B, inst, tier, [c]) for c in cases}
+        if not any(ra.values()) or not any(rb.values()):
+            continue
+        pa = sm.pooled([r for c in cases for r in ra[c]])
+        pb = sm.pooled([r for c in cases for r in rb[c]])
+        print(f"== {inst}")
+        boot: dict[str, list[float]] = {k: [] for k in keys}
+        for pick in draws:
+            xa = sm.pooled([r for k in pick for r in ra[cases[k]]])
+            xb = sm.pooled([r for k in pick for r in rb[cases[k]]])
+            for k in keys:
+                if xa.get(k) is not None and xb.get(k) is not None:
+                    boot[k].append(xa[k] - xb[k])
+        for k in keys:
+            if pa.get(k) is None or pb.get(k) is None:
+                continue
+            d = boot[k]
+            ci = (
+                f"[{np.percentile(d, 2.5):+.4f}, {np.percentile(d, 97.5):+.4f}]"
+                if len(d) >= a.boot // 2
+                else "n/a"
+            )
+            print(f"   {k:<26} A {pa[k]:9.4f}  B {pb[k]:9.4f}  A-B {pa[k] - pb[k]:+.4f}  95% {ci}")
+    return 0
+
+
+def render(docs: list[dict], tier: str | None) -> str:
+    lines = []
+    for doc in docs:
+        lines.append(f"### {doc['variant']} ({doc['dataset']})")
+        p = doc["presence"]
+        lines.append(
+            f"presence: precision {p['presence_precision']}, recall {p['presence_recall']}"
+        )
+        lines.append(
+            "| instrument | tier | notes | P5 | P10 | P20 | P50 | R50 | F1t5 | F1t10 | F1t20 | "
+            "F1t50 | bias | p95 | p95 tight | bleed | contour | reversal | kit lanes | holds ok |"
+        )
+        lines.append("|" + "---|" * 20)
+        for inst, tiers in doc["summary"].items():
+            for t, r in tiers.items():
+                if tier and t != tier:
+                    continue
+
+                def f(k, fmt="{:.3f}", r=r):
+                    v = r.get(k)
+                    return "-" if v is None else fmt.format(v)
+
+                lines.append(
+                    f"| {inst} | {t} | {r['n_chart']} | {f('precision_5ms')} | "
+                    f"{f('precision_10ms')} | {f('precision_20ms')} | {f('precision_50ms')} | "
+                    f"{f('recall_50ms')} | {f('f1_tight_5ms')} | {f('f1_tight_10ms')} | "
+                    f"{f('f1_tight_20ms')} | {f('f1_tight_50ms')} | {f('timing_bias_ms', '{:+.2f}')} | "
+                    f"{f('timing_p95_ms', '{:.2f}')} | {f('timing_p95_ms_tight', '{:.2f}')} | "
+                    f"{f('bleed_rate')} | {f('lane_contour_agreement')} | "
+                    f"{f('lane_reversal_rate')} | {f('drum_lane_accuracy')} | {f('hold_precision')} |"
+                )
+        lines.append("")
+    return "\n".join(lines)
+
+
+def cmd_table(a) -> int:
+    print(render([load(p) for p in a.files], a.tier))
+    return 0
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run")
+    r.add_argument("--profile", required=True)
+    r.add_argument("--dataset", required=True)
+    r.add_argument("--work", required=True)
+    r.add_argument("--oracle", default="")
+    r.add_argument("--variant")
+    r.add_argument("--cases")
+    r.add_argument("--variants", help="dataset variants (e.g. flac); default all")
+    r.add_argument("--notes")
+    c = sub.add_parser("compare")
+    c.add_argument("a")
+    c.add_argument("b")
+    c.add_argument("--tier", default="expert")
+    c.add_argument("--boot", type=int, default=1000)
+    c.add_argument("--seed", type=int, default=0)
+    c.add_argument("--keys", help="comma-separated metric keys (default: all)")
+    t = sub.add_parser("table")
+    t.add_argument("files", nargs="+")
+    t.add_argument("--tier")
+    a = ap.parse_args(argv)
+    return {"run": cmd_run, "compare": cmd_compare, "table": cmd_table}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
