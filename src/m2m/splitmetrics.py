@@ -32,6 +32,13 @@ Per (song, instrument, tier), from `score_chart`:
 | drum_lane_notes, drum_lane_ok | drum charts: notes at matched onsets, and those whose lane's class sounds there |
 | holds, holds_ok | hold notes at matched onsets, and those whose truth note lasts at least half the hold |
 
+Holds, the way track C measures them (m2m.chartmetrics: hold_precision/recall at 5, 10, 20
+and 50 ms, sustain_coverage, hold_spill, hold_overlap, hold_time_share; `hold_scores`), but
+per instrument: each split chart's holds against the sustained sounds of its own part only.
+A drum chart's holds are kicks held for the 808 each one starts, which chartmetrics counts as
+a bass sound (sound_family), so they are matched to the bass part's sustains (track S's 808
+set: the 808s its case spec derives). Rows carry them under `holdm`.
+
 `aggregate` pools counts over songs (precision, recall, F1 per tolerance; timing bias, p50,
 p95, p99 of |error| after removing the bias, as bench/BENCHMARK.md defines timing_p95_ms).
 Corruptions (`corrupt_*`) act on the parsed onsets; tests/test_splitmetrics.py checks that
@@ -46,7 +53,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from m2m import metrics, split
+from m2m import chartmetrics, metrics, split
 from m2m.timebase import TempoMap, beat_to_fraction
 
 TOLERANCES_MS = metrics.TOLERANCES_MS
@@ -243,12 +250,39 @@ def score_chart(
     return out
 
 
-def score_song(doc: dict, truth_doc: dict, parts: tuple[str, ...]) -> dict:
+def hold_scores(doc: dict, truth_doc: dict, case_spec: dict | None = None) -> dict:
+    """{instrument: {tier: chartmetrics.hold_rows}}: each split chart's holds against the
+    sustained sounds of its own part (a drum chart's: the bass part's, where its kicks' 808s
+    are), with the truth's tempo map for the tiers' minimum lengths."""
+    sr = truth_doc["audio"]["sample_rate"]
+    sustains = chartmetrics.truth_sustains(
+        truth_doc["events"], case_spec, sr, truth_doc["audio"].get("num_samples")
+    )
+    by_id = {e["id"]: e for e in doc["events"]}
+    out: dict = {}
+    for c in doc["charts"]:
+        inst = split.chart_instrument(c)
+        if inst in (split.MIX, split.LEAD):
+            continue
+        stem = chartmetrics.DRUM_SUSTAIN_STEM if inst == "drums" else inst
+        own = [x for x in sustains if x[2] == stem]
+        row = chartmetrics.hold_rows(
+            {**c, "id": c["tier"]}, by_id, doc, own, beat_map=truth_doc.get("tempo_map")
+        )
+        out.setdefault(inst, {})[c["tier"]] = row
+    return out
+
+
+def score_song(
+    doc: dict, truth_doc: dict, parts: tuple[str, ...], case_spec: dict | None = None
+) -> dict:
     """{instrument: {"present": bool, "charted": bool, "tiers": {tier: score_chart}}} for
-    the parts the truth knows, plus LEAD (scored against every pitched part but bass)."""
+    the parts the truth knows, plus LEAD (scored against every pitched part but bass). Each
+    tier's row carries its hold metrics under `holdm` (hold_scores)."""
     sr = truth_doc["audio"]["sample_rate"]
     tev = truth_doc["events"]
     charts = song_charts(doc)
+    holds = hold_scores(doc, truth_doc, case_spec)
     out: dict = {}
     # Every part the truth knows, every instrument charted (a chart of a part that does not
     # play is a presence error), and the lead.
@@ -274,7 +308,34 @@ def score_song(doc: dict, truth_doc: dict, parts: tuple[str, ...]) -> dict:
             row["tiers"][c.tier] = score_chart(
                 c, truth, others, sr, pitched if inst != "drums" else None
             )
+            if c.tier in holds.get(inst, {}):
+                row["tiers"][c.tier]["holdm"] = holds[inst][c.tier]
         out[inst] = row
+    return out
+
+
+def fix_hold_keys(holdm: dict) -> dict:
+    """JSON turns the tolerance keys of `_hold_match` into strings; chartmetrics wants ints."""
+    raw = holdm.get("_hold_match")
+    if raw:
+        for key in ("precision", "recall"):
+            raw[key] = {int(k): v for k, v in raw[key].items()}
+    return holdm
+
+
+def pooled_holds(rows: list[dict]) -> dict:
+    """Track C's hold metrics pooled over songs (chartmetrics.aggregate_hold_match), with the
+    hold count, and hold_overlap and hold_time_share averaged over songs with charts."""
+    hm = [fix_hold_keys(r["holdm"]) for r in rows if r.get("holdm")]
+    if not hm:
+        return {}
+    raw = [h["_hold_match"] for h in hm if "_hold_match" in h]
+    out = chartmetrics.aggregate_hold_match(raw) if raw else {}
+    out["n_holds"] = sum(h["holds"] for h in hm)
+    out["n_sustains"] = sum(r["n_sustains"] for r in raw)
+    for key in ("hold_overlap", "hold_time_share"):
+        vals = [h[key] for h in hm if h.get(key) is not None]
+        out[key] = float(np.mean(vals)) if vals else None
     return out
 
 
@@ -338,6 +399,7 @@ def pooled(rows: list[dict]) -> dict:
     h = sum(r["holds"] for r in rows)
     out["holds"] = h
     out["hold_precision"] = sum(r["holds_ok"] for r in rows) / h if h else None
+    out.update(pooled_holds(rows))
     return out
 
 

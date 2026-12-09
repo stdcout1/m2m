@@ -233,6 +233,49 @@ def test_kick_808_holds_in_the_drums_chart(tmp_path):
     assert sum(count[c] for c in count if c.startswith("drums.")) == 0
 
 
+def test_hold_metrics_match_within_the_part(tmp_path):
+    """Track C's hold metrics per split chart: a drum chart's kick holds against the bass
+    part's sustains (the 808s), a vocal chart's against the vocals'; never across parts."""
+    events = kick_808_events()
+    charts, inp, _ = run_split(tmp_path, events)
+    doc = split_doc(charts, inp)
+    sub_808 = [
+        {**e, "stem": "bass", "class": "note", "pitch_midi": 36}
+        for e in events
+        if e["class"] == "kick" and "end_beat" in e
+    ]
+    vocals = [e for e in events if e["stem"] == "vocals"]
+
+    def truth(evs):
+        return {"audio": doc["audio"], "events": evs, "tempo_map": doc["tempo_map"]}
+
+    both = sm.hold_scores(doc, truth(sub_808 + vocals))
+    for inst in ("drums", "vocals"):
+        row = both[inst]["expert"]
+        assert row["holds"] > 0
+        assert row["hold_precision_10ms"] == 1.0 and row["hold_spill"] < 0.01, inst
+    assert both["drums"]["easy"]["hold_recall_50ms"] == 1.0  # every 808 of 2 beats is held
+    # Each part only against its own sustains: swap them away and nothing matches.
+    only_808 = sm.hold_scores(doc, truth(sub_808))
+    only_vocals = sm.hold_scores(doc, truth(vocals))
+    assert only_808["vocals"]["expert"]["hold_precision_50ms"] == 0.0
+    assert only_vocals["drums"]["expert"]["hold_precision_50ms"] == 0.0
+    # Holds turned into taps: no holds, recall falls to zero (C's own corruption).
+    tapped = split_doc(charts, inp)
+    for c in tapped["charts"]:
+        for n in c["notes"]:
+            if n["type"] == "hold":
+                n["type"] = "tap"
+                del n["end_beat"]
+    gone = sm.hold_scores(tapped, truth(sub_808 + vocals))
+    assert gone["drums"]["easy"]["holds"] == 0 and gone["drums"]["easy"]["hold_recall_50ms"] == 0
+    # Pooled over songs as the split tables show them.
+    rows = [{"holdm": both["drums"]["expert"]}, {"holdm": only_vocals["drums"]["expert"]}]
+    p = sm.pooled_holds(rows)
+    assert p["n_holds"] == 2 * both["drums"]["expert"]["holds"]
+    assert p["hold_precision_10ms"] == 0.5
+
+
 def test_pitched_lanes_follow_the_contour(selected):
     charts, inp, _ = selected
     by_id = {e["id"]: e for e in inp.events}
