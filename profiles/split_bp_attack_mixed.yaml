@@ -1,0 +1,14 @@
+# Track SPLIT: what the per-instrument Tier A gate leaves eligible, in one profile. Drums and
+# bass take on-grid events only (as split_bp_attack_timed: bass at its attack starts, the only
+# pitched bass chart that passes both Tier A sets); guitar, piano, other and vocals take
+# off-grid events too, timed by the nearest SuperFlux onset (bp_attack gives every stem but the
+# bass bp_fluxpair's times), as split_bp_fluxpair_measured. Every split chart is judged at its
+# events' samples (docs/tracks/SPLIT.md, section 7).
+name: split_bp_attack_mixed
+extends: split_bp_attack_measured
+description: split_bp_attack_measured with drums and bass on-grid only (split_bp_attack_timed's drums and bass).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, other, vocals]
