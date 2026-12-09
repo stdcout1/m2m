@@ -372,6 +372,19 @@ recall 0.375, coverage 0.375, spill 0). On a chart with many kick holds (`dist_1
 Coverage barely moves when the holds change family, because that song's pads overlap its
 808s; precision and recall catch it.
 
+After step 2, track E and C agreed on a new end for a derived 808 (`decay_end_s`,
+`RING_OUT_DB`).
+- **The rule.** An 808 ends where the next 808 cuts it, or where its rendered envelope has
+  faded 20 dB under its peak (amplitude a tenth), whichever comes first; the audio's end caps
+  it. The old rule gave a ring-out 4 decay times (35 dB down), and on 4 of the 5 cases the
+  audio's end cut that short, so the truth depended on where the file ended.
+- **Saturation.** The envelope includes the saturation: `dist_140`'s 20 dB point is 3.7
+  decay times (2.58 s, past its audio end), not ln(10) decay times (1.61 s, where it is only
+  8 dB down).
+- **What changes.** On today's set only the ring-outs move; no other 808 fades 20 dB before
+  the next one starts. Rescoring step 2's `easy1p5` charts on the 808 set leaves every tier's
+  scores as they were (easy 21 of 25 right), because their measured ends stop 10 dB down.
+
 **Easy tier on the four sets** (no oracles). Each cell gives the easy holds in the whole set
 and their precision. Precision is the same at 5, 10, 20 and 50 ms throughout.
 
@@ -1157,4 +1170,5 @@ so the results stand.
 Version 2, step 2 (holds on track E's events): rebased onto main `a41b28e`; `0da5117` (the
 `holds_kick808_*` profiles, the per-family hold scorer, the 808 truth and the
 `holds_cross_family` corruption) and `78cfa1e` (the `easy1p5` diagnostic profile). The step's
-results ran at those two commits on a clean tree.
+results ran at those two commits on a clean tree. After rebasing onto main
+`e1bfa4c`, the 808 truth's 20 dB end (agreed with track E) was committed on top.

@@ -589,21 +589,38 @@ def test_truth_sustains_count_a_chord_once_and_two_sounds_twice():
 def test_truth_sustains_derive_the_808s_from_the_case_spec():
     ev = [
         {"sample": 0, "stem": "drums", "class": "kick"},
-        {"sample": 600, "stem": "drums", "class": "kick"},
+        {"sample": 200, "stem": "drums", "class": "kick"},
         {"sample": 0, "duration_samples": 1000, "stem": "other", "class": "pad"},
     ]
-    spec = {"decay_s": 0.01, "layered": False}  # 4 decay times: 400 samples at 10 kHz
+    # Decay 10 ms at 10 kHz: 20 dB down after ln(10) decay times, 230 samples.
+    spec = {"decay_s": 0.01, "layered": False, "drive": 0.0}
     got = cm.truth_sustains(ev, spec, 10_000, 5_000)
+    # The first is cut by the second; the last rings out to 20 dB down.
     assert got == [
-        (0, 600, "bass", "bass"),
+        (0, 200, "bass", "bass"),
         (0, 1000, "other", "melodic"),
-        (600, 1000, "bass", "bass"),
+        (200, 430, "bass", "bass"),
     ]
+    # A long gap: the first fades out before the next 808 starts.
+    far = [{**ev[0]}, {**ev[1], "sample": 900}]
+    assert cm.truth_sustains(far, spec, 10_000, 5_000)[0] == (0, 230, "bass", "bass")
     # Layered: the bass notes are the 808s (their own durations ignored), not the kicks.
     ev_l = [*ev[:2], {"sample": 10, "duration_samples": 50, "stem": "bass", "class": "note"}]
     assert cm.truth_sustains(ev_l, {**spec, "layered": True}, 10_000, 5_000) == [
-        (10, 410, "bass", "bass")
+        (10, 240, "bass", "bass")
     ]
+    # The audio's end caps a ring-out.
+    assert cm.truth_sustains(ev[:1], spec, 10_000, 100) == [(0, 100, "bass", "bass")]
+
+
+def test_decay_end_follows_the_rendered_envelope():
+    import math
+
+    assert cm.decay_end_s({"decay_s": 0.9}) == pytest.approx(0.9 * math.log(10))
+    # Saturation (dist_140: drive 4, decay 0.7 s) holds the level up: 2.58 s, not 1.61.
+    assert cm.decay_end_s({"decay_s": 0.7, "drive": 4.0}) == pytest.approx(2.58, abs=0.01)
+    # Never past the 4 decay times the synthesizer renders.
+    assert cm.decay_end_s({"decay_s": 0.5, "drive": 50.0}) == pytest.approx(2.0)
 
 
 def test_a_kick_hold_matches_its_808_never_the_pad_on_its_downbeat():
