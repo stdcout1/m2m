@@ -1,0 +1,11 @@
+# Track SPLIT: split_bp judged on measured time. Off-grid events are eligible and every split
+# chart is judged at its events' samples, so an instrument that sits behind the beat keeps its
+# own time (docs/tracks/SPLIT.md). The whole-song charts stay heuristic_v1's (grid).
+name: split_bp_measured
+extends: split_bp
+description: split_bp with per-instrument charts on measured time, off-grid events eligible.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: true

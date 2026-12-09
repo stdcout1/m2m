@@ -65,7 +65,7 @@ from fractions import Fraction
 import numpy as np
 from scipy.stats import spearmanr
 
-from m2m import metrics
+from m2m import metrics, split
 from m2m.dsp import Envelope
 from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat
 
@@ -487,7 +487,7 @@ def chart_song(
             row.update({k: v for k, v in aggregate_onset_match([row["_onset_match"]]).items()})
         row.update(hold_rows(c, by_id, doc, sustains, beat_map))
         out[c["id"]] = row
-    for easier, harder in zip(charts, charts[1:], strict=False):
+    for easier, harder in split.consecutive_tiers(charts):  # within one instrument
         out[easier["id"]]["subset_consistency"] = metrics.subset_consistency(easier, harder)
     return out
 

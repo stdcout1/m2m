@@ -1,0 +1,315 @@
+"""Track SPLIT: per-instrument charts (m2m.split, split_v1) and their metrics (m2m.splitmetrics).
+
+Uses test_selection's hand-built 16-bar lattice (drums, bass, vocals), plus a rising guitar
+line for lanes. The metric checks follow bench/BENCHMARK.md: a metric is kept only if it
+moves under the corruption it is meant to catch.
+"""
+
+import copy
+import json
+from fractions import Fraction
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from m2m import split
+from m2m import splitmetrics as sm
+from m2m.audio import CanonicalAudio
+from m2m.stages import StageInputs, make_backend
+from m2m.timebase import TempoMap, beat_to_fraction, fraction_to_beat
+from m2m.validate import validate
+from test_selection import ORIGIN, SPB, SR, build_events, doc_for, sections, tempo_map
+
+N_BEATS = 64
+GUITAR_LINE = (60, 62, 64, 65, 67, 69, 71, 72)
+
+
+def events_with_guitar(n_guitar_bars: int = 16) -> list[dict]:
+    events = build_events()
+    tm = TempoMap(tempo_map()["anchors"])
+    for bar in range(n_guitar_bars):
+        for k, pitch in enumerate(GUITAR_LINE):
+            beat = Fraction(4 * bar) + Fraction(k, 2)
+            s = tm.grid_sample(beat)
+            events.append(
+                {
+                    "id": f"g{bar:02d}{k}",
+                    "sample": s,
+                    "raw_sample": s,
+                    "beat": fraction_to_beat(beat),
+                    "snap_divisor": beat.denominator,
+                    "residual_samples": 0,
+                    "on_grid": True,
+                    "stem": "guitar",
+                    "class": "note",
+                    "pitch_midi": pitch,
+                    "strength": 0.7,
+                    "confidence": 0.9,
+                    "timing_confidence": 0.8,
+                    "timing_source": "detector",
+                    "source": "events.test",
+                }
+            )
+    events.sort(key=lambda e: (e["sample"], e["id"]))
+    return events
+
+
+def run_split(tmp_path, events=None, params=None):
+    n = ORIGIN + N_BEATS * SPB + SR
+    audio = CanonicalAudio(Path("none.flac"), np.zeros((n, 1), dtype=np.int16), SR)
+    inp = StageInputs(
+        audio=audio,
+        audio_meta={},
+        work_dir=tmp_path,
+        tempo_map=tempo_map(),
+        events=events if events is not None else events_with_guitar(),
+        sections=sections(),
+    )
+    b = make_backend("select", "split_v1", params or {})
+    out = tmp_path / "sel"
+    out.mkdir(parents=True, exist_ok=True)
+    charts = b.select(inp, out)
+    return charts, inp, json.loads((out / "split.json").read_text())
+
+
+def split_doc(charts, inp):
+    doc = doc_for(charts, inp)
+    doc["provenance"]["models"]["select.split_v1"] = {
+        "name": "s",
+        "version": "0",
+        "role": "select",
+        "license": "MIT",
+    }
+    return doc
+
+
+@pytest.fixture(scope="module")
+def selected(tmp_path_factory):
+    return run_split(tmp_path_factory.mktemp("split"))
+
+
+def test_ids_instruments_and_validation(selected):
+    charts, inp, report = selected
+    ids = {c["id"] for c in charts}
+    for tier in ("easy", "normal", "hard", "expert"):
+        assert tier in ids  # the whole-song charts stay
+        for inst in ("drums", "bass", "vocals", "guitar"):
+            assert f"{inst}.{tier}" in ids
+    for c in charts:
+        inst = split.chart_instrument(c)
+        assert c["id"] == split.chart_id(inst, c["tier"])
+        assert c["selector"] == "select.split_v1"
+    assert not report["instruments"]["piano"]["charted"]
+    assert validate(split_doc(charts, inp), strict=True) == []
+
+
+def test_notes_follow_their_own_stem(selected):
+    charts, inp, _ = selected
+    by_id = {e["id"]: e for e in inp.events}
+    for c in charts:
+        inst = split.chart_instrument(c)
+        if inst == split.MIX:
+            continue
+        for n in c["notes"]:
+            for eid in [n["event"], *n.get("merged_events", [])]:
+                assert by_id[eid]["stem"] == inst, (c["id"], eid)
+
+
+def test_tiers_nest_within_each_instrument(selected):
+    charts, _, _ = selected
+    pairs = split.consecutive_tiers(charts)
+    assert pairs
+    for easier, harder in pairs:
+        assert split.chart_instrument(easier) == split.chart_instrument(harder)
+        a = {e for n in easier["notes"] for e in [n["event"], *n.get("merged_events", [])]}
+        b = {e for n in harder["notes"] for e in [n["event"], *n.get("merged_events", [])]}
+        assert a <= b, (easier["id"], harder["id"])
+    assert split.main_chart(charts)["id"] == "expert"
+
+
+def test_drum_lanes_and_hit_limits(selected):
+    charts, inp, _ = selected
+    by_id = {e["id"]: e for e in inp.events}
+    limits = {"easy": 1, "normal": 2, "hard": 3, "expert": 3}
+    for c in charts:
+        if split.chart_instrument(c) != "drums":
+            continue
+        per_beat: dict = {}
+        for n in c["notes"]:
+            e = by_id[n["event"]]
+            assert n["lane"] == split.DRUM_LANES[e["class"]]
+            per_beat.setdefault(tuple(e["beat"]), []).append(n["lane"])
+        assert max(len(v) for v in per_beat.values()) <= limits[c["tier"]]
+        assert all(len(set(v)) == len(v) for v in per_beat.values())
+
+
+def test_pitched_lanes_follow_the_contour(selected):
+    charts, inp, _ = selected
+    by_id = {e["id"]: e for e in inp.events}
+    expert = next(c for c in charts if c["id"] == "guitar.expert")
+    assert expert["stats"]["lanes"]["count"] == 5
+    lane_of_pitch: dict = {}
+    for n in expert["notes"]:
+        e = by_id[n["event"]]
+        lane_of_pitch.setdefault(e["pitch_midi"], set()).add(n["lane"])
+    # 8 pitches over 5 lanes: lanes never go down as pitch goes up, and use the full range.
+    lanes = [min(lane_of_pitch[p]) for p in sorted(lane_of_pitch)]
+    assert lanes == sorted(lanes) and lanes[0] == 0 and lanes[-1] == 4
+    easy = next(c for c in charts if c["id"] == "guitar.easy")
+    assert {n["lane"] for n in easy["notes"]} <= {0, 1, 2}
+
+
+def test_presence_needs_enough_notes(tmp_path):
+    events = events_with_guitar(n_guitar_bars=1)  # 8 guitar notes: below min_slots
+    charts, _, report = run_split(tmp_path, events)
+    assert not report["instruments"]["guitar"]["charted"]
+    assert not any(split.chart_instrument(c) == "guitar" for c in charts)
+
+
+def test_lead_follows_the_most_salient_line(tmp_path):
+    charts, _, report = run_split(tmp_path, params={"lead_chart": True, "mix_charts": False})
+    assert {c["id"] for c in charts if split.chart_instrument(c) == split.LEAD}
+    # Vocals play only in the A sections; the guitar plays throughout at higher salience.
+    assert {w["instrument"] for w in report["lead"]} <= {"vocals", "guitar"}
+    assert all(split.chart_instrument(c) != split.MIX for c in charts)
+
+
+def test_off_grid_events_with_measured_time(tmp_path):
+    charts, inp, _ = run_split(
+        tmp_path, params={"off_grid": True, "time_basis": "measured", "mix_charts": False}
+    )
+    by_id = {e["id"]: e for e in inp.events}
+    expert = next(c for c in charts if c["id"] == "drums.expert")
+    assert expert["time_basis"] == "measured"
+    assert any(not by_id[n["event"]]["on_grid"] for n in expert["notes"])
+    assert validate(split_doc(charts, inp), strict=True) == []
+
+
+# ------------------------------------------------------------------------------------ #
+# Metrics and their corruption checks
+# ------------------------------------------------------------------------------------ #
+
+
+def truth_doc(inp) -> dict:
+    return {"audio": {"sample_rate": SR}, "events": inp.events}
+
+
+@pytest.fixture(scope="module")
+def scored(tmp_path_factory):
+    charts, inp, _ = run_split(
+        tmp_path_factory.mktemp("m"), params={"time_basis": "measured", "mix_charts": False}
+    )
+    doc = split_doc(charts, inp)
+    truth = truth_doc(inp)
+    parts = ("drums", "bass", "vocals", "guitar")
+    return doc, truth, parts, sm.score_song(doc, truth, parts)
+
+
+def test_perfect_charts_score_perfectly(scored):
+    _doc, _truth, _parts, song = scored
+    for inst in ("drums", "bass", "guitar"):
+        row = sm.pooled([song[inst]["tiers"]["expert"]])
+        assert row["precision_5ms"] == 1.0, inst
+        assert row["bleed_rate"] == 0.0
+    g = sm.pooled([song["guitar"]["tiers"]["expert"]])
+    # 8 pitches on 5 lanes: some steps flatten, none reverses, repeats keep their lane.
+    assert g["lane_reversal_rate"] == 0.0 and g["lane_contour_agreement"] >= 0.5
+    d = sm.pooled([song["drums"]["tiers"]["expert"]])
+    assert d["drum_lane_accuracy"] == 1.0
+    assert sm.presence([song])["presence_f1"] == 1.0
+
+
+def _expert(doc, inst):
+    return next(c for c in sm.song_charts(doc)[inst] if c.tier == "expert")
+
+
+def test_metrics_move_under_their_corruptions(scored):
+    doc, truth, _parts, _song = scored
+    tev = truth["events"]
+    for inst in ("drums", "guitar", "bass"):
+        own = sm.truth_onsets(tev, inst, SR)
+        others = sm.truth_onsets(tev, {"drums", "bass", "vocals", "guitar"} - {inst}, SR)
+        c = _expert(doc, inst)
+        base = sm.pooled([sm.score_chart(c, own, others, SR)])
+        # A whole-chart shift: precision at the tolerances it exceeds, and the bias.
+        for ms, tol in ((15, 10), (30, 20), (60, 50)):
+            r = sm.pooled([sm.score_chart(sm.corrupt_shift(c, ms, SR), own, others, SR)])
+            assert r[f"precision_{tol}ms"] < base[f"precision_{tol}ms"], (inst, ms)
+        r = sm.pooled([sm.score_chart(sm.corrupt_shift(c, 3, SR), own, others, SR)])
+        assert r["timing_bias_ms"] == pytest.approx(base["timing_bias_ms"] + 3, abs=0.2)
+        # Dropping notes costs recall, not precision.
+        r = sm.pooled([sm.score_chart(sm.corrupt_drop(c, 0.5), own, others, SR)])
+        assert r["recall_50ms"] < base["recall_50ms"]
+        assert r["precision_50ms"] == base["precision_50ms"]
+    # Another instrument's chart scored as this one: precision falls, bleed rises.
+    g = _expert(doc, "guitar")
+    own = sm.truth_onsets(tev, "bass", SR)
+    others = sm.truth_onsets(tev, {"drums", "vocals", "guitar"}, SR)
+    r = sm.pooled([sm.score_chart(g, own, others, SR)])
+    assert r["precision_50ms"] < 0.6 and r["bleed_rate"] > 0.3
+    # Random lanes: contour agreement and drum lane accuracy fall.
+    own_g = sm.truth_onsets(tev, "guitar", SR)
+    base_g = sm.pooled([sm.score_chart(g, own_g, [], SR)])
+    r = sm.pooled([sm.score_chart(sm.corrupt_lanes(g, seed=1), own_g, [], SR)])
+    assert r["lane_contour_agreement"] < base_g["lane_contour_agreement"]
+    assert r["lane_reversal_rate"] > 0.2
+    d = _expert(doc, "drums")
+    own_d = sm.truth_onsets(tev, "drums", SR)
+    r = sm.pooled([sm.score_chart(sm.corrupt_lanes(d, seed=1), own_d, [], SR)])
+    assert r["drum_lane_accuracy"] < 0.7
+    # Holds where the truth is short: hold precision falls.
+    r = sm.pooled([sm.score_chart(sm.corrupt_holds(d, 2 * SPB), own_d, [], SR)])
+    assert r["holds"] > 0 and r["hold_precision"] < 0.2
+
+
+def test_presence_counts_missing_and_extra_charts(scored):
+    doc, truth, parts, _song = scored
+    d2 = copy.deepcopy(doc)
+    d2["charts"] = [c for c in d2["charts"] if split.chart_instrument(c) != "guitar"]
+    p = sm.presence([sm.score_song(d2, truth, parts)])
+    assert p["presence_recall"] < 1.0 and p["presence_precision"] == 1.0
+    t2 = {**truth, "events": [e for e in truth["events"] if e["stem"] != "bass"]}
+    p = sm.presence([sm.score_song(doc, t2, parts)])
+    assert p["presence_precision"] < 1.0
+
+
+def test_truth_onsets_merge_and_tightness():
+    evs = [
+        {
+            "sample": 1000,
+            "stem": "guitar",
+            "class": "note",
+            "pitch_midi": 60,
+            "source": "truth.slakh",
+        },
+        {
+            "sample": 1050,
+            "stem": "guitar",
+            "class": "note",
+            "pitch_midi": 64,
+            "source": "truth.slakh",
+        },
+        {
+            "sample": 5000,
+            "stem": "guitar",
+            "class": "note",
+            "pitch_midi": 62,
+            "source": "truth.slakh_loose",
+        },
+        {
+            "sample": 9000,
+            "stem": "other",
+            "class": "pad",
+            "pitch_midi": 50,
+            "source": "truth.slakh",
+        },
+    ]
+    on = sm.truth_onsets(evs, "guitar", SR)  # 50 samples at 8 kHz = 6 ms: one strum
+    assert [o.sample for o in on] == [1000, 5000]
+    assert on[0].pitches == (60, 64) and on[0].tight and not on[1].tight
+    assert not sm.truth_onsets(evs, "other", SR)[0].tight  # a soft attack
+
+
+def test_beats_are_exact():
+    assert beat_to_fraction(fraction_to_beat(Fraction(7, 3))) == Fraction(7, 3)

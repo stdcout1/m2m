@@ -1,0 +1,7 @@
+# Track SPLIT, approach B ("onsets per stem"): modular_full's events (ADTOF drums, SuperFlux
+# onsets on every pitched stem; no pitch, so pitched charts get no lane contour); split_v1
+# charts per instrument (docs/tracks/SPLIT.md).
+name: split_flux
+extends: modular_full
+description: modular_full events (SuperFlux onsets on pitched stems); split_v1 per-instrument charts.
+select: split_v1

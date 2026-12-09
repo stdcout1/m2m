@@ -1,0 +1,6124 @@
+{
+  "dataset": "tier_b_slakh_split@0.1.0",
+  "builder": "m2m.tier_b_slakh_split",
+  "source": "BabySlakh (Zenodo record 4603870, https://zenodo.org/records/4603870), the first 20 songs of Slakh2100 (Manilow et al., WASPAA 2019), CC BY 4.0",
+  "source_url": "https://zenodo.org/records/4603870",
+  "source_local": "shared/datasets/babyslakh_16k (fetched by track T, md5 checked against Zenodo)",
+  "license": "CC-BY-4.0",
+  "attribution": "Manilow, Wichern, Seetharaman, Le Roux: Cutting Music Source Separation Some Slakh: A Dataset to Study the Impact of Training Data Quality and Quantity, WASPAA 2019",
+  "rebuild": "python -m m2m.tier_b_slakh_split build",
+  "n_items": 20,
+  "items_sha256": "dba3cab3bf2c66787411bd9c07464c7eb6650129a9a64c007a16d5c901054f2d",
+  "note": "Audio upsampled from 16 kHz: no content above 8 kHz. Event source says how well its stem's audio start is known: truth.slakh (aligned, MAD <= 3 ms), truth.slakh_loose, truth.slakh_unaligned (case.json, stems).",
+  "cases": {
+    "Track00001": {
+      "uuid": "1a81ae092884234f3264e2f45927f00a",
+      "excerpt": {
+        "start_s_in_song": 157.980072,
+        "seconds": 60.0,
+        "beat0_tick": 20352,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 221,
+          "bass": 112,
+          "guitar": 113,
+          "piano": 46,
+          "other": 153
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 115,
+        "drums:cymbal": 123,
+        "drums:hihat": 18,
+        "drums:kick": 54,
+        "drums:snare": 36,
+        "drums:tom": 11,
+        "guitar:note": 150,
+        "other:note": 292,
+        "piano:note": 89
+      },
+      "left_out_drum_notes": {
+        "44: pedal hi-hat (a quiet chick, not a chartable hit)": 31,
+        "54: hand percussion or effect": 39
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 362,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 30,
+          "n_events": 33,
+          "alignment": {
+            "attack_start": {
+              "n": 11,
+              "median_ms": 8.209,
+              "mad_ms": 0.227
+            },
+            "flux_peak": {
+              "n": 30,
+              "median_ms": 5.676,
+              "mad_ms": 1.938,
+              "shift_ms": 9.148
+            },
+            "method": "attack_start",
+            "shift_ms": 8.209,
+            "mad_ms": 0.227
+          },
+          "plugin_name": "elektrik_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 30,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 242,
+          "alignment": {
+            "attack_start": {
+              "n": 106,
+              "median_ms": 0.68,
+              "mad_ms": 1.723
+            },
+            "flux_peak": {
+              "n": 218,
+              "median_ms": -1.548,
+              "mad_ms": 2.261,
+              "shift_ms": 1.924
+            },
+            "method": "attack_start",
+            "shift_ms": 0.68,
+            "mad_ms": 1.723
+          },
+          "plugin_name": "session_kit_full.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 158,
+          "status": "aligned",
+          "part": "piano",
+          "program": 1,
+          "n_events": 89,
+          "alignment": {
+            "attack_start": {
+              "n": 21,
+              "median_ms": 3.583,
+              "mad_ms": 0.385
+            },
+            "flux_peak": {
+              "n": 46,
+              "median_ms": 0.685,
+              "mad_ms": 0.768,
+              "shift_ms": 4.157
+            },
+            "method": "attack_start",
+            "shift_ms": 3.583,
+            "mad_ms": 0.385
+          },
+          "plugin_name": "the_giant_modern_studio.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 657,
+          "status": "loose",
+          "part": "bass",
+          "program": 33,
+          "reason": "attack_start offsets scatter 8.9 ms (MAD)",
+          "n_events": 115,
+          "alignment": {
+            "attack_start": {
+              "n": 69,
+              "median_ms": 14.898,
+              "mad_ms": 8.934
+            },
+            "flux_peak": {
+              "n": 110,
+              "median_ms": 7.739,
+              "mad_ms": 4.904,
+              "shift_ms": 11.211
+            },
+            "method": "attack_start",
+            "shift_ms": 14.898,
+            "mad_ms": 8.934
+          },
+          "plugin_name": "scarbee_rickenbacker_bass_palm_muted.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 367,
+          "status": "loose",
+          "part": "other",
+          "program": 52,
+          "reason": "attack_start offsets scatter 3.9 ms (MAD)",
+          "n_events": 19,
+          "alignment": {
+            "attack_start": {
+              "n": 6,
+              "median_ms": 8.311,
+              "mad_ms": 3.934
+            },
+            "flux_peak": {
+              "n": 17,
+              "median_ms": -0.043,
+              "mad_ms": 10.786,
+              "shift_ms": 3.429
+            },
+            "method": "attack_start",
+            "shift_ms": 8.311,
+            "mad_ms": 3.934
+          },
+          "plugin_name": "choir_o.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 95,
+          "status": "aligned",
+          "part": "other",
+          "program": 17,
+          "n_events": 80,
+          "alignment": {
+            "attack_start": {
+              "n": 28,
+              "median_ms": 2.154,
+              "mad_ms": 0.249
+            },
+            "flux_peak": {
+              "n": 41,
+              "median_ms": -1.495,
+              "mad_ms": 0.245,
+              "shift_ms": 1.977
+            },
+            "method": "attack_start",
+            "shift_ms": 2.154,
+            "mad_ms": 0.249
+          },
+          "plugin_name": "fever.nkm",
+          "inst_class": "Organ"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 1203,
+          "status": "loose",
+          "part": "guitar",
+          "program": 26,
+          "reason": "attack_start offsets scatter 7.1 ms (MAD)",
+          "n_events": 56,
+          "alignment": {
+            "attack_start": {
+              "n": 18,
+              "median_ms": 27.29,
+              "mad_ms": 7.109
+            },
+            "flux_peak": {
+              "n": 42,
+              "median_ms": 8.209,
+              "mad_ms": 11.465,
+              "shift_ms": 11.681
+            },
+            "method": "attack_start",
+            "shift_ms": 27.29,
+            "mad_ms": 7.109
+          },
+          "plugin_name": "jazz_guitar2.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 348,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 30,
+          "n_events": 61,
+          "alignment": {
+            "attack_start": {
+              "n": 28,
+              "median_ms": 7.902,
+              "mad_ms": 1.984
+            },
+            "flux_peak": {
+              "n": 36,
+              "median_ms": 5.631,
+              "mad_ms": 2.442,
+              "shift_ms": 9.103
+            },
+            "method": "attack_start",
+            "shift_ms": 7.902,
+            "mad_ms": 1.984
+          },
+          "plugin_name": "elektrik_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S09",
+          "applied_samples": 43,
+          "status": "aligned",
+          "part": "other",
+          "program": 22,
+          "n_events": 95,
+          "alignment": {
+            "attack_start": {
+              "n": 73,
+              "median_ms": 0.975,
+              "mad_ms": 0.091
+            },
+            "flux_peak": {
+              "n": 95,
+              "median_ms": -2.333,
+              "mad_ms": 0.382,
+              "shift_ms": 1.139
+            },
+            "method": "attack_start",
+            "shift_ms": 0.975,
+            "mad_ms": 0.091
+          },
+          "plugin_name": "transistor_compact.nkm",
+          "inst_class": "Organ"
+        },
+        {
+          "stem": "S10",
+          "applied_samples": 48,
+          "status": "aligned",
+          "part": "other",
+          "program": 22,
+          "n_events": 98,
+          "alignment": {
+            "attack_start": {
+              "n": 73,
+              "median_ms": 1.088,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 93,
+              "median_ms": -2.384,
+              "mad_ms": 0.234,
+              "shift_ms": 1.088
+            },
+            "method": "attack_start",
+            "shift_ms": 1.088,
+            "mad_ms": 0.023
+          },
+          "plugin_name": "transistor_compact.nkm",
+          "inst_class": "Organ"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "4116ef28cd05d95f1f8e3969ec021e56f67e71d4770afee4c04334e195d99044",
+        "stems/bass.flac": "6dcca5d78ad6e74d6c944562be7139e3cc5843d2a2380d306fa5e9758304af7e",
+        "stems/drums.flac": "81adbe1af89c12a192f8c391f81f638f50b2b40ea56315beb9d97457f6c55261",
+        "stems/guitar.flac": "f679ecdea2985a2559948d400ead37a980f1ca91684d855ab2e480ebc6eba0e1",
+        "stems/other.flac": "6385a05cecf13389be3d70c43a8198dd5cab8bf410daf45f1b0f4e65abd5c37e",
+        "stems/piano.flac": "6fb838b49eee7955b51d914e8d4ce3b568b8d605a7e6bc8cecacb0a064fe0d0b",
+        "truth.chart.json": "b381982728840edfda3a5b350573f10b191fba816e016bda92d9fac9fc071e93"
+      }
+    },
+    "Track00002": {
+      "uuid": "0c3b7bf33cd3d67970ecfc06339bfc49",
+      "excerpt": {
+        "start_s_in_song": 121.0,
+        "seconds": 60.0,
+        "beat0_tick": 93696,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 240,
+          "bass": 80,
+          "guitar": 155,
+          "piano": 62,
+          "other": 213
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 80,
+        "drums:cymbal": 14,
+        "drums:hihat": 236,
+        "drums:kick": 88,
+        "drums:snare": 61,
+        "guitar:note": 297,
+        "other:note": 349,
+        "piano:note": 193
+      },
+      "left_out_drum_notes": {
+        "54: hand percussion or effect": 20,
+        "60: hand percussion or effect": 26,
+        "61: hand percussion or effect": 102,
+        "63: hand percussion or effect": 8,
+        "64: hand percussion or effect": 4,
+        "69: hand percussion or effect": 249
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 50,
+          "reason": "too few notes to align",
+          "n_events": 19,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 5.488,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 5,
+              "median_ms": -2.105,
+              "mad_ms": 4.042,
+              "shift_ms": 1.367
+            },
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "session_strings_pro_2_ensemble_traditional.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 775,
+          "status": "loose",
+          "part": "bass",
+          "program": 34,
+          "reason": "attack_start offsets scatter 8.2 ms (MAD)",
+          "n_events": 80,
+          "alignment": {
+            "attack_start": {
+              "n": 28,
+              "median_ms": 17.574,
+              "mad_ms": 8.186
+            },
+            "flux_peak": {
+              "n": 80,
+              "median_ms": 20.18,
+              "mad_ms": 4.549,
+              "shift_ms": 23.652
+            },
+            "method": "attack_start",
+            "shift_ms": 17.574,
+            "mad_ms": 8.186
+          },
+          "plugin_name": "classic_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 455,
+          "status": "aligned",
+          "part": "other",
+          "program": 81,
+          "n_events": 79,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 7.687,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 26,
+              "median_ms": 6.853,
+              "mad_ms": 0.365,
+              "shift_ms": 10.325
+            },
+            "method": "flux_peak",
+            "shift_ms": 10.325,
+            "mad_ms": 0.365
+          },
+          "plugin_name": "processor_lead.nkm",
+          "inst_class": "Synth Lead"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 389,
+          "status": "loose",
+          "part": "other",
+          "program": 88,
+          "reason": "flux_peak offsets scatter 14.0 ms (MAD)",
+          "n_events": 116,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 16.553,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 109,
+              "median_ms": 5.348,
+              "mad_ms": 14.04,
+              "shift_ms": 8.82
+            },
+            "method": "flux_peak",
+            "shift_ms": 8.82,
+            "mad_ms": 14.04
+          },
+          "plugin_name": "cold_cave.nkm",
+          "inst_class": "Synth Pad"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 383,
+          "status": "loose",
+          "part": "other",
+          "program": 52,
+          "reason": "flux_peak offsets scatter 5.3 ms (MAD)",
+          "n_events": 9,
+          "alignment": {
+            "attack_start": {
+              "n": 4,
+              "median_ms": 14.15,
+              "mad_ms": 0.249
+            },
+            "flux_peak": {
+              "n": 8,
+              "median_ms": 5.208,
+              "mad_ms": 5.329,
+              "shift_ms": 8.68
+            },
+            "method": "flux_peak",
+            "shift_ms": 8.68,
+            "mad_ms": 5.329
+          },
+          "plugin_name": "choir_e.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 323,
+          "status": "aligned",
+          "part": "other",
+          "program": 10,
+          "n_events": 16,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 6.939,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 16,
+              "median_ms": 3.863,
+              "mad_ms": 0.157,
+              "shift_ms": 7.335
+            },
+            "method": "flux_peak",
+            "shift_ms": 7.335,
+            "mad_ms": 0.157
+          },
+          "plugin_name": "glockenspiel.nkm",
+          "inst_class": "Chromatic Percussion"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 258,
+          "status": "aligned",
+          "part": "piano",
+          "program": 7,
+          "n_events": 193,
+          "alignment": {
+            "attack_start": {
+              "n": 59,
+              "median_ms": 5.85,
+              "mad_ms": 0.068
+            },
+            "flux_peak": {
+              "n": 62,
+              "median_ms": 1.841,
+              "mad_ms": 0.103,
+              "shift_ms": 5.313
+            },
+            "method": "attack_start",
+            "shift_ms": 5.85,
+            "mad_ms": 0.068
+          },
+          "plugin_name": "scarbee_a_200.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 872,
+          "status": "loose",
+          "part": "other",
+          "program": 61,
+          "reason": "attack_start offsets scatter 4.2 ms (MAD)",
+          "n_events": 110,
+          "alignment": {
+            "attack_start": {
+              "n": 29,
+              "median_ms": 19.773,
+              "mad_ms": 4.24
+            },
+            "flux_peak": {
+              "n": 50,
+              "median_ms": 12.836,
+              "mad_ms": 11.103,
+              "shift_ms": 16.308
+            },
+            "method": "attack_start",
+            "shift_ms": 19.773,
+            "mad_ms": 4.24
+          },
+          "plugin_name": "session_horns_pro_keyswitch_60s_horns.nkm",
+          "inst_class": "Brass"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 1251,
+          "status": "loose",
+          "part": "guitar",
+          "program": 28,
+          "reason": "attack_start offsets scatter 4.5 ms (MAD)",
+          "n_events": 297,
+          "alignment": {
+            "attack_start": {
+              "n": 155,
+              "median_ms": 28.367,
+              "mad_ms": 4.467
+            },
+            "flux_peak": {
+              "n": 109,
+              "median_ms": 4.782,
+              "mad_ms": 0.418,
+              "shift_ms": 8.254
+            },
+            "method": "attack_start",
+            "shift_ms": 28.367,
+            "mad_ms": 4.467
+          },
+          "plugin_name": "jazz_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S09",
+          "applied_samples": 53,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 399,
+          "alignment": {
+            "attack_start": {
+              "n": 150,
+              "median_ms": 1.202,
+              "mad_ms": 0.091
+            },
+            "flux_peak": {
+              "n": 240,
+              "median_ms": -2.157,
+              "mad_ms": 0.974,
+              "shift_ms": 1.315
+            },
+            "method": "attack_start",
+            "shift_ms": 1.202,
+            "mad_ms": 0.091
+          },
+          "plugin_name": "garage_kit_lite.nkm",
+          "inst_class": "Drums"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "74ff6c4ed5779a9e040d18c203a3df3b7745dd5293d127d8df95495f91b92aef",
+        "stems/bass.flac": "0a58c654a7bea5473e88a7cbc0da7e8914e5497dc4d33e7ee1bba0f211c1973e",
+        "stems/drums.flac": "89707a11448a31d4863c119f58e42c1c6cf33a34c1775b42423a7a6616e61190",
+        "stems/guitar.flac": "6e658bcd54dbfd1be61aaba278a2ef9875f13ef7b19da8870bca9c21bc79c58a",
+        "stems/other.flac": "67c9ddb1d8fbe4158beb5cb4fd9aa2504f95ecb138b61112be6d2b3783966317",
+        "stems/piano.flac": "407f2308e9b56c5260d439bfa2c2ed3964a51d3982b5298225990432d653d63b",
+        "truth.chart.json": "c643364991e544d70afb80d6d18eb5a7336640697fc12402ee28d4a742934749"
+      }
+    },
+    "Track00003": {
+      "uuid": "136e224ff9848e53c33322f58d58f1b3",
+      "excerpt": {
+        "start_s_in_song": 127.0,
+        "seconds": 60.0,
+        "beat0_tick": 153600,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 419,
+          "bass": 181,
+          "guitar": 843,
+          "piano": 348,
+          "other": 0
+        },
+        "parts_with_notes": 4
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano"],
+      "events_by_part_class": {
+        "bass:note": 181,
+        "drums:cymbal": 28,
+        "drums:hihat": 241,
+        "drums:kick": 108,
+        "drums:snare": 105,
+        "drums:tom": 35,
+        "guitar:note": 1111,
+        "piano:note": 618
+      },
+      "left_out_drum_notes": {
+        "54: hand percussion or effect": 30
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 40,
+          "status": "aligned",
+          "part": "piano",
+          "program": 1,
+          "n_events": 618,
+          "alignment": {
+            "attack_start": {
+              "n": 56,
+              "median_ms": 0.907,
+              "mad_ms": 0.578
+            },
+            "flux_peak": {
+              "n": 344,
+              "median_ms": -1.282,
+              "mad_ms": 1.038,
+              "shift_ms": 2.19
+            },
+            "method": "attack_start",
+            "shift_ms": 0.907,
+            "mad_ms": 0.578
+          },
+          "plugin_name": "the_grandeur.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 444,
+          "status": "aligned",
+          "part": "bass",
+          "program": 34,
+          "n_events": 181,
+          "alignment": {
+            "attack_start": {
+              "n": 24,
+              "median_ms": 10.068,
+              "mad_ms": 0.136
+            },
+            "flux_peak": {
+              "n": 179,
+              "median_ms": 22.381,
+              "mad_ms": 5.461,
+              "shift_ms": 25.853
+            },
+            "method": "attack_start",
+            "shift_ms": 10.068,
+            "mad_ms": 0.136
+          },
+          "plugin_name": "classic_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 402,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 25,
+          "n_events": 449,
+          "alignment": {
+            "attack_start": {
+              "n": 191,
+              "median_ms": 9.116,
+              "mad_ms": 1.293
+            },
+            "flux_peak": {
+              "n": 348,
+              "median_ms": 5.949,
+              "mad_ms": 1.033,
+              "shift_ms": 9.421
+            },
+            "method": "attack_start",
+            "shift_ms": 9.116,
+            "mad_ms": 1.293
+          },
+          "plugin_name": "nylon_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 356,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 29,
+          "n_events": 328,
+          "alignment": {
+            "attack_start": {
+              "n": 55,
+              "median_ms": 8.073,
+              "mad_ms": 2.381
+            },
+            "flux_peak": {
+              "n": 294,
+              "median_ms": 7.59,
+              "mad_ms": 4.852,
+              "shift_ms": 11.062
+            },
+            "method": "attack_start",
+            "shift_ms": 8.073,
+            "mad_ms": 2.381
+          },
+          "plugin_name": "elektrik_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 26,
+          "reason": "shift 37.3 ms beyond 30 ms",
+          "n_events": 99,
+          "alignment": {
+            "attack_start": {
+              "n": 8,
+              "median_ms": 37.347,
+              "mad_ms": 0.34
+            },
+            "flux_peak": {
+              "n": 74,
+              "median_ms": -2.653,
+              "mad_ms": 13.452,
+              "shift_ms": 0.819
+            },
+            "method": "attack_start",
+            "shift_ms": 37.347,
+            "mad_ms": 0.34
+          },
+          "plugin_name": "funk_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 308,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 517,
+          "alignment": {
+            "attack_start": {
+              "n": 338,
+              "median_ms": 6.973,
+              "mad_ms": 0.556
+            },
+            "flux_peak": {
+              "n": 417,
+              "median_ms": 4.647,
+              "mad_ms": 1.559,
+              "shift_ms": 8.119
+            },
+            "method": "attack_start",
+            "shift_ms": 6.973,
+            "mad_ms": 0.556
+          },
+          "plugin_name": "pop_kit.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 1025,
+          "status": "loose",
+          "part": "guitar",
+          "program": 27,
+          "reason": "flux_peak offsets scatter 6.7 ms (MAD)",
+          "n_events": 81,
+          "alignment": {
+            "attack_start": {
+              "n": 5,
+              "median_ms": 33.243,
+              "mad_ms": 5.85
+            },
+            "flux_peak": {
+              "n": 25,
+              "median_ms": 19.78,
+              "mad_ms": 6.676,
+              "shift_ms": 23.252
+            },
+            "method": "flux_peak",
+            "shift_ms": 23.252,
+            "mad_ms": 6.676
+          },
+          "plugin_name": "jazz_guitar2.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 377,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 25,
+          "n_events": 154,
+          "alignment": {
+            "attack_start": {
+              "n": 11,
+              "median_ms": 8.549,
+              "mad_ms": 1.088
+            },
+            "flux_peak": {
+              "n": 110,
+              "median_ms": 7.705,
+              "mad_ms": 1.605,
+              "shift_ms": 11.177
+            },
+            "method": "attack_start",
+            "shift_ms": 8.549,
+            "mad_ms": 1.088
+          },
+          "plugin_name": "nylon_guitar.nkm",
+          "inst_class": "Guitar"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "0901e1f9b42fffc81210812b0a81d9a1f62687bb795396164406f693a01aa2f1",
+        "stems/bass.flac": "4d3b8d45eba4fe93f9f5800889aaca5d06a01efef6c4d223e51a574bce3f1889",
+        "stems/drums.flac": "da6741626a889713bfc98ded5f1a8e5cc061264886ffdfc915c77a181be947a2",
+        "stems/guitar.flac": "2bbe17a0a77fa714aa3f84cf9a0b43dcd079d1a08870592a8a4e169dd23c7b70",
+        "stems/piano.flac": "e3ee2a61c154dd1d360cd25f293ee7b3247530973e1d34b73e30d9c05475f938",
+        "truth.chart.json": "99c980d08d3b0de5f520977e53840502e2c70a3bd44d874b1390eda7dc8d4d2c"
+      }
+    },
+    "Track00004": {
+      "uuid": "c613ddce3ded35d2e8cadf3511a1ffb9",
+      "excerpt": {
+        "start_s_in_song": 163.869208,
+        "seconds": 60.0,
+        "beat0_tick": 30336,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 216,
+          "bass": 57,
+          "guitar": 98,
+          "piano": 91,
+          "other": 217
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 57,
+        "drums:cymbal": 6,
+        "drums:hihat": 107,
+        "drums:kick": 100,
+        "drums:snare": 124,
+        "guitar:note": 106,
+        "other:note": 401,
+        "piano:note": 168
+      },
+      "left_out_drum_notes": {
+        "69: hand percussion or effect": 227
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.4362
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 211,
+          "status": "loose",
+          "part": "other",
+          "program": 90,
+          "reason": "flux_peak offsets scatter 18.3 ms (MAD)",
+          "n_events": 179,
+          "alignment": {
+            "flux_peak": {
+              "n": 98,
+              "median_ms": 1.314,
+              "mad_ms": 18.349,
+              "shift_ms": 4.786
+            },
+            "method": "flux_peak",
+            "shift_ms": 4.786,
+            "mad_ms": 18.349
+          },
+          "plugin_name": "ahoy.nkm",
+          "inst_class": "Synth Pad"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 562,
+          "status": "loose",
+          "part": "bass",
+          "program": 33,
+          "reason": "attack_start offsets scatter 6.2 ms (MAD)",
+          "n_events": 57,
+          "alignment": {
+            "attack_start": {
+              "n": 45,
+              "median_ms": 12.744,
+              "mad_ms": 6.168
+            },
+            "flux_peak": {
+              "n": 56,
+              "median_ms": 7.472,
+              "mad_ms": 5.579,
+              "shift_ms": 10.944
+            },
+            "method": "attack_start",
+            "shift_ms": 12.744,
+            "mad_ms": 6.168
+          },
+          "plugin_name": "scarbee_rickenbacker_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 52,
+          "reason": "too few notes to align",
+          "n_events": 9,
+          "alignment": {
+            "flux_peak": {
+              "n": 5,
+              "median_ms": 0.895,
+              "mad_ms": 12.828,
+              "shift_ms": 4.367
+            },
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "choir_a.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 88,
+          "status": "aligned",
+          "part": "other",
+          "program": 18,
+          "n_events": 63,
+          "alignment": {
+            "attack_start": {
+              "n": 41,
+              "median_ms": 1.995,
+              "mad_ms": 0.159
+            },
+            "flux_peak": {
+              "n": 62,
+              "median_ms": -1.577,
+              "mad_ms": 0.141,
+              "shift_ms": 1.895
+            },
+            "method": "attack_start",
+            "shift_ms": 1.995,
+            "mad_ms": 0.159
+          },
+          "plugin_name": "fever.nkm",
+          "inst_class": "Organ"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 28,
+          "reason": "shift 34.6 ms beyond 30 ms",
+          "n_events": 106,
+          "alignment": {
+            "attack_start": {
+              "n": 89,
+              "median_ms": 34.649,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 36,
+              "median_ms": 10.593,
+              "mad_ms": 16.965,
+              "shift_ms": 14.065
+            },
+            "method": "attack_start",
+            "shift_ms": 34.649,
+            "mad_ms": 0.023
+          },
+          "plugin_name": "jazz_guitar3.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 466,
+          "status": "aligned",
+          "part": "other",
+          "program": 50,
+          "n_events": 150,
+          "alignment": {
+            "attack_start": {
+              "n": 66,
+              "median_ms": 10.567,
+              "mad_ms": 0.635
+            },
+            "flux_peak": {
+              "n": 75,
+              "median_ms": 0.667,
+              "mad_ms": 0.203,
+              "shift_ms": 4.139
+            },
+            "method": "attack_start",
+            "shift_ms": 10.567,
+            "mad_ms": 0.635
+          },
+          "plugin_name": "session_strings_pro_2_ensemble_modern.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 58,
+          "status": "aligned",
+          "part": "piano",
+          "program": 6,
+          "n_events": 156,
+          "alignment": {
+            "attack_start": {
+              "n": 58,
+              "median_ms": 1.315,
+              "mad_ms": 0.204
+            },
+            "flux_peak": {
+              "n": 79,
+              "median_ms": -2.133,
+              "mad_ms": 0.34,
+              "shift_ms": 1.339
+            },
+            "method": "attack_start",
+            "shift_ms": 1.315,
+            "mad_ms": 0.204
+          },
+          "plugin_name": "the_gentleman.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 144,
+          "status": "aligned",
+          "part": "piano",
+          "program": 0,
+          "n_events": 12,
+          "alignment": {
+            "attack_start": {
+              "n": 12,
+              "median_ms": 3.254,
+              "mad_ms": 0.238
+            },
+            "flux_peak": {
+              "n": 12,
+              "median_ms": -3.109,
+              "mad_ms": 0.165,
+              "shift_ms": 0.363
+            },
+            "method": "attack_start",
+            "shift_ms": 3.254,
+            "mad_ms": 0.238
+          },
+          "plugin_name": "the_gentleman.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 56,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 337,
+          "alignment": {
+            "attack_start": {
+              "n": 146,
+              "median_ms": 1.281,
+              "mad_ms": 0.227
+            },
+            "flux_peak": {
+              "n": 216,
+              "median_ms": -1.946,
+              "mad_ms": 0.817,
+              "shift_ms": 1.526
+            },
+            "method": "attack_start",
+            "shift_ms": 1.281,
+            "mad_ms": 0.227
+          },
+          "plugin_name": "ar_modern_sparkle_kit_full.nkm",
+          "inst_class": "Drums"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "6395c25d4148da2cad8e0cfe5400a32a2e17089eafe33d35172eaf0dece4dc71",
+        "stems/bass.flac": "13d01daac1aa4b2481ee98aef9d57209cb9f8adb601c3148d02ed60c04367649",
+        "stems/drums.flac": "53de539bb02e0bb66c1e8f11c17e68f91336d969c4304ddeea51becd4dfe3db1",
+        "stems/guitar.flac": "f8695d7848cdb2a7f69bfd0f89b3960d4c66bd9a049f0055f308962be923c859",
+        "stems/other.flac": "1fde77b7d18c4a035b190706bb008f2e4910432597c854dddaacd418b4a65873",
+        "stems/piano.flac": "2cf236e98eea49574428bbf92c254598f48834ac42cd1934abdd79196d9edb7d",
+        "truth.chart.json": "c1c22e6fdd8ab198bad98fbe321d3314548c2f8e6b3a7b5f102a0538952b8122"
+      }
+    },
+    "Track00005": {
+      "uuid": "ecda548334fd9ab77510536e75238bbd",
+      "excerpt": {
+        "start_s_in_song": 114.958448,
+        "seconds": 60.0,
+        "beat0_tick": 19776,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 301,
+          "bass": 134,
+          "guitar": 507,
+          "piano": 258,
+          "other": 290
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 134,
+        "drums:cymbal": 6,
+        "drums:hihat": 191,
+        "drums:kick": 94,
+        "drums:snare": 62,
+        "drums:tom": 8,
+        "guitar:note": 816,
+        "other:note": 387,
+        "piano:note": 610
+      },
+      "left_out_drum_notes": {
+        "69: hand percussion or effect": 329
+      },
+      "clock_check": {
+        "stem_tempos": 6,
+        "all_src_tempos": 6,
+        "all_src_drift_ms": 0.1378
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 73,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 361,
+          "alignment": {
+            "attack_start": {
+              "n": 191,
+              "median_ms": 1.655,
+              "mad_ms": 2.336
+            },
+            "flux_peak": {
+              "n": 301,
+              "median_ms": 0.615,
+              "mad_ms": 2.914,
+              "shift_ms": 4.087
+            },
+            "method": "attack_start",
+            "shift_ms": 1.655,
+            "mad_ms": 2.336
+          },
+          "plugin_name": "ar_modern_sparkle_kit_full.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 555,
+          "status": "loose",
+          "part": "guitar",
+          "program": 25,
+          "reason": "attack_start offsets scatter 7.9 ms (MAD)",
+          "n_events": 666,
+          "alignment": {
+            "attack_start": {
+              "n": 65,
+              "median_ms": 12.585,
+              "mad_ms": 7.868
+            },
+            "flux_peak": {
+              "n": 400,
+              "median_ms": 14.472,
+              "mad_ms": 4.521,
+              "shift_ms": 17.944
+            },
+            "method": "attack_start",
+            "shift_ms": 12.585,
+            "mad_ms": 7.868
+          },
+          "plugin_name": "/Library/Audio/Plug-Ins/Components/AGML2.component",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 180,
+          "status": "aligned",
+          "part": "piano",
+          "program": 0,
+          "n_events": 610,
+          "alignment": {
+            "attack_start": {
+              "n": 57,
+              "median_ms": 4.082,
+              "mad_ms": 0.862
+            },
+            "flux_peak": {
+              "n": 258,
+              "median_ms": 2.128,
+              "mad_ms": 0.8,
+              "shift_ms": 5.6
+            },
+            "method": "attack_start",
+            "shift_ms": 4.082,
+            "mad_ms": 0.862
+          },
+          "plugin_name": "alicias_keys.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 75,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "piccolo.nkm",
+          "inst_class": "Pipe"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 279,
+          "status": "aligned",
+          "part": "bass",
+          "program": 33,
+          "n_events": 134,
+          "alignment": {
+            "attack_start": {
+              "n": 116,
+              "median_ms": 6.327,
+              "mad_ms": 0.227
+            },
+            "flux_peak": {
+              "n": 134,
+              "median_ms": 3.688,
+              "mad_ms": 0.658,
+              "shift_ms": 7.16
+            },
+            "method": "attack_start",
+            "shift_ms": 6.327,
+            "mad_ms": 0.227
+          },
+          "plugin_name": "scarbee_jay_bass_both.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 119,
+          "status": "aligned",
+          "part": "other",
+          "program": 9,
+          "n_events": 15,
+          "alignment": {
+            "attack_start": {
+              "n": 3,
+              "median_ms": 3.628,
+              "mad_ms": 0.385
+            },
+            "flux_peak": {
+              "n": 15,
+              "median_ms": -0.783,
+              "mad_ms": 0.267,
+              "shift_ms": 2.689
+            },
+            "method": "flux_peak",
+            "shift_ms": 2.689,
+            "mad_ms": 0.267
+          },
+          "plugin_name": "hybrid_keys_tube_vibraphone.nkm",
+          "inst_class": "Chromatic Percussion"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "piano",
+          "program": 5,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "scarbee_clavinet_full.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 175,
+          "status": "aligned",
+          "part": "other",
+          "program": 73,
+          "n_events": 76,
+          "alignment": {
+            "attack_start": {
+              "n": 7,
+              "median_ms": 3.968,
+              "mad_ms": 0.816
+            },
+            "flux_peak": {
+              "n": 76,
+              "median_ms": 5.371,
+              "mad_ms": 3.657,
+              "shift_ms": 8.843
+            },
+            "method": "attack_start",
+            "shift_ms": 3.968,
+            "mad_ms": 0.816
+          },
+          "plugin_name": "flute_essential.nkm",
+          "inst_class": "Pipe"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 336,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 29,
+          "n_events": 118,
+          "alignment": {
+            "attack_start": {
+              "n": 12,
+              "median_ms": 7.619,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 94,
+              "median_ms": 4.645,
+              "mad_ms": 5.879,
+              "shift_ms": 8.117
+            },
+            "method": "attack_start",
+            "shift_ms": 7.619,
+            "mad_ms": 0.023
+          },
+          "plugin_name": "rhythm_rock_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S10",
+          "applied_samples": -278,
+          "status": "loose",
+          "part": "other",
+          "program": 75,
+          "reason": "flux_peak offsets scatter 12.6 ms (MAD)",
+          "n_events": 165,
+          "alignment": {
+            "attack_start": {
+              "n": 2,
+              "median_ms": 8.855,
+              "mad_ms": 0.193
+            },
+            "flux_peak": {
+              "n": 31,
+              "median_ms": -9.784,
+              "mad_ms": 12.584,
+              "shift_ms": -6.312
+            },
+            "method": "flux_peak",
+            "shift_ms": -6.312,
+            "mad_ms": 12.584
+          },
+          "plugin_name": "piccolo.nkm",
+          "inst_class": "Pipe"
+        },
+        {
+          "stem": "S11",
+          "applied_samples": -13,
+          "status": "loose",
+          "part": "other",
+          "program": 50,
+          "reason": "flux_peak offsets scatter 13.7 ms (MAD)",
+          "n_events": 101,
+          "alignment": {
+            "attack_start": {
+              "n": 4,
+              "median_ms": 1.655,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 92,
+              "median_ms": -3.771,
+              "mad_ms": 13.656,
+              "shift_ms": -0.299
+            },
+            "method": "flux_peak",
+            "shift_ms": -0.299,
+            "mad_ms": 13.656
+          },
+          "plugin_name": "string_ensemble_essential.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S12",
+          "applied_samples": 290,
+          "status": "loose",
+          "part": "other",
+          "program": 64,
+          "reason": "flux_peak offsets scatter 12.2 ms (MAD)",
+          "n_events": 30,
+          "alignment": {
+            "attack_start": {
+              "n": 2,
+              "median_ms": 8.005,
+              "mad_ms": 0.091
+            },
+            "flux_peak": {
+              "n": 29,
+              "median_ms": 3.098,
+              "mad_ms": 12.168,
+              "shift_ms": 6.57
+            },
+            "method": "flux_peak",
+            "shift_ms": 6.57,
+            "mad_ms": 12.168
+          },
+          "plugin_name": "saxophones_essential.nkm",
+          "inst_class": "Reed"
+        },
+        {
+          "stem": "S13",
+          "applied_samples": 335,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 29,
+          "n_events": 32,
+          "alignment": {
+            "attack_start": {
+              "n": 7,
+              "median_ms": 7.596,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 31,
+              "median_ms": 3.67,
+              "mad_ms": 3.793,
+              "shift_ms": 7.142
+            },
+            "method": "attack_start",
+            "shift_ms": 7.596,
+            "mad_ms": 0.0
+          },
+          "plugin_name": "rhythm_rock_guitar.nkm",
+          "inst_class": "Guitar"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "a5319995c76d39b37a5468b9852553de424ea69eeab4fe98fb7de7f5c7c56df1",
+        "stems/bass.flac": "fed03c0f52fd53bbd808010285fefc600bdb56edb5295e2eb6f49da0c56727dd",
+        "stems/drums.flac": "580e321ce3f9b984d855464f1b8ac5ed93bd2c51d82786dfc7885d35087d73cb",
+        "stems/guitar.flac": "07ef373604260ba689ee7aef61becba4a8e43cdef4ce527ec530f221483227d7",
+        "stems/other.flac": "71b6267e6538b01a53328d69375400a2bfb872b22914df5a0de5f623f24d5f6d",
+        "stems/piano.flac": "0b93b5ce6f1c44235b3eeca2b7fc7de3211f0d448005fd10123bcb27a918d3f8",
+        "truth.chart.json": "a9686dc4d3f948740e0f5bcf9c92263cd1a48aa1a055df2c8a38348e4802c472"
+      }
+    },
+    "Track00006": {
+      "uuid": "9f5777783d38d7d494e03e75698d2d1d",
+      "excerpt": {
+        "start_s_in_song": 89.261638,
+        "seconds": 60.0,
+        "beat0_tick": 9024,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 138,
+          "bass": 131,
+          "guitar": 102,
+          "piano": 64,
+          "other": 187
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 131,
+        "drums:cymbal": 53,
+        "drums:hihat": 72,
+        "drums:kick": 39,
+        "drums:snare": 28,
+        "drums:tom": 14,
+        "guitar:note": 129,
+        "other:note": 249,
+        "piano:note": 135
+      },
+      "left_out_drum_notes": {},
+      "clock_check": {
+        "stem_tempos": 31,
+        "all_src_tempos": 32,
+        "all_src_drift_ms": 0.0002
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 30,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 206,
+          "alignment": {
+            "attack_start": {
+              "n": 73,
+              "median_ms": 0.68,
+              "mad_ms": 0.136
+            },
+            "flux_peak": {
+              "n": 137,
+              "median_ms": -1.853,
+              "mad_ms": 1.025,
+              "shift_ms": 1.619
+            },
+            "method": "attack_start",
+            "shift_ms": 0.68,
+            "mad_ms": 0.136
+          },
+          "plugin_name": "stadium_kit_full.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 388,
+          "status": "aligned",
+          "part": "piano",
+          "program": 4,
+          "n_events": 135,
+          "alignment": {
+            "attack_start": {
+              "n": 36,
+              "median_ms": 8.798,
+              "mad_ms": 0.317
+            },
+            "flux_peak": {
+              "n": 64,
+              "median_ms": 6.415,
+              "mad_ms": 0.951,
+              "shift_ms": 9.887
+            },
+            "method": "attack_start",
+            "shift_ms": 8.798,
+            "mad_ms": 0.317
+          },
+          "plugin_name": "wurly_ep.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 583,
+          "status": "loose",
+          "part": "other",
+          "program": 56,
+          "reason": "attack_start offsets scatter 9.0 ms (MAD)",
+          "n_events": 46,
+          "alignment": {
+            "attack_start": {
+              "n": 10,
+              "median_ms": 13.22,
+              "mad_ms": 8.957
+            },
+            "flux_peak": {
+              "n": 40,
+              "median_ms": 7.001,
+              "mad_ms": 16.691,
+              "shift_ms": 10.473
+            },
+            "method": "attack_start",
+            "shift_ms": 13.22,
+            "mad_ms": 8.957
+          },
+          "plugin_name": "trumpet_2.nkm",
+          "inst_class": "Brass"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 667,
+          "status": "loose",
+          "part": "bass",
+          "program": 35,
+          "reason": "attack_start offsets scatter 3.5 ms (MAD)",
+          "n_events": 131,
+          "alignment": {
+            "attack_start": {
+              "n": 59,
+              "median_ms": 15.125,
+              "mad_ms": 3.492
+            },
+            "flux_peak": {
+              "n": 131,
+              "median_ms": 11.154,
+              "mad_ms": 5.034,
+              "shift_ms": 14.626
+            },
+            "method": "attack_start",
+            "shift_ms": 15.125,
+            "mad_ms": 3.492
+          },
+          "plugin_name": "pop_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": -150,
+          "status": "loose",
+          "part": "other",
+          "program": 48,
+          "reason": "flux_peak offsets scatter 13.5 ms (MAD)",
+          "n_events": 79,
+          "alignment": {
+            "flux_peak": {
+              "n": 61,
+              "median_ms": -6.87,
+              "mad_ms": 13.507,
+              "shift_ms": -3.398
+            },
+            "method": "flux_peak",
+            "shift_ms": -3.398,
+            "mad_ms": 13.507
+          },
+          "plugin_name": "string_ensemble_essential.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 162,
+          "status": "loose",
+          "part": "other",
+          "program": 48,
+          "reason": "flux_peak offsets scatter 12.6 ms (MAD)",
+          "n_events": 34,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 2.222,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 26,
+              "median_ms": 0.204,
+              "mad_ms": 12.617,
+              "shift_ms": 3.676
+            },
+            "method": "flux_peak",
+            "shift_ms": 3.676,
+            "mad_ms": 12.617
+          },
+          "plugin_name": "string_ensemble_essential.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 27,
+          "reason": "too few notes to align",
+          "n_events": 2,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 19.955,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 1,
+              "median_ms": 4.017,
+              "mad_ms": 0.0,
+              "shift_ms": 7.489
+            },
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "jazz_guitar2.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 62,
+          "status": "loose",
+          "part": "other",
+          "program": 60,
+          "reason": "flux_peak offsets scatter 13.9 ms (MAD)",
+          "n_events": 24,
+          "alignment": {
+            "attack_start": {
+              "n": 4,
+              "median_ms": 4.048,
+              "mad_ms": 2.834
+            },
+            "flux_peak": {
+              "n": 20,
+              "median_ms": -2.063,
+              "mad_ms": 13.898,
+              "shift_ms": 1.409
+            },
+            "method": "flux_peak",
+            "shift_ms": 1.409,
+            "mad_ms": 13.898
+          },
+          "plugin_name": "horn_2_essential.nkm",
+          "inst_class": "Brass"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": -226,
+          "status": "loose",
+          "part": "other",
+          "program": 57,
+          "reason": "flux_peak offsets scatter 14.4 ms (MAD)",
+          "n_events": 13,
+          "alignment": {
+            "attack_start": {
+              "n": 3,
+              "median_ms": 29.388,
+              "mad_ms": 6.44
+            },
+            "flux_peak": {
+              "n": 13,
+              "median_ms": -8.59,
+              "mad_ms": 14.444,
+              "shift_ms": -5.118
+            },
+            "method": "flux_peak",
+            "shift_ms": -5.118,
+            "mad_ms": 14.444
+          },
+          "plugin_name": "trombone_section.nkm",
+          "inst_class": "Brass"
+        },
+        {
+          "stem": "S09",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 65,
+          "reason": "too few notes to align",
+          "n_events": 6,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 3.628,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 6,
+              "median_ms": 3.535,
+              "mad_ms": 0.899,
+              "shift_ms": 7.007
+            },
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "saxophone_essential.nkm",
+          "inst_class": "Reed"
+        },
+        {
+          "stem": "S10",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 26,
+          "reason": "shift 33.4 ms beyond 30 ms",
+          "n_events": 62,
+          "alignment": {
+            "attack_start": {
+              "n": 24,
+              "median_ms": 33.401,
+              "mad_ms": 1.848
+            },
+            "flux_peak": {
+              "n": 50,
+              "median_ms": 25.523,
+              "mad_ms": 4.1,
+              "shift_ms": 28.995
+            },
+            "method": "attack_start",
+            "shift_ms": 33.401,
+            "mad_ms": 1.848
+          },
+          "plugin_name": "jazz_guitar3.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S11",
+          "applied_samples": 385,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 29,
+          "n_events": 65,
+          "alignment": {
+            "attack_start": {
+              "n": 18,
+              "median_ms": 8.741,
+              "mad_ms": 0.306
+            },
+            "flux_peak": {
+              "n": 57,
+              "median_ms": 8.945,
+              "mad_ms": 8.496,
+              "shift_ms": 12.417
+            },
+            "method": "attack_start",
+            "shift_ms": 8.741,
+            "mad_ms": 0.306
+          },
+          "plugin_name": "rock_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S12",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 59,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "trumpet_1.nkm",
+          "inst_class": "Brass"
+        },
+        {
+          "stem": "S13",
+          "applied_samples": 67,
+          "status": "loose",
+          "part": "other",
+          "program": 73,
+          "reason": "flux_peak offsets scatter 13.1 ms (MAD)",
+          "n_events": 47,
+          "alignment": {
+            "attack_start": {
+              "n": 4,
+              "median_ms": -0.351,
+              "mad_ms": 4.909
+            },
+            "flux_peak": {
+              "n": 27,
+              "median_ms": -1.955,
+              "mad_ms": 13.112,
+              "shift_ms": 1.517
+            },
+            "method": "flux_peak",
+            "shift_ms": 1.517,
+            "mad_ms": 13.112
+          },
+          "plugin_name": "flutes_essential.nkm",
+          "inst_class": "Pipe"
+        },
+        {
+          "stem": "S14",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 11,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "hybrid_keys_glockenspiel.nkm",
+          "inst_class": "Chromatic Percussion"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "958ad9e952de52547967435e22e486fed2440808de17ef6d75902e8af69f5ae9",
+        "stems/bass.flac": "4fd15282b98cdeebd6a8ec3b0c4a9169e0ef04001b1ae24972090fa6e37cb8f7",
+        "stems/drums.flac": "178360a821d3679df9324dc56940bacf65ff3c64acf28dd3e104f03f8254921b",
+        "stems/guitar.flac": "8e7bf538c95877629ee33e6ca280f60cf6d2c1bde612f4057484eed5dac72d53",
+        "stems/other.flac": "06ee2a4a0588b56eb2dd0d60a6b3fb45543d33cf247d1b0af4bea854137d89f4",
+        "stems/piano.flac": "f2c6cfeaa1271270366c7221a9fd5acf7df69520429c15a4148ae0ffb09107bc",
+        "truth.chart.json": "70da07229c7e7ce8ded57f3f5b70a94fead7d7ad30d66ad4d1e2155658d71470"
+      }
+    },
+    "Track00007": {
+      "uuid": "1c06b0b2cd06544d9964c18e97ce3e97",
+      "excerpt": {
+        "start_s_in_song": 98.394004,
+        "seconds": 60.0,
+        "beat0_tick": 15744,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 207,
+          "bass": 106,
+          "guitar": 239,
+          "piano": 315,
+          "other": 53
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 106,
+        "drums:cymbal": 188,
+        "drums:hihat": 19,
+        "drums:kick": 86,
+        "drums:snare": 76,
+        "drums:tom": 12,
+        "guitar:note": 340,
+        "other:note": 53,
+        "piano:note": 548
+      },
+      "left_out_drum_notes": {
+        "44: pedal hi-hat (a quiet chick, not a chartable hit)": 50,
+        "62: hand percussion or effect": 88,
+        "63: hand percussion or effect": 21,
+        "64: hand percussion or effect": 34
+      },
+      "clock_check": {
+        "stem_tempos": 4,
+        "all_src_tempos": 4,
+        "all_src_drift_ms": 0.0015
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 299,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 381,
+          "alignment": {
+            "attack_start": {
+              "n": 175,
+              "median_ms": 6.78,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 207,
+              "median_ms": 3.128,
+              "mad_ms": 0.344,
+              "shift_ms": 6.6
+            },
+            "method": "attack_start",
+            "shift_ms": 6.78,
+            "mad_ms": 0.023
+          },
+          "plugin_name": "pop_kit.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 437,
+          "status": "aligned",
+          "part": "piano",
+          "program": 1,
+          "n_events": 349,
+          "alignment": {
+            "attack_start": {
+              "n": 9,
+              "median_ms": 9.909,
+              "mad_ms": 0.544
+            },
+            "flux_peak": {
+              "n": 181,
+              "median_ms": 6.925,
+              "mad_ms": 2.141,
+              "shift_ms": 10.397
+            },
+            "method": "attack_start",
+            "shift_ms": 9.909,
+            "mad_ms": 0.544
+          },
+          "plugin_name": "grand_piano.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 666,
+          "status": "aligned",
+          "part": "bass",
+          "program": 33,
+          "n_events": 106,
+          "alignment": {
+            "attack_start": {
+              "n": 74,
+              "median_ms": 15.102,
+              "mad_ms": 2.426
+            },
+            "flux_peak": {
+              "n": 105,
+              "median_ms": 13.983,
+              "mad_ms": 5.332,
+              "shift_ms": 17.455
+            },
+            "method": "attack_start",
+            "shift_ms": 15.102,
+            "mad_ms": 2.426
+          },
+          "plugin_name": "pop_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 371,
+          "status": "aligned",
+          "part": "piano",
+          "program": 4,
+          "n_events": 155,
+          "alignment": {
+            "attack_start": {
+              "n": 29,
+              "median_ms": 8.413,
+              "mad_ms": 0.658
+            },
+            "flux_peak": {
+              "n": 152,
+              "median_ms": 5.35,
+              "mad_ms": 1.133,
+              "shift_ms": 8.822
+            },
+            "method": "attack_start",
+            "shift_ms": 8.413,
+            "mad_ms": 0.658
+          },
+          "plugin_name": "scarbee_clavinet_full.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 1252,
+          "status": "loose",
+          "part": "guitar",
+          "program": 27,
+          "reason": "attack_start offsets scatter 4.8 ms (MAD)",
+          "n_events": 255,
+          "alignment": {
+            "attack_start": {
+              "n": 128,
+              "median_ms": 28.379,
+              "mad_ms": 4.819
+            },
+            "flux_peak": {
+              "n": 180,
+              "median_ms": 18.737,
+              "mad_ms": 9.993,
+              "shift_ms": 22.209
+            },
+            "method": "attack_start",
+            "shift_ms": 28.379,
+            "mad_ms": 4.819
+          },
+          "plugin_name": "jazz_guitar4.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 73,
+          "reason": "too few notes to align",
+          "n_events": 2,
+          "alignment": {
+            "flux_peak": {
+              "n": 2,
+              "median_ms": 25.405,
+              "mad_ms": 1.228,
+              "shift_ms": 28.877
+            },
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "flutes_essential.nkm",
+          "inst_class": "Pipe"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": -26,
+          "status": "loose",
+          "part": "other",
+          "program": 52,
+          "reason": "flux_peak offsets scatter 7.2 ms (MAD)",
+          "n_events": 11,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 15.624,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 10,
+              "median_ms": -4.057,
+              "mad_ms": 7.248,
+              "shift_ms": -0.585
+            },
+            "method": "flux_peak",
+            "shift_ms": -0.585,
+            "mad_ms": 7.248
+          },
+          "plugin_name": "choir_o.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 26,
+          "reason": "shift 34.7 ms beyond 30 ms",
+          "n_events": 85,
+          "alignment": {
+            "attack_start": {
+              "n": 51,
+              "median_ms": 34.717,
+              "mad_ms": 1.429
+            },
+            "flux_peak": {
+              "n": 39,
+              "median_ms": 16.408,
+              "mad_ms": 2.419,
+              "shift_ms": 19.88
+            },
+            "method": "attack_start",
+            "shift_ms": 34.717,
+            "mad_ms": 1.429
+          },
+          "plugin_name": "jazz_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 425,
+          "status": "aligned",
+          "part": "piano",
+          "program": 1,
+          "n_events": 44,
+          "alignment": {
+            "attack_start": {
+              "n": 13,
+              "median_ms": 9.637,
+              "mad_ms": 0.363
+            },
+            "flux_peak": {
+              "n": 43,
+              "median_ms": 6.557,
+              "mad_ms": 0.607,
+              "shift_ms": 10.029
+            },
+            "method": "attack_start",
+            "shift_ms": 9.637,
+            "mad_ms": 0.363
+          },
+          "plugin_name": "grand_piano.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S09",
+          "applied_samples": 415,
+          "status": "loose",
+          "part": "other",
+          "program": 64,
+          "reason": "flux_peak offsets scatter 4.5 ms (MAD)",
+          "n_events": 40,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 5.102,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 38,
+              "median_ms": 5.93,
+              "mad_ms": 4.498,
+              "shift_ms": 9.402
+            },
+            "method": "flux_peak",
+            "shift_ms": 9.402,
+            "mad_ms": 4.498
+          },
+          "plugin_name": "saxophone_essential.nkm",
+          "inst_class": "Reed"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "ebdf984d40dbf309fb20721660034b50cb77dbb129fd994c701c9424790afa8f",
+        "stems/bass.flac": "6b27544295893b507c1abb05007dbb940e0685bf0c3d2a185062c1680e41a032",
+        "stems/drums.flac": "ff1c8d6ae299c886a266868febb5a9b44e1b5632b068ecae37fe612fea5e520b",
+        "stems/guitar.flac": "384e49d66fa9c3f1bedbc5ed40bb6100e56d27662efe6167758fab451215ee25",
+        "stems/other.flac": "a3232d7ef1b16b88676780838c125638e95bd8573338ac25b5ec600a57ffc660",
+        "stems/piano.flac": "57177570a01cbcd597862f4c022df8c145bf62280646a00bf15ec30101b051d0",
+        "truth.chart.json": "4493881e592108e7efd60995de1ab17df446e34a027fb60543a07916abd09f58"
+      }
+    },
+    "Track00008": {
+      "uuid": "513716f352806601367d549bd0bb373e",
+      "excerpt": {
+        "start_s_in_song": 187.295464,
+        "seconds": 60.0,
+        "beat0_tick": 24480,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 127,
+          "bass": 56,
+          "guitar": 125,
+          "piano": 245,
+          "other": 148
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 56,
+        "drums:cymbal": 1,
+        "drums:kick": 66,
+        "drums:snare": 111,
+        "drums:tom": 24,
+        "guitar:note": 176,
+        "other:note": 222,
+        "piano:note": 654
+      },
+      "left_out_drum_notes": {
+        "44: pedal hi-hat (a quiet chick, not a chartable hit)": 130,
+        "54: hand percussion or effect": 260,
+        "81: hand percussion or effect": 65
+      },
+      "clock_check": {
+        "stem_tempos": 3,
+        "all_src_tempos": 3,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 863,
+          "status": "aligned",
+          "part": "bass",
+          "program": 35,
+          "n_events": 56,
+          "alignment": {
+            "attack_start": {
+              "n": 22,
+              "median_ms": 19.569,
+              "mad_ms": 0.839
+            },
+            "flux_peak": {
+              "n": 51,
+              "median_ms": 26.787,
+              "mad_ms": 1.116,
+              "shift_ms": 30.259
+            },
+            "method": "attack_start",
+            "shift_ms": 19.569,
+            "mad_ms": 0.839
+          },
+          "plugin_name": "scarbee_pre_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 41,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 202,
+          "alignment": {
+            "attack_start": {
+              "n": 98,
+              "median_ms": 0.93,
+              "mad_ms": 0.249
+            },
+            "flux_peak": {
+              "n": 127,
+              "median_ms": -1.847,
+              "mad_ms": 0.371,
+              "shift_ms": 1.625
+            },
+            "method": "attack_start",
+            "shift_ms": 0.93,
+            "mad_ms": 0.249
+          },
+          "plugin_name": "stadium_kit_full.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 262,
+          "status": "aligned",
+          "part": "piano",
+          "program": 5,
+          "n_events": 278,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 5.51,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 90,
+              "median_ms": 2.466,
+              "mad_ms": 0.251,
+              "shift_ms": 5.938
+            },
+            "method": "flux_peak",
+            "shift_ms": 5.938,
+            "mad_ms": 0.251
+          },
+          "plugin_name": "scarbee_mark_I.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 1096,
+          "status": "loose",
+          "part": "guitar",
+          "program": 27,
+          "reason": "flux_peak offsets scatter 6.9 ms (MAD)",
+          "n_events": 176,
+          "alignment": {
+            "attack_start": {
+              "n": 5,
+              "median_ms": 16.236,
+              "mad_ms": 7.574
+            },
+            "flux_peak": {
+              "n": 109,
+              "median_ms": 21.373,
+              "mad_ms": 6.907,
+              "shift_ms": 24.845
+            },
+            "method": "flux_peak",
+            "shift_ms": 24.845,
+            "mad_ms": 6.907
+          },
+          "plugin_name": "jazz_guitar4.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 135,
+          "status": "loose",
+          "part": "other",
+          "program": 49,
+          "reason": "flux_peak offsets scatter 16.4 ms (MAD)",
+          "n_events": 168,
+          "alignment": {
+            "flux_peak": {
+              "n": 92,
+              "median_ms": -0.401,
+              "mad_ms": 16.413,
+              "shift_ms": 3.071
+            },
+            "method": "flux_peak",
+            "shift_ms": 3.071,
+            "mad_ms": 16.413
+          },
+          "plugin_name": "session_strings_pro_2_ensemble_traditional.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 527,
+          "status": "aligned",
+          "part": "piano",
+          "program": 0,
+          "n_events": 376,
+          "alignment": {
+            "attack_start": {
+              "n": 26,
+              "median_ms": 11.961,
+              "mad_ms": 1.088
+            },
+            "flux_peak": {
+              "n": 166,
+              "median_ms": 8.633,
+              "mad_ms": 1.064,
+              "shift_ms": 12.105
+            },
+            "method": "attack_start",
+            "shift_ms": 11.961,
+            "mad_ms": 1.088
+          },
+          "plugin_name": "ragtime_piano.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": -32,
+          "status": "loose",
+          "part": "other",
+          "program": 91,
+          "reason": "flux_peak offsets scatter 16.6 ms (MAD)",
+          "n_events": 54,
+          "alignment": {
+            "flux_peak": {
+              "n": 51,
+              "median_ms": -4.19,
+              "mad_ms": 16.586,
+              "shift_ms": -0.718
+            },
+            "method": "flux_peak",
+            "shift_ms": -0.718,
+            "mad_ms": 16.586
+          },
+          "plugin_name": "daft.nkm",
+          "inst_class": "Synth Pad"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "b5fdea3c3334a27d14bfcedbc2ed0610f919bc065d83ad9b7cb94bee1ac1c56a",
+        "stems/bass.flac": "5575990934fbed46ef9639f723dfc82ba5d1dc12d6213b0b3a52af8e07c6f12b",
+        "stems/drums.flac": "f46029fbf2ac5c3bedf03f8cf4b0b86c862b127299727d6b8af57c389fdf321e",
+        "stems/guitar.flac": "f59159ceae4a45f4cbfbaf73366cf46d52f24109ca934a53fee6c683635c760a",
+        "stems/other.flac": "8f3b485280da173d54350bc3ba0c9fca7f08f5df0a1a7756d4983354ade8fb5f",
+        "stems/piano.flac": "caaaee88547068e70e5b2eb6d2194db04adf573876ca7e2e7fa6460a7d539923",
+        "truth.chart.json": "2303b4f5d868fe1a60aeb47bb9e10fe38387979652b9058a277112a7766d62e5"
+      }
+    },
+    "Track00009": {
+      "uuid": "b2be296505fd61a73ae03a0a9a8cbe05",
+      "excerpt": {
+        "start_s_in_song": 65.0,
+        "seconds": 60.0,
+        "beat0_tick": 3960,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 42,
+          "bass": 125,
+          "guitar": 78,
+          "piano": 158,
+          "other": 275
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 125,
+        "drums:cymbal": 2,
+        "drums:kick": 26,
+        "drums:snare": 9,
+        "drums:tom": 7,
+        "guitar:note": 195,
+        "other:note": 420,
+        "piano:note": 376
+      },
+      "left_out_drum_notes": {
+        "82: hand percussion or effect": 24
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 131,
+          "status": "aligned",
+          "part": "piano",
+          "program": 1,
+          "n_events": 376,
+          "alignment": {
+            "attack_start": {
+              "n": 32,
+              "median_ms": 2.971,
+              "mad_ms": 0.476
+            },
+            "flux_peak": {
+              "n": 158,
+              "median_ms": -0.049,
+              "mad_ms": 0.695,
+              "shift_ms": 3.423
+            },
+            "method": "attack_start",
+            "shift_ms": 2.971,
+            "mad_ms": 0.476
+          },
+          "plugin_name": "the_giant_modern_studio.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 342,
+          "status": "aligned",
+          "part": "other",
+          "program": 10,
+          "n_events": 80,
+          "alignment": {
+            "attack_start": {
+              "n": 4,
+              "median_ms": 7.007,
+              "mad_ms": 0.045
+            },
+            "flux_peak": {
+              "n": 79,
+              "median_ms": 4.276,
+              "mad_ms": 0.275,
+              "shift_ms": 7.748
+            },
+            "method": "flux_peak",
+            "shift_ms": 7.748,
+            "mad_ms": 0.275
+          },
+          "plugin_name": "marimba.nkm",
+          "inst_class": "Chromatic Percussion"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 84,
+          "status": "aligned",
+          "part": "other",
+          "program": 9,
+          "n_events": 46,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 1.769,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 36,
+              "median_ms": -1.557,
+              "mad_ms": 0.14,
+              "shift_ms": 1.915
+            },
+            "method": "flux_peak",
+            "shift_ms": 1.915,
+            "mad_ms": 0.14
+          },
+          "plugin_name": "hybrid_keys_futurebells.nkm",
+          "inst_class": "Chromatic Percussion"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 344,
+          "status": "aligned",
+          "part": "other",
+          "program": 10,
+          "n_events": 77,
+          "alignment": {
+            "attack_start": {
+              "n": 5,
+              "median_ms": 7.12,
+              "mad_ms": 0.34
+            },
+            "flux_peak": {
+              "n": 77,
+              "median_ms": 4.339,
+              "mad_ms": 0.219,
+              "shift_ms": 7.811
+            },
+            "method": "flux_peak",
+            "shift_ms": 7.811,
+            "mad_ms": 0.219
+          },
+          "plugin_name": "marimba.nkm",
+          "inst_class": "Chromatic Percussion"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 204,
+          "status": "loose",
+          "part": "other",
+          "program": 52,
+          "reason": "flux_peak offsets scatter 12.0 ms (MAD)",
+          "n_events": 36,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 13.401,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 35,
+              "median_ms": 1.143,
+              "mad_ms": 12.019,
+              "shift_ms": 4.615
+            },
+            "method": "flux_peak",
+            "shift_ms": 4.615,
+            "mad_ms": 12.019
+          },
+          "plugin_name": "choir_e.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 548,
+          "status": "loose",
+          "part": "other",
+          "program": 68,
+          "reason": "flux_peak offsets scatter 5.7 ms (MAD)",
+          "n_events": 87,
+          "alignment": {
+            "attack_start": {
+              "n": 5,
+              "median_ms": 32.812,
+              "mad_ms": 1.224
+            },
+            "flux_peak": {
+              "n": 84,
+              "median_ms": 8.961,
+              "mad_ms": 5.674,
+              "shift_ms": 12.433
+            },
+            "method": "flux_peak",
+            "shift_ms": 12.433,
+            "mad_ms": 5.674
+          },
+          "plugin_name": "french_oboe.nkm",
+          "inst_class": "Reed"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 551,
+          "status": "loose",
+          "part": "bass",
+          "program": 33,
+          "reason": "attack_start offsets scatter 4.7 ms (MAD)",
+          "n_events": 125,
+          "alignment": {
+            "attack_start": {
+              "n": 110,
+              "median_ms": 12.483,
+              "mad_ms": 4.739
+            },
+            "flux_peak": {
+              "n": 124,
+              "median_ms": 7.223,
+              "mad_ms": 3.86,
+              "shift_ms": 10.695
+            },
+            "method": "attack_start",
+            "shift_ms": 12.483,
+            "mad_ms": 4.739
+          },
+          "plugin_name": "scarbee_rickenbacker_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 52,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 44,
+          "alignment": {
+            "attack_start": {
+              "n": 38,
+              "median_ms": 1.168,
+              "mad_ms": 0.102
+            },
+            "flux_peak": {
+              "n": 42,
+              "median_ms": -3.049,
+              "mad_ms": 0.367,
+              "shift_ms": 0.423
+            },
+            "method": "attack_start",
+            "shift_ms": 1.168,
+            "mad_ms": 0.102
+          },
+          "plugin_name": "garage_kit_lite.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S10",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 49,
+          "reason": "too few notes to align",
+          "n_events": 7,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 12.676,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 7,
+              "median_ms": 12.47,
+              "mad_ms": 16.38,
+              "shift_ms": 15.942
+            },
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "string_ensemble.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S11",
+          "applied_samples": 785,
+          "status": "loose",
+          "part": "other",
+          "program": 52,
+          "reason": "flux_peak offsets scatter 9.9 ms (MAD)",
+          "n_events": 87,
+          "alignment": {
+            "attack_start": {
+              "n": 3,
+              "median_ms": 10.952,
+              "mad_ms": 4.467
+            },
+            "flux_peak": {
+              "n": 31,
+              "median_ms": 14.33,
+              "mad_ms": 9.912,
+              "shift_ms": 17.802
+            },
+            "method": "flux_peak",
+            "shift_ms": 17.802,
+            "mad_ms": 9.912
+          },
+          "plugin_name": "choir_e.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S12",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 28,
+          "reason": "shift 33.9 ms beyond 30 ms",
+          "n_events": 195,
+          "alignment": {
+            "attack_start": {
+              "n": 52,
+              "median_ms": 33.9,
+              "mad_ms": 2.687
+            },
+            "flux_peak": {
+              "n": 42,
+              "median_ms": 25.656,
+              "mad_ms": 3.546,
+              "shift_ms": 29.128
+            },
+            "method": "attack_start",
+            "shift_ms": 33.9,
+            "mad_ms": 2.687
+          },
+          "plugin_name": "jazz_guitar3.nkm",
+          "inst_class": "Guitar"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "eb85a384af4e653a3162f2f6afb49c37e99c21d054c584ee5b0203c39fcea99c",
+        "stems/bass.flac": "3bc8a16f8b822dfa4e80d70e7c60f05fabcfaad602d96dcccfc2b250e4a193a8",
+        "stems/drums.flac": "8064e8f0f2fdbe879fbba9b7f63ca51facc951f616f33e80be25f2e7a916d700",
+        "stems/guitar.flac": "c46cd1c45b5ca4a1d14e68d061bb05e3275ac0d03aa4c77444dde76f3dc12d21",
+        "stems/other.flac": "587cf3ce14ea09189136065fbc43ff1150470e73c66f3fe5b6d4c30c98e227bd",
+        "stems/piano.flac": "b331b68b1f76dca13e6254fe1f471d57012b2e75321540f0717b35a30979fc3e",
+        "truth.chart.json": "ac0d43d7041ead6d85756742b7da8f14d7854a552ca65c73405f5a878644367c"
+      }
+    },
+    "Track00010": {
+      "uuid": "763348b79ed855fa294a7c980392178b",
+      "excerpt": {
+        "start_s_in_song": 113.0576,
+        "seconds": 60.0,
+        "beat0_tick": 73728,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 203,
+          "bass": 101,
+          "guitar": 126,
+          "piano": 84,
+          "other": 50
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 101,
+        "drums:cymbal": 205,
+        "drums:hihat": 191,
+        "drums:kick": 77,
+        "drums:snare": 52,
+        "drums:tom": 20,
+        "guitar:note": 449,
+        "other:note": 84,
+        "piano:note": 238
+      },
+      "left_out_drum_notes": {},
+      "clock_check": {
+        "stem_tempos": 17,
+        "all_src_tempos": 17,
+        "all_src_drift_ms": 0.0011
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 779,
+          "status": "loose",
+          "part": "bass",
+          "program": 33,
+          "reason": "attack_start offsets scatter 4.8 ms (MAD)",
+          "n_events": 101,
+          "alignment": {
+            "attack_start": {
+              "n": 45,
+              "median_ms": 17.664,
+              "mad_ms": 4.762
+            },
+            "flux_peak": {
+              "n": 101,
+              "median_ms": 19.531,
+              "mad_ms": 3.992,
+              "shift_ms": 23.003
+            },
+            "method": "attack_start",
+            "shift_ms": 17.664,
+            "mad_ms": 4.762
+          },
+          "plugin_name": "pop_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 390,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 25,
+          "n_events": 381,
+          "alignment": {
+            "attack_start": {
+              "n": 18,
+              "median_ms": 8.844,
+              "mad_ms": 0.544
+            },
+            "flux_peak": {
+              "n": 118,
+              "median_ms": 6.604,
+              "mad_ms": 0.611,
+              "shift_ms": 10.076
+            },
+            "method": "attack_start",
+            "shift_ms": 8.844,
+            "mad_ms": 0.544
+          },
+          "plugin_name": "nylon_guitar2.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 344,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 25,
+          "n_events": 68,
+          "alignment": {
+            "attack_start": {
+              "n": 15,
+              "median_ms": 7.8,
+              "mad_ms": 0.295
+            },
+            "flux_peak": {
+              "n": 34,
+              "median_ms": 4.996,
+              "mad_ms": 1.096,
+              "shift_ms": 8.468
+            },
+            "method": "attack_start",
+            "shift_ms": 7.8,
+            "mad_ms": 0.295
+          },
+          "plugin_name": "nylon_guitar2.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": -57,
+          "status": "loose",
+          "part": "other",
+          "program": 94,
+          "reason": "flux_peak offsets scatter 17.4 ms (MAD)",
+          "n_events": 68,
+          "alignment": {
+            "attack_start": {
+              "n": 2,
+              "median_ms": 9.592,
+              "mad_ms": 0.34
+            },
+            "flux_peak": {
+              "n": 31,
+              "median_ms": -4.758,
+              "mad_ms": 17.354,
+              "shift_ms": -1.286
+            },
+            "method": "flux_peak",
+            "shift_ms": -1.286,
+            "mad_ms": 17.354
+          },
+          "plugin_name": "across_the_pacific.nkm",
+          "inst_class": "Synth Pad"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": -208,
+          "status": "loose",
+          "part": "other",
+          "program": 94,
+          "reason": "flux_peak offsets scatter 15.4 ms (MAD)",
+          "n_events": 16,
+          "alignment": {
+            "flux_peak": {
+              "n": 15,
+              "median_ms": -8.189,
+              "mad_ms": 15.394,
+              "shift_ms": -4.717
+            },
+            "method": "flux_peak",
+            "shift_ms": -4.717,
+            "mad_ms": 15.394
+          },
+          "plugin_name": "across_the_pacific.nkm",
+          "inst_class": "Synth Pad"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 68,
+          "status": "aligned",
+          "part": "piano",
+          "program": 3,
+          "n_events": 238,
+          "alignment": {
+            "attack_start": {
+              "n": 22,
+              "median_ms": 1.542,
+              "mad_ms": 0.431
+            },
+            "flux_peak": {
+              "n": 84,
+              "median_ms": -0.968,
+              "mad_ms": 0.462,
+              "shift_ms": 2.504
+            },
+            "method": "attack_start",
+            "shift_ms": 1.542,
+            "mad_ms": 0.431
+          },
+          "plugin_name": "the_gentleman.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 54,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 545,
+          "alignment": {
+            "attack_start": {
+              "n": 127,
+              "median_ms": 1.224,
+              "mad_ms": 0.136
+            },
+            "flux_peak": {
+              "n": 203,
+              "median_ms": -1.623,
+              "mad_ms": 1.018,
+              "shift_ms": 1.849
+            },
+            "method": "attack_start",
+            "shift_ms": 1.224,
+            "mad_ms": 0.136
+          },
+          "plugin_name": "ar_modern_white_kit_full.nkm",
+          "inst_class": "Drums"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "33f1a9a96b150893c5429dded9b80365cb98f63316f1991d0ca9be59017f0b8b",
+        "stems/bass.flac": "e239f3ea7d43af3694daf7a6befec1880d60810fff8a5e138c63988e10667f9e",
+        "stems/drums.flac": "f20205e1573fadb1e8a35d738105bb2be40b6a3e53ad0c0e8dd7920d75f978fd",
+        "stems/guitar.flac": "8f136ad4251c47d361a6bf88775de186659f48cc597e8302114b833634108047",
+        "stems/other.flac": "abe288733e2cde66c68de94196de9deef3c7aa21fb767331df5964687dc06b20",
+        "stems/piano.flac": "8072d0d0d3cdf312d6cbf4198fc14678ffb5fa100ce16a40b9ab9b13b3732c4b",
+        "truth.chart.json": "f4367cd4b6ab05ccdc80e8a065fffa0b7e430586f6f562a093b1fd2a3a3355d7"
+      }
+    },
+    "Track00011": {
+      "uuid": "9082d742f01b4d8f283620a3f7007be5",
+      "excerpt": {
+        "start_s_in_song": 10.931798,
+        "seconds": 60.0,
+        "beat0_tick": 10752,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 258,
+          "bass": 156,
+          "guitar": 729,
+          "piano": 127,
+          "other": 119
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 156,
+        "drums:cymbal": 8,
+        "drums:hihat": 243,
+        "drums:kick": 98,
+        "drums:snare": 80,
+        "guitar:note": 1663,
+        "other:note": 119,
+        "piano:note": 224
+      },
+      "left_out_drum_notes": {
+        "69: hand percussion or effect": 30,
+        "70: hand percussion or effect": 61,
+        "82: hand percussion or effect": 31
+      },
+      "clock_check": {
+        "stem_tempos": 2,
+        "all_src_tempos": 2,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 1108,
+          "status": "loose",
+          "part": "other",
+          "program": 65,
+          "reason": "attack_start offsets scatter 4.0 ms (MAD)",
+          "n_events": 119,
+          "alignment": {
+            "attack_start": {
+              "n": 14,
+              "median_ms": 25.136,
+              "mad_ms": 3.98
+            },
+            "flux_peak": {
+              "n": 115,
+              "median_ms": 2.682,
+              "mad_ms": 15.518,
+              "shift_ms": 6.154
+            },
+            "method": "attack_start",
+            "shift_ms": 25.136,
+            "mad_ms": 3.98
+          },
+          "plugin_name": "saxophones_essential.nkm",
+          "inst_class": "Reed"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 594,
+          "status": "loose",
+          "part": "bass",
+          "program": 33,
+          "reason": "attack_start offsets scatter 7.1 ms (MAD)",
+          "n_events": 156,
+          "alignment": {
+            "attack_start": {
+              "n": 55,
+              "median_ms": 13.469,
+              "mad_ms": 7.12
+            },
+            "flux_peak": {
+              "n": 152,
+              "median_ms": 7.662,
+              "mad_ms": 5.996,
+              "shift_ms": 11.134
+            },
+            "method": "attack_start",
+            "shift_ms": 13.469,
+            "mad_ms": 7.12
+          },
+          "plugin_name": "scarbee_rickenbacker_bass_palm_muted.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 292,
+          "status": "aligned",
+          "part": "piano",
+          "program": 1,
+          "n_events": 224,
+          "alignment": {
+            "attack_start": {
+              "n": 11,
+              "median_ms": 6.621,
+              "mad_ms": 0.295
+            },
+            "flux_peak": {
+              "n": 127,
+              "median_ms": 4.26,
+              "mad_ms": 0.409,
+              "shift_ms": 7.732
+            },
+            "method": "attack_start",
+            "shift_ms": 6.621,
+            "mad_ms": 0.295
+          },
+          "plugin_name": "concert_grand.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 177,
+          "status": "loose",
+          "part": "guitar",
+          "program": 25,
+          "reason": "attack_start offsets scatter 10.2 ms (MAD)",
+          "n_events": 729,
+          "alignment": {
+            "attack_start": {
+              "n": 60,
+              "median_ms": 4.014,
+              "mad_ms": 10.227
+            },
+            "flux_peak": {
+              "n": 681,
+              "median_ms": 9.821,
+              "mad_ms": 18.497,
+              "shift_ms": 13.293
+            },
+            "method": "attack_start",
+            "shift_ms": 4.014,
+            "mad_ms": 10.227
+          },
+          "plugin_name": "nylon_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 124,
+          "status": "loose",
+          "part": "guitar",
+          "program": 25,
+          "reason": "attack_start offsets scatter 10.3 ms (MAD)",
+          "n_events": 729,
+          "alignment": {
+            "attack_start": {
+              "n": 60,
+              "median_ms": 2.812,
+              "mad_ms": 10.295
+            },
+            "flux_peak": {
+              "n": 663,
+              "median_ms": 11.037,
+              "mad_ms": 16.842,
+              "shift_ms": 14.509
+            },
+            "method": "attack_start",
+            "shift_ms": 2.812,
+            "mad_ms": 10.295
+          },
+          "plugin_name": "nylon_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 27,
+          "reason": "shift 34.6 ms beyond 30 ms",
+          "n_events": 183,
+          "alignment": {
+            "attack_start": {
+              "n": 61,
+              "median_ms": 34.649,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 43,
+              "median_ms": 4.62,
+              "mad_ms": 0.031,
+              "shift_ms": 8.092
+            },
+            "method": "attack_start",
+            "shift_ms": 34.649,
+            "mad_ms": 0.023
+          },
+          "plugin_name": "jazz_guitar2.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 362,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 29,
+          "n_events": 22,
+          "alignment": {
+            "attack_start": {
+              "n": 8,
+              "median_ms": 8.209,
+              "mad_ms": 0.034
+            },
+            "flux_peak": {
+              "n": 12,
+              "median_ms": 5.387,
+              "mad_ms": 0.772,
+              "shift_ms": 8.859
+            },
+            "method": "attack_start",
+            "shift_ms": 8.209,
+            "mad_ms": 0.034
+          },
+          "plugin_name": "harmonic_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 29,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "harmonic_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 474,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 429,
+          "alignment": {
+            "attack_start": {
+              "n": 128,
+              "median_ms": 10.748,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 258,
+              "median_ms": 5.033,
+              "mad_ms": 1.799,
+              "shift_ms": 8.505
+            },
+            "method": "attack_start",
+            "shift_ms": 10.748,
+            "mad_ms": 0.023
+          },
+          "plugin_name": "funk_kit.nkm",
+          "inst_class": "Drums"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "ebdc07ce2ae2b259f69719802f3ebfe8d2bbec78934a1aec2247fe0e9e595e8e",
+        "stems/bass.flac": "1ab1ba1d6a55e4059485c661f3a506fd411a20d3ab27e0da1286bd9daed27312",
+        "stems/drums.flac": "1f5b0854b5f080ad57863c9b27a641578ad73f9a89c9e0fb7c139adbf5df159a",
+        "stems/guitar.flac": "c6cd9000755103114a9cabb2d4dd1493cb5d748530754c1a6bc90d1b58ab1f7e",
+        "stems/other.flac": "e0b5a2faf01519fae5d9b1617e18b4cd675c6184df0a7ebabb39c05ec511e35f",
+        "stems/piano.flac": "499dcf6b98e469bfdb64678f440e1ec81c7ffa6f8c7e8b27e32bc5f3c2da532f",
+        "truth.chart.json": "b84ce1514e4090bf4b700c987480ad16af410eb5465749703bc14c45a78bf431"
+      }
+    },
+    "Track00012": {
+      "uuid": "5e3fc014cdf94b134ec1295e4a190bd4",
+      "excerpt": {
+        "start_s_in_song": 223.347512,
+        "seconds": 60.0,
+        "beat0_tick": 66048,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 412,
+          "bass": 202,
+          "guitar": 407,
+          "piano": 377,
+          "other": 175
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 330,
+        "drums:cymbal": 6,
+        "drums:hihat": 385,
+        "drums:kick": 69,
+        "drums:snare": 52,
+        "drums:tom": 74,
+        "guitar:note": 407,
+        "other:note": 224,
+        "piano:note": 1101
+      },
+      "left_out_drum_notes": {
+        "54: hand percussion or effect": 92,
+        "64: hand percussion or effect": 23,
+        "75: hand percussion or effect": 23
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 74,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 586,
+          "alignment": {
+            "attack_start": {
+              "n": 88,
+              "median_ms": 1.667,
+              "mad_ms": 0.306
+            },
+            "flux_peak": {
+              "n": 412,
+              "median_ms": 0.036,
+              "mad_ms": 1.184,
+              "shift_ms": 3.508
+            },
+            "method": "attack_start",
+            "shift_ms": 1.667,
+            "mad_ms": 0.306
+          },
+          "plugin_name": "ar_modern_sparkle_kit_full.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 28,
+          "reason": "shift 37.8 ms beyond 30 ms",
+          "n_events": 203,
+          "alignment": {
+            "attack_start": {
+              "n": 51,
+              "median_ms": 37.823,
+              "mad_ms": 0.113
+            },
+            "flux_peak": {
+              "n": 198,
+              "median_ms": 13.295,
+              "mad_ms": 10.589,
+              "shift_ms": 16.767
+            },
+            "method": "attack_start",
+            "shift_ms": 37.823,
+            "mad_ms": 0.113
+          },
+          "plugin_name": "funk_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 28,
+          "reason": "shift 37.4 ms beyond 30 ms",
+          "n_events": 204,
+          "alignment": {
+            "attack_start": {
+              "n": 187,
+              "median_ms": 37.37,
+              "mad_ms": 0.091
+            },
+            "flux_peak": {
+              "n": 190,
+              "median_ms": 6.079,
+              "mad_ms": 1.382,
+              "shift_ms": 9.551
+            },
+            "method": "attack_start",
+            "shift_ms": 37.37,
+            "mad_ms": 0.091
+          },
+          "plugin_name": "funk_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 211,
+          "status": "aligned",
+          "part": "piano",
+          "program": 3,
+          "n_events": 1101,
+          "alignment": {
+            "flux_peak": {
+              "n": 377,
+              "median_ms": 1.31,
+              "mad_ms": 0.297,
+              "shift_ms": 4.782
+            },
+            "method": "flux_peak",
+            "shift_ms": 4.782,
+            "mad_ms": 0.297
+          },
+          "plugin_name": "alicias_keys.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "piano",
+          "program": 4,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "scarbee_a_200.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 650,
+          "status": "aligned",
+          "part": "bass",
+          "program": 34,
+          "n_events": 88,
+          "alignment": {
+            "attack_start": {
+              "n": 85,
+              "median_ms": 14.739,
+              "mad_ms": 2.585
+            },
+            "flux_peak": {
+              "n": 88,
+              "median_ms": 11.194,
+              "mad_ms": 2.787,
+              "shift_ms": 14.666
+            },
+            "method": "attack_start",
+            "shift_ms": 14.739,
+            "mad_ms": 2.585
+          },
+          "plugin_name": "pop_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 100,
+          "status": "loose",
+          "part": "other",
+          "program": 49,
+          "reason": "flux_peak offsets scatter 9.9 ms (MAD)",
+          "n_events": 81,
+          "alignment": {
+            "flux_peak": {
+              "n": 31,
+              "median_ms": -1.197,
+              "mad_ms": 9.918,
+              "shift_ms": 2.275
+            },
+            "method": "flux_peak",
+            "shift_ms": 2.275,
+            "mad_ms": 9.918
+          },
+          "plugin_name": "session_strings_pro_2_ensemble_traditional.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 52,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "choir_e.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 1109,
+          "status": "loose",
+          "part": "other",
+          "program": 51,
+          "reason": "flux_peak offsets scatter 4.1 ms (MAD)",
+          "n_events": 121,
+          "alignment": {
+            "attack_start": {
+              "n": 2,
+              "median_ms": 7.857,
+              "mad_ms": 0.011
+            },
+            "flux_peak": {
+              "n": 116,
+              "median_ms": 21.685,
+              "mad_ms": 4.074,
+              "shift_ms": 25.157
+            },
+            "method": "flux_peak",
+            "shift_ms": 25.157,
+            "mad_ms": 4.074
+          },
+          "plugin_name": "session_strings_pro_2_ensemble_modern.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S09",
+          "applied_samples": 373,
+          "status": "aligned",
+          "part": "other",
+          "program": 46,
+          "n_events": 22,
+          "alignment": {
+            "attack_start": {
+              "n": 2,
+              "median_ms": 7.506,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 22,
+              "median_ms": 4.993,
+              "mad_ms": 0.081,
+              "shift_ms": 8.465
+            },
+            "method": "flux_peak",
+            "shift_ms": 8.465,
+            "mad_ms": 0.081
+          },
+          "plugin_name": "harp.nkm",
+          "inst_class": "Strings"
+        },
+        {
+          "stem": "S10",
+          "applied_samples": 404,
+          "status": "aligned",
+          "part": "bass",
+          "program": 34,
+          "n_events": 242,
+          "alignment": {
+            "attack_start": {
+              "n": 20,
+              "median_ms": 9.15,
+              "mad_ms": 0.329
+            },
+            "flux_peak": {
+              "n": 121,
+              "median_ms": 7.124,
+              "mad_ms": 0.664,
+              "shift_ms": 10.596
+            },
+            "method": "attack_start",
+            "shift_ms": 9.15,
+            "mad_ms": 0.329
+          },
+          "plugin_name": "pop_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S11",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 15,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "hybrid_keys_concert_marimba.nkm",
+          "inst_class": "Chromatic Percussion"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "fb0d451d6c8aba02ded43e214dfd4f6be81a1aee0adb784bb2710ed80bdb8bee",
+        "stems/bass.flac": "3ee178936c4bc0cb86978200bf07d20c0152e556a91b549a84ddeacdb1945a38",
+        "stems/drums.flac": "f70e9d02116fb59267dac4d6d2df2d998df481a5ec7b881b6b621b685b4bf150",
+        "stems/guitar.flac": "8e0ee35fb90f15cf092eb43f61ea6889e7348375d1a4693846669f4efe09b3db",
+        "stems/other.flac": "7c04086683f35b75fd0b1cb50c76e40c7726e6eeb333728858769a7d3b65a571",
+        "stems/piano.flac": "450970b3c4161e0eefb367591d035e37d1af60dd98a0af9ea53d8e357da34f76",
+        "truth.chart.json": "344d1f3cbf04a0f10cd2975d616f3b314ee53ac4a072075cef314e748c468140"
+      }
+    },
+    "Track00013": {
+      "uuid": "10b2949e44891af11187883262a9e060",
+      "excerpt": {
+        "start_s_in_song": 64.625,
+        "seconds": 60.0,
+        "beat0_tick": 53760,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 328,
+          "bass": 144,
+          "guitar": 206,
+          "piano": 177,
+          "other": 241
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 144,
+        "drums:hihat": 236,
+        "drums:kick": 110,
+        "drums:snare": 100,
+        "drums:tom": 6,
+        "guitar:note": 606,
+        "other:note": 375,
+        "piano:note": 510
+      },
+      "left_out_drum_notes": {
+        "56: hand percussion or effect": 106
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 746,
+          "status": "aligned",
+          "part": "bass",
+          "program": 32,
+          "n_events": 144,
+          "alignment": {
+            "attack_start": {
+              "n": 49,
+              "median_ms": 16.916,
+              "mad_ms": 1.859
+            },
+            "flux_peak": {
+              "n": 144,
+              "median_ms": 11.861,
+              "mad_ms": 1.925,
+              "shift_ms": 15.333
+            },
+            "method": "attack_start",
+            "shift_ms": 16.916,
+            "mad_ms": 1.859
+          },
+          "plugin_name": "jazz_upright.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "bass",
+          "program": 36,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "scarbee_rickenbacker_bass_palm_muted.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 415,
+          "status": "aligned",
+          "part": "piano",
+          "program": 4,
+          "n_events": 510,
+          "alignment": {
+            "attack_start": {
+              "n": 177,
+              "median_ms": 9.41,
+              "mad_ms": 0.159
+            },
+            "flux_peak": {
+              "n": 177,
+              "median_ms": 6.137,
+              "mad_ms": 0.249,
+              "shift_ms": 9.609
+            },
+            "method": "attack_start",
+            "shift_ms": 9.41,
+            "mad_ms": 0.159
+          },
+          "plugin_name": "scarbee_pianet.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 88,
+          "status": "aligned",
+          "part": "other",
+          "program": 16,
+          "n_events": 140,
+          "alignment": {
+            "attack_start": {
+              "n": 140,
+              "median_ms": 1.995,
+              "mad_ms": 0.068
+            },
+            "flux_peak": {
+              "n": 140,
+              "median_ms": -1.12,
+              "mad_ms": 0.089,
+              "shift_ms": 2.352
+            },
+            "method": "attack_start",
+            "shift_ms": 1.995,
+            "mad_ms": 0.068
+          },
+          "plugin_name": "transistor_continental.nkm",
+          "inst_class": "Organ"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 682,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 25,
+          "n_events": 606,
+          "alignment": {
+            "attack_start": {
+              "n": 206,
+              "median_ms": 15.454,
+              "mad_ms": 0.556
+            },
+            "flux_peak": {
+              "n": 206,
+              "median_ms": 12.927,
+              "mad_ms": 0.419,
+              "shift_ms": 16.399
+            },
+            "method": "attack_start",
+            "shift_ms": 15.454,
+            "mad_ms": 0.556
+          },
+          "plugin_name": "/Library/Audio/Plug-Ins/Components/AGML2.component",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 687,
+          "status": "loose",
+          "part": "other",
+          "program": 81,
+          "reason": "flux_peak offsets scatter 5.3 ms (MAD)",
+          "n_events": 8,
+          "alignment": {
+            "attack_start": {
+              "n": 2,
+              "median_ms": 0.726,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 8,
+              "median_ms": 12.113,
+              "mad_ms": 5.297,
+              "shift_ms": 15.585
+            },
+            "method": "flux_peak",
+            "shift_ms": 15.585,
+            "mad_ms": 5.297
+          },
+          "plugin_name": "downforce_saw.nkm",
+          "inst_class": "Synth Lead"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 308,
+          "status": "loose",
+          "part": "other",
+          "program": 73,
+          "reason": "flux_peak offsets scatter 5.7 ms (MAD)",
+          "n_events": 227,
+          "alignment": {
+            "attack_start": {
+              "n": 5,
+              "median_ms": 3.696,
+              "mad_ms": 1.02
+            },
+            "flux_peak": {
+              "n": 125,
+              "median_ms": 3.52,
+              "mad_ms": 5.686,
+              "shift_ms": 6.992
+            },
+            "method": "flux_peak",
+            "shift_ms": 6.992,
+            "mad_ms": 5.686
+          },
+          "plugin_name": "flute_essential.nkm",
+          "inst_class": "Pipe"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 301,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 452,
+          "alignment": {
+            "attack_start": {
+              "n": 258,
+              "median_ms": 6.825,
+              "mad_ms": 0.317
+            },
+            "flux_peak": {
+              "n": 328,
+              "median_ms": 3.401,
+              "mad_ms": 0.764,
+              "shift_ms": 6.873
+            },
+            "method": "attack_start",
+            "shift_ms": 6.825,
+            "mad_ms": 0.317
+          },
+          "plugin_name": "pop_kit.nkm",
+          "inst_class": "Drums"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "d86a2e0a33161758ad68dfe6a0c92ff26a5213e9ad6e748e4a5cc6472a03849e",
+        "stems/bass.flac": "7d47fe41dd999cc00cbe217b4f3b2bf95bdbe8d62e775e52c52dbff0feabf814",
+        "stems/drums.flac": "087c76499d9d5ed066c4a31b48ce91f70d283e8ff806dd7d2c38c4e273ebbdd4",
+        "stems/guitar.flac": "915df52dacb85dfcda3649b61243d628be2330d631875d339f03a6ddb4fe00e5",
+        "stems/other.flac": "12481fb16960187c9292b2812523235e4c484929c8411ca5b314a542f011f8b9",
+        "stems/piano.flac": "cdc8b98e34ca93b6ffa1f99fea596833f0b6278ee32500d62f4978ea5d830fcc",
+        "truth.chart.json": "132bc73c23ce69ee0b2b77a4a55d5250e0015310eb0be9ade8be5140b5805681"
+      }
+    },
+    "Track00014": {
+      "uuid": "5db3e15bcdaf54d3335900d2aad30034",
+      "excerpt": {
+        "start_s_in_song": 208.28,
+        "seconds": 60.0,
+        "beat0_tick": 83712,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 353,
+          "bass": 68,
+          "guitar": 770,
+          "piano": 191,
+          "other": 224
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 68,
+        "drums:cymbal": 153,
+        "drums:hihat": 86,
+        "drums:kick": 49,
+        "drums:snare": 75,
+        "drums:tom": 10,
+        "guitar:note": 770,
+        "other:note": 272,
+        "piano:note": 252
+      },
+      "left_out_drum_notes": {
+        "44: pedal hi-hat (a quiet chick, not a chartable hit)": 2,
+        "54: hand percussion or effect": 28
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 719,
+          "status": "loose",
+          "part": "other",
+          "program": 56,
+          "reason": "attack_start offsets scatter 11.8 ms (MAD)",
+          "n_events": 117,
+          "alignment": {
+            "attack_start": {
+              "n": 16,
+              "median_ms": 16.293,
+              "mad_ms": 11.757
+            },
+            "flux_peak": {
+              "n": 84,
+              "median_ms": 19.267,
+              "mad_ms": 7.864,
+              "shift_ms": 22.739
+            },
+            "method": "attack_start",
+            "shift_ms": 16.293,
+            "mad_ms": 11.757
+          },
+          "plugin_name": "trumpet_1.nkm",
+          "inst_class": "Brass"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 422,
+          "status": "aligned",
+          "part": "bass",
+          "program": 33,
+          "n_events": 68,
+          "alignment": {
+            "attack_start": {
+              "n": 52,
+              "median_ms": 9.569,
+              "mad_ms": 0.306
+            },
+            "flux_peak": {
+              "n": 68,
+              "median_ms": 5.683,
+              "mad_ms": 0.686,
+              "shift_ms": 9.155
+            },
+            "method": "attack_start",
+            "shift_ms": 9.569,
+            "mad_ms": 0.306
+          },
+          "plugin_name": "funk_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": -80,
+          "status": "loose",
+          "part": "guitar",
+          "program": 25,
+          "reason": "attack_start offsets scatter 7.6 ms (MAD)",
+          "n_events": 770,
+          "alignment": {
+            "attack_start": {
+              "n": 156,
+              "median_ms": -1.825,
+              "mad_ms": 7.63
+            },
+            "flux_peak": {
+              "n": 753,
+              "median_ms": -4.284,
+              "mad_ms": 11.233,
+              "shift_ms": -0.812
+            },
+            "method": "attack_start",
+            "shift_ms": -1.825,
+            "mad_ms": 7.63
+          },
+          "plugin_name": "nylon_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 114,
+          "status": "loose",
+          "part": "other",
+          "program": 50,
+          "reason": "flux_peak offsets scatter 17.3 ms (MAD)",
+          "n_events": 84,
+          "alignment": {
+            "flux_peak": {
+              "n": 74,
+              "median_ms": -0.886,
+              "mad_ms": 17.34,
+              "shift_ms": 2.586
+            },
+            "method": "flux_peak",
+            "shift_ms": 2.586,
+            "mad_ms": 17.34
+          },
+          "plugin_name": "string_ensemble.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 57,
+          "status": "aligned",
+          "part": "other",
+          "program": 22,
+          "n_events": 56,
+          "alignment": {
+            "attack_start": {
+              "n": 38,
+              "median_ms": 1.293,
+              "mad_ms": 0.068
+            },
+            "flux_peak": {
+              "n": 56,
+              "median_ms": -2.439,
+              "mad_ms": 0.164,
+              "shift_ms": 1.033
+            },
+            "method": "attack_start",
+            "shift_ms": 1.293,
+            "mad_ms": 0.068
+          },
+          "plugin_name": "house_cat.nkm",
+          "inst_class": "Organ"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 442,
+          "status": "aligned",
+          "part": "piano",
+          "program": 5,
+          "n_events": 36,
+          "alignment": {
+            "attack_start": {
+              "n": 3,
+              "median_ms": -9.841,
+              "mad_ms": 0.159
+            },
+            "flux_peak": {
+              "n": 34,
+              "median_ms": 6.541,
+              "mad_ms": 0.776,
+              "shift_ms": 10.013
+            },
+            "method": "flux_peak",
+            "shift_ms": 10.013,
+            "mad_ms": 0.776
+          },
+          "plugin_name": "wurly_ep.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 52,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "choir_e.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 18,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "organ_kh_floeten_1_manual.nkm",
+          "inst_class": "Organ"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 49,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 373,
+          "alignment": {
+            "attack_start": {
+              "n": 214,
+              "median_ms": 1.1,
+              "mad_ms": 0.556
+            },
+            "flux_peak": {
+              "n": 351,
+              "median_ms": -1.146,
+              "mad_ms": 1.559,
+              "shift_ms": 2.326
+            },
+            "method": "attack_start",
+            "shift_ms": 1.1,
+            "mad_ms": 0.556
+          },
+          "plugin_name": "garage_kit_lite.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S09",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 61,
+          "reason": "too few notes to align",
+          "n_events": 15,
+          "alignment": {
+            "attack_start": {
+              "n": 4,
+              "median_ms": 9.388,
+              "mad_ms": 3.152
+            },
+            "flux_peak": {
+              "n": 5,
+              "median_ms": 18.875,
+              "mad_ms": 4.918,
+              "shift_ms": 22.347
+            },
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "session_horns_pro_keyswitch_generic_section.nkm",
+          "inst_class": "Brass"
+        },
+        {
+          "stem": "S10",
+          "applied_samples": 67,
+          "status": "aligned",
+          "part": "piano",
+          "program": 3,
+          "n_events": 216,
+          "alignment": {
+            "attack_start": {
+              "n": 78,
+              "median_ms": 1.508,
+              "mad_ms": 1.553
+            },
+            "flux_peak": {
+              "n": 154,
+              "median_ms": -1.454,
+              "mad_ms": 1.462,
+              "shift_ms": 2.018
+            },
+            "method": "attack_start",
+            "shift_ms": 1.508,
+            "mad_ms": 1.553
+          },
+          "plugin_name": "the_gentleman.nkm",
+          "inst_class": "Piano"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "9a209510d1fcbcc57213039ec2d109913206208a24ac9ffdf1cfbe9f315faa4e",
+        "stems/bass.flac": "9c0abf636c7a0858c785d6c9a31843306d42c770bfe09fb1d4693d15739ff947",
+        "stems/drums.flac": "49daa6d62ba7256a194e76bca1dd64f4e12f2b5eff5f447ce6b277e7aff3c158",
+        "stems/guitar.flac": "09fb57694819727eb4bf13c6fb9c56a90ee8090ce7e31812be56f741b9e7907e",
+        "stems/other.flac": "6ce4a10cf668ee48ce2a92ee9de5e236be47816829fb8725cca87f909334834a",
+        "stems/piano.flac": "6099467e13bc1f626050daba4ed186ae4d47041a79d01392cd5564b3dc884196",
+        "truth.chart.json": "69e35e4c779ab8a94aa087e5158805e23c9f48eda5e4da8bf6a23d0756c5ab4d"
+      }
+    },
+    "Track00015": {
+      "uuid": "44912b75e6a8d2c103587b3a2cdd19ec",
+      "excerpt": {
+        "start_s_in_song": 149.9375,
+        "seconds": 60.0,
+        "beat0_tick": 15456,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 183,
+          "bass": 65,
+          "guitar": 50,
+          "piano": 188,
+          "other": 147
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 65,
+        "drums:cymbal": 107,
+        "drums:hihat": 20,
+        "drums:kick": 46,
+        "drums:snare": 33,
+        "drums:tom": 9,
+        "guitar:note": 50,
+        "other:note": 241,
+        "piano:note": 238
+      },
+      "left_out_drum_notes": {
+        "44: pedal hi-hat (a quiet chick, not a chartable hit)": 26,
+        "54: hand percussion or effect": 17
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 75,
+          "status": "aligned",
+          "part": "piano",
+          "program": 1,
+          "n_events": 238,
+          "alignment": {
+            "attack_start": {
+              "n": 68,
+              "median_ms": 1.701,
+              "mad_ms": 0.986
+            },
+            "flux_peak": {
+              "n": 180,
+              "median_ms": -1.231,
+              "mad_ms": 1.731,
+              "shift_ms": 2.241
+            },
+            "method": "attack_start",
+            "shift_ms": 1.701,
+            "mad_ms": 0.986
+          },
+          "plugin_name": "the_gentleman.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 1046,
+          "status": "loose",
+          "part": "guitar",
+          "program": 29,
+          "reason": "attack_start offsets scatter 9.5 ms (MAD)",
+          "n_events": 50,
+          "alignment": {
+            "attack_start": {
+              "n": 24,
+              "median_ms": 23.73,
+              "mad_ms": 9.49
+            },
+            "flux_peak": {
+              "n": 44,
+              "median_ms": 5.819,
+              "mad_ms": 1.514,
+              "shift_ms": 9.291
+            },
+            "method": "attack_start",
+            "shift_ms": 23.73,
+            "mad_ms": 9.49
+          },
+          "plugin_name": "solo_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 286,
+          "status": "loose",
+          "part": "other",
+          "program": 54,
+          "reason": "flux_peak offsets scatter 15.1 ms (MAD)",
+          "n_events": 90,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 16.531,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 88,
+              "median_ms": 3.011,
+              "mad_ms": 15.101,
+              "shift_ms": 6.483
+            },
+            "method": "flux_peak",
+            "shift_ms": 6.483,
+            "mad_ms": 15.101
+          },
+          "plugin_name": "choir_a.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 148,
+          "status": "loose",
+          "part": "other",
+          "program": 49,
+          "reason": "flux_peak offsets scatter 13.5 ms (MAD)",
+          "n_events": 151,
+          "alignment": {
+            "flux_peak": {
+              "n": 59,
+              "median_ms": -0.106,
+              "mad_ms": 13.481,
+              "shift_ms": 3.366
+            },
+            "method": "flux_peak",
+            "shift_ms": 3.366,
+            "mad_ms": 13.481
+          },
+          "plugin_name": "session_strings_pro_2_ensemble_modern.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 432,
+          "status": "aligned",
+          "part": "bass",
+          "program": 35,
+          "n_events": 65,
+          "alignment": {
+            "attack_start": {
+              "n": 61,
+              "median_ms": 9.796,
+              "mad_ms": 0.385
+            },
+            "flux_peak": {
+              "n": 65,
+              "median_ms": 5.768,
+              "mad_ms": 0.84,
+              "shift_ms": 9.24
+            },
+            "method": "attack_start",
+            "shift_ms": 9.796,
+            "mad_ms": 0.385
+          },
+          "plugin_name": "funk_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 24,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 215,
+          "alignment": {
+            "attack_start": {
+              "n": 120,
+              "median_ms": 0.544,
+              "mad_ms": 0.658
+            },
+            "flux_peak": {
+              "n": 182,
+              "median_ms": -2.227,
+              "mad_ms": 1.257,
+              "shift_ms": 1.245
+            },
+            "method": "attack_start",
+            "shift_ms": 0.544,
+            "mad_ms": 0.658
+          },
+          "plugin_name": "stadium_kit_full.nkm",
+          "inst_class": "Drums"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "b017ee491f609916f209af1ab548f0980ca124be95e697f4b84969d56f4aaf3a",
+        "stems/bass.flac": "6c3af8653954f7fd9faf8697144bcf9fe93309ad8c3e45547a1e3c99c5852df8",
+        "stems/drums.flac": "5a00f5daea21020ae17e126e77ce6a97c0cbf9fa70ce6779ae6dc2ee3bd64dc8",
+        "stems/guitar.flac": "a5020c83bacd8e0c825e3b03bd9c7a8b9ef19f1c3c0ec106cd21bc941e10d488",
+        "stems/other.flac": "0d404ab00287546bb47314182895fc8e0d25d3e2e55ae70be3eda6263fac9aed",
+        "stems/piano.flac": "88e59e233cbb40c75f54d7707cd5802bd805599db4b76258d0a1fde4821df8c1",
+        "truth.chart.json": "e882acde2ec4dcc0e3e1885c19f2f481b108e9bb6f86600ea35e3d60f52c726d"
+      }
+    },
+    "Track00016": {
+      "uuid": "da41ff8258131a291e36cec39b98c5f8",
+      "excerpt": {
+        "start_s_in_song": 101.52352,
+        "seconds": 60.0,
+        "beat0_tick": 67584,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 333,
+          "bass": 162,
+          "guitar": 137,
+          "piano": 90,
+          "other": 330
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 162,
+        "drums:cymbal": 2,
+        "drums:hihat": 180,
+        "drums:kick": 225,
+        "drums:snare": 88,
+        "guitar:note": 306,
+        "other:note": 401,
+        "piano:note": 260
+      },
+      "left_out_drum_notes": {
+        "44: pedal hi-hat (a quiet chick, not a chartable hit)": 26,
+        "54: hand percussion or effect": 341,
+        "69: hand percussion or effect": 104,
+        "75: hand percussion or effect": 51
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 303,
+          "status": "aligned",
+          "part": "piano",
+          "program": 5,
+          "n_events": 242,
+          "alignment": {
+            "attack_start": {
+              "n": 65,
+              "median_ms": 6.871,
+              "mad_ms": 0.113
+            },
+            "flux_peak": {
+              "n": 74,
+              "median_ms": 3.266,
+              "mad_ms": 0.22,
+              "shift_ms": 6.738
+            },
+            "method": "attack_start",
+            "shift_ms": 6.871,
+            "mad_ms": 0.113
+          },
+          "plugin_name": "scarbee_clavinet_full.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 879,
+          "status": "aligned",
+          "part": "bass",
+          "program": 33,
+          "n_events": 162,
+          "alignment": {
+            "attack_start": {
+              "n": 129,
+              "median_ms": 19.932,
+              "mad_ms": 0.249
+            },
+            "flux_peak": {
+              "n": 162,
+              "median_ms": 17.209,
+              "mad_ms": 0.442,
+              "shift_ms": 20.681
+            },
+            "method": "attack_start",
+            "shift_ms": 19.932,
+            "mad_ms": 0.249
+          },
+          "plugin_name": "scarbee_mm_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 29,
+          "reason": "too few notes to align",
+          "n_events": 6,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 7.937,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 5,
+              "median_ms": -5.588,
+              "mad_ms": 12.132,
+              "shift_ms": -2.116
+            },
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "rhythm_rock_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 26,
+          "reason": "shift 32.7 ms beyond 30 ms",
+          "n_events": 109,
+          "alignment": {
+            "attack_start": {
+              "n": 69,
+              "median_ms": 32.676,
+              "mad_ms": 0.907
+            },
+            "flux_peak": {
+              "n": 53,
+              "median_ms": 29.214,
+              "mad_ms": 0.991,
+              "shift_ms": 32.686
+            },
+            "method": "attack_start",
+            "shift_ms": 32.676,
+            "mad_ms": 0.907
+          },
+          "plugin_name": "jazz_guitar2.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 199,
+          "status": "loose",
+          "part": "other",
+          "program": 49,
+          "reason": "flux_peak offsets scatter 13.6 ms (MAD)",
+          "n_events": 10,
+          "alignment": {
+            "flux_peak": {
+              "n": 10,
+              "median_ms": 1.046,
+              "mad_ms": 13.638,
+              "shift_ms": 4.518
+            },
+            "method": "flux_peak",
+            "shift_ms": 4.518,
+            "mad_ms": 13.638
+          },
+          "plugin_name": "string_ensemble_essential.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 494,
+          "status": "loose",
+          "part": "other",
+          "program": 48,
+          "reason": "attack_start offsets scatter 3.7 ms (MAD)",
+          "n_events": 197,
+          "alignment": {
+            "attack_start": {
+              "n": 6,
+              "median_ms": 11.202,
+              "mad_ms": 3.651
+            },
+            "flux_peak": {
+              "n": 169,
+              "median_ms": -0.462,
+              "mad_ms": 12.293,
+              "shift_ms": 3.01
+            },
+            "method": "attack_start",
+            "shift_ms": 11.202,
+            "mad_ms": 3.651
+          },
+          "plugin_name": "string_ensemble_essential.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 369,
+          "status": "aligned",
+          "part": "other",
+          "program": 61,
+          "n_events": 162,
+          "alignment": {
+            "attack_start": {
+              "n": 13,
+              "median_ms": 8.367,
+              "mad_ms": 2.971
+            },
+            "flux_peak": {
+              "n": 144,
+              "median_ms": 4.48,
+              "mad_ms": 7.078,
+              "shift_ms": 7.952
+            },
+            "method": "attack_start",
+            "shift_ms": 8.367,
+            "mad_ms": 2.971
+          },
+          "plugin_name": "brass_quartet_essential.nkm",
+          "inst_class": "Brass"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 143,
+          "status": "loose",
+          "part": "other",
+          "program": 73,
+          "reason": "attack_start offsets scatter 8.4 ms (MAD)",
+          "n_events": 32,
+          "alignment": {
+            "attack_start": {
+              "n": 7,
+              "median_ms": 3.243,
+              "mad_ms": 8.413
+            },
+            "flux_peak": {
+              "n": 22,
+              "median_ms": 4.271,
+              "mad_ms": 2.928,
+              "shift_ms": 7.743
+            },
+            "method": "attack_start",
+            "shift_ms": 3.243,
+            "mad_ms": 8.413
+          },
+          "plugin_name": "flute_essential.nkm",
+          "inst_class": "Pipe"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 68,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "french_oboe.nkm",
+          "inst_class": "Reed"
+        },
+        {
+          "stem": "S09",
+          "applied_samples": 287,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 495,
+          "alignment": {
+            "attack_start": {
+              "n": 158,
+              "median_ms": 6.508,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 333,
+              "median_ms": 2.71,
+              "mad_ms": 0.694,
+              "shift_ms": 6.182
+            },
+            "method": "attack_start",
+            "shift_ms": 6.508,
+            "mad_ms": 0.023
+          },
+          "plugin_name": "street_knowledge_kit.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S10",
+          "applied_samples": 374,
+          "status": "aligned",
+          "part": "piano",
+          "program": 0,
+          "n_events": 18,
+          "alignment": {
+            "attack_start": {
+              "n": 5,
+              "median_ms": 8.299,
+              "mad_ms": 2.517
+            },
+            "flux_peak": {
+              "n": 17,
+              "median_ms": 5.003,
+              "mad_ms": 1.997,
+              "shift_ms": 8.475
+            },
+            "method": "flux_peak",
+            "shift_ms": 8.475,
+            "mad_ms": 1.997
+          },
+          "plugin_name": "upright_piano.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S11",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 46,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "harp.nkm",
+          "inst_class": "Strings"
+        },
+        {
+          "stem": "S15",
+          "applied_samples": 993,
+          "status": "loose",
+          "part": "guitar",
+          "program": 26,
+          "reason": "attack_start offsets scatter 7.7 ms (MAD)",
+          "n_events": 191,
+          "alignment": {
+            "attack_start": {
+              "n": 53,
+              "median_ms": 22.517,
+              "mad_ms": 7.732
+            },
+            "flux_peak": {
+              "n": 81,
+              "median_ms": 16.912,
+              "mad_ms": 10.144,
+              "shift_ms": 20.384
+            },
+            "method": "attack_start",
+            "shift_ms": 22.517,
+            "mad_ms": 7.732
+          },
+          "plugin_name": "jazz_guitar2.nkm",
+          "inst_class": "Guitar"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "9f4dc8ca5df11d16147a27019915ecc0f40fdd3d7476cbdef44b3036c0c13f21",
+        "stems/bass.flac": "224c2943835a693fae6a59c4a614eeb3f4c48073c0bb6ae93f3c3cc519bc0dcf",
+        "stems/drums.flac": "aa6cd86130cbe055cb75dad0d2a858306921e497774c6ee7c314fdeae28e42cb",
+        "stems/guitar.flac": "9585119bd1826f3648ddfe7c42558b6cad1bbc414056e32e67c3c344c2dd5bb3",
+        "stems/other.flac": "dfc6088c6123f5d0de6b3987746804bf465fe982bd82c78e652ae53133e29ae3",
+        "stems/piano.flac": "5d710f3b8ec7471e09c6d568541a6d7cf98546eca1334f9990038304fa0afb17",
+        "truth.chart.json": "b2bdaf70e9f62f6072482cca73e03598ea19514554a3aa0c685d79277c30c67b"
+      }
+    },
+    "Track00017": {
+      "uuid": "73e22d81fdaf62caa0b74cb7395c5cd8",
+      "excerpt": {
+        "start_s_in_song": 57.2524,
+        "seconds": 60.0,
+        "beat0_tick": 9600,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 399,
+          "bass": 0,
+          "guitar": 348,
+          "piano": 36,
+          "other": 314
+        },
+        "parts_with_notes": 4
+      },
+      "parts_present": ["drums", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "drums:cymbal": 1,
+        "drums:hihat": 331,
+        "drums:kick": 88,
+        "drums:snare": 74,
+        "guitar:note": 373,
+        "other:note": 373,
+        "piano:note": 41
+      },
+      "left_out_drum_notes": {},
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 63,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 494,
+          "alignment": {
+            "attack_start": {
+              "n": 151,
+              "median_ms": 1.429,
+              "mad_ms": 0.159
+            },
+            "flux_peak": {
+              "n": 397,
+              "median_ms": 0.356,
+              "mad_ms": 1.032,
+              "shift_ms": 3.828
+            },
+            "method": "attack_start",
+            "shift_ms": 1.429,
+            "mad_ms": 0.159
+          },
+          "plugin_name": "ar_modern_sparkle_kit_full.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 121,
+          "status": "loose",
+          "part": "other",
+          "program": 88,
+          "reason": "flux_peak offsets scatter 16.0 ms (MAD)",
+          "n_events": 156,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 11.066,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 134,
+              "median_ms": -0.72,
+              "mad_ms": 16.039,
+              "shift_ms": 2.752
+            },
+            "method": "flux_peak",
+            "shift_ms": 2.752,
+            "mad_ms": 16.039
+          },
+          "plugin_name": "across_the_pacific.nkm",
+          "inst_class": "Synth Pad"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 864,
+          "status": "loose",
+          "part": "other",
+          "program": 50,
+          "reason": "flux_peak offsets scatter 9.0 ms (MAD)",
+          "n_events": 144,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 1.156,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 126,
+              "median_ms": 16.128,
+              "mad_ms": 9.028,
+              "shift_ms": 19.6
+            },
+            "method": "flux_peak",
+            "shift_ms": 19.6,
+            "mad_ms": 9.028
+          },
+          "plugin_name": "session_strings_pro_2_ensemble_traditional.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 1267,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 26,
+          "n_events": 119,
+          "alignment": {
+            "attack_start": {
+              "n": 52,
+              "median_ms": 28.741,
+              "mad_ms": 0.125
+            },
+            "flux_peak": {
+              "n": 95,
+              "median_ms": 25.627,
+              "mad_ms": 2.254,
+              "shift_ms": 29.099
+            },
+            "method": "attack_start",
+            "shift_ms": 28.741,
+            "mad_ms": 0.125
+          },
+          "plugin_name": "jazz_guitar4.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": -59,
+          "status": "loose",
+          "part": "other",
+          "program": 50,
+          "reason": "flux_peak offsets scatter 8.5 ms (MAD)",
+          "n_events": 11,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 14.717,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 11,
+              "median_ms": -4.819,
+              "mad_ms": 8.509,
+              "shift_ms": -1.347
+            },
+            "method": "flux_peak",
+            "shift_ms": -1.347,
+            "mad_ms": 8.509
+          },
+          "plugin_name": "session_strings_pro_2_ensemble_traditional.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 460,
+          "status": "loose",
+          "part": "guitar",
+          "program": 25,
+          "reason": "attack_start offsets scatter 5.4 ms (MAD)",
+          "n_events": 254,
+          "alignment": {
+            "attack_start": {
+              "n": 69,
+              "median_ms": 10.431,
+              "mad_ms": 5.397
+            },
+            "flux_peak": {
+              "n": 245,
+              "median_ms": 8.164,
+              "mad_ms": 2.345,
+              "shift_ms": 11.636
+            },
+            "method": "attack_start",
+            "shift_ms": 10.431,
+            "mad_ms": 5.397
+          },
+          "plugin_name": "nylon_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 122,
+          "status": "loose",
+          "part": "other",
+          "program": 53,
+          "reason": "flux_peak offsets scatter 15.9 ms (MAD)",
+          "n_events": 62,
+          "alignment": {
+            "attack_start": {
+              "n": 3,
+              "median_ms": 9.66,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 58,
+              "median_ms": -0.704,
+              "mad_ms": 15.92,
+              "shift_ms": 2.768
+            },
+            "method": "flux_peak",
+            "shift_ms": 2.768,
+            "mad_ms": 15.92
+          },
+          "plugin_name": "choir_e.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 484,
+          "status": "aligned",
+          "part": "piano",
+          "program": 3,
+          "n_events": 41,
+          "alignment": {
+            "attack_start": {
+              "n": 6,
+              "median_ms": 10.986,
+              "mad_ms": 2.483
+            },
+            "flux_peak": {
+              "n": 34,
+              "median_ms": 6.887,
+              "mad_ms": 0.823,
+              "shift_ms": 10.359
+            },
+            "method": "attack_start",
+            "shift_ms": 10.986,
+            "mad_ms": 2.483
+          },
+          "plugin_name": "upright_piano.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S09",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 30,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "solo_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S10",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 53,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "choir_e.nkm",
+          "inst_class": "Strings (continued)"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "a4027290f175de70815133e259c198342760f7b040e1d872f92b82f48e99ffd4",
+        "stems/drums.flac": "92c525c2543ab1cffbd291d74878910d06d3239936c101409129545f613fbfdd",
+        "stems/guitar.flac": "7be7c8960301f1f55b966a2ac3e000974539b73e22f5edddf8ac230d165bfbe5",
+        "stems/other.flac": "ea151d3c4d1de67b286ea1f48131757f887535d5ecc62579339474266667ff80",
+        "stems/piano.flac": "39864f9d8882d223299c84125de875b928b0ecd99bbd4a94d6dfe4feb48ca26f",
+        "truth.chart.json": "0aefe22a70b1c78f10bd2ee1d8d6ae6f7c01181fc3f195ad170b4c08e4a806d8"
+      }
+    },
+    "Track00018": {
+      "uuid": "3cccac3e7cd68df8f01a1a61e6ef3172",
+      "excerpt": {
+        "start_s_in_song": 201.160112,
+        "seconds": 60.0,
+        "beat0_tick": 222720,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 285,
+          "bass": 279,
+          "guitar": 279,
+          "piano": 18,
+          "other": 73
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 279,
+        "drums:cymbal": 400,
+        "drums:snare": 127,
+        "drums:tom": 8,
+        "guitar:note": 279,
+        "other:note": 270,
+        "piano:note": 99
+      },
+      "left_out_drum_notes": {},
+      "clock_check": {
+        "stem_tempos": 7,
+        "all_src_tempos": 34,
+        "all_src_drift_ms": 0.355
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 592,
+          "status": "aligned",
+          "part": "other",
+          "program": 81,
+          "n_events": 59,
+          "alignment": {
+            "attack_start": {
+              "n": 10,
+              "median_ms": 13.435,
+              "mad_ms": 0.011
+            },
+            "flux_peak": {
+              "n": 59,
+              "median_ms": 11.284,
+              "mad_ms": 0.772,
+              "shift_ms": 14.756
+            },
+            "method": "attack_start",
+            "shift_ms": 13.435,
+            "mad_ms": 0.011
+          },
+          "plugin_name": "poly_detuned_lead.nkm",
+          "inst_class": "Synth Lead"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 81,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "poly_detuned_lead.nkm",
+          "inst_class": "Synth Lead"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": -438,
+          "status": "loose",
+          "part": "other",
+          "program": 16,
+          "reason": "flux_peak offsets scatter 15.4 ms (MAD)",
+          "n_events": 95,
+          "alignment": {
+            "flux_peak": {
+              "n": 17,
+              "median_ms": -13.401,
+              "mad_ms": 15.417,
+              "shift_ms": -9.929
+            },
+            "method": "flux_peak",
+            "shift_ms": -9.929,
+            "mad_ms": 15.417
+          },
+          "plugin_name": "outta_space.nkm",
+          "inst_class": "Organ"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 50,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "session_strings_pro_2_ensemble_modern.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 19,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "house_cat.nkm",
+          "inst_class": "Organ"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 48,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "string_ensemble.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 136,
+          "status": "loose",
+          "part": "other",
+          "program": 52,
+          "reason": "flux_peak offsets scatter 20.2 ms (MAD)",
+          "n_events": 58,
+          "alignment": {
+            "attack_start": {
+              "n": 4,
+              "median_ms": 16.576,
+              "mad_ms": 0.045
+            },
+            "flux_peak": {
+              "n": 53,
+              "median_ms": -0.392,
+              "mad_ms": 20.191,
+              "shift_ms": 3.08
+            },
+            "method": "flux_peak",
+            "shift_ms": 3.08,
+            "mad_ms": 20.191
+          },
+          "plugin_name": "choir_e.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 287,
+          "status": "aligned",
+          "part": "piano",
+          "program": 1,
+          "n_events": 99,
+          "alignment": {
+            "attack_start": {
+              "n": 18,
+              "median_ms": 6.497,
+              "mad_ms": 0.079
+            },
+            "flux_peak": {
+              "n": 18,
+              "median_ms": 3.381,
+              "mad_ms": 0.073,
+              "shift_ms": 6.853
+            },
+            "method": "attack_start",
+            "shift_ms": 6.497,
+            "mad_ms": 0.079
+          },
+          "plugin_name": "upright_piano.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "piano",
+          "program": 0,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "the_grandeur.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S09",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "piano",
+          "program": 0,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "the_grandeur.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S10",
+          "applied_samples": 391,
+          "status": "aligned",
+          "part": "other",
+          "program": 91,
+          "n_events": 58,
+          "alignment": {
+            "attack_start": {
+              "n": 12,
+              "median_ms": 8.866,
+              "mad_ms": 0.159
+            },
+            "flux_peak": {
+              "n": 58,
+              "median_ms": 5.315,
+              "mad_ms": 0.429,
+              "shift_ms": 8.787
+            },
+            "method": "attack_start",
+            "shift_ms": 8.866,
+            "mad_ms": 0.159
+          },
+          "plugin_name": "ambibella.nkm",
+          "inst_class": "Synth Pad"
+        },
+        {
+          "stem": "S11",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 24,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "nylon_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S14",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 29,
+          "reason": "shift 32.9 ms beyond 30 ms",
+          "n_events": 279,
+          "alignment": {
+            "flux_peak": {
+              "n": 118,
+              "median_ms": 29.4,
+              "mad_ms": 0.182,
+              "shift_ms": 32.872
+            },
+            "method": "flux_peak",
+            "shift_ms": 32.872,
+            "mad_ms": 0.182
+          },
+          "plugin_name": "rock_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S15",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "bass",
+          "program": 32,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "jazz_upright.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S16",
+          "applied_samples": 407,
+          "status": "aligned",
+          "part": "bass",
+          "program": 33,
+          "n_events": 279,
+          "alignment": {
+            "flux_peak": {
+              "n": 279,
+              "median_ms": 5.753,
+              "mad_ms": 0.086,
+              "shift_ms": 9.225
+            },
+            "method": "flux_peak",
+            "shift_ms": 9.225,
+            "mad_ms": 0.086
+          },
+          "plugin_name": "funk_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S17",
+          "applied_samples": 331,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 535,
+          "alignment": {
+            "attack_start": {
+              "n": 125,
+              "median_ms": 7.506,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 285,
+              "median_ms": 4.378,
+              "mad_ms": 0.457,
+              "shift_ms": 7.85
+            },
+            "method": "attack_start",
+            "shift_ms": 7.506,
+            "mad_ms": 0.023
+          },
+          "plugin_name": "pop_kit.nkm",
+          "inst_class": "Drums"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "9ede6f20865626b27eb44f50c9297cb2d5ec5c4ef1558894738ba95de9490010",
+        "stems/bass.flac": "01f6cf232c83b95ffd22c066184bdefe7e83f6f3fc574904f1e4afd4c482352d",
+        "stems/drums.flac": "6ebc37b646b70129b7251a5306d1e2b006e29f27a37658c92736c8921d6074da",
+        "stems/guitar.flac": "9698f7eb6acf0cf5bb846864e6f131048b2f695e0158da43faf1bf4daeed96eb",
+        "stems/other.flac": "3d5d21bd098f96a251d129e4d71529595273a3bb9fb0588968fb30b40c087bcf",
+        "stems/piano.flac": "ea21184327a9cee0646351244af0255926f06f9efc5b4867cd62b1efe7af1531",
+        "truth.chart.json": "fcba3a3d6ecbca8edc92a02369931a1da979647b492390808850415931ee95d5"
+      }
+    },
+    "Track00019": {
+      "uuid": "97b8605f3e1d96872fcd3f9829cd13db",
+      "excerpt": {
+        "start_s_in_song": 161.51936,
+        "seconds": 60.0,
+        "beat0_tick": 165120,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 252,
+          "bass": 252,
+          "guitar": 49,
+          "piano": 95,
+          "other": 525
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 252,
+        "drums:cymbal": 12,
+        "drums:hihat": 227,
+        "drums:kick": 126,
+        "drums:snare": 77,
+        "guitar:note": 83,
+        "other:note": 1150,
+        "piano:note": 196
+      },
+      "left_out_drum_notes": {
+        "54: hand percussion or effect": 497
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": -104,
+          "status": "loose",
+          "part": "other",
+          "program": 50,
+          "reason": "flux_peak offsets scatter 9.4 ms (MAD)",
+          "n_events": 78,
+          "alignment": {
+            "attack_start": {
+              "n": 2,
+              "median_ms": 2.063,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 23,
+              "median_ms": -5.836,
+              "mad_ms": 9.399,
+              "shift_ms": -2.364
+            },
+            "method": "flux_peak",
+            "shift_ms": -2.364,
+            "mad_ms": 9.399
+          },
+          "plugin_name": "string_ensemble_essential.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "piano",
+          "program": 4,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "scarbee_pianet.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": 112,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 442,
+          "alignment": {
+            "attack_start": {
+              "n": 139,
+              "median_ms": 2.54,
+              "mad_ms": 0.272
+            },
+            "flux_peak": {
+              "n": 252,
+              "median_ms": 0.033,
+              "mad_ms": 1.141,
+              "shift_ms": 3.505
+            },
+            "method": "attack_start",
+            "shift_ms": 2.54,
+            "mad_ms": 0.272
+          },
+          "plugin_name": "session_kit_full.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 142,
+          "status": "aligned",
+          "part": "other",
+          "program": 11,
+          "n_events": 122,
+          "alignment": {
+            "attack_start": {
+              "n": 51,
+              "median_ms": 3.22,
+              "mad_ms": 1.565
+            },
+            "flux_peak": {
+              "n": 122,
+              "median_ms": -0.776,
+              "mad_ms": 0.155,
+              "shift_ms": 2.696
+            },
+            "method": "attack_start",
+            "shift_ms": 3.22,
+            "mad_ms": 1.565
+          },
+          "plugin_name": "hybrid_keys_glockenspiel.nkm",
+          "inst_class": "Chromatic Percussion"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 509,
+          "status": "loose",
+          "part": "other",
+          "program": 73,
+          "reason": "flux_peak offsets scatter 8.8 ms (MAD)",
+          "n_events": 122,
+          "alignment": {
+            "attack_start": {
+              "n": 3,
+              "median_ms": 5.42,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 115,
+              "median_ms": 8.073,
+              "mad_ms": 8.766,
+              "shift_ms": 11.545
+            },
+            "method": "flux_peak",
+            "shift_ms": 11.545,
+            "mad_ms": 8.766
+          },
+          "plugin_name": "flutes_essential.nkm",
+          "inst_class": "Pipe"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 68,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "oboes_essential.nkm",
+          "inst_class": "Reed"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 51,
+          "n_events": 0,
+          "alignment": {
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "string_ensemble_essential.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 294,
+          "status": "aligned",
+          "part": "bass",
+          "program": 33,
+          "n_events": 252,
+          "alignment": {
+            "attack_start": {
+              "n": 252,
+              "median_ms": 6.667,
+              "mad_ms": 0.113
+            },
+            "flux_peak": {
+              "n": 252,
+              "median_ms": 3.978,
+              "mad_ms": 0.544,
+              "shift_ms": 7.45
+            },
+            "method": "attack_start",
+            "shift_ms": 6.667,
+            "mad_ms": 0.113
+          },
+          "plugin_name": "scarbee_jay_bass_both.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S09",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 27,
+          "reason": "shift 37.3 ms beyond 30 ms",
+          "n_events": 38,
+          "alignment": {
+            "attack_start": {
+              "n": 8,
+              "median_ms": 37.336,
+              "mad_ms": 0.181
+            },
+            "flux_peak": {
+              "n": 37,
+              "median_ms": -5.444,
+              "mad_ms": 15.688,
+              "shift_ms": -1.972
+            },
+            "method": "attack_start",
+            "shift_ms": 37.336,
+            "mad_ms": 0.181
+          },
+          "plugin_name": "funk_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S10",
+          "applied_samples": 350,
+          "status": "aligned",
+          "part": "guitar",
+          "program": 29,
+          "n_events": 45,
+          "alignment": {
+            "attack_start": {
+              "n": 15,
+              "median_ms": 7.937,
+              "mad_ms": 0.023
+            },
+            "flux_peak": {
+              "n": 15,
+              "median_ms": 4.098,
+              "mad_ms": 0.224,
+              "shift_ms": 7.57
+            },
+            "method": "attack_start",
+            "shift_ms": 7.937,
+            "mad_ms": 0.023
+          },
+          "plugin_name": "harmonic_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S11",
+          "applied_samples": 24,
+          "status": "loose",
+          "part": "other",
+          "program": 52,
+          "reason": "flux_peak offsets scatter 10.1 ms (MAD)",
+          "n_events": 250,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 19.955,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 120,
+              "median_ms": -2.936,
+              "mad_ms": 10.131,
+              "shift_ms": 0.536
+            },
+            "method": "flux_peak",
+            "shift_ms": 0.536,
+            "mad_ms": 10.131
+          },
+          "plugin_name": "choir_a.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S12",
+          "applied_samples": 343,
+          "status": "aligned",
+          "part": "piano",
+          "program": 0,
+          "n_events": 196,
+          "alignment": {
+            "attack_start": {
+              "n": 51,
+              "median_ms": 7.778,
+              "mad_ms": 0.567
+            },
+            "flux_peak": {
+              "n": 95,
+              "median_ms": 4.593,
+              "mad_ms": 0.3,
+              "shift_ms": 8.065
+            },
+            "method": "attack_start",
+            "shift_ms": 7.778,
+            "mad_ms": 0.567
+          },
+          "plugin_name": "upright_piano.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S13",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 81,
+          "reason": "shift 33.0 ms beyond 30 ms",
+          "n_events": 500,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 1.406,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 467,
+              "median_ms": 29.536,
+              "mad_ms": 0.316,
+              "shift_ms": 33.008
+            },
+            "method": "flux_peak",
+            "shift_ms": 33.008,
+            "mad_ms": 0.316
+          },
+          "plugin_name": "december_saw.nkm",
+          "inst_class": "Synth Lead"
+        },
+        {
+          "stem": "S14",
+          "applied_samples": 204,
+          "status": "loose",
+          "part": "other",
+          "program": 88,
+          "reason": "flux_peak offsets scatter 14.0 ms (MAD)",
+          "n_events": 78,
+          "alignment": {
+            "flux_peak": {
+              "n": 22,
+              "median_ms": 1.148,
+              "mad_ms": 13.966,
+              "shift_ms": 4.62
+            },
+            "method": "flux_peak",
+            "shift_ms": 4.62,
+            "mad_ms": 13.966
+          },
+          "plugin_name": "cold_cave.nkm",
+          "inst_class": "Synth Pad"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "39f71886dc4686ab0df814f28d065614bb158a980f0343e0f2f204d6bb8c14e5",
+        "stems/bass.flac": "3f863ea040514fd57357e999b37bc1896e744c4ab135a4bb13a1c2146d45179e",
+        "stems/drums.flac": "cc9bc73c46c51c4343bdff67a266bbfaa9118d82e26c976489101b70305085a0",
+        "stems/guitar.flac": "6597a30edeac5c206aa6103437d0e225eb2b7ee10fcab7f699f79f50cdaf445f",
+        "stems/other.flac": "8f22d740c3cd64c81c838bb1e913e5db0338dda3694fa6f26712c315943698d9",
+        "stems/piano.flac": "070b3b73a79cfda3f1c648d76f4e4940928457c956db84181ca7b74be0310575",
+        "truth.chart.json": "e61e14b4cc96449f0b3aca876cb58b8239eefbf5c06f39749b3685f54cecc2ec"
+      }
+    },
+    "Track00020": {
+      "uuid": "07c88cc63a18e88194ceb9e05232b02e",
+      "excerpt": {
+        "start_s_in_song": 71.0,
+        "seconds": 60.0,
+        "beat0_tick": 4320,
+        "lead_in_s": 1.0,
+        "part_onsets": {
+          "drums": 105,
+          "bass": 64,
+          "guitar": 66,
+          "piano": 137,
+          "other": 93
+        },
+        "parts_with_notes": 5
+      },
+      "parts_present": ["drums", "bass", "guitar", "piano", "other"],
+      "events_by_part_class": {
+        "bass:note": 64,
+        "drums:cymbal": 1,
+        "drums:hihat": 73,
+        "drums:kick": 54,
+        "drums:snare": 30,
+        "drums:tom": 8,
+        "guitar:note": 94,
+        "other:note": 161,
+        "piano:note": 453
+      },
+      "left_out_drum_notes": {
+        "44: pedal hi-hat (a quiet chick, not a chartable hit)": 100
+      },
+      "clock_check": {
+        "stem_tempos": 1,
+        "all_src_tempos": 1,
+        "all_src_drift_ms": 0.0
+      },
+      "stems": [
+        {
+          "stem": "S00",
+          "applied_samples": 474,
+          "status": "aligned",
+          "part": "drums",
+          "program": 128,
+          "n_events": 166,
+          "alignment": {
+            "attack_start": {
+              "n": 97,
+              "median_ms": 10.748,
+              "mad_ms": 0.068
+            },
+            "flux_peak": {
+              "n": 105,
+              "median_ms": 4.122,
+              "mad_ms": 1.561,
+              "shift_ms": 7.594
+            },
+            "method": "attack_start",
+            "shift_ms": 10.748,
+            "mad_ms": 0.068
+          },
+          "plugin_name": "funk_kit.nkm",
+          "inst_class": "Drums"
+        },
+        {
+          "stem": "S01",
+          "applied_samples": 424,
+          "status": "aligned",
+          "part": "bass",
+          "program": 33,
+          "n_events": 64,
+          "alignment": {
+            "attack_start": {
+              "n": 31,
+              "median_ms": 9.615,
+              "mad_ms": 0.408
+            },
+            "flux_peak": {
+              "n": 64,
+              "median_ms": 6.324,
+              "mad_ms": 0.53,
+              "shift_ms": 9.796
+            },
+            "method": "attack_start",
+            "shift_ms": 9.615,
+            "mad_ms": 0.408
+          },
+          "plugin_name": "funk_bass.nkm",
+          "inst_class": "Bass"
+        },
+        {
+          "stem": "S02",
+          "applied_samples": -429,
+          "status": "loose",
+          "part": "other",
+          "program": 88,
+          "reason": "flux_peak offsets scatter 6.1 ms (MAD)",
+          "n_events": 9,
+          "alignment": {
+            "attack_start": {
+              "n": 2,
+              "median_ms": 22.222,
+              "mad_ms": 6.712
+            },
+            "flux_peak": {
+              "n": 8,
+              "median_ms": -13.21,
+              "mad_ms": 6.082,
+              "shift_ms": -9.738
+            },
+            "method": "flux_peak",
+            "shift_ms": -9.738,
+            "mad_ms": 6.082
+          },
+          "plugin_name": "belle_de_jour.nkm",
+          "inst_class": "Synth Pad"
+        },
+        {
+          "stem": "S03",
+          "applied_samples": 306,
+          "status": "aligned",
+          "part": "piano",
+          "program": 0,
+          "n_events": 333,
+          "alignment": {
+            "attack_start": {
+              "n": 102,
+              "median_ms": 6.95,
+              "mad_ms": 0.261
+            },
+            "flux_peak": {
+              "n": 102,
+              "median_ms": 4.081,
+              "mad_ms": 0.256,
+              "shift_ms": 7.553
+            },
+            "method": "attack_start",
+            "shift_ms": 6.95,
+            "mad_ms": 0.261
+          },
+          "plugin_name": "grand_piano.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S04",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "guitar",
+          "program": 27,
+          "reason": "shift 36.8 ms beyond 30 ms",
+          "n_events": 94,
+          "alignment": {
+            "attack_start": {
+              "n": 23,
+              "median_ms": 36.848,
+              "mad_ms": 0.771
+            },
+            "flux_peak": {
+              "n": 66,
+              "median_ms": 5.61,
+              "mad_ms": 4.262,
+              "shift_ms": 9.082
+            },
+            "method": "attack_start",
+            "shift_ms": 36.848,
+            "mad_ms": 0.771
+          },
+          "plugin_name": "funk_guitar.nkm",
+          "inst_class": "Guitar"
+        },
+        {
+          "stem": "S05",
+          "applied_samples": 403,
+          "status": "loose",
+          "part": "other",
+          "program": 48,
+          "reason": "flux_peak offsets scatter 10.4 ms (MAD)",
+          "n_events": 31,
+          "alignment": {
+            "attack_start": {
+              "n": 1,
+              "median_ms": 14.785,
+              "mad_ms": 0.0
+            },
+            "flux_peak": {
+              "n": 31,
+              "median_ms": 5.661,
+              "mad_ms": 10.367,
+              "shift_ms": 9.133
+            },
+            "method": "flux_peak",
+            "shift_ms": 9.133,
+            "mad_ms": 10.367
+          },
+          "plugin_name": "string_ensemble_essential.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S06",
+          "applied_samples": 248,
+          "status": "aligned",
+          "part": "piano",
+          "program": 4,
+          "n_events": 120,
+          "alignment": {
+            "attack_start": {
+              "n": 2,
+              "median_ms": 5.794,
+              "mad_ms": 0.329
+            },
+            "flux_peak": {
+              "n": 58,
+              "median_ms": 2.148,
+              "mad_ms": 0.18,
+              "shift_ms": 5.62
+            },
+            "method": "flux_peak",
+            "shift_ms": 5.62,
+            "mad_ms": 0.18
+          },
+          "plugin_name": "scarbee_mark_I.nkm",
+          "inst_class": "Piano"
+        },
+        {
+          "stem": "S07",
+          "applied_samples": 0,
+          "status": "unaligned",
+          "part": "other",
+          "program": 52,
+          "reason": "too few notes to align",
+          "n_events": 16,
+          "alignment": {
+            "attack_start": {
+              "n": 2,
+              "median_ms": 13.866,
+              "mad_ms": 0.646
+            },
+            "flux_peak": {
+              "n": 7,
+              "median_ms": 6.258,
+              "mad_ms": 3.839,
+              "shift_ms": 9.73
+            },
+            "method": null,
+            "shift_ms": null,
+            "mad_ms": null
+          },
+          "plugin_name": "choir_a.nkm",
+          "inst_class": "Strings (continued)"
+        },
+        {
+          "stem": "S08",
+          "applied_samples": 316,
+          "status": "aligned",
+          "part": "other",
+          "program": 11,
+          "n_events": 73,
+          "alignment": {
+            "attack_start": {
+              "n": 17,
+              "median_ms": 7.166,
+              "mad_ms": 0.113
+            },
+            "flux_peak": {
+              "n": 73,
+              "median_ms": 3.468,
+              "mad_ms": 0.213,
+              "shift_ms": 6.94
+            },
+            "method": "attack_start",
+            "shift_ms": 7.166,
+            "mad_ms": 0.113
+          },
+          "plugin_name": "glockenspiel.nkm",
+          "inst_class": "Chromatic Percussion"
+        },
+        {
+          "stem": "S09",
+          "applied_samples": 275,
+          "status": "loose",
+          "part": "other",
+          "program": 50,
+          "reason": "flux_peak offsets scatter 15.8 ms (MAD)",
+          "n_events": 32,
+          "alignment": {
+            "flux_peak": {
+              "n": 9,
+              "median_ms": 2.771,
+              "mad_ms": 15.799,
+              "shift_ms": 6.243
+            },
+            "method": "flux_peak",
+            "shift_ms": 6.243,
+            "mad_ms": 15.799
+          },
+          "plugin_name": "string_ensemble_essential.nkm",
+          "inst_class": "Strings (continued)"
+        }
+      ],
+      "files_sha256": {
+        "mix.flac": "e903f955ab990683dcbfc86f8efb0804502c9c0a94f933501306b64b90a2c894",
+        "stems/bass.flac": "52df87d0c52afc0a8792c183c13a093e76617ebdfa6d9f40defe4aaa479c005b",
+        "stems/drums.flac": "b3f6825b419d601df45d106c08cfddb6db4e7d4bdf93546faab2e8c36d360569",
+        "stems/guitar.flac": "c4234225a46b278db5612e92f8d15b9ee6df8f6c88ebe5ca3b1e576aa9e196eb",
+        "stems/other.flac": "916fef6ca16259d8a0925c56037d87b5905d772f0b8efbd13863f4d72432e4a7",
+        "stems/piano.flac": "6ec18228b1c3ede1740e4e4d1efa007296367ae3ea2b1bbfc5cb4e64f75261b9",
+        "truth.chart.json": "a1789a808341c69166d85e4c672529e88d8986a4605a2a20b6f64161af616faf"
+      }
+    }
+  }
+}

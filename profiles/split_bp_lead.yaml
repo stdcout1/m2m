@@ -1,0 +1,9 @@
+# Track SPLIT, approach C ("follow the lead"): split_bp plus a LEAD chart set that follows, per
+# 4-bar window, the most salient pitched instrument other than bass (docs/tracks/SPLIT.md).
+name: split_bp_lead
+extends: split_bp
+description: split_bp plus a lead chart following the most salient pitched line.
+select:
+  backend: split_v1
+  params:
+    lead_chart: true
