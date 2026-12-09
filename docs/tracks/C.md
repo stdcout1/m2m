@@ -953,4 +953,9 @@ song's final charts ran at `3339682`.
 
 Version 2 (long notes) was rebased onto main `202fb7f` and committed as `4c79730` (planner,
 hold metrics, audition), `1ab3695` (`hold_budget`, the `_bp` profiles) and `5eebf5a` (a truth
-sustained sound per stem, class and onset); every version 2 result ran at `5eebf5a`.
+sustained sound per stem, class and onset); every version 2 result ran at `5eebf5a`. It was
+then rebased onto main `fd3e4f9` (S's level gate, `--double-tempo`/`--half-tempo`): `4c79730`
+became `0a6d6ec`, `1ab3695` became `8c8b6cf`, `5eebf5a` became `d2b510f` and the report
+`49ef864` became `7b91874`. Main's changes are off unless a profile sets
+`timing_level_gate_db` or a run passes a tempo scale, and the `c_holds_*` profiles do neither,
+so the results stand.
