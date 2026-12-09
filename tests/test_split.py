@@ -217,6 +217,32 @@ def test_off_grid_events_with_measured_time(tmp_path):
     assert validate(split_doc(charts, inp), strict=True) == []
 
 
+def test_off_grid_per_instrument(tmp_path):
+    """A list takes off-grid events for those instruments only; each instrument's charts
+    equal those of the run that sets `off_grid` the same way for every instrument."""
+    base = {"time_basis": "measured", "mix_charts": False}
+    pitched = ["bass", "guitar", "vocals"]
+    runs = {
+        k: run_split(tmp_path / k, params={**base, "off_grid": v})[:2]
+        for k, v in (("all", True), ("none", False), ("drums", ["drums"]), ("pitched", pitched))
+    }
+
+    def notes(run, inst):
+        return {c["id"]: c["notes"] for c in runs[run][0] if split.chart_instrument(c) == inst}
+
+    assert notes("all", "drums") != notes("none", "drums")  # the fixture has off-grid drums
+    assert notes("drums", "drums") == notes("all", "drums")
+    assert notes("pitched", "drums") == notes("none", "drums")
+    for inst in pitched:
+        assert notes("drums", inst) == notes("none", inst)
+        assert notes("pitched", inst) == notes("all", inst)
+    charts, inp = runs["pitched"]
+    by_id = {e["id"]: e for e in inp.events}
+    drums = next(c for c in charts if c["id"] == "drums.expert")
+    assert all(by_id[n["event"]]["on_grid"] for n in drums["notes"])
+    assert validate(split_doc(charts, inp), strict=True) == []
+
+
 # ------------------------------------------------------------------------------------ #
 # Metrics and their corruption checks
 # ------------------------------------------------------------------------------------ #
