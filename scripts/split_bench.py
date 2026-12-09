@@ -19,6 +19,12 @@ songs every file has (identical items for every row).
 `rescore`: recompute a split file from the charts `run` kept under
 shared/cache/split/charts/<variant>/ (after a metrics change).
 
+`rank`: bench/BENCHMARK.md's decision rule per instrument, on split files with identical
+items: the best variant on the first key (lower is better for timing keys, higher for the
+rest) wins if its lead over every other exceeds the paired bootstrap 95% interval over songs;
+the variants it does not clear go on to the next key with it; what is still tied after the
+last key goes to cost, then licence, then the simpler variant (printed, not decided here).
+
 `gate`: the Tier A timing gate per instrument. bench/BENCHMARK.md gates a profile on the
 p99 of its events' timing on clean cases; a split chart is judged at its notes' times, so
 here each instrument's chart is gated on its own: p99 of |error - bias| of its notes matched
@@ -31,6 +37,7 @@ Usage:
   split_bench.py table A.split.json [B.split.json ...] [--tier expert]
   split_bench.py pivot A.split.json B.split.json ... [--tier expert] [--names a,b,...]
   split_bench.py gate A.split.json ... --dataset D [--tier expert] [--names a,b,...]
+  split_bench.py rank A.split.json B.split.json ... [--keys timing_p95_ms,f1_10ms] [--names ...]
 """
 
 from __future__ import annotations
@@ -346,6 +353,71 @@ def cmd_rescore(a) -> int:
     return 0
 
 
+LOWER_IS_BETTER = ("timing_", "bleed_rate", "lane_reversal_rate")
+
+
+def cmd_rank(a) -> int:
+    """BENCHMARK.md's decision rule per instrument (module docstring, `rank`)."""
+    docs = [load(p) for p in a.files]
+    names = a.names.split(",") if a.names else [d["variant"] for d in docs]
+    if len({d["items_sha256"] for d in docs}) > 1:
+        print("items differ: not comparable", file=sys.stderr)
+        return 2
+    cases = sorted(set.intersection(*(set(d["songs"]) for d in docs)))
+    rng = np.random.default_rng(a.seed)
+    draws = [rng.integers(0, len(cases), size=len(cases)) for _ in range(a.boot)]
+    keys = a.keys.split(",")
+    insts = [i for i in (*split.INSTRUMENTS, split.LEAD) if any(i in d["summary"] for d in docs)]
+    print(f"{len(cases)} songs, tier {a.tier}, keys {', '.join(keys)}, {a.boot} draws\n")
+    for inst in insts:
+        rows = {
+            n: {c: _rows(d, inst, a.tier, [c]) for c in cases}
+            for n, d in zip(names, docs, strict=True)
+        }
+        cand = [n for n in names if any(rows[n].values())]
+        if not cand:
+            continue
+        point = {n: sm.pooled([r for c in cases for r in rows[n][c]]) for n in cand}
+        boot = {
+            n: [sm.pooled([r for k in pick for r in rows[n][cases[k]]]) for pick in draws]
+            for n in cand
+        }
+        print(f"== {inst}")
+        for key in keys:
+            have = [n for n in cand if point[n].get(key) is not None]
+            if not have:
+                continue
+            low = key.startswith(LOWER_IS_BETTER)
+            best = (min if low else max)(have, key=lambda n: point[n][key])
+            tied = []
+            for n in have:
+                if n == best:
+                    continue
+                d = [
+                    x[key] - y[key]
+                    for x, y in zip(boot[best], boot[n], strict=True)
+                    if x.get(key) is not None and y.get(key) is not None
+                ]
+                lo, hi = np.percentile(d, 2.5), np.percentile(d, 97.5)
+                clear = hi < 0 if low else lo > 0
+                print(
+                    f"   {key:<24} {best} {point[best][key]:.4f} vs {n} {point[n][key]:.4f}: "
+                    f"{point[best][key] - point[n][key]:+.4f} [{lo:+.4f}, {hi:+.4f}]"
+                    + ("" if clear else "  tied")
+                )
+                if not clear:
+                    tied.append(n)
+            if not tied:
+                print(f"   -> {best} wins on {key}")
+                break
+            cand = [best, *tied]
+        else:
+            print(
+                f"   -> tied after {', '.join(keys)}: {', '.join(cand)} (then cost, licence, simpler)"
+            )
+    return 0
+
+
 def cmd_gate(a) -> int:
     """Per-instrument Tier A timing gate (module docstring, `gate`)."""
     docs = [load(p) for p in a.files]
@@ -400,6 +472,13 @@ def main(argv=None) -> int:
     pv.add_argument("files", nargs="+")
     pv.add_argument("--tier", default="expert")
     pv.add_argument("--names", help="comma-separated row names (default: variants)")
+    rk = sub.add_parser("rank")
+    rk.add_argument("files", nargs="+")
+    rk.add_argument("--names", help="comma-separated row names (default: variants)")
+    rk.add_argument("--keys", default="timing_p95_ms,f1_10ms")
+    rk.add_argument("--tier", default="expert")
+    rk.add_argument("--boot", type=int, default=1000)
+    rk.add_argument("--seed", type=int, default=0)
     g = sub.add_parser("gate")
     g.add_argument("files", nargs="+")
     g.add_argument("--dataset", required=True)
@@ -416,6 +495,7 @@ def main(argv=None) -> int:
         "pivot": cmd_pivot,
         "rescore": cmd_rescore,
         "gate": cmd_gate,
+        "rank": cmd_rank,
     }
     return cmds[a.cmd](a)
 
