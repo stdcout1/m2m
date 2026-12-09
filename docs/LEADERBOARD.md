@@ -211,10 +211,11 @@ Primary metric: `timing_p95_ms` (lower is better).
 | 1 | e2e_s_hpss_drums_hybrid_oracletempo | pass | 0 | 0 | 0 | - | 1.012 | 0.9105 | 0.9105 | 0.9105 | 0.9105 | 0.26 | 1 | 20.75 | permissive | 9fe2dd7 | S/e2e_s_hpss_drums_hybrid_oracletempo/20261207T092403Z_9fe2dd7.json |
 | 2 | e2e_s_hpss_drums_oracletempo | pass | 0 | 0 | 0 | - | 1.038 | 0.9105 | 0.9105 | 0.9105 | 0.9105 | 0.2599 | 1 | 25.71 | permissive | 9fe2dd7 | S/e2e_s_hpss_drums_oracletempo/20261207T091641Z_9fe2dd7.json |
 | 3 | e2e_dsp_only_oracletempo | pass | 0 | 0 | 0 | - | 1.171 | 0.7637 | 0.7658 | 0.7692 | 0.7725 | 0.2742 | 1 | 9.567 | permissive | dc60e5b | S/e2e_dsp_only_oracletempo/20261207T084342Z_dc60e5b.json |
-| 4 | modular_drums_guard | pass | 9.691 | 0.007642 | 110.4 | 110.4 | 1.446 | 0.6753 | 0.6757 | 0.6762 | 0.6789 | 0.1469 | 1 | 447.2 | unverified | 15d2b66 | S/modular_drums_guard/20261208T135713Z_15d2b66.json |
+| 4 | modular_drums_guard_gate | pass | 9.691 | 0.007642 | 110.4 | 110.4 | 1.403 | 0.6762 | 0.6762 | 0.6762 | 0.6789 | 0.1469 | 1 | 451 | unverified | 2baf825 | S/modular_drums_guard_gate/20261209T184132Z_2baf825.json |
 | 5 | modular_drums | pass | 9.691 | 0.007642 | 110.4 | 110.4 | 1.446 | 0.6753 | 0.6757 | 0.6762 | 0.6789 | 0.1469 | 1 | 447.2 | unverified | 15d2b66 | S/modular_drums/20261208T135520Z_15d2b66.json |
-| 6 | e2e_s_hpss_oracletempo | fail | 0 | 0 | 0 | - | 2.378 | 0.5445 | 0.5465 | 0.5524 | 0.5636 | 0.2295 | 1 | 45.08 | permissive | 9fe2dd7 | S/e2e_s_hpss_oracletempo/20261207T085915Z_9fe2dd7.json |
-| 7 | e2e_s_hpss_hybrid_oracletempo | fail | 0 | 0 | 0 | - | 9.409 | 0.5155 | 0.5301 | 0.5519 | 0.5608 | 0.2268 | 1 | 24.94 | permissive | 9fe2dd7 | S/e2e_s_hpss_hybrid_oracletempo/20261207T090748Z_9fe2dd7.json |
+| 6 | modular_drums_guard | pass | 9.691 | 0.007642 | 110.4 | 110.4 | 1.446 | 0.6753 | 0.6757 | 0.6762 | 0.6789 | 0.1469 | 1 | 450.3 | unverified | 2baf825 | S/modular_drums_guard/20261209T183706Z_2baf825.json |
+| 7 | e2e_s_hpss_oracletempo | fail | 0 | 0 | 0 | - | 2.378 | 0.5445 | 0.5465 | 0.5524 | 0.5636 | 0.2295 | 1 | 45.08 | permissive | 9fe2dd7 | S/e2e_s_hpss_oracletempo/20261207T085915Z_9fe2dd7.json |
+| 8 | e2e_s_hpss_hybrid_oracletempo | fail | 0 | 0 | 0 | - | 9.409 | 0.5155 | 0.5301 | 0.5519 | 0.5608 | 0.2268 | 1 | 24.94 | permissive | 9fe2dd7 | S/e2e_s_hpss_hybrid_oracletempo/20261207T090748Z_9fe2dd7.json |
 
 ## Track S: tier_a@0.1.1 (tier A, 15 items, items eb34b419edee)
 
@@ -232,9 +233,10 @@ Primary metric: `timing_p95_ms` (lower is better).
 
 | # | variant | gates | offset_err_ms | bpm_abs_err | grid_err_ms_p95 | grid_err_t_ms_p95 | timing_p95_ms | f1_5ms | f1_10ms | f1_20ms | f1_50ms | density_err | subset_consistency | s per audio min | licence | git | file |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | modular_drums_guard | fail | 0.2676 | 30 | 2.38e+04 | 399.8 | 2.531 | 0.8432 | 0.8465 | 0.849 | 0.849 | 0.09752 | 1 | 353.1 | unverified | 15d2b66 | S/modular_drums_guard/20261208T141229Z_15d2b66.json |
-| 2 | no_separation | fail | 0.2676 | 30 | 2.38e+04 | 399.8 | 2.924 | 0.8473 | 0.849 | 0.849 | 0.849 | 0.09791 | 1 | 11.92 | unverified | 15d2b66 | S/no_separation/20261208T141300Z_15d2b66.json |
-| 3 | modular_drums | fail | 0.2676 | 30 | 2.38e+04 | 399.8 | 24.2 | 0.7315 | 0.7398 | 0.7795 | 0.849 | 0.09881 | 1 | 353.4 | unverified | 15d2b66 | S/modular_drums/20261208T141219Z_15d2b66.json |
+| 1 | modular_drums_guard_gate | fail | 0.2676 | 30 | 2.38e+04 | 399.8 | 2.521 | 0.8482 | 0.8482 | 0.849 | 0.849 | 0.09752 | 1 | 357.4 | unverified | 2baf825 | S/modular_drums_guard_gate/20261209T184419Z_2baf825.json |
+| 2 | modular_drums_guard | fail | 0.2676 | 30 | 2.38e+04 | 399.8 | 2.531 | 0.8432 | 0.8465 | 0.849 | 0.849 | 0.09752 | 1 | 357.6 | unverified | 2baf825 | S/modular_drums_guard/20261209T184355Z_2baf825.json |
+| 3 | no_separation | fail | 0.2676 | 30 | 2.38e+04 | 399.8 | 2.924 | 0.8473 | 0.849 | 0.849 | 0.849 | 0.09791 | 1 | 26.79 | unverified | 2baf825 | S/no_separation/20261209T184529Z_2baf825.json |
+| 4 | modular_drums | fail | 0.2676 | 30 | 2.38e+04 | 399.8 | 24.2 | 0.7315 | 0.7398 | 0.7795 | 0.849 | 0.09881 | 1 | 353.4 | unverified | 15d2b66 | S/modular_drums/20261208T141219Z_15d2b66.json |
 
 ## Track S: tier_a_struct@0.2.0 (tier A, 6 items, items 7894aa0c99d0)
 
@@ -242,8 +244,9 @@ Primary metric: `timing_p95_ms` (lower is better).
 
 | # | variant | gates | offset_err_ms | bpm_abs_err | grid_err_ms_p95 | grid_err_t_ms_p95 | timing_p95_ms | f1_5ms | f1_10ms | f1_20ms | f1_50ms | density_err | subset_consistency | s per audio min | licence | git | file |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | modular_drums | pass | 0.873 | 5e-06 | 1.202 | 1.202 | 1.184 | 0.704 | 0.7048 | 0.7048 | 0.7048 | 0.05781 | 1 | 361.3 | unverified | 15d2b66 | S/modular_drums/20261208T135609Z_15d2b66.json |
-| 2 | modular_drums_guard | pass | 0.873 | 5e-06 | 1.202 | 1.202 | 1.184 | 0.704 | 0.7048 | 0.7048 | 0.7048 | 0.05781 | 1 | 361.3 | unverified | 15d2b66 | S/modular_drums_guard/20261208T135801Z_15d2b66.json |
+| 1 | modular_drums_guard_gate | pass | 0.873 | 5e-06 | 1.202 | 1.202 | 1.181 | 0.7042 | 0.7048 | 0.7048 | 0.7048 | 0.05781 | 1 | 366.7 | unverified | 2baf825 | S/modular_drums_guard_gate/20261209T184330Z_2baf825.json |
+| 2 | modular_drums | pass | 0.873 | 5e-06 | 1.202 | 1.202 | 1.184 | 0.704 | 0.7048 | 0.7048 | 0.7048 | 0.05781 | 1 | 361.3 | unverified | 15d2b66 | S/modular_drums/20261208T135609Z_15d2b66.json |
+| 3 | modular_drums_guard | pass | 0.873 | 5e-06 | 1.202 | 1.202 | 1.184 | 0.704 | 0.7048 | 0.7048 | 0.7048 | 0.05781 | 1 | 365.9 | unverified | 2baf825 | S/modular_drums_guard/20261209T183856Z_2baf825.json |
 
 ## Track T: tier_a@0.1.1 (tier A, 33 items, items 0efb0f101b77)
 

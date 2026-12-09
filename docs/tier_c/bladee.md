@@ -1,8 +1,9 @@
 # Tier C: `bladee.mp3` (Phase 3)
 
 The human's own song, charted by the default. The audio and every render stay in `shared/`
-(private; never committed or uploaded). The default is `modular_drums_guard` since version 2
-task 1 (2026-12-08); Phase 3 first ran `modular_drums`, whose kick failure is below.
+(private; never committed or uploaded). The default is `modular_drums_guard_gate` since
+version 2 task 2 (2026-12-09; `modular_drums_guard`, task 1, before it); Phase 3 first ran
+`modular_drums`, whose kick failure is below.
 
 **Input.** 48 kHz stereo MP3, 2:40.5, cloud rap / electronic, heavily limited (-7.0 LUFS,
 true peak +0.7 dBTP). No human chart, so judge by ear.
@@ -11,8 +12,10 @@ true peak +0.7 dBTP). No human chart, so judge by ear.
 
 | Directory | Profile | Commit | Tempo |
 |---|---|---|---|
-| `bladee_default_detected` | default (`modular_drums_guard`) | 1019e34 | detected: the MP3 alone (acceptance 1) |
-| `bladee_default_bpm150` | default (`modular_drums_guard`) | 1019e34 | `--bpm 150`, the human's beat level |
+| `bladee_default_detected` | default (`modular_drums_guard_gate`) | fd3e4f9 | detected: the MP3 alone (acceptance 1) |
+| `bladee_default_bpm150` | default (`modular_drums_guard_gate`) | fd3e4f9 | `--bpm 150`, the human's beat level |
+| `bladee_modular_drums_guard_detected` | `modular_drums_guard` (the default until fd3e4f9) | 1019e34 | detected |
+| `bladee_modular_drums_guard_bpm150` | `modular_drums_guard` | 1019e34 | `--bpm 150` |
 | `bladee_modular_drums_detected` | `modular_drums` (the default until 1019e34) | ef41e64 | detected |
 | `bladee_modular_drums_bpm150` | `modular_drums` | ef41e64 | `--bpm 150` |
 | `bladee_no_separation_bpm150` | `no_separation` | ef41e64 | `--bpm 150` |
@@ -34,8 +37,8 @@ left, clicks right). Every chart passes `spec/validate_chart.py --strict`.
   in cluster A here) and 0:00 with 0:58 (not paired here). Intensity peaks on the intro (1.00)
   and on 1:30 (0.87); the human's high points are 0:00-0:26 and 1:30-2:08.
 - **Events.** 955 drum hits: 667 hi-hat, 239 kick, 47 snare, 2 tom. 654 are timed on the drum
-  stem; 301 keep ADTOF's time (the band guard: all 239 kicks, 56 hi-hats, both toms). 17 are
-  off the grid. No pitched notes and no
+  stem; 301 keep ADTOF's time (the band guard: all 239 kicks, 56 hi-hats, both toms); the
+  level gate moves 7 hi-hats about 5 ms later. 16 are off the grid. No pitched notes and no
   vocals: the default charts drums only (no pitched-note backend passes the Tier A gate).
 - **Tiers** (150 BPM), notes per second against the selector's targets: easy 238 (1.48 / 1.5),
   normal 440 (2.74 / 3.0), hard 491 (3.06 / 5.0), expert 495 (3.08 / 7.5). Each tier is a
@@ -44,7 +47,9 @@ left, clicks right). Every chart passes `spec/validate_chart.py --strict`.
 - **Repeatability.** A second run from an empty work directory, separation included, gives
   identical `audio.flac` and `validation.json` and a `chart.json` that differs only in
   `provenance.created_utc` (acceptance 7), for `modular_drums` at ef41e64 and again for
-  `modular_drums_guard` at 1019e34.
+  `modular_drums_guard` at 1019e34. For `modular_drums_guard_gate` at fd3e4f9 every stage
+  after separation was recomputed in a copy of the work directory (the separation itself is
+  unchanged), with the same result.
 - **Cost.** BS-RoFormer 1005 s (16.8 min) for the 2:40 song; every other stage about 20 s.
   `no_separation` takes about 20 s in all.
 
@@ -55,16 +60,16 @@ left, clicks right). Every chart passes `spec/validate_chart.py --strict`.
 exactly 150 BPM, so the drums sit on the grid and the distance from it measures timing error
 here. Snapped positions against the 150 BPM map:
 
-| Distance from the grid | `no_separation` | `modular_drums` | default (`modular_drums_guard`) |
-|---|---|---|---|
-| kick, median / p95 | 0.69 / 3.86 ms | 5.29 / 22.24 ms | **0.69 / 3.86 ms** |
-| kicks within 2 ms | 0.86 | 0.22 | **0.86** |
-| snare, median / p95 | 0.73 / 2.22 ms | 0.38 / 0.98 ms | **0.38 / 0.98 ms** |
-| hi-hat, median / p95 | 0.58 / 14.10 ms | 0.96 / 10.84 ms | 0.94 / **8.91 ms** |
-| hi-hats within 2 ms | 0.70 | 0.83 | **0.86** |
-| all events, p95 (stage 6 residual) | 10.92 ms | 17.37 ms | **7.12 ms** |
-| off-grid events | 42 | 85 | **17** |
-| repeat consistency, easy | 0.917 | 0.769 | **0.917** |
+| Distance from the grid | `no_separation` | `modular_drums` | `modular_drums_guard` | default (`..._gate`) |
+|---|---|---|---|---|
+| kick, median / p95 | 0.69 / 3.86 ms | 5.29 / 22.24 ms | 0.69 / 3.86 ms | **0.69 / 3.86 ms** |
+| kicks within 2 ms | 0.86 | 0.22 | 0.86 | **0.86** |
+| snare, median / p95 | 0.73 / 2.22 ms | 0.38 / 0.98 ms | 0.38 / 0.98 ms | **0.38 / 0.98 ms** |
+| hi-hat, median / p95 | 0.58 / 14.10 ms | 0.96 / 10.84 ms | 0.94 / 8.91 ms | 0.94 / **8.62 ms** |
+| hi-hats within 2 ms | 0.70 | 0.83 | 0.86 | **0.86** |
+| all events, p95 / p99 (stage 6 residual) | 10.92 / 21.45 ms | 17.37 ms / – | 7.12 / 17.57 ms | **6.76 / 16.57 ms** |
+| off-grid events | 42 | 85 | 17 | **16** |
+| repeat consistency, easy | 0.917 | 0.769 | 0.917 | **0.917** |
 
 **Cause** (track S, docs/tracks/S.md "Version 2: kick timing on 808s"): BS-RoFormer puts this
 song's 808s in the bass stem. The drum stem's kick band holds only bleed, a median 72 dB under

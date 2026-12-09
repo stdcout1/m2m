@@ -183,6 +183,7 @@ All but `dsp_only` and `e2e_reference` use structure `bars_selfsim` and selector
 | T tempo, Phase 2 fix | 54089cb | `tempofit`: the local period also counts intervals of 2 to 4 periods and ignores double detections; a slip check re-indexes a segment one beat off its neighbours' common tempo when that lowers the penalised misfit. `beat_this` 0.4.0, `dsp_comb` 0.3.0, all nine recalibrated (biases unchanged). | Found by the coordinator running `beat_this` on track R's structured songs: on `trap` (constant 145 BPM) the map inserted a 150.3 BPM segment (51.9 to 63.5 s, one beat inserted), so every later bar line was a beat late and the BPM gate failed (5.34). Cause: trap's hi-hat rolls read as double beats, and the local period read a 4-beat gap as 5. After the fix: `tier_a_struct` passes every gate (grid_hit 1.000 at every tolerance, was 0.875 / 0.902 / 0.902 / 0.903); `tier_a` maps identical on all 33 items; Harmonix 26 of 32 maps unchanged, one spurious 93.4 BPM tail removed (0142), level 32 of 32 and bars 27 of 32 as before. |
 | R structure, SongFormer on Tier B | ca99c44 (report only) | SongFormer + bar snap (`songformer_snap`, profile `r_songformer`) and the hybrid on 32 Harmonix songs and 16 SALAMI recordings; peak memory per song (VmHWM, 37 songs). | **Default structure stays `bars_selfsim` 0.4.1 for version 1; SongFormer is the leading candidate for version 2.** On real songs SongFormer leads beyond the interval: Harmonix boundary F within 3 s 0.80 [0.76, 0.85] against 0.66 [0.61, 0.70], label accuracy 0.77 against 0.39, 1.13x the annotated sections against 1.50x; SALAMI 0.62 against 0.48 (second annotator 0.74). It loses on the synthetic structured songs (0.77 against 0.95) and on the human's own annotated song, `bladee.mp3` (4 of 7 confirmed boundaries against 7 of 7; repeat-aligned F 0.20 against 1.00). Not the default yet because peak memory is about 2.69 GiB per audio minute minus 0.5 (13 GiB at 5:20, about 15.6 GiB at 6 minutes, on a 15.3 GiB machine), so `m2m run` on an arbitrary MP3 (acceptance 1) would fail on long songs; and the one Tier C song points the other way. To switch: a length guard that falls back to `bars_selfsim` by duration (deterministic, not by free memory), and a few more of the human's songs annotated by ear. |
 | S separation, version 2 task 1 | 700166c | Band guard in `m2m.timing_source` and the lattice (`timing_band_floor_db`); profile `modular_drums_guard`; `m2m synth808` and `tier_a_808@0.1.0` (five trap-style songs: clean, saturated, clicky, limited 808s, and a layered control); `scripts/s_band_guard.py`, `scripts/s_compare_classes.py`. | **Default: `modular_drums_guard`** (Phase 3, below). Open (track S): in the layered control, where the drum stem keeps a real kick under an 808, `stem_band` is worse than the detector (kicks within 5 ms 0.81 against 0.92) and the guard does not fire. |
+| S separation, version 2 task 2 | 8e327b5 | Level gate in `m2m.timing_source` and the lattice (`timing_level_gate_db`, off by default); profile `modular_drums_guard_gate`; `scripts/s_level_gate.py`. | **Default: `modular_drums_guard_gate`** (fd3e4f9; "Version 2: the layered kick", below). |
 
 ### Phase 2 results (9cb1dac, every profile at one commit)
 
@@ -333,6 +334,34 @@ end on the default in Phase 3.
   bench and `bench/BENCHMARK.md` are unchanged; folding this into the result files is open.
 - **The gate does not see bias** (track E): a consistently late detector passes. `vocal_proxy`
   and `calib_tones` are labelled tier A, so the bench reports gates for them.
+
+## Version 2: the layered kick (2026-12-09)
+
+Track S, task 2 (docs/tracks/S.md, "Version 2: a kick layered on an 808"). **Cause:** where a
+kick lands on an 808 in another stem, BS-RoFormer's drum stem ramps up in the kick band over
+the 20 ms before the kick; the log-flux envelope's first rise from silence outweighs the
+attack, so `stem_band` timed those kicks 7 to 16 ms early. Not bleed (the separated kick
+band holds the true stem's power, median -0.3 dB) and not the bias. **Fix:** the level gate:
+a frame can be the peak only if the band is within 15 dB of the window's loudest frame just
+after it. 15 dB is the lowest gate that moves no true-stem time on the synthetic sets, so the
+biases measured on Tier A still hold. It fires on at most 3 % of separated drum hits.
+
+| Set | `modular_drums_guard` | `modular_drums_guard_gate` |
+|---|---|---|
+| tier_a (33) / tier_a_struct (6) | gates pass; F1@5 0.675 / 0.704 | gates pass; 0.676 / 0.704 |
+| Tier B drums, 32 songs: F1 5/10/20/50, p95 | 0.673/0.721/0.770/0.793, 14.82 ms | **0.680/0.726/0.772**/0.793, **14.29 ms** (F1@5 +0.004 to +0.010, p95 -1.17 to -0.20 ms) |
+| Tier B kicks / snares, F1@5 and p95 | 0.728, 17.88 ms / 0.629, 11.58 ms | **0.742, 16.47 ms / 0.644, 9.18 ms** (intervals exclude 0) |
+| Tier B cymbals F1@5 | 0.704 | 0.704 (-0.003 to 0: one cymbal in a flagged song) |
+| `layered_130` kicks F1@5, p95 (`no_separation` 0.889, 4.67 ms) | 0.788, 10.95 ms | **0.909, 3.69 ms** |
+| 808 set drums F1@5, p95 | 0.959, 2.96 ms | 0.964, 2.82 ms |
+| bladee at 150 BPM, all events residual p95 / p99 | 7.12 / 17.57 ms | **6.76 / 16.57 ms** (kicks, snares identical) |
+
+On real kits the gate also fires on the true stems (2.8 % of Tier B kicks, 3.4 % of snares)
+and improves them: there it keeps the maximum on the loud hit, off a quieter onset just before
+it. **Decision (by the rules):** every Tier A gate passes, and the Tier B timing lead exceeds
+the bootstrap interval, so the default becomes `modular_drums_guard_gate`. Open: no real song
+with a kick layered on an 808 has been measured, and real productions may offset the two by a
+few ms (track S's open question 8).
 
 ## Version 2: beat level (2026-12-09)
 
