@@ -861,6 +861,14 @@ events. No profile changes the selector, so the charts' notes are still taps. Ea
 profile that extends `modular_drums_guard`. Results were made at 146bbc4 (`long_kick808_voice`
 at 5620900, which only adds that profile and the scorer).
 
+The branch was then rebased onto main deaba58 (S's level gate, the `--double-tempo` work, C's
+holds). 146bbc4 is now cb610aa and 5620900 is now 4af5b9b. The two conflicts (lattice settings
+and stats, the pipeline's import line) keep both sides. `modular_drums_guard` did not change,
+and the level gate stays off unless a profile sets it. `long_kick808` re-benched at the rebased
+commit (tier_a_struct and tier_a_808, flac) gives every earlier metric and long-note score
+identically; only C's new hold metrics are added, with no holds, since these profiles
+make none.
+
 ### The ideas
 
 | Profile | Idea | Events that carry a length | Onsets |
