@@ -144,6 +144,37 @@ def test_drum_lanes_and_hit_limits(selected):
         assert all(len(set(v)) == len(v) for v in per_beat.values())
 
 
+def test_easy_drums_prefer_snare_and_cymbal(selected):
+    charts, inp, _ = selected
+    by_id = {e["id"]: e for e in inp.events}
+    easy = next(c for c in charts if c["id"] == "drums.easy")
+    for n in easy["notes"]:
+        here = {by_id[i]["class"] for i in [n["event"], *n.get("merged_events", [])]}
+        if here & {"snare", "cymbal"}:
+            assert by_id[n["event"]]["class"] in {"snare", "cymbal"}
+
+
+def test_holds_leave_a_gap(selected):
+    charts, inp, _ = selected
+    by_id = {e["id"]: e for e in inp.events}
+    gap = {"easy": 1, "normal": 1, "hard": Fraction(1, 4), "expert": Fraction(1, 4)}
+    n_holds = 0
+    for c in charts:
+        if split.chart_instrument(c) in (split.MIX, "drums"):
+            continue
+        beats = sorted({beat_to_fraction(by_id[n["event"]]["beat"]) for n in c["notes"]})
+        for n in c["notes"]:
+            if n["type"] != "hold":
+                continue
+            n_holds += 1
+            b = beat_to_fraction(by_id[n["event"]]["beat"])
+            end = beat_to_fraction(n["end_beat"])
+            assert end - b > Fraction(1, 2)  # 120 BPM: longer than a dotted 8th
+            later = [x for x in beats if x > b]
+            assert not later or end + gap[c["tier"]] <= later[0], (c["id"], b)
+    assert n_holds > 0
+
+
 def test_pitched_lanes_follow_the_contour(selected):
     charts, inp, _ = selected
     by_id = {e["id"]: e for e in inp.events}
@@ -238,6 +269,15 @@ def test_metrics_move_under_their_corruptions(scored):
             assert r[f"precision_{tol}ms"] < base[f"precision_{tol}ms"], (inst, ms)
         r = sm.pooled([sm.score_chart(sm.corrupt_shift(c, 3, SR), own, others, SR)])
         assert r["timing_bias_ms"] == pytest.approx(base["timing_bias_ms"] + 3, abs=0.2)
+        # Jitter of +-10/20/30 ms costs F1 at 5 ms, and at 10 ms once it can exceed 10 ms
+        # (ChartGenEval's check); the timing spread grows with it.
+        p95 = base["timing_p95_ms"]
+        for ms in (10, 20, 30):
+            r = sm.pooled([sm.score_chart(sm.corrupt_jitter(c, ms, SR), own, others, SR)])
+            assert r["f1_5ms"] < base["f1_5ms"], (inst, ms)
+            assert ms == 10 or r["f1_10ms"] < base["f1_10ms"], (inst, ms)
+            assert r["timing_p95_ms"] > p95, (inst, ms)
+            p95 = r["timing_p95_ms"]
         # Dropping notes costs recall, not precision.
         r = sm.pooled([sm.score_chart(sm.corrupt_drop(c, 0.5), own, others, SR)])
         assert r["recall_50ms"] < base["recall_50ms"]
@@ -313,3 +353,13 @@ def test_truth_onsets_merge_and_tightness():
 
 def test_beats_are_exact():
     assert beat_to_fraction(fraction_to_beat(Fraction(7, 3))) == Fraction(7, 3)
+
+
+def test_an_empty_tier_still_gets_its_lane_scheme():
+    from m2m.timebase import BarGrid
+
+    b = make_backend("select", "split_v1", {})
+    tm = tempo_map()
+    chart = {"id": "bass.easy", "tier": "easy", "level": 2, "notes": [], "stats": {}}
+    b._lanes(chart, "bass", {}, TempoMap(tm["anchors"]), BarGrid(tm["time_signatures"]))
+    assert chart["notes"] == [] and chart["stats"]["lanes"]["count"] == 3

@@ -27,8 +27,12 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
      merge.
    Events of the position left out are listed in a kept note's `merged_events`. Easier tiers
    pick from the same ordered list, so chord tones stay subsets of the tier above.
-5. Holds: heuristic_v1's rule per note (a pitched event lasting at least `hold_min_beats`,
-   ending before the next chosen position).
+5. Holds (Rock Band Network rules): a pitched note becomes a hold when its event lasts
+   longer than a dotted 8th above 100 BPM, an 8th at or below (`hold_min_beats`), and its end
+   leaves a gap before the next chosen position (`hold_gap_beats`: a quarter of a beat on hard
+   and expert, a beat on easy and normal); otherwise it stays a tap (the hold is dropped,
+   never shortened). Drums: `drum_priority` per tier (easy: snare and cymbal before the kick).
+   (0.1.0 used heuristic_v1's rule: at least a beat, ending at or before the next position.)
 6. Time basis. Split charts are judged on `time_basis` (default grid, as heuristic_v1).
    With `off_grid: true` an event off the grid is eligible too (its `beat` is still the
    nearest grid position; heuristic_v1 alone takes on-grid events only); meant for
@@ -74,7 +78,7 @@ class SplitSelector(SelectorBackend):
     key = "split_v1"
     info = BackendInfo(
         name="split selector v1 (heuristic_v1 per instrument)",
-        version="0.1.0",
+        version="0.2.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -89,6 +93,12 @@ class SplitSelector(SelectorBackend):
         "lanes_per_tier": {"easy": 3, "normal": 4, "hard": 5, "expert": 5},
         "max_chord": {"easy": 1, "normal": 2, "hard": 2, "expert": 3},
         "drum_max_hits": {"easy": 1, "normal": 2, "hard": 3, "expert": 3},
+        "drum_priority": {
+            "easy": ["snare", "cymbal", "kick", "hihat", "tom"],
+            "default": list(DRUM_PRIORITY),
+        },
+        "hold_min_beats": {"bpm": 100, "slow": 0.5, "fast": 0.75},
+        "hold_gap_beats": {"easy": 1, "normal": 1, "hard": 0.25, "expert": 0.25},
         "lane_window_bars": 4,
         "time_basis": "grid",
         "off_grid": False,
@@ -119,6 +129,7 @@ class SplitSelector(SelectorBackend):
         tm = TempoMap(inp.tempo_map["anchors"])
         bars = BarGrid(inp.tempo_map["time_signatures"])
         sr = inp.audio.sample_rate
+        self._sr = sr
         events = list(inp.events or [])
         probe = self._inner()
         hp = probe.params
@@ -253,17 +264,20 @@ class SplitSelector(SelectorBackend):
             positions.append((beat_to_fraction(by_id[note["event"]]["beat"]), note, evs))
         if drums:
             limit = int(p["drum_max_hits"].get(tier, 3))
+            prio = p["drum_priority"].get(tier, p["drum_priority"]["default"])
             for _b, note, evs in positions:
-                out += self._drum_notes(note, evs, limit)
+                out += self._drum_notes(note, evs, limit, prio)
             chart["stats"]["lanes"] = {"scheme": "drum_kit", "map": dict(split.DRUM_LANES)}
         else:
             limit = int(p["max_chord"].get(tier, 1))
             n_lanes = int(p["lanes_per_tier"].get(tier, 5))
             picked = [(b, note, self._chord(note, evs, limit)) for b, note, evs in positions]
             lane_of = self._lane_map(picked, n_lanes, bars)
-            nxt = [b for b, _n, _e in picked][1:] + [None]
+            nxt = [b for b, _n, _e in picked][1:] + [None] * bool(picked)
+            gap = Fraction(p["hold_gap_beats"].get(tier, 0.25))
             for (b, note, chord), b_next in zip(picked, nxt, strict=True):
-                out += self._pitched_notes(note, chord, lane_of, b, b_next)
+                min_len = self._hold_min(tm, by_id[note["event"]]["sample"])
+                out += self._pitched_notes(note, chord, lane_of, b, b_next, min_len, gap)
             chart["stats"]["lanes"] = {
                 "scheme": "pitch_rank",
                 "count": n_lanes,
@@ -273,8 +287,13 @@ class SplitSelector(SelectorBackend):
         chart["notes"] = [n for _s, _i, n in out]
         chart["stats"]["chord_notes"] = len(chart["notes"]) - len(positions)
 
+    def _hold_min(self, tm: TempoMap, sample: int) -> Fraction:
+        h = self.params["hold_min_beats"]
+        bpm = tm.bpm_at_sample(sample, self._sr)
+        return Fraction(h["fast"] if bpm > h["bpm"] else h["slow"])
+
     @staticmethod
-    def _drum_notes(note: dict, evs: list[dict], limit: int) -> list[tuple]:
+    def _drum_notes(note: dict, evs: list[dict], limit: int, prio) -> list[tuple]:
         rep = evs[0] if evs else None
         by_lane: dict[int, list[dict]] = defaultdict(list)
         other = []
@@ -285,7 +304,7 @@ class SplitSelector(SelectorBackend):
             return [(rep["sample"], rep["id"], note)] if rep else []
         order = sorted(
             by_lane,
-            key=lambda ln: DRUM_PRIORITY.index(
+            key=lambda ln: list(prio).index(
                 next(c for c, v in split.DRUM_LANES.items() if v == ln)
             ),
         )
@@ -348,7 +367,9 @@ class SplitSelector(SelectorBackend):
                     lane_of[e["id"]] = min(n_lanes - 1, r * n_lanes // k)
         return lane_of
 
-    def _pitched_notes(self, note, chord, lane_of, beat, beat_next) -> list[tuple]:
+    def _pitched_notes(
+        self, note, chord, lane_of, beat, beat_next, min_len: Fraction, gap: Fraction
+    ) -> list[tuple]:
         hp = self._inner().params
         plays = [e for e in chord if "_merged" not in e]
         merged = [e["_merged"]["id"] for e in chord if "_merged" in e]
@@ -361,9 +382,7 @@ class SplitSelector(SelectorBackend):
             n = {"event": e["id"], "type": "tap", "lane": lane}
             if hp["holds"] and "end_beat" in e and e["class"] in HOLD_CLASSES:
                 end = beat_to_fraction(e["end_beat"])
-                if end - beat >= Fraction(hp["hold_min_beats"]) and (
-                    beat_next is None or end <= beat_next
-                ):
+                if end - beat > min_len and (beat_next is None or end + gap <= beat_next):
                     n["type"] = "hold"
                     n["end_beat"] = fraction_to_beat(end)
             notes[lane] = [e, n]

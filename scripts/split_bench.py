@@ -1,7 +1,8 @@
 """Benchmark split charts (track SPLIT, docs/tracks/SPLIT.md).
 
 `run`: `m2m bench` for one profile (its standard result file, Tier A gates included, under
-shared/results/SPLIT/<variant>/), then each instrument's charts of every item against that
+shared/results/SPLIT/<variant>/; the file says track "P", a whole-pipeline profile, because
+bench/result.schema.json has no track SPLIT), then each instrument's charts of every item against that
 instrument's truth (m2m.splitmetrics), written beside the result as `<stem>.split.json`.
 Needs --work (the bench's --keep-work directory, reused): the charts are read from it right
 after the bench, so never run two profiles on one work directory at once.
@@ -12,16 +13,27 @@ hardest tier (or --tier).
 
 `table`: markdown tables of split files, per instrument and tier.
 
+`pivot`: one markdown table per instrument, one row per split file, on one tier and on the
+songs every file has (identical items for every row).
+
+`rescore`: recompute a split file from the charts `run` kept under
+shared/cache/split/charts/<variant>/ (after a metrics change).
+
 Usage:
   split_bench.py run --profile P --dataset D --work W [--oracle tempo,stems] [--variant V]
   split_bench.py compare A.split.json B.split.json [--tier expert] [--boot 1000]
   split_bench.py table A.split.json [B.split.json ...] [--tier expert]
+  split_bench.py pivot A.split.json B.split.json ... [--tier expert] [--names a,b,...]
 """
 
 from __future__ import annotations
 
 import argparse
+import gzip
+import json
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -29,7 +41,9 @@ import numpy as np
 from m2m import bench, split
 from m2m import splitmetrics as sm
 from m2m.jsonio import read_json, sha256_file, write_json
+from m2m.paths import results_dir, shared_dir
 
+CHARTS = shared_dir() / "cache" / "split" / "charts"
 KEYS = (
     "precision_5ms",
     "precision_10ms",
@@ -54,6 +68,8 @@ KEYS = (
     "timing_bias_ms_tight",
     "timing_p95_ms_tight",
     "timing_p99_ms_tight",
+    "precision_pitched_10ms",
+    "precision_pitched_50ms",
     "bleed_rate",
     "lane_contour_agreement",
     "lane_reversal_rate",
@@ -67,18 +83,25 @@ def cmd_run(a) -> int:
     dataset = Path(a.dataset)
     oracle = tuple(s for s in (a.oracle or "").split(",") if s)
     cases = tuple(a.cases.split(",")) if a.cases else None
-    result_path, result = bench.run_bench(
+    staging = Path(tempfile.mkdtemp(prefix="split-results-", dir=CHARTS.parent))
+    staged, result = bench.run_bench(
         a.profile,
         dataset=dataset,
         variants=tuple(a.variants.split(",")) if a.variants else None,
         cases=cases,
-        track="SPLIT",
+        track="P",  # the result schema's tracks are T S E R C P; the file goes under SPLIT/
         variant=a.variant,
         oracle=oracle,
+        out_root=staging,
         keep_work=Path(a.work),
         reuse_work=True,
-        notes=a.notes or "",
+        notes="; ".join(x for x in ("track SPLIT", a.notes) if x),
     )
+    result_path = results_dir() / "SPLIT" / result["variant"] / staged.name
+    result_path.parent.mkdir(parents=True, exist_ok=True)
+    for f in (staged, staged.with_name(staged.stem + ".items.json")):
+        shutil.move(f, result_path.parent / f.name)
+    shutil.rmtree(staging)
     index = read_json(dataset / "index.json")
     items = [i for i in index["items"] if not cases or i["case"] in cases]
     if a.variants:
@@ -95,6 +118,14 @@ def cmd_run(a) -> int:
         if doc["audio"]["pcm_sha256"] != truth["audio"]["pcm_sha256"]:
             raise RuntimeError(f"{item['id']}: chart and truth audio differ")
         songs[item["id"]] = sm.score_song(doc, truth, parts)
+        keep = (
+            CHARTS
+            / (result.get("variant") or a.profile)
+            / f"{item['id'].replace('/', '__')}.json.gz"
+        )
+        keep.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(keep, "wt") as fh:  # for rescoring with later metrics
+            json.dump(doc, fh)
     out = {
         "result": str(result_path),
         "profile": a.profile,
@@ -103,6 +134,7 @@ def cmd_run(a) -> int:
         "items_sha256": result["dataset"]["items_sha256"],
         "git_sha": result["git_sha"],
         "cost": result["cost"],
+        "gates_passed": result.get("gates_passed"),
         "oracle": list(oracle),
         "parts": list(parts),
         "presence": sm.presence(list(songs.values())),
@@ -136,8 +168,9 @@ def _rows(doc: dict, inst: str, tier: str, cases: list[str]) -> list[dict]:
 
 def _fix_counts(r: dict) -> dict:
     """JSON turns tolerance keys into strings; splitmetrics wants ints."""
-    for key in ("counts", "counts_tight"):
-        r[key] = {int(k): v for k, v in r[key].items()}
+    for key in ("counts", "counts_tight", "counts_pitched"):
+        if key in r:
+            r[key] = {int(k): v for k, v in r[key].items()}
     return r
 
 
@@ -230,6 +263,70 @@ def cmd_table(a) -> int:
     return 0
 
 
+PIVOT = (
+    ("F1 5", "f1_5ms", "{:.3f}"),
+    ("F1 10", "f1_10ms", "{:.3f}"),
+    ("F1 20", "f1_20ms", "{:.3f}"),
+    ("F1 50", "f1_50ms", "{:.3f}"),
+    ("F1t 5", "f1_tight_5ms", "{:.3f}"),
+    ("F1t 10", "f1_tight_10ms", "{:.3f}"),
+    ("P 10", "precision_10ms", "{:.3f}"),
+    ("P 50", "precision_50ms", "{:.3f}"),
+    ("R 50", "recall_50ms", "{:.3f}"),
+    ("bias ms", "timing_bias_ms", "{:+.1f}"),
+    ("p95 ms", "timing_p95_ms", "{:.1f}"),
+    ("p95t ms", "timing_p95_ms_tight", "{:.1f}"),
+    ("bleed", "bleed_rate", "{:.3f}"),
+    ("contour", "lane_contour_agreement", "{:.2f}"),
+    ("reversal", "lane_reversal_rate", "{:.2f}"),
+    ("kit", "drum_lane_accuracy", "{:.2f}"),
+    ("holds ok", "hold_precision", "{:.2f}"),
+)
+
+
+def cmd_pivot(a) -> int:
+    docs = [load(p) for p in a.files]
+    names = a.names.split(",") if a.names else [d["variant"] for d in docs]
+    cases = sorted(set.intersection(*(set(d["songs"]) for d in docs)))
+    insts = [i for i in (*split.INSTRUMENTS, split.LEAD) if any(i in d["summary"] for d in docs)]
+    print(f"{len(cases)} songs common to all files; tier {a.tier}\n")
+    for inst in insts:
+        rows = []
+        for name, d in zip(names, docs, strict=True):
+            rs = _rows(d, inst, a.tier, cases)
+            if not rs:
+                continue
+            r = sm.pooled(rs)
+            cells = ["-" if r.get(k) is None else f.format(r[k]) for _h, k, f in PIVOT]
+            rows.append(f"| {name} | {r['n_chart']} | " + " | ".join(cells) + " |")
+        if not rows:
+            continue
+        print(f"**{inst}**\n")
+        print("| variant | notes | " + " | ".join(h for h, _k, _f in PIVOT) + " |")
+        print("|---|---|" + "---|" * len(PIVOT))
+        print("\n".join(rows) + "\n")
+    return 0
+
+
+def cmd_rescore(a) -> int:
+    """Recompute a split file's metrics from the charts `run` kept (current metrics code)."""
+    doc = read_json(a.split_file)
+    dataset = Path(a.dataset)
+    index = {i["id"]: i for i in read_json(dataset / "index.json")["items"]}
+    songs = {}
+    for item_id in doc["songs"]:
+        item = index[item_id]
+        truth = read_json(dataset / item["truth"])
+        keep = CHARTS / doc["variant"] / f"{item_id.replace('/', '__')}.json.gz"
+        with gzip.open(keep, "rt") as fh:
+            chart = json.load(fh)
+        songs[item_id] = sm.score_song(chart, truth, tuple(doc["parts"]))
+    doc.update(songs=songs, presence=sm.presence(list(songs.values())), summary=summary(songs))
+    write_json(a.split_file, doc)
+    print(f"rescored {a.split_file}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -252,8 +349,22 @@ def main(argv=None) -> int:
     t = sub.add_parser("table")
     t.add_argument("files", nargs="+")
     t.add_argument("--tier")
+    pv = sub.add_parser("pivot")
+    pv.add_argument("files", nargs="+")
+    pv.add_argument("--tier", default="expert")
+    pv.add_argument("--names", help="comma-separated row names (default: variants)")
+    rs = sub.add_parser("rescore")
+    rs.add_argument("split_file")
+    rs.add_argument("--dataset", required=True)
     a = ap.parse_args(argv)
-    return {"run": cmd_run, "compare": cmd_compare, "table": cmd_table}[a.cmd](a)
+    cmds = {
+        "run": cmd_run,
+        "compare": cmd_compare,
+        "table": cmd_table,
+        "pivot": cmd_pivot,
+        "rescore": cmd_rescore,
+    }
+    return cmds[a.cmd](a)
 
 
 if __name__ == "__main__":
