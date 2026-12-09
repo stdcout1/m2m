@@ -333,3 +333,32 @@ end on the default in Phase 3.
   bench and `bench/BENCHMARK.md` are unchanged; folding this into the result files is open.
 - **The gate does not see bias** (track E): a consistently late detector passes. `vocal_proxy`
   and `calib_tones` are labelled tier A, so the bench reports gates for them.
+
+## Version 2: beat level (2026-12-09)
+
+**The human's decision:** "I want a warning when confidence is low and the option to quickly
+try to double/half it." Beat-level detection is not changed; the user chooses.
+
+- `m2m run --double-tempo` / `--half-tempo` (profile key `tempo_scale`, `m2m.tempo_level`)
+  multiply the detected tempo map's beat positions by 2 or 1/2. Anchor samples are kept, so
+  no time is created or moved; the numerator stays (bars halve or double in time, bar lines
+  on beat 0's). The separation and the tempo stage are reused; events onwards recompute
+  (34 s on bladee.mp3). On bladee, `--double-tempo` gives the same chart as `--bpm 150`.
+  `--bpm` and `--tempo-map` remain for any other tempo.
+- `m2m run` prints the tempo on every run, and a beat-level warning naming both flags (with
+  the BPM each gives) when the tempo confidence is under 0.5 or the tempo is under 90 or over
+  180 BPM. Measured on all 87 songs with a true tempo that beat_this has run on (tier_a,
+  tier_a_struct, tier_a_808, tier_b_egmd_mix, Harmonix, bladee): 3 are at the wrong level
+  (tier_a_808 sine_150 and limited_150, bladee; all 150 read as 75).
+
+| Warning when | Wrong level caught | False alarms (84 at the right level) | Harmonix false alarms (32) |
+|---|---|---|---|
+| confidence < 0.5 (the existing stage 6 warning) | 1 of 3 | 25 | 7 |
+| tempo < 90 BPM | 3 of 3 | 11 | 5 |
+| either (chosen) | 3 of 3 | 31 | 12 |
+
+  Confidence alone misses both 808 songs (0.54, 0.61); Harmonix has real songs correctly at
+  66 to 80 BPM, so the tempo rule cannot be tighter without a better signal. A false alarm
+  costs one line and a 30 s rerun. A beat-level confidence from the tracker's own
+  activations (half-beat strength) would be the next step if the false alarms annoy.
+

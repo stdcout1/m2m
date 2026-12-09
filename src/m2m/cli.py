@@ -23,6 +23,7 @@ def cmd_run(a) -> int:
         offset_ms=a.offset_ms,
         tempo_map=a.tempo_map,
         oracle=_csv(a.oracle),
+        tempo_scale="2" if a.double_tempo else "1/2" if a.half_tempo else None,
     )
     if _csv(a.oracle) and not a.truth:
         print("--oracle needs --truth", file=sys.stderr)
@@ -41,11 +42,57 @@ def cmd_run(a) -> int:
         f"{len(res.chart['events'])} events, "
         + ", ".join(f"{c['id']} {len(c['notes'])}" for c in res.chart["charts"])
     )
+    lines, level_warned = _tempo_report(res.chart, profile)
+    print("\n".join(lines))
     for w in v.get("warnings", []):
+        if level_warned and w.startswith("low tempo confidence"):
+            continue  # in the beat-level warning above
         print(f"  warning: {w}")
     for e in res.errors:
         print(f"  error: {e}", file=sys.stderr)
     return 0 if res.valid else 1
+
+
+def _tempo_report(chart: dict, profile) -> tuple[list[str], bool]:
+    """Lines on the chart's tempo, and whether they include the beat-level warning: when a
+    detected tempo may be at the wrong level (m2m.tempo_level.level_check), how to try twice
+    or half of it (`--double-tempo`, `--half-tempo`)."""
+    from fractions import Fraction
+
+    from m2m import tempo_level as tl
+
+    tm, sr = chart["tempo_map"], chart["audio"]["sample_rate"]
+    bpm = tl.main_bpm(tm, sr)
+    n_seg = len(tm["anchors"]) - 1
+    segs = f" ({n_seg} segments)" if n_seg > 1 else ""
+    if profile.tempo.backend in ("override", "oracle") and "bpm" in profile.tempo.params:
+        return [f"  tempo: {tl.bpm_text(bpm)} BPM{segs}, user tempo"], False
+    if profile.tempo.backend == "oracle" or profile.tempo.params.get("tempo_map"):
+        return [f"  tempo: {tl.bpm_text(bpm)} BPM{segs}, given"], False
+    conf = tm.get("confidence")
+    conf_text = "" if conf is None else f", confidence {conf:.2f}"
+    scale = Fraction(profile.tempo_scale)
+    if scale != 1:
+        how = "twice" if scale == 2 else "half" if scale == Fraction(1, 2) else f"{scale} x"
+        flag = {Fraction(2): " (--double-tempo)", Fraction(1, 2): " (--half-tempo)"}.get(scale, "")
+        return [
+            f"  tempo: {tl.bpm_text(bpm)} BPM{segs}, {how} the detected "
+            f"{tl.bpm_text(bpm / float(scale))}{conf_text}{flag}"
+        ], False
+    lines = [f"  tempo: {tl.bpm_text(bpm)} BPM{segs} detected{conf_text}"]
+    chk = tl.level_check(tm, sr)
+    if chk is None:
+        return lines, False
+    order = [("--double-tempo", 2.0), ("--half-tempo", 0.5)]
+    if chk["first"] != 2:
+        order.reverse()
+    tries = " or ".join(f"{flag} ({tl.bpm_text(bpm * f)} BPM)" for flag, f in order)
+    lines.append(
+        f"  warning: the beat level may be wrong ({'; '.join(chk['reasons'])}). If the beat "
+        f"you hear is not {tl.bpm_text(bpm)} BPM, rerun with {tries}; the separation and the "
+        "tempo stay cached. Any other tempo: --bpm"
+    )
+    return lines, True
 
 
 def cmd_validate(a) -> int:
@@ -440,7 +487,23 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--profile", default="default")
     r.add_argument("--work", help="per-song work directories (default ./work or $M2M_WORK)")
     r.add_argument("--force", action="store_true", help="ignore cached stage outputs")
-    r.add_argument("--bpm", help="bypass tempo detection: exact BPM, e.g. 128 or 93.5")
+    r.add_argument(
+        "--bpm",
+        help="bypass tempo detection: exact BPM, e.g. 128 or 93.5; use it when the detected "
+        "beat level is not the one you hear (e.g. 75 detected, 150 heard)",
+    )
+    lvl = r.add_mutually_exclusive_group()
+    lvl.add_argument(
+        "--double-tempo",
+        action="store_true",
+        help="twice the detected tempo: each detected beat splits in two (separation, tempo "
+        "and other cached stages are reused)",
+    )
+    lvl.add_argument(
+        "--half-tempo",
+        action="store_true",
+        help="half the detected tempo: every other detected beat (cached stages are reused)",
+    )
     r.add_argument("--offset-ms", help="time of the first downbeat in the canonical audio, ms")
     r.add_argument("--tempo-map", help="a tempo_map object or chart file to use as is")
     r.add_argument("--truth", help="ground-truth chart (Tier A truth.chart.json) for oracle stages")

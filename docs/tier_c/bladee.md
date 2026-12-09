@@ -84,8 +84,12 @@ To hear the difference, play `audition_expert_split.flac` in `bladee_modular_dru
    `stem_band` is worse than the detector (track S's 808 set, `layered_130`).
 2. **No pitched notes or vocals.** Hard and expert reach 3.0 notes per second against 5 and
    7.5. Pitched-note detection that passes the gate is the largest gap (tracks E and S).
-3. **Beat level.** The tracker reads 75 BPM; the human charts at 150. Harmonix does not
-   support a general "prefer the faster level" rule (track T), so it stays a per-song choice.
+3. **Beat level: handled by the user** (version 2, the human's decision). `m2m run` now
+   warns on this song ("the beat level may be wrong: low tempo confidence 0.44; under 90 BPM")
+   and offers `--double-tempo` (150 BPM) and `--half-tempo`. `--double-tempo` renumbers the
+   detected 75 BPM map's beats and gives the same chart as `--bpm 150`: every event's beat,
+   every section and every note of every tier (beat 0 differs by 13 samples, 0.3 ms), in
+   34 s with the separation cached.
 4. **Repeats.** One of the human's two pairings is found.
 5. **Structure model.** SongFormer leads on annotated pop songs but found 4 of these 7
    boundaries (track R); `bars_selfsim` found all 7. More of the human's songs, annotated by

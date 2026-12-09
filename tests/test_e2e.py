@@ -9,6 +9,7 @@ plus stage 0 alignment, overrides, oracles, leaderboard and audition.
 import json
 import subprocess
 import sys
+from fractions import Fraction
 
 import pytest
 
@@ -138,6 +139,44 @@ def test_cli_run_with_tempo_override(tmp_path, dataset):
     P, T = TempoMap(chart["tempo_map"]["anchors"]), TempoMap(truth["tempo_map"]["anchors"])
     assert P.samples[0] == T.samples[0]
     assert abs(float(P.segment_bpm(0, 44100)) - 128) < 1e-4
+    assert "tempo: 128 BPM, user tempo" in r.stdout
+
+
+def test_cli_double_tempo_reuses_the_detected_map(tmp_path, dataset):
+    def run(*extra):
+        r = m2m_cli(
+            "run",
+            str(dataset / "song_short" / "mix.flac"),
+            "--out",
+            str(tmp_path / ("o" + "".join(extra))),
+            "--work",
+            str(tmp_path / "w"),
+            "--profile",
+            FAST,
+            "-q",
+            *extra,
+        )
+        assert r.returncode == 0, r.stderr
+        return r, read_json(tmp_path / ("o" + "".join(extra)) / "chart.json")
+
+    r1, c1 = run()
+    assert "BPM detected" in r1.stdout
+    r2, c2 = run("--double-tempo")
+    a1, a2 = c1["tempo_map"]["anchors"], c2["tempo_map"]["anchors"]
+    assert [a["sample"] for a in a2] == [a["sample"] for a in a1]  # no time moved
+    T1, T2 = TempoMap(a1), TempoMap(a2)
+    assert T2.segment_bpm(0, 44100) == 2 * T1.segment_bpm(0, 44100)
+    assert all(T2.grid_sample(Fraction(2 * b)) == T1.grid_sample(Fraction(b)) for b in range(8))
+    assert "twice the detected" in r2.stdout and "(--double-tempo)" in r2.stdout
+    (run_path,) = (tmp_path / "w").glob("*/run.json")
+    run_json = read_json(run_path)
+    assert "tempo" not in run_json["stage_seconds"]  # the detected map was reused
+    r3, c3 = run("--half-tempo")
+    assert TempoMap(c3["tempo_map"]["anchors"]).segment_bpm(0, 44100) * 2 == T1.segment_bpm(
+        0, 44100
+    )
+    bad = m2m_cli("run", "x.mp3", "--out", str(tmp_path / "z"), "--double-tempo", "--half-tempo")
+    assert bad.returncode != 0
 
 
 def test_oracle_profile_reproduces_truth(tmp_path, dataset):

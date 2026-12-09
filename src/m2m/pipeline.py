@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import time
 from dataclasses import dataclass, field, replace
+from fractions import Fraction
 from functools import cache
 from pathlib import Path
 
@@ -29,7 +30,7 @@ import yaml
 
 import m2m
 from m2m import audio as audio_io
-from m2m import lattice, separation, stage0, stage6, stem_flags, timing_source
+from m2m import lattice, separation, stage0, stage6, stem_flags, tempo_level, timing_source
 from m2m.jsonio import (
     read_json,
     read_jsonl,
@@ -90,9 +91,12 @@ class Profile:
     select: BackendSpec
     lattice: dict
     sync_convention: dict
+    # The detected tempo map's beats times this (m2m.tempo_level): "2" for `--double-tempo`,
+    # "1/2" for `--half-tempo`. Left out of resolved() at 1, so existing hashes keep.
+    tempo_scale: str = "1"
 
     def resolved(self) -> dict:
-        return {
+        r = {
             "name": self.name,
             "stems": self.stems.as_dict(),
             "tempo": self.tempo.as_dict(),
@@ -102,6 +106,9 @@ class Profile:
             "select": self.select.as_dict(),
             "sync_convention": self.sync_convention,
         }
+        if self.tempo_scale != "1":
+            r["tempo_scale"] = self.tempo_scale
+        return r
 
     def config_sha256(self) -> str:
         return sha256_json(self.resolved())
@@ -137,6 +144,7 @@ def load_profile(name_or_path: str = DEFAULT_PROFILE) -> Profile:
         "structure",
         "select",
         "sync_convention",
+        "tempo_scale",
     }
     unknown = sorted(set(raw) - known)
     if unknown:
@@ -154,7 +162,15 @@ def load_profile(name_or_path: str = DEFAULT_PROFILE) -> Profile:
         select=BackendSpec.parse(raw["select"]),
         lattice=lattice.settings(raw.get("lattice")),
         sync_convention={**SYNC_CONVENTION, **(raw.get("sync_convention") or {})},
+        tempo_scale=_tempo_scale(raw.get("tempo_scale", 1)),
     )
+
+
+def _tempo_scale(value) -> str:
+    f = Fraction(str(value))
+    if f <= 0:
+        raise ValueError(f"tempo_scale must be positive, not {value!r}")
+    return str(f)
 
 
 def with_overrides(
@@ -163,8 +179,17 @@ def with_overrides(
     offset_ms: str | None = None,
     tempo_map: str | None = None,
     oracle: tuple[str, ...] = (),
+    tempo_scale: str | None = None,
 ) -> Profile:
-    """A user tempo (bypasses detection) and oracle stages replace the profile's backends."""
+    """A user tempo (bypasses detection) and oracle stages replace the profile's backends;
+    `tempo_scale` ("2", "1/2") multiplies the detected tempo (m2m.tempo_level)."""
+    if tempo_scale is not None:
+        if bpm is not None or tempo_map is not None:
+            raise ValueError(
+                "a tempo scale applies to a detected tempo; with --bpm or --tempo-map give "
+                "the tempo you want"
+            )
+        profile = replace(profile, tempo_scale=_tempo_scale(tempo_scale))
     if bpm is not None or offset_ms is not None or tempo_map is not None:
         params = {
             "bpm": bpm,
@@ -426,6 +451,9 @@ class Pipeline:
             "tempo", d_tempo, self._material(b, [k_audio, k_stems], bias_ms), do_tempo
         )
         inp.tempo_map = read_json(d_tempo / "tempo_map.json")
+        if self.profile.tempo_scale != "1":  # the user's beat level; anchor samples unchanged
+            inp.tempo_map = tempo_level.scale_tempo_map(inp.tempo_map, self.profile.tempo_scale)
+            k_tempo = sha256_json({"tempo": k_tempo, "tempo_scale": self.profile.tempo_scale})
 
         # Stage 3: event detectors
         candidates: list[dict] = []
