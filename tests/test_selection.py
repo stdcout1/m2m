@@ -412,3 +412,137 @@ def test_hybrid_teacher_prefers_generated_slots(tmp_path, monkeypatch):
     assert len(set(favoured) & hyb) > len(set(favoured) & base) + 4
     assert sel["teacher"]["slots_with_votes"] == 16
     assert sel["teacher"]["bias_status"] in ("missing", "stale", "measured")
+
+
+# ------------------------------------------------------------------------------------ #
+# Long notes (hold modes) and their metrics
+# ------------------------------------------------------------------------------------ #
+
+HOLD_MIN = {"easy": 2, "normal": 1.5, "hard": 1, "expert": 1}
+LANES = {"easy": "none", "normal": "lanes", "hard": "lanes", "expert": "lanes"}
+HOLD_MODES = {
+    "fit": {"hold_mode": "fit", "hold_min_beats": HOLD_MIN},
+    "fit_truncate": {"hold_mode": "fit", "hold_min_beats": HOLD_MIN, "hold_truncate": True},
+    "replace": {"hold_mode": "replace", "hold_min_beats": HOLD_MIN, "hold_replace_tiers": ["easy"]},
+    "replace_lanes": {
+        "hold_mode": "replace",
+        "hold_min_beats": HOLD_MIN,
+        "hold_replace_tiers": ["easy"],
+        "hold_overlap": LANES,
+    },
+    "anchor": {
+        "hold_mode": "anchor",
+        "hold_min_beats": HOLD_MIN,
+        "hold_replace_tiers": ["easy"],
+        "hold_overlap": LANES,
+    },
+}
+
+
+def holds_of(chart, by_id):
+    return [
+        (beat_to_fraction(by_id[n["event"]]["beat"]), beat_to_fraction(n["end_beat"]), n)
+        for n in chart["notes"]
+        if n["type"] == "hold"
+    ]
+
+
+@pytest.mark.parametrize("mode", sorted(HOLD_MODES))
+def test_hold_modes_keep_the_invariants(tmp_path, mode):
+    params = HOLD_MODES[mode]
+    charts, inp, sel = run_selector(tmp_path, params=params)
+    assert validate(doc_for(charts, inp), strict=True) == []
+    by_id = {e["id"]: e for e in inp.events}
+    event_beats = {beat_to_fraction(e["beat"]) for e in inp.events}
+    by_tier = {c["id"]: c for c in charts}
+    order = ["easy", "normal", "hard", "expert"]
+    for easier, harder in zip(order, order[1:], strict=False):
+        a = {n["event"] for n in by_tier[easier]["notes"]}
+        assert a <= {n["event"] for n in by_tier[harder]["notes"]}
+    assert any(holds_of(c, by_id) for c in charts)
+    for c in charts:
+        holds = holds_of(c, by_id)
+        beats = note_beats(c, inp.events)
+        lanes = params.get("hold_overlap", {}).get(c["id"], "none") == "lanes"
+        for b, end, n in holds:
+            e = by_id[n["event"]]
+            # A hold ends at its event's end or at another event's beat: never a new time.
+            assert end == beat_to_fraction(e["end_beat"]) or end in event_beats
+            assert end - b >= Fraction(str(HOLD_MIN[c["id"]]))
+            if not lanes:
+                assert not [x for x in beats if b < x < end]
+        spans = sorted((b, end) for b, end, _n in holds)
+        assert all(z <= a for (_a0, z), (a, _z1) in zip(spans, spans[1:], strict=False))
+    assert sel["holds"]["mode"] == params["hold_mode"]
+    doc = doc_for(charts, inp)
+    assert cm.hold_repeat_consistency(by_tier["easy"], by_id, doc["sections"]) == 1.0
+
+
+def test_fit_keeps_the_taps(tmp_path):
+    legacy, inp, _ = run_selector(tmp_path / "a")
+    fit, _, _ = run_selector(tmp_path / "b", params=HOLD_MODES["fit"])
+    by_id = {e["id"]: e for e in inp.events}
+    for a, b in zip(legacy, fit, strict=True):
+        assert note_beats(a, inp.events) == note_beats(b, inp.events)
+    easy = next(c for c in fit if c["id"] == "easy")
+    holds = holds_of(easy, by_id)
+    assert holds and all(by_id[n["event"]]["stem"] == "vocals" for _b, _e, n in holds)
+
+
+def test_replace_removes_the_taps_inside_a_hold(tmp_path):
+    fit, inp, _ = run_selector(tmp_path / "a", params={**HOLD_MODES["fit"]})
+    rep, _, _ = run_selector(
+        tmp_path / "b", params={**HOLD_MODES["replace"], "hold_replace_tiers": ["hard"]}
+    )
+    by_id = {e["id"]: e for e in inp.events}
+    hard_fit = next(c for c in fit if c["id"] == "hard")
+    hard_rep = next(c for c in rep if c["id"] == "hard")
+    # The 2-beat vocal at each A bar line holds over the half-beat vocal inside it.
+    starts = {b for b, _e, _n in holds_of(hard_rep, by_id)}
+    assert Fraction(0) in starts and Fraction(0) not in {
+        b for b, _e, _n in holds_of(hard_fit, by_id)
+    }
+    assert len(hard_rep["notes"]) < len(hard_fit["notes"])
+
+
+def test_anchor_one_hold_per_phrase_in_every_tier(tmp_path):
+    charts, inp, sel = run_selector(tmp_path, params=HOLD_MODES["anchor"])
+    by_id = {e["id"]: e for e in inp.events}
+    sets = [{(b, e) for b, e, _n in holds_of(c, by_id)} for c in charts]
+    assert sets[0] and all(s == sets[0] for s in sets)
+    phrases = [beat // 16 for beat, _e in sets[0]]  # 4-bar phrases of 16 beats
+    assert len(phrases) == len(set(phrases))
+
+
+def test_sustain_only_events_are_never_taps(tmp_path):
+    params = {**HOLD_MODES["fit"], "sustain_only": ["vocal_note"]}
+    charts, inp, _ = run_selector(tmp_path, params=params)
+    by_id = {e["id"]: e for e in inp.events}
+    assert any(holds_of(c, by_id) for c in charts)
+    for c in charts:
+        for n in c["notes"]:
+            if by_id[n["event"]]["class"] == "vocal_note":
+                assert n["type"] == "hold"
+
+
+def test_hold_metrics_react_to_their_corruptions(tmp_path):
+    charts, inp, _ = run_selector(tmp_path, params=HOLD_MODES["replace_lanes"])
+    table = cm.corruption_table(doc_for(charts, inp), None, inp.events)
+    orig = table["original"]["easy"]
+    assert orig["holds"] > 0
+    for tol in cm.TOLERANCES_MS:
+        assert orig[f"hold_precision_{tol}ms"] == 1.0
+        assert 0 < orig[f"hold_recall_{tol}ms"] <= 1.0
+    assert orig["hold_overlap"] == 0.0 and orig["hold_spill"] == 0.0
+    assert table["original"]["normal"]["hold_overlap"] > 0  # lanes: taps inside holds
+    assert table["shift_15ms"]["easy"]["hold_precision_10ms"] == 0.0
+    assert table["shift_15ms"]["easy"]["hold_precision_20ms"] == 1.0
+    assert table["holds_to_taps"]["easy"]["hold_recall_50ms"] == 0.0
+    assert table["holds_to_taps"]["easy"]["sustain_coverage"] == 0.0
+    assert table["hold_ends_half"]["easy"]["hold_precision_50ms"] == 0.0
+    assert table["hold_ends_half"]["easy"]["sustain_coverage"] < orig["sustain_coverage"]
+    assert table["hold_ends_double"]["easy"]["hold_precision_50ms"] == 0.0
+    assert table["hold_ends_double"]["easy"]["hold_overlap"] > 0  # the vocals run on
+    assert table["holds_on_drums"]["easy"]["hold_precision_50ms"] < 0.5
+    assert table["holds_on_drums"]["easy"]["hold_overlap"] > 0
+    assert table["thin_repeat_holds"]["easy"]["hold_repeat_consistency"] < 1.0

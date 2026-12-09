@@ -1,0 +1,6 @@
+# Track C, long notes: the baseline. heuristic_v1's 1.1.0 rule (a note whose own event is a
+# pitched or vocal sound becomes a hold unless the tier's next note comes before its end),
+# which is what modular_drums_guard runs; named so the oracle runs have a like-for-like baseline.
+name: c_holds_legacy
+extends: modular_drums_guard
+description: modular_drums_guard; heuristic_v1's 1.1.0 hold rule (the baseline).

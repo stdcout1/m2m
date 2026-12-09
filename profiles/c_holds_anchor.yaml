@@ -1,0 +1,13 @@
+# Track C, long notes, idea 2 (with 3): one hold per 4-bar phrase on its longest strong sustained
+# sound, the phrase's layer first, in every tier; easy removes the taps inside it, harder tiers
+# keep them (two lanes assumed).
+name: c_holds_anchor
+extends: modular_drums_guard
+description: modular_drums_guard; heuristic_v1 with one anchor hold per phrase in every tier.
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: anchor
+    hold_min_beats: {easy: 2, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
