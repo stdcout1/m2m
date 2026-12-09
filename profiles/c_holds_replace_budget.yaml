@@ -1,0 +1,13 @@
+# Track C, long notes, ideas 1 + 4: c_holds_replace, but a hold in easy counts in the density
+# budget by its length: it must displace at least 1 + length / 2 beats notes (its own slot's tap
+# and the taps inside it), so easy keeps its density when holds replace taps.
+name: c_holds_replace_budget
+extends: c_holds_replace
+description: c_holds_replace; an easy hold must free as much of the density budget as it costs (1 + length/2 beats).
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 2, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_budget: true

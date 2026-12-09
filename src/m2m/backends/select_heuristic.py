@@ -43,7 +43,8 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    - `fit`: a tap becomes a hold where no other note of the tier starts inside its span.
    - `replace`: as `fit`; in `hold_replace_tiers` a hold may also start on a slot of the tier
      above and remove the taps inside its span, when its score times its length cost
-     (1 + length / `hold_beats_per_note`) is at least the scores of the notes it displaces.
+     (1 + length / `hold_beats_per_note`) is at least the scores of the notes it displaces;
+     with `hold_budget`, only when it displaces at least as many notes as that cost.
    - `anchor`: one hold per phrase on its longest strong sustained sound (the phrase's layer
      first), in every tier; easy removes the taps inside it, harder tiers keep them.
    `hold_overlap` per tier: `none` (no note starts inside a hold) or `lanes` (notes may start
@@ -214,6 +215,7 @@ class HeuristicSelector(SelectorBackend):
         "hold_instrument_weights": DEFAULT_HOLD_INSTRUMENT_WEIGHTS,
         "hold_drum_classes": [],  # drum classes that may hold when they carry an end (808s)
         "hold_truncate": False,
+        "hold_budget": False,  # replace tiers: a hold displaces at least the notes it counts for
         "sustain_only": [],
     }
 
@@ -764,6 +766,7 @@ class HeuristicSelector(SelectorBackend):
         held: dict[Fraction, Fraction] = {}
         for group in order:
             plan, removed, displaced, ok = [], set(), 0.0, True
+            n_out, cost = 0, 0.0  # notes displaced; notes the holds count for (hold_budget)
             for s in group:
                 end = s.hold_end
                 if any(a <= s.beat < e or s.beat < a < end for a, e in spans):
@@ -774,6 +777,7 @@ class HeuristicSelector(SelectorBackend):
                 if inside and not lanes:
                     if replace:
                         removed |= set(inside)
+                        n_out += len(inside)
                         displaced += math.fsum(notes[b].score for b in inside)
                     elif p["hold_truncate"] and inside[0] - s.beat >= min_len:
                         end = inside[0]
@@ -786,11 +790,15 @@ class HeuristicSelector(SelectorBackend):
                         break
                     if not new and (replace and inside and not lanes):
                         displaced += s.score
+                        n_out += 1
+                cost += self._hold_cost(end - s.beat)
                 plan.append((s, end))
             if not ok:
                 continue
             if mode != "anchor" and removed and value(group) < displaced:
                 continue
+            if p["hold_budget"] and replace and removed and cost > n_out + 1e-9:
+                continue  # the holds would cost more of the density budget than they free
             for b in removed:
                 notes.pop(b, None)
             for s, end in plan:

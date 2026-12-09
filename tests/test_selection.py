@@ -546,3 +546,26 @@ def test_hold_metrics_react_to_their_corruptions(tmp_path):
     assert table["holds_on_drums"]["easy"]["hold_precision_50ms"] < 0.5
     assert table["holds_on_drums"]["easy"]["hold_overlap"] > 0
     assert table["thin_repeat_holds"]["easy"]["hold_repeat_consistency"] < 1.0
+
+
+def test_hold_budget_keeps_the_density_budget(tmp_path):
+    """With hold_budget a replacing hold frees at least the notes it counts for."""
+    base = {**HOLD_MODES["replace"], "hold_replace_tiers": ["hard"]}
+    fit, inp, _ = run_selector(tmp_path / "a", params=HOLD_MODES["fit"])
+    rep, _, _ = run_selector(tmp_path / "b", params=base)
+    bud, _, _ = run_selector(tmp_path / "c", params={**base, "hold_budget": True})
+    by_id = {e["id"]: e for e in inp.events}
+
+    def cost(chart):
+        holds = holds_of(chart, by_id)
+        taps = len(chart["notes"]) - len(holds)
+        return taps + sum(1 + float(e - b) / 2 for b, e, _n in holds)
+
+    hard = {
+        name: next(c for c in run if c["id"] == "hard")
+        for name, run in (("fit", fit), ("rep", rep), ("bud", bud))
+    }
+    assert holds_of(hard["bud"], by_id)
+    # Replacing holds free what they cost, so the tier costs no more than fit's.
+    assert cost(hard["bud"]) <= cost(hard["fit"]) + 1e-9
+    assert cost(hard["bud"]) <= cost(hard["rep"])
