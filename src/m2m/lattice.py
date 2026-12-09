@@ -43,7 +43,7 @@ from pathlib import Path
 
 import numpy as np
 
-from m2m import dsp
+from m2m import dsp, sustain
 from m2m.audio import CanonicalAudio, read_pcm16
 from m2m.stages import BackendInfo, Bias, load_bias
 from m2m.timebase import BarGrid, TempoMap, fraction_to_beat
@@ -70,6 +70,9 @@ DEFAULTS = {
     # holds less than this (dB) of the mixture's power in the event's band around it (the
     # band guard in m2m.timing_source). None: off.
     "timing_band_floor_db": None,
+    # Track E, long notes: a hit of a listed class takes the length of the sound it starts on
+    # a stem (an 808 under a kick). None: off. Settings in m2m.sustain.DEFAULTS.
+    "sustain": None,
 }
 
 REFINE_INFO = BackendInfo(
@@ -150,6 +153,7 @@ def settings(overrides: dict | None) -> dict:
             raise ValueError("timing_band_floor_db must be null or a number (dB)")
         if s["timing_source"] not in ("stem", "stem_band"):
             raise ValueError("timing_band_floor_db guards timing_source stem or stem_band only")
+    s["sustain"] = sustain.settings(s["sustain"])
     return s
 
 
@@ -461,6 +465,9 @@ def build(
             e["source"] = key
 
     merged.sort(key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"]))
+    sustain_stats = None
+    if cfg["sustain"] is not None:  # track E: lengths of the sounds hits start (m2m.sustain)
+        sustain_stats = sustain.apply(merged, stems, audio.num_samples, sr, cfg["sustain"])
     snapper = Snapper(tempo_map, sr, cfg)
     snaps = snapper.snap_all([e["sample"] for e in merged])
 
@@ -517,6 +524,7 @@ def build(
             }
         ),
         "stem_offset_ms": stem_offset_ms if chosen is not None else None,
+        "sustain": sustain_stats,
         "settings": cfg,
     }
     return events, stats

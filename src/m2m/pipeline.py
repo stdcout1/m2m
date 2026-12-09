@@ -29,7 +29,7 @@ import yaml
 
 import m2m
 from m2m import audio as audio_io
-from m2m import lattice, separation, stage0, stage6, stem_flags, timing_source
+from m2m import lattice, separation, stage0, stage6, stem_flags, sustain, timing_source
 from m2m.jsonio import (
     read_json,
     read_jsonl,
@@ -511,6 +511,11 @@ class Pipeline:
                 "code": lattice_code,
                 "refine_bias_ms": refine.bias_ms,
                 **({"timing_source": timing_material} if timing_material else {}),
+                **(
+                    {"sustain_code": sha256_file(Path(sustain.__file__))}
+                    if cfg.get("sustain")
+                    else {}
+                ),
                 "upstream": [k_audio, k_stems, k_tempo, *k_events],
             },
             do_lattice,

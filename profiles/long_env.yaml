@@ -1,0 +1,11 @@
+# Track E, version 2, long notes idea 3: envelope segmentation of each pitched stem. A stem
+# onset that raises the level starts a sound; it ends when the level falls 10 dB under its
+# peak or at the next onset that raises it again. Held for at least a beat (events_sustain.py).
+name: long_env
+extends: modular_drums_guard
+description: modular_drums_guard plus stem envelope segments (one beat or more) on the pitched stems.
+events:
+  - backend: adtof_mix
+  - backend: sustain_env
+    params:
+      min_beats: 1

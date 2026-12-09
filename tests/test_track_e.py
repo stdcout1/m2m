@@ -74,3 +74,81 @@ def test_adtof_peak_picker_finds_separate_hits():
     peaks = events_adtof.pick_peaks(act, 0.22)
     assert peaks == [50, 120]  # 52 is 20 ms after a larger peak; 200 is under threshold
     assert 49.5 <= events_adtof._subframe(act, 50) < 50.0
+
+
+# -- version 2: long notes ------------------------------------------------------------------
+
+
+def _808s(starts, n, sr=SR, decay_s=0.9, f0=55.0):
+    """808-like tones (sine, exponential decay), each cut by the next start (synth_808)."""
+    x = np.zeros(n)
+    for k, s in enumerate(starts):
+        stop = starts[k + 1] if k + 1 < len(starts) else n
+        t = np.arange(stop - s) / sr
+        x[s:stop] += 0.5 * np.sin(2 * np.pi * f0 * t) * np.exp(-t / decay_s)
+    return x
+
+
+def test_sustain_gives_a_hit_the_length_of_the_808_it_starts():
+    from m2m import sustain
+
+    cfg = sustain.settings({})
+    starts = [SR, SR + 30000, SR + 52000, SR + 90000]
+    n = SR * 6
+    band = sustain.Band(_808s(starts, n), SR, cfg)
+    lengths = sustain.lengths(starts, band, n, cfg)
+    want = [30000, 22000, 38000]
+    for got, w in zip(lengths[:3], want, strict=True):
+        assert got is not None and abs(got - w) < 0.01 * SR, (lengths, want)
+    # the last one rings until it falls drop_db under its peak: 0.9 s * ln(10) / 2 = 1.04 s
+    assert lengths[3] is not None and abs(lengths[3] - 1.04 * SR) < 0.1 * SR, lengths[3]
+    # a hit with nothing starting in the bass gets no length
+    assert sustain.lengths([SR // 2], band, n, cfg) == [None]
+
+
+def test_lattice_sustain_is_off_by_default_and_validated():
+    import pytest
+
+    from m2m import lattice
+
+    assert lattice.settings(None)["sustain"] is None
+    s = lattice.settings({"sustain": {"classes": ["kick"]}})["sustain"]
+    assert s["stem"] == "bass" and s["drop_db"] == 10.0
+    with pytest.raises(ValueError):
+        lattice.settings({"sustain": {"no_such_key": 1}})
+
+
+def test_voice_segments_split_at_pitch_moves_and_fill_short_gaps():
+    from m2m.backends.events_sustain import SustainVoice
+
+    b = SustainVoice()
+    hop_s = b.params["pyin_hop"] / b.params["pyin_sr"]
+    f0 = np.array(
+        [220.0] * 40 + [0.0] * 3 + [220.0] * 20 + [330.0] * 30 + [0.0] * 20 + [440.0] * 10
+    )
+    voiced = f0 > 0
+    segs = b.segments(f0, voiced, hop_s)
+    # one held A3 across the 3-frame gap (35 ms), then E4, then A4
+    assert [round(p) for _a, _b, p in segs] == [57, 64, 69]
+    assert segs[0][0] == 0 and abs(segs[0][1] - 63) <= 2
+    assert abs(segs[1][0] - 63) <= 2 and segs[1][1] == 93
+
+
+def test_attack_tells_a_slow_rise_from_a_struck_one():
+    from m2m.backends.events_sustain import COMMON, attack
+
+    hop_ms = 5.0
+
+    def frames(ms):
+        return max(1, round(ms / hop_ms))
+
+    struck = np.concatenate([np.full(50, -60.0), np.full(100, 0.0)])
+    rise, valley, _audible = attack(struck, 60, COMMON, frames)
+    assert rise * hop_ms < 20 and valley == 49
+    ramp = 20 * np.log10(np.clip(np.arange(1, 101) / 70.0, 1e-3, 1.0))  # 350 ms linear attack
+    slow = np.concatenate([np.full(50, -60.0), ramp, np.zeros(50)])
+    peak = 50 + 69
+    rise, valley, audible = attack(slow, peak, COMMON, frames)
+    assert rise * hop_ms > COMMON["soft_rise_ms"]
+    # audible attack: within 6 dB of the peak, i.e. half the final amplitude, 175 ms in
+    assert abs((audible - 50) * hop_ms - 175) <= 10

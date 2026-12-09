@@ -1,0 +1,31 @@
+{
+  "model_id": "events.sustain_env",
+  "version": "0.1.0",
+  "bias_ms": -15.555556,
+  "bias_samples_at_44100": -686,
+  "n": 128,
+  "mad_ms": 0.725624,
+  "spread_between_cases_ms": 0.759637,
+  "stable": true,
+  "per_case": {
+    "tones_bass_120": {
+      "n": 64,
+      "median_ms": -14.954649,
+      "mad_ms": 1.281179
+    },
+    "tones_lead_150": {
+      "n": 64,
+      "median_ms": -15.714286,
+      "mad_ms": 0.566893
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "calib_tones@0.1.0",
+    "generator_version": "0.1.0",
+    "cases": ["tones_bass_120", "tones_lead_150"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "2026-12-09T18:50:39Z"
+}

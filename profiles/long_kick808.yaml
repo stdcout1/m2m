@@ -1,0 +1,18 @@
+# Track E, version 2, long notes idea 1: a kick that starts a sound in the bass stem (an 808)
+# takes that sound's measured length (m2m.sustain). No new onsets: the events are the
+# default's, so its Tier A timing is unchanged; kicks gain duration_samples and end_beat.
+name: long_kick808
+extends: modular_drums_guard
+description: modular_drums_guard; a kick that starts an 808 in the bass stem carries the 808's measured length.
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  timing_band_floor_db: -20
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+  sustain:
+    classes: [kick]
+    stem: bass
