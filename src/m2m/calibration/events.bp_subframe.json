@@ -1,0 +1,31 @@
+{
+  "model_id": "events.bp_subframe",
+  "version": "0.1.0",
+  "bias_ms": 0.272109,
+  "bias_samples_at_44100": 12,
+  "n": 128,
+  "mad_ms": 1.099773,
+  "spread_between_cases_ms": 2.630385,
+  "stable": false,
+  "per_case": {
+    "tones_bass_120": {
+      "n": 64,
+      "median_ms": 0.725624,
+      "mad_ms": 0.362812
+    },
+    "tones_lead_150": {
+      "n": 64,
+      "median_ms": -1.904762,
+      "mad_ms": 1.995465
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "calib_tones@0.1.0",
+    "generator_version": "0.1.0",
+    "cases": ["tones_bass_120", "tones_lead_150"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "2026-12-09T19:47:17Z"
+}
