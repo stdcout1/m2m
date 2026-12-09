@@ -363,6 +363,16 @@ def corrupt_shift(c: ChartOnsets, ms: float, sr: int) -> ChartOnsets:
     return out
 
 
+def corrupt_jitter(c: ChartOnsets, ms: float, sr: int, seed: int = 0) -> ChartOnsets:
+    """Each onset moved by a uniform random amount in [-ms, +ms] (ChartGenEval's jitter)."""
+    rng = random.Random(seed)
+    out = copy.deepcopy(c)
+    for o in out.onsets:
+        o.sample += rng.uniform(-ms, ms) * sr / 1000.0
+    out.onsets.sort(key=lambda o: o.sample)
+    return out
+
+
 def corrupt_drop(c: ChartOnsets, frac: float, seed: int = 0) -> ChartOnsets:
     rng = random.Random(seed)
     out = copy.deepcopy(c)
