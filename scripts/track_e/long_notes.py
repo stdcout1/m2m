@@ -10,8 +10,10 @@ WORK/<sid>/{chart,run}.json made then works as WORK later.)
 
 Truth sustained sounds are truth events with a duration, one per (stem, onset) (a pad chord
 is one sound; its end is the latest). On track S's 808 set the 808s carry no duration: each
-808 (a pitched kick, or the layered case's bass note) lasts to the next 808 start, which cuts
-it (synth_808.render), and the last one rings for 4 decay times; its pads are read as above.
+808 (a pitched kick, or the layered case's bass note) lasts until the next 808 starts, which
+cuts it (synth_808.render), or until it has faded 20 dB, whichever is first (the file's end
+caps both). The 20 dB point counts the case's drive (decay_end_s, agreed with track C, the
+same as m2m.chartmetrics.decay_end_s). Its pads are read as above.
 Estimated sustained sounds are chart events with duration_samples, one per stem within 30 ms
 (chord tones). Lengths in beats use the true tempo map for both, so a wrong beat level of the
 detected map (beat_this reads the 150 BPM 808 cases at 75) does not move them across the
@@ -46,6 +48,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import math
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -81,6 +84,21 @@ def sha16(path: Path) -> str:
     return h.hexdigest()[:16]
 
 
+RING_OUT_DB = 20.0
+
+
+def decay_end_s(case_spec: dict, db: float = RING_OUT_DB) -> float:
+    """Seconds after its start at which a track S 808 has faded db: synth_808 renders
+    tanh(drive * x) / tanh(drive) of a sine decaying as exp(-t / decay_s), and saturation holds
+    the level up. Never past the 4 decay times the synthesizer renders. Identical to track C's
+    m2m.chartmetrics.decay_end_s (agreed 2026-12-09), so the two scorers derive the same 808s."""
+    decay_s = float(case_spec["decay_s"])
+    a = 10 ** (-db / 20)
+    drive = float(case_spec.get("drive") or 0.0)
+    x = math.atanh(a * math.tanh(drive)) / drive if drive > 0 else a
+    return min(decay_s * math.log(1 / x), 4 * decay_s)
+
+
 def truth_sounds(truth: dict, case_dir: Path) -> list[dict]:
     T = TempoMap(truth["tempo_map"]["anchors"])
     case = case_dir / "case.json"
@@ -92,15 +110,12 @@ def truth_sounds(truth: dict, case_dir: Path) -> list[dict]:
             for e in truth["events"]
             if (e["class"] == "kick" and not spec["layered"]) or e["stem"] == "bass"
         )
+        n = truth["audio"]["num_samples"]
+        ring = int(decay_end_s(spec) * sr)
         out = []
         for k, s in enumerate(starts):
-            cut = starts[k + 1] if k + 1 < len(starts) else None
-            end = (
-                cut
-                if cut is not None
-                else min(truth["audio"]["num_samples"], s + int(4 * spec["decay_s"] * sr))
-            )
-            out.append({"stem": "bass", "class": "808", "onset": s, "end": end})
+            cut = starts[k + 1] if k + 1 < len(starts) else n
+            out.append({"stem": "bass", "class": "808", "onset": s, "end": min(cut, s + ring, n)})
     else:
         out = []
     groups: dict[tuple, dict] = {}
