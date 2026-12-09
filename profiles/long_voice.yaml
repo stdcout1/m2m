@@ -1,0 +1,10 @@
+# Track E, version 2, long notes idea 4: held sung notes, the voiced, pitch-stable segments of
+# the vocal stem (pYIN), at least a beat long (events_sustain.py).
+name: long_voice
+extends: modular_drums_guard
+description: modular_drums_guard plus held sung notes (pYIN voiced segments of a beat or more) on the vocal stem.
+events:
+  - backend: adtof_mix
+  - backend: sustain_voice
+    params:
+      min_beats: 1

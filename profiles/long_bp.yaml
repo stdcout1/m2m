@@ -1,0 +1,12 @@
+# Track E, version 2, long notes idea 2: Basic Pitch notes on the separated stems, held for at
+# least a beat. Struck notes only on the bass and vocal stems, timed at Basic Pitch's onset
+# where the stem's own flux peak confirms it; slow attacks are pads (bowed on vocals) at their
+# audible attack (events_sustain.py). Drums and lattice as modular_drums_guard.
+name: long_bp
+extends: modular_drums_guard
+description: modular_drums_guard plus Basic Pitch sustained notes (one beat or more) on the stems, onsets confirmed by the stem's flux.
+events:
+  - backend: adtof_mix
+  - backend: sustain_bp
+    params:
+      min_beats: 1
