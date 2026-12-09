@@ -1,0 +1,11 @@
+# Track SPLIT, approach A ("transcribe each stem"): modular_drums_guard's drums plus Basic Pitch
+# notes (pitch, duration) on every pitched stem, kept at the detector's time; split_v1 writes
+# one chart set per instrument (kit lanes for drums, pitch-rank lanes for pitched parts) next to
+# the whole-song charts (docs/tracks/SPLIT.md).
+name: split_bp
+extends: modular_drums_guard
+description: modular_drums_guard plus Basic Pitch notes on pitched stems; split_v1 per-instrument charts with lanes.
+events:
+  - backend: adtof_mix
+  - backend: basic_pitch_stems
+select: split_v1

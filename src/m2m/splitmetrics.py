@@ -1,0 +1,363 @@
+"""Metrics for split charts: each instrument's charts against that instrument's truth.
+
+m2m.bench matches events by class across all stems, so a bass note found in the guitar stem
+counts as found. A split chart must play its own instrument, so here a chart of instrument
+X is matched only against truth events whose `stem` is X (the dataset's parts: Tier A's
+true stems, tier_b_slakh_split's summed Slakh parts).
+
+Onsets. Chart notes at one time are one onset (a chord, a kick with a hi-hat); truth events
+of one part within MERGE_MS of the first are one onset (the lattice merges at 20 ms too), so
+a strummed chord or a flam is one thing to hit. Times are what a player is judged against:
+the note's `time_basis` (grid or measured sample).
+
+Tight truth. Timing statistics at 5 and 10 ms mean something only where the truth is timed
+that well: an onset is tight unless one of its events comes from a stem whose audio start
+is only approximately known (tier_b_slakh_split's truth.slakh_loose and
+truth.slakh_unaligned) or is a soft attack (metrics.SOFT_CLASSES). `*_tight` metrics drop
+loose truth onsets and the chart onsets matched to them at 50 ms (ignored regions).
+
+Per (song, instrument, tier), from `score_chart`:
+
+| key | meaning |
+|---|---|
+| counts[tol] | (tp, fp, fn) of chart onsets against the part's truth onsets, one-to-one |
+| counts_tight[tol] | the same on tight truth only |
+| errors_ms / errors_tight_ms | signed error (chart minus truth) of pairs matched at 50 ms |
+| bleed | chart onsets unmatched at 50 ms that lie within 50 ms of another part's truth |
+| lane_steps, lane_agree, lane_reversals | pitched charts, successive matched single-note onsets with a single truth pitch where the true pitch changes: steps, steps whose lane moves the same way, steps whose lane moves the other way |
+| lane_repeat_steps, lane_repeat_agree | the same where the true pitch repeats: steps, and steps that keep the lane |
+| drum_lane_notes, drum_lane_ok | drum charts: notes at matched onsets, and those whose lane's class sounds there |
+| holds, holds_ok | hold notes at matched onsets, and those whose truth note lasts at least half the hold |
+
+`aggregate` pools counts over songs (precision, recall, F1 per tolerance; timing bias, p50,
+p95, p99 of |error| after removing the bias, as bench/BENCHMARK.md defines timing_p95_ms).
+Corruptions (`corrupt_*`) act on the parsed onsets; tests/test_splitmetrics.py checks that
+each metric moves under its corruption (bench/BENCHMARK.md, "Validate each chart metric").
+"""
+
+from __future__ import annotations
+
+import copy
+import random
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from m2m import metrics, split
+from m2m.timebase import TempoMap, beat_to_fraction
+
+TOLERANCES_MS = metrics.TOLERANCES_MS
+MERGE_MS = 20.0
+LOOSE_SOURCES = frozenset({"truth.slakh_loose", "truth.slakh_unaligned"})
+PRESENT_MIN_ONSETS = 16  # a part with fewer truth onsets in a song is "absent"
+
+
+@dataclass
+class Onset:
+    sample: float
+    tight: bool = True
+    pitches: tuple[int, ...] = ()
+    classes: tuple[str, ...] = ()
+    duration: int | None = None  # truth: longest duration_samples
+    lanes: tuple[int | None, ...] = ()  # chart: lanes of its notes
+    holds: tuple[int, ...] = ()  # chart: hold lengths in samples
+
+
+@dataclass
+class ChartOnsets:
+    instrument: str
+    tier: str
+    level: float
+    onsets: list[Onset] = field(default_factory=list)
+
+
+# ------------------------------------------------------------------------------------ #
+# Parsing
+# ------------------------------------------------------------------------------------ #
+
+
+def truth_onsets(events: list[dict], part: str | set[str], sr: int) -> list[Onset]:
+    parts = {part} if isinstance(part, str) else set(part)
+    evs = sorted((e for e in events if e["stem"] in parts), key=lambda e: e["sample"])
+    w = MERGE_MS * sr / 1000.0
+    out: list[Onset] = []
+    group: list[dict] = []
+
+    def flush():
+        if not group:
+            return
+        out.append(
+            Onset(
+                sample=float(group[0]["sample"]),
+                tight=all(
+                    e.get("source") not in LOOSE_SOURCES and e["class"] not in metrics.SOFT_CLASSES
+                    for e in group
+                ),
+                pitches=tuple(sorted({e["pitch_midi"] for e in group if "pitch_midi" in e})),
+                classes=tuple(sorted({e["class"] for e in group})),
+                duration=max((e.get("duration_samples") or 0 for e in group), default=0) or None,
+            )
+        )
+
+    for e in evs:
+        if group and e["sample"] - group[0]["sample"] > w:
+            flush()
+            group = []
+        group.append(e)
+    flush()
+    return out
+
+
+def chart_onsets(chart: dict, by_id: dict[str, dict], tempo_map: dict) -> ChartOnsets:
+    tm = TempoMap(tempo_map["anchors"])
+    times = metrics.note_samples(chart, by_id, tempo_map) if chart["notes"] else np.array([])
+    by_time: dict[float, list[tuple[dict, dict]]] = {}
+    for t, n in zip(times, chart["notes"], strict=True):
+        by_time.setdefault(float(t), []).append((n, by_id[n["event"]]))
+    out = ChartOnsets(split.chart_instrument(chart), chart["tier"], chart["level"])
+    for t in sorted(by_time):
+        notes = by_time[t]
+        holds = []
+        for n, e in notes:
+            if n["type"] == "hold" and "end_beat" in n:
+                start = tm.grid_sample(beat_to_fraction(e["beat"]))
+                holds.append(int(tm.grid_sample(beat_to_fraction(n["end_beat"])) - start))
+        out.onsets.append(
+            Onset(
+                sample=t,
+                pitches=tuple(sorted({e["pitch_midi"] for _n, e in notes if "pitch_midi" in e})),
+                classes=tuple(sorted({e["class"] for _n, e in notes})),
+                lanes=tuple(n["lane"] for n, _e in notes),
+                holds=tuple(holds),
+            )
+        )
+    return out
+
+
+def song_charts(doc: dict) -> dict[str, list[ChartOnsets]]:
+    """Parsed charts per instrument (MIX included), easiest first."""
+    by_id = {e["id"]: e for e in doc["events"]}
+    return {
+        inst: [chart_onsets(c, by_id, doc["tempo_map"]) for c in group]
+        for inst, group in split.group_by_instrument(doc["charts"]).items()
+    }
+
+
+# ------------------------------------------------------------------------------------ #
+# Scoring
+# ------------------------------------------------------------------------------------ #
+
+
+def _pairs(ref: list[Onset], est: list[Onset], sr: int, tol: float) -> list[tuple[int, int]]:
+    return metrics._match(
+        np.array([o.sample for o in ref]), np.array([o.sample for o in est]), sr, tol
+    )
+
+
+def _sign(x: float) -> int:
+    return (x > 0) - (x < 0)
+
+
+def score_chart(chart: ChartOnsets, truth: list[Onset], others: list[Onset], sr: int) -> dict:
+    est = chart.onsets
+    out: dict = {"n_chart": len(est), "n_truth": len(truth)}
+    out["counts"] = {}
+    for tol in TOLERANCES_MS:
+        tp = len(_pairs(truth, est, sr, tol))
+        out["counts"][tol] = (tp, len(est) - tp, len(truth) - tp)
+    p50 = _pairs(truth, est, sr, 50.0)
+    out["errors_ms"] = [(est[j].sample - truth[i].sample) * 1000.0 / sr for i, j in p50]
+
+    # Tight truth: drop loose truth onsets and the chart onsets matched to them.
+    loose_est = {j for i, j in p50 if not truth[i].tight}
+    t_ref = [o for o in truth if o.tight]
+    t_est = [o for j, o in enumerate(est) if j not in loose_est]
+    out["counts_tight"] = {}
+    for tol in TOLERANCES_MS:
+        tp = len(_pairs(t_ref, t_est, sr, tol))
+        out["counts_tight"][tol] = (tp, len(t_est) - tp, len(t_ref) - tp)
+    out["errors_tight_ms"] = [
+        (est[j].sample - truth[i].sample) * 1000.0 / sr for i, j in p50 if truth[i].tight
+    ]
+
+    matched_est = {j for _i, j in p50}
+    unmatched = [o for j, o in enumerate(est) if j not in matched_est]
+    near = _pairs(others, unmatched, sr, 50.0) if others and unmatched else []
+    out["bleed"] = len(near)
+    out["unmatched"] = len(unmatched)
+
+    # Lanes and holds, on onsets matched at 50 ms, in time order.
+    pairs = sorted(p50, key=lambda ij: est[ij[1]].sample)
+    drums = chart.instrument == "drums"
+    steps = agree = rev = rsteps = ragree = 0
+    prev = None
+    for i, j in pairs if not drums else []:
+        o, t = est[j], truth[i]
+        single = len(o.lanes) == 1 and o.lanes[0] is not None and len(t.pitches) == 1
+        if single and prev is not None:
+            dl, dp = _sign(o.lanes[0] - prev[0]), _sign(t.pitches[0] - prev[1])
+            if dp:
+                steps += 1
+                agree += dl == dp
+                rev += dl == -dp
+            else:
+                rsteps += 1
+                ragree += dl == 0
+        prev = (o.lanes[0], t.pitches[0]) if single else None
+    out["lane_steps"], out["lane_agree"], out["lane_reversals"] = steps, agree, rev
+    out["lane_repeat_steps"], out["lane_repeat_agree"] = rsteps, ragree
+    lane_class = {v: k for k, v in split.DRUM_LANES.items()}
+    dn = dok = 0
+    for i, j in pairs if drums else []:
+        for lane in est[j].lanes:
+            if lane is None or lane not in lane_class:
+                continue
+            dn += 1
+            dok += lane_class[lane] in truth[i].classes
+    out["drum_lane_notes"], out["drum_lane_ok"] = dn, dok
+    holds = hok = 0
+    for i, j in pairs:
+        for length in est[j].holds:
+            holds += 1
+            hok += (truth[i].duration or 0) >= 0.5 * length
+    out["holds"], out["holds_ok"] = holds, hok
+    return out
+
+
+def score_song(doc: dict, truth_doc: dict, parts: tuple[str, ...]) -> dict:
+    """{instrument: {"present": bool, "charted": bool, "tiers": {tier: score_chart}}} for
+    the parts the truth knows, plus LEAD (scored against every pitched part but bass)."""
+    sr = truth_doc["audio"]["sample_rate"]
+    tev = truth_doc["events"]
+    charts = song_charts(doc)
+    out: dict = {}
+    for inst in (*parts, split.LEAD):
+        if inst == split.LEAD:
+            own: set[str] = {p for p in parts if p in split.PITCHED and p != "bass"}
+            if not own or inst not in charts:
+                continue
+        else:
+            own = {inst}
+        truth = truth_onsets(tev, own, sr)
+        others = truth_onsets(tev, set(parts) - own, sr)
+        row = {
+            "present": len(truth) >= PRESENT_MIN_ONSETS,
+            "charted": any(c.onsets for c in charts.get(inst, [])),
+            "n_truth": len(truth),
+            "tiers": {},
+        }
+        for c in charts.get(inst, []):
+            row["tiers"][c.tier] = score_chart(c, truth, others, sr)
+        out[inst] = row
+    return out
+
+
+# ------------------------------------------------------------------------------------ #
+# Aggregation
+# ------------------------------------------------------------------------------------ #
+
+
+def _timing(errors: list[float]) -> dict:
+    if not errors:
+        return {
+            "timing_bias_ms": None,
+            "timing_p50_ms": None,
+            "timing_p95_ms": None,
+            "timing_p99_ms": None,
+        }
+    e = np.asarray(errors, dtype=float)
+    bias = float(np.mean(e))
+    a = np.abs(e - bias)
+    return {
+        "timing_bias_ms": bias,
+        "timing_p50_ms": float(np.percentile(a, 50)),
+        "timing_p95_ms": float(np.percentile(a, 95)),
+        "timing_p99_ms": float(np.percentile(a, 99)),
+    }
+
+
+def pooled(rows: list[dict]) -> dict:
+    """Pooled metrics over score_chart rows (songs of one instrument and tier)."""
+    out: dict = {"n_songs": len(rows)}
+    for suffix, key in (("", "counts"), ("_tight", "counts_tight")):
+        for tol in TOLERANCES_MS:
+            tp = sum(r[key][tol][0] for r in rows)
+            fp = sum(r[key][tol][1] for r in rows)
+            fn = sum(r[key][tol][2] for r in rows)
+            out[f"precision{suffix}_{tol}ms"] = tp / (tp + fp) if tp + fp else None
+            out[f"recall{suffix}_{tol}ms"] = tp / (tp + fn) if tp + fn else None
+            out[f"f1{suffix}_{tol}ms"] = 2 * tp / (2 * tp + fp + fn) if tp + fp + fn else None
+    out.update(_timing([x for r in rows for x in r["errors_ms"]]))
+    out.update(
+        {
+            f"{k}_tight": v
+            for k, v in _timing([x for r in rows for x in r["errors_tight_ms"]]).items()
+        }
+    )
+    n = sum(r["n_chart"] for r in rows)
+    out["n_chart"], out["n_truth"] = n, sum(r["n_truth"] for r in rows)
+    out["bleed_rate"] = sum(r["bleed"] for r in rows) / n if n else None
+    steps = sum(r["lane_steps"] for r in rows)
+    out["lane_contour_agreement"] = sum(r["lane_agree"] for r in rows) / steps if steps else None
+    out["lane_reversal_rate"] = sum(r["lane_reversals"] for r in rows) / steps if steps else None
+    rs = sum(r["lane_repeat_steps"] for r in rows)
+    out["lane_repeat_agreement"] = sum(r["lane_repeat_agree"] for r in rows) / rs if rs else None
+    dn = sum(r["drum_lane_notes"] for r in rows)
+    out["drum_lane_accuracy"] = sum(r["drum_lane_ok"] for r in rows) / dn if dn else None
+    h = sum(r["holds"] for r in rows)
+    out["holds"] = h
+    out["hold_precision"] = sum(r["holds_ok"] for r in rows) / h if h else None
+    return out
+
+
+def presence(songs: list[dict]) -> dict:
+    """Precision, recall and F1 of charting exactly the parts that play, over (song, part)."""
+    tp = fp = fn = 0
+    for s in songs:
+        for inst, row in s.items():
+            if inst == split.LEAD:
+                continue
+            tp += row["present"] and row["charted"]
+            fp += (not row["present"]) and row["charted"]
+            fn += row["present"] and not row["charted"]
+    return {
+        "presence_precision": tp / (tp + fp) if tp + fp else None,
+        "presence_recall": tp / (tp + fn) if tp + fn else None,
+        "presence_f1": 2 * tp / (2 * tp + fp + fn) if tp + fp + fn else None,
+    }
+
+
+# ------------------------------------------------------------------------------------ #
+# Corruptions (on parsed onsets)
+# ------------------------------------------------------------------------------------ #
+
+
+def corrupt_shift(c: ChartOnsets, ms: float, sr: int) -> ChartOnsets:
+    out = copy.deepcopy(c)
+    for o in out.onsets:
+        o.sample += ms * sr / 1000.0
+    return out
+
+
+def corrupt_drop(c: ChartOnsets, frac: float, seed: int = 0) -> ChartOnsets:
+    rng = random.Random(seed)
+    out = copy.deepcopy(c)
+    out.onsets = [o for o in out.onsets if rng.random() >= frac]
+    return out
+
+
+def corrupt_lanes(c: ChartOnsets, n_lanes: int = 5, seed: int = 0) -> ChartOnsets:
+    """Random lanes (same count per onset)."""
+    rng = random.Random(seed)
+    out = copy.deepcopy(c)
+    for o in out.onsets:
+        o.lanes = tuple(rng.randrange(n_lanes) if ln is not None else None for ln in o.lanes)
+    return out
+
+
+def corrupt_holds(c: ChartOnsets, length: int, seed: int = 0) -> ChartOnsets:
+    """Every onset becomes a hold of `length` samples."""
+    out = copy.deepcopy(c)
+    for o in out.onsets:
+        o.holds = tuple(length for _ in o.lanes) or (length,)
+    return out

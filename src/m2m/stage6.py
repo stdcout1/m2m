@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from m2m import lattice, metrics
+from m2m import lattice, metrics, split
 from m2m.audio import CanonicalAudio
 from m2m.dsp import Envelope
 from m2m.validate import validate
@@ -61,11 +61,13 @@ def run(
             ),
             "repeat_consistency": metrics.repeat_consistency(c, by_id, chart["sections"]),
         }
-    for easier, harder in zip(charts, charts[1:], strict=False):
+    # Tiers are consecutive within one instrument (m2m.split: "bass.easy" < "bass.normal").
+    for easier, harder in split.consecutive_tiers(charts):
         per_chart[easier["id"]]["subset_of_next"] = metrics.subset_consistency(easier, harder)
 
-    if charts and charts[-1]["notes"]:
-        global_offset = per_chart[charts[-1]["id"]]["offset_ms"]
+    main = split.main_chart(charts)
+    if main is not None and main["notes"]:
+        global_offset = per_chart[main["id"]]["offset_ms"]
     else:
         on_grid = np.array([e["sample"] for e in events if e["on_grid"]], dtype=np.float64)
         global_offset = metrics.anchored_offset_ms(on_grid, env, sr)
