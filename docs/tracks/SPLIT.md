@@ -6,7 +6,32 @@ associated beatmaps in research papers").
 
 ## Summary
 
-(Filled in at the end: see "Winner".)
+- **Built.** Split charts within the current format (chart ids `<instrument>.<tier>`,
+  `stats.instrument`; the contract change is proposed, decision 1); the selector `split_v1`
+  (Rock Band Network conventions: lower tiers are reductions, lanes by pitch rank per 4-bar
+  window, chord limits per tier, kit lanes for drums; off-grid events per instrument); the
+  benchmark `tier_b_slakh_split` (20 BabySlakh excerpts, CC BY 4.0, truth shifted by each
+  stem's measured renderer latency); per-instrument metrics with corruption checks
+  (`scripts/split_bench.py`); a per-instrument Tier A gate; five approaches as 21 profiles:
+  A transcribe each stem (Basic Pitch), B onsets per stem (SuperFlux), C follow the lead,
+  D each instrument on its measured time, E Basic Pitch's notes timed finer (four new timing
+  backends).
+- **Found.** With the tempo detected, measured time beats the grid on every pitched part
+  (D2 − A on bass, guitar, piano: p95 −4.8 to −8.6 ms, beyond the intervals). Moving each
+  Basic Pitch note to the nearest SuperFlux onset of its stem (`bp_fluxpair`) is the only
+  change that brings pitched notes through Tier A's event gate (10.50 and 10.63 ms), and it
+  times piano best among variants with pitch (p95 6.3 against 10.3 ms on true stems). The
+  attack start of the bass stem's power (`bp_attack`) gives the best bass F1 everywhere, and on
+  the grid the only pitched bass that passes Tier A per instrument. Drums, the same in every
+  variant, are best on the grid.
+- **Winner.** As BENCHMARK.md stands: `split_bp_fluxpair_mixed` (E-pair events; drums on the
+  grid, pitched parts off it too). With a per-instrument gate, which I recommend:
+  `split_bp_attack_mixed` without "other" (section 7.5). End to end on 13 separated songs,
+  expert, F1 at 10 ms / timing p95: drums 0.766 / 7.9 ms, bass 0.406 / 22.9 (E-att's on-grid
+  bass 0.477 / 26.5), guitar 0.545 / 30.0, piano 0.781 / 11.0, "other" 0.167 / 39.2.
+- **Not solved.** "Other" (pads, strings, synths) fails the gate in every variant; vocals have
+  no truth; 808 basses sit off the grid; the E backends were tuned on the benchmark's own true
+  stems. Decisions for the human: section 9.
 
 ## 1. Research
 
@@ -162,7 +187,9 @@ authoring guidelines where they exist (research report, section D):
   measured time too. (0.1.0 used heuristic_v1's rule: at least a beat, ending at or before the
   next note.)
 - **Options:** `mix_charts` (keep the whole-song charts, on by default), `lead_chart`,
-  `time_basis` and `off_grid` (approach D).
+  `time_basis` and `off_grid` (approach D: `true` for every instrument or, since 0.2.1, the
+  list of instruments whose off-grid events are eligible; the composed profiles of section 7
+  use the list).
 
 ## 5. Metrics
 
@@ -214,24 +241,40 @@ moves with/against the true pitch); `kit` (drum lane right); `holds ok`. Paired 
 (standard result, `.items.json`, `.split.json`); every split file was rescored at e9085d5
 (chart notes within 20 ms are one onset, section 5).
 
+One incident: `split_bench.py run` scores the charts it reads back from the work directory
+after the bench, and two profiles were once benched at the same time on one work directory.
+Two split files (`split_flux_timed+oracle_stems`, the first `split_bp_fluxpair_mixed+oracle_stems`)
+were scored partly on the other run's charts (3 and 15 of 20 songs). A scan of the provenance
+of every kept chart of every split file found no other case; the two are quarantined under
+`shared/cache/split/quarantine/` and were rerun, and `run` now refuses a chart whose profile
+or git sha is not its own (7a6bc46).
+
 ### 6.1 Tier A: the gate
 
 Tier A, all 33 items (11 cases, each as FLAC, MP3 128 and MP3 320), full pipeline (BS-RoFormer
 stems and Beat This! tempo, reused from phase 2's cache in a copy), and `tier_a_struct` (FLAC).
 
-**The gate as BENCHMARK.md has it** (clean-case p99 of every event of the profile) fails for
-every variant, and for the same reason: pitched note events. The tempo gates pass.
+**The gate as BENCHMARK.md has it** (clean-case p99 of every event of the profile, on both
+sets) passes only for the `bp_fluxpair` events (E-pair, section 6.3). The others fail on their
+pitched note events; the tempo gates pass for all.
 
-| variant | gates_passed | clean-case event p99 ms | f1_10ms (events) | timing_p95_ms (events) |
+| variant (events) | gates_passed | clean-case event p99 ms, tier_a / struct | f1_10ms (events, tier_a) | timing_p95_ms (events, tier_a) |
 |---|---|---|---|---|
-| A, C, D1, D2 (the same events: ADTOF, Basic Pitch) | no | 15.35 | 0.629 | 7.14 |
-| B (ADTOF, SuperFlux on stems) | no | 15.69 | 0.426 | 11.83 |
+| A, C, D1, D2 (ADTOF, Basic Pitch) | no | 15.35 / 13.65 | 0.629 | 7.14 |
+| B, B timed, B measured (ADTOF, SuperFlux on stems) | no | 15.69 / 24.01 | 0.426 | 11.83 |
+| E-band (ADTOF, `bp_noteband`) | no | 17.40 / 12.48 | 0.630 | 6.12 |
+| **E-pair (ADTOF, `bp_fluxpair`)** | **yes** | 10.50 / 10.63 | 0.635 | 6.80 |
+| E-att (ADTOF, `bp_attack`) | no | 12.90 / 15.44 | 0.617 | 8.72 |
 | for reference: modular_drums_guard (drums only) | yes | 2.28 | | |
 | for reference: modular_full (SuperFlux notes, phase 2) | no | 15.27 | | |
 
-It cannot tell the variants apart: A, C, D1 and D2 differ only in the selector, which never
-changes an event. Per instrument (section 5), p99 ms of the expert chart (easy in
-brackets), all 33 items:
+It cannot tell variants with the same events apart (A, C, D1 and D2 differ only in the
+selector, which never changes an event; so do the E-pair profiles among themselves, and the
+E-att ones, the composed profiles of section 7 included), and it pools
+the instruments: E-pair passes because its many precise drum events carry the pooled p99,
+while its expert bass chart fails on `tier_a_struct` and its "other" chart everywhere (below
+and section 6.3). Per instrument (section 5), p99 ms of the expert chart (easy in brackets),
+all 33 items:
 
 | variant | drums | bass | other | lead | passes |
 |---|---|---|---|---|---|
@@ -361,9 +404,417 @@ Paired differences on the primary keys (expert; A − B; 95 % interval):
 
 Bold: a lead on the primary key (timing p95) beyond its interval.
 
+### 6.3 Approach E: timing Basic Pitch's notes finer (true stems, oracle tempo)
+
+The four timing backends keep Basic Pitch's notes (pitch, length, confidence) and move only
+their start; each is calibrated like any backend (all four "unstable" on the calibration
+tones, as `adtof_mix` is). Each runs with D1's selection (`_timed`: on-grid events, measured
+time) and D2's (`_measured`: off-grid events too). Drums are untouched (each E variant's drums
+equal D1's or D2's). `bp_attack` times only the bass and gives the other stems `bp_fluxpair`'s
+times, so on guitar, piano and other E-att equals E-pair (to a few notes).
+
+**In-sample.** Every default of the four backends was chosen with
+`scripts/split_timing/notetiming.py` on Tier A's FLAC true stems and on these 20 Slakh songs'
+true stems: the chord rule (notes Basic Pitch starts in one frame share their median time),
+the search windows, the anchor, the reference time, `bp_attack`'s restriction to the bass,
+and `bp_attack`'s attack rule, whose constants are those of the truth builder's attack-start
+rule (section 2.2) plus four windows picked on Slakh's true bass. E's numbers on Tier A and on
+true stems are therefore optimistic. The separated stems (section 6.5) were not used to tune
+them (three separated songs were looked at once, read-only). Pitched parts, expert, 20 songs:
+
+**bass**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| D1 split_bp_timed | 1785 | 0.274 | 0.419 | 0.588 | 0.749 | 0.507 | 0.887 | 0.648 | +5.8 | 27.9 | 24.6 |
+| D2 split_bp_measured | 2722 | 0.379 | 0.599 | 0.784 | 0.909 | 0.699 | 0.863 | 0.960 | +4.3 | 25.7 | 19.4 |
+| E-sub timed (`bp_subframe`) | 1690 | 0.302 | 0.424 | 0.608 | 0.729 | 0.521 | 0.892 | 0.616 | +4.5 | 26.8 | 22.5 |
+| E-sub measured | 2626 | 0.435 | 0.614 | 0.822 | 0.925 | 0.726 | 0.893 | 0.959 | +3.7 | 24.2 | 18.8 |
+| E-band timed (`bp_noteband`) | 1659 | 0.341 | 0.439 | 0.593 | 0.729 | 0.532 | 0.887 | 0.618 | +4.8 | 25.7 | 25.8 |
+| E-band measured | 2645 | 0.460 | 0.641 | 0.815 | 0.919 | 0.742 | 0.885 | 0.957 | +4.0 | 24.5 | 18.9 |
+| E-pair timed (`bp_fluxpair`) | 1603 | 0.339 | 0.484 | 0.622 | 0.715 | 0.602 | 0.888 | 0.598 | +3.2 | 24.7 | 19.1 |
+| E-pair measured | 2648 | 0.461 | 0.645 | 0.829 | 0.919 | 0.785 | 0.883 | 0.957 | +3.2 | 23.0 | 15.9 |
+| E-att timed (`bp_attack`) | 1566 | 0.494 | 0.569 | 0.636 | 0.723 | 0.647 | 0.913 | 0.599 | +0.5 | 25.1 | 15.1 |
+| E-att measured | 2533 | 0.653 | 0.775 | 0.860 | 0.943 | 0.854 | 0.926 | 0.960 | +1.1 | 23.3 | 15.3 |
+
+**guitar**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| D1 split_bp_timed | 2634 | 0.213 | 0.394 | 0.501 | 0.662 | 0.547 | 0.817 | 0.557 | +6.5 | 32.6 | 17.1 |
+| D2 split_bp_measured | 3844 | 0.277 | 0.454 | 0.556 | 0.778 | 0.530 | 0.824 | 0.738 | +8.7 | 30.0 | 18.2 |
+| E-sub timed | 2530 | 0.243 | 0.404 | 0.494 | 0.644 | 0.568 | 0.813 | 0.533 | +5.8 | 29.3 | 15.6 |
+| E-sub measured | 3741 | 0.302 | 0.456 | 0.549 | 0.774 | 0.550 | 0.831 | 0.724 | +8.2 | 27.9 | 17.8 |
+| E-band timed | 2526 | 0.238 | 0.402 | 0.480 | 0.645 | 0.562 | 0.815 | 0.533 | +6.7 | 30.4 | 18.4 |
+| E-band measured | 3745 | 0.291 | 0.464 | 0.551 | 0.776 | 0.553 | 0.833 | 0.726 | +8.7 | 25.8 | 19.2 |
+| E-pair timed | 2454 | 0.247 | 0.366 | 0.450 | 0.633 | 0.592 | 0.814 | 0.518 | +5.0 | 38.4 | 14.8 |
+| E-pair measured | 3825 | 0.333 | 0.465 | 0.547 | 0.785 | 0.593 | 0.833 | 0.742 | +6.8 | 26.5 | 17.1 |
+
+**piano**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| D1 split_bp_timed | 1996 | 0.474 | 0.736 | 0.803 | 0.806 | 0.736 | 0.952 | 0.698 | -2.4 | 10.2 | 10.2 |
+| D2 split_bp_measured | 2632 | 0.557 | 0.848 | 0.925 | 0.928 | 0.848 | 0.947 | 0.910 | -2.6 | 10.2 | 10.2 |
+| E-sub timed | 1816 | 0.581 | 0.726 | 0.763 | 0.765 | 0.726 | 0.956 | 0.638 | -2.1 | 8.7 | 8.7 |
+| E-sub measured | 2581 | 0.672 | 0.882 | 0.926 | 0.928 | 0.882 | 0.957 | 0.901 | -2.4 | 8.6 | 8.6 |
+| E-band timed | 1766 | 0.699 | 0.783 | 0.810 | 0.815 | 0.783 | 0.951 | 0.713 | -1.1 | 8.6 | 8.6 |
+| E-band measured | 2593 | 0.789 | 0.897 | 0.923 | 0.928 | 0.897 | 0.954 | 0.903 | -1.5 | 8.7 | 8.7 |
+| E-pair timed | 2029 | 0.569 | 0.800 | 0.811 | 0.813 | 0.800 | 0.956 | 0.707 | -3.0 | 5.6 | 5.6 |
+| E-pair measured | 2588 | 0.624 | 0.915 | 0.928 | 0.929 | 0.915 | 0.957 | 0.903 | -3.0 | 6.3 | 6.3 |
+
+**other**
+
+| variant | notes | F1 5 | F1 10 | F1 20 | F1 50 | F1t 10 | P 50 | R 50 | bias ms | p95 ms | p95t ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| D1 split_bp_timed | 3518 | 0.091 | 0.167 | 0.229 | 0.375 | 0.143 | 0.358 | 0.394 | +7.3 | 45.4 | 33.7 |
+| D2 split_bp_measured | 4805 | 0.104 | 0.192 | 0.270 | 0.403 | 0.134 | 0.336 | 0.504 | +6.0 | 43.1 | 29.9 |
+| E-sub timed | 3450 | 0.098 | 0.171 | 0.229 | 0.371 | 0.148 | 0.358 | 0.386 | +7.6 | 42.4 | 32.3 |
+| E-sub measured | 4714 | 0.111 | 0.196 | 0.274 | 0.407 | 0.145 | 0.342 | 0.503 | +6.2 | 42.2 | 27.8 |
+| E-band timed | 3433 | 0.121 | 0.175 | 0.227 | 0.364 | 0.155 | 0.352 | 0.377 | +7.8 | 42.6 | 31.2 |
+| E-band measured | 4736 | 0.135 | 0.199 | 0.270 | 0.405 | 0.151 | 0.339 | 0.502 | +6.4 | 41.6 | 27.3 |
+| E-pair timed | 3444 | 0.101 | 0.189 | 0.245 | 0.370 | 0.154 | 0.357 | 0.384 | +5.6 | 43.1 | 34.4 |
+| E-pair measured | 4766 | 0.107 | 0.208 | 0.276 | 0.407 | 0.144 | 0.341 | 0.507 | +5.0 | 42.7 | 31.4 |
+
+- **Bass: E-att measured is the best bass chart on true stems**: F1 at 10 ms 0.775 against
+  0.645 (E-pair measured; +0.129 [+0.061, +0.204]) and 0.599 (D2; +0.176 [+0.114, +0.244]),
+  with the timing p95 tied (23.3 ms; the best, E-pair measured at 23.0 ms, does not clear D2,
+  B, E-band measured, E-att or SuperFlux on measured time). Caveat: `bp_attack` times a note
+  by the rule that measured each Slakh stem's constant latency for the truth (section 2.2).
+  The truth stays note-on plus one constant per stem, so the bias-free keys (p95, gate) are
+  not flattered; F1 at 5 and 10 ms partly is, through the bias (+1.1 ms against +3.2 to
+  +4.3 ms for the others).
+- **Piano: E-pair timed and measured** time piano best (p95 5.6 and 6.3 ms against 10.2 ms
+  for D1 and D2). The subframe and noteband methods gain less (8.6 to 8.7 ms).
+- **Guitar**: no E method separates from D2 on timing p95; E-band measured and E-pair
+  measured are 4.2 and 3.5 ms better on point estimates, with intervals across zero.
+  **"Other"**: no change (p95 41.6 to 45.4 ms for every Basic Pitch variant).
+- **Timed against measured**: as for D1 and D2, `_timed` charts drop the off-grid notes (R 50
+  0.60 against 0.96 on bass) and gain no timing.
+
+E-pair measured (`split_bp_fluxpair_measured`: each Basic Pitch note moved to the nearest
+SuperFlux onset of its stem within 20 ms, D2's selection) against D2, paired over the 20
+songs:
+
+| instrument | timing_p95_ms | f1_10ms | timing_p95_ms_tight | f1_tight_10ms | lane contour |
+|---|---|---|---|---|---|
+| drums | +0.0 (identical events) | −0.000 | | | |
+| bass | −2.7 [−6.3, +0.2] | **+0.046 [+0.004, +0.088]** | −3.6 [−8.9, +1.1] | +0.086 [+0.049, +0.139] | −0.02 [−0.12, +0.03] |
+| guitar | −3.6 [−7.7, +16.4] | +0.011 [−0.028, +0.059] | −1.1 [−6.0, +3.5] | +0.063 [+0.018, +0.100] | **−0.16 [−0.24, −0.01]** |
+| piano | **−3.9 [−4.9, −2.6]** | +0.067 [+0.035, +0.102] | −3.9 [−4.9, −2.6] | +0.067 [+0.035, +0.102] | −0.00 [−0.02, +0.01] |
+| other | −0.4 [−4.2, +2.0] | +0.016 [−0.006, +0.038] | +1.5 [−8.4, +4.4] | +0.010 [−0.009, +0.030] | +0.02 [−0.02, +0.07] |
+
+So on true stems E-pair measured wins piano on timing (p95 6.3 against 10.2 ms) and bass on
+F1 at 10 ms (0.645 against 0.599, timing p95 tied), and ties guitar and "other". Its guitar
+lanes follow the pitch less often (contour 0.67 against 0.83, beyond the interval). The lanes
+come from the same pitches, so the matched single-note onsets that the contour counts must
+differ; why was not examined.
+
+Tier A, per instrument (p99 ms of the expert chart; both sets; bold fails):
+
+| variant | tier_a drums | tier_a bass | tier_a other | struct drums | struct bass | struct other |
+|---|---|---|---|---|---|---|
+| E-band timed (`split_bp_noteband_timed`) | 2.60 | 11.54 | **33.72** | 2.72 | **29.89** | **34.73** |
+| E-band measured | 2.80 | **18.80** | **34.14** | 2.72 | **24.54** | **30.47** |
+| E-pair timed (`split_bp_fluxpair_timed`) | 2.60 | 8.93 | **47.10** | 2.72 | **12.39** | **39.02** |
+| E-pair measured (`split_bp_fluxpair_measured`) | 2.80 | 9.64 | **45.28** | 2.72 | **21.66** | **34.53** |
+| E-att timed (`split_bp_attack_timed`) | 2.60 | 11.44 | **47.10** | 2.72 | 8.01 | **39.02** |
+| E-att measured (`split_bp_attack_measured`) | 2.80 | **14.29** | **45.28** | 2.72 | **19.63** | **34.53** |
+| E-pair mixed (`split_bp_fluxpair_mixed`, section 7.2) | 2.60 | 9.64 | **45.28** | 2.72 | **21.66** | **34.53** |
+| E-att mixed (`split_bp_attack_mixed`, section 7.3) | 2.60 | 11.44 | **45.28** | 2.72 | 8.01 | **34.53** |
+| B timed (`split_flux_timed`, no pitch) | 2.60 | 6.55 | **49.32** | 2.76 | 7.48 | 6.67 |
+| B measured (`split_flux_measured`, no pitch) | 2.80 | 8.33 | **48.87** | 2.76 | **19.73** | **26.30** |
+
+- **E-att timed is the only variant with pitch whose bass passes on both sets** (11.44 and
+  8.01 ms). E-pair halves D2's bass error on `tier_a` (9.64 against 19.97 ms) but not on
+  `tier_a_struct` (E-pair timed misses by 0.39 ms: 409 matched notes, two of them 30 to 39 ms
+  off). The SuperFlux variants pass bass too, without pitch.
+- **On separated stems the attack start comes early.** E-att measured's bass on `tier_a` has a
+  bias of −4.3 ms (E-pair measured −2.1), and 85 of its 1,080 matched notes are more than
+  12 ms early (E-pair measured: 5), on FLAC items as often as on MP3 ones. On true stems the
+  same rule is the best bass timing there is (the tables above; the development set: p95
+  4.9 ms on Tier A's true bass stem). The likely cause is the separator, whose masks work on
+  long STFT frames and spread each attack backwards, where a rule that looks for the first
+  rise of the stem's power finds it (not verified further). On Tier A E-att
+  measured is behind E-pair measured on bass (F1 at 10 ms 0.770 against 0.896, p95 10.6
+  against 8.1 ms). `_timed` keeps only the notes that also lie near a grid position, which
+  drops most of the early ones.
+- **The calibration does not see this.** `bp_attack` is calibrated on the mixture of the
+  calibration tones, which takes its `bp_fluxpair` path; the attack path's own bias on a bass
+  stem is not measured (invariant 5; a dry run of the attack path on the tones gave +1.13 ms,
+  stable). It needs a calibration on a separated bass stem.
+- **Calibration of the four backends** (bias, MAD, spread between cases, ms): subframe +0.27,
+  1.10, 2.63; noteband +0.29, 0.84, 2.11; fluxpair and attack +2.26, 1.17, 3.10. All four are
+  "unstable" (spread above 1 ms), reported and not tuned away. Fluxpair's +2.26 ms comes from
+  spurious Basic Pitch notes on the lead tones, which move the per-stem anchor; removing it
+  puts fluxpair's times 2 to 3 ms before Basic Pitch's on every stem, which costs F1 at 5 ms
+  (Tier A "other" F1t 5 −0.13), not the bias-free p95. An anchor over confident notes only
+  cut the spread to 1.55 ms but hurt Tier A's "other", so it was not adopted.
+- The subframe backend failed bass already on the development set (FLAC only, oracle tempo:
+  19.05 ms measured) and was not run on the full sets.
+
+### 6.4 Slakh, true stems, tempo detected (`--oracle stems`): the time basis in use
+
+With `--oracle tempo` the grid is the MIDI grid, which sits 1 to 20 ms before the audio of a
+sampled part (section 2.2), so it charges the grid with the renderer's latency. In use the grid
+comes from Beat This!, which hears the audio. Beat This! is poor on these excerpts (BPM error
+6.9 on average, beat error p95 161 ms: tempo octaves on some songs), yet the grid charts get
+better with it: A's F1 at 10 ms rises from 0.571 to 0.707 (drums), 0.357 to 0.481 (bass),
+0.620 to 0.740 (piano). Measured charts hardly move (D2 within 0.005 everywhere).
+
+D2 − A, both with the detected tempo, expert, paired over the 20 songs:
+
+| instrument | timing_p95_ms | f1_10ms | f1_50ms |
+|---|---|---|---|
+| drums | +0.5 [−3.5, +3.9] | +0.015 [−0.028, +0.058] | +0.030 [+0.012, +0.053] |
+| bass | **−8.2 [−13.6, −2.9]** | +0.118 [+0.002, +0.252] | +0.139 [+0.080, +0.209] |
+| guitar | **−8.6 [−13.6, −1.7]** | +0.134 [+0.030, +0.239] | +0.200 [+0.109, +0.311] |
+| piano | **−4.8 [−7.2, −1.4]** | +0.108 [+0.016, +0.226] | +0.067 [+0.032, +0.121] |
+| other | −1.1 [−8.1, +2.3] | +0.008 [−0.018, +0.029] | +0.030 [+0.001, +0.063] |
+
+So in use, measured time beats the grid on every pitched part but "other", beyond the
+intervals; drums tie at 10 ms.
+
+Every variant with the tempo detected, expert, F1 at 10 ms / timing p95 ms (5, 20 and 50 ms
+in `SPLIT/tables.md`):
+
+| variant | drums | bass | guitar | piano | other |
+|---|---|---|---|---|---|
+| A split_bp (grid) | 0.707 / 8.0 | 0.481 / 33.6 | 0.319 / 39.2 | 0.740 / 15.1 | 0.185 / 44.0 |
+| B split_flux (grid, no pitch) | 0.709 / 8.0 | 0.431 / 29.5 | 0.222 / 33.7 | 0.642 / 11.4 | 0.200 / 24.0 |
+| D1 split_bp_timed | 0.700 / 7.2 | 0.547 / 29.4 | 0.354 / 41.1 | 0.811 / 10.2 | 0.182 / 43.5 |
+| D2 split_bp_measured | 0.721 / 8.5 | 0.600 / 25.4 | 0.454 / 30.6 | 0.849 / 10.3 | 0.193 / 42.9 |
+| E-band measured | 0.722 / 8.5 | 0.641 / 24.5 | 0.464 / 26.6 | 0.898 / 8.7 | 0.199 / 41.6 |
+| E-pair timed | 0.701 / 7.2 | 0.604 / 27.1 | 0.380 / 44.3 | 0.766 / 5.8 | 0.203 / 43.0 |
+| E-pair measured | 0.723 / 8.5 | 0.646 / 23.0 | 0.466 / 26.1 | 0.917 / 6.3 | 0.208 / 42.8 |
+| E-att timed | 0.702 / 7.2 | 0.722 / 24.9 | (= E-pair timed) | (= E-pair timed) | (= E-pair timed) |
+| E-att measured | 0.723 / 8.5 | 0.776 / 23.1 | (= E-pair measured) | (= E-pair measured) | (= E-pair measured) |
+| B timed (no pitch) | 0.702 / 7.2 | 0.451 / 24.6 | 0.209 / 32.3 | 0.694 / 4.4 | 0.197 / 19.0 |
+| B measured (no pitch) | 0.723 / 8.7 | 0.592 / 24.4 | 0.271 / 29.5 | 0.763 / 5.2 | 0.237 / 19.0 |
+
+- The detected grid follows the audio, latency included, so the on-grid (`_timed`) selections
+  keep more notes than on the MIDI grid: E-att timed's bass rises from F1 0.569 to 0.722 at
+  10 ms (R 50 0.60 to 0.74). Measured selections are unchanged within 0.005.
+- The pattern of section 6.3 holds: among variants with pitch, E-pair and E-att time piano
+  best (p95 5.8 to 6.4 ms against 10.2 for Basic Pitch's own times), E-att measured has the
+  best bass F1 at every tolerance, and on "other" only SuperFlux onsets are precise (p95 19
+  to 24 ms against 42 to 44 for every Basic Pitch variant) while finding a quarter of the
+  notes or fewer.
+
+### 6.5 Slakh, separated stems, tempo detected (no oracle): end to end
+
+The 13 songs whose BS-RoFormer SW separation was cached when the runs started (Track00001 to
+00013; the other seven were still separating, one song at a time under the heavy lock), with
+everything detected: stems, tempo, events. All twelve variants ran on those 13 songs from one
+cache, one profile at a time, and every kept chart was checked to be its own run's. Expert,
+F1 at 10 ms / timing p95 ms (every tolerance in `SPLIT/tables.md`):
+
+| variant | drums | bass | guitar | piano | other |
+|---|---|---|---|---|---|
+| A split_bp (grid) | 0.783 / 7.1 | 0.341 / 33.5 | 0.359 / 35.4 | 0.720 / 14.5 | 0.177 / 39.4 |
+| B split_flux (grid, no pitch) | 0.787 / 7.0 | 0.181 / 30.7 | 0.208 / 27.7 | 0.617 / 11.0 | 0.131 / 28.0 |
+| D1 split_bp_timed | 0.766 / 7.9 | 0.369 / 33.8 | 0.415 / 33.8 | 0.755 / 10.9 | 0.166 / 37.8 |
+| D2 split_bp_measured | 0.771 / 9.0 | 0.416 / 28.1 | 0.531 / 30.9 | 0.725 / 11.8 | 0.187 / 37.8 |
+| E-pair timed | 0.766 / 7.9 | 0.362 / 31.5 | 0.399 / 31.5 | 0.649 / 10.2 | 0.160 / 40.1 |
+| E-pair measured | 0.771 / 9.0 | 0.406 / 22.9 | 0.545 / 30.0 | 0.781 / 11.0 | 0.167 / 39.2 |
+| E-pair mixed (`split_bp_fluxpair_mixed`) | 0.766 / 7.9 | 0.406 / 22.9 | 0.545 / 30.0 | 0.781 / 11.0 | 0.167 / 39.2 |
+| E-att timed | 0.765 / 7.9 | 0.476 / 26.5 | 0.399 / 31.5 | 0.649 / 10.2 | 0.160 / 40.1 |
+| E-att measured | 0.770 / 9.0 | 0.544 / 22.7 | 0.543 / 30.0 | 0.781 / 11.0 | 0.167 / 39.2 |
+| E-att mixed (`split_bp_attack_mixed`) | 0.765 / 7.9 | 0.477 / 26.5 | 0.543 / 30.0 | 0.781 / 11.0 | 0.167 / 39.2 |
+| B timed (no pitch) | 0.768 / 7.9 | 0.217 / 21.4 | 0.195 / 24.0 | 0.646 / 5.3 | 0.118 / 29.0 |
+| B measured (no pitch) | 0.773 / 9.0 | 0.363 / 21.2 | 0.291 / 26.3 | 0.641 / 7.9 | 0.121 / 30.2 |
+
+- **Drums do not depend on the separation** (ADTOF runs on the mix; only the timing reads
+  the drum stem): E-pair mixed's drums score the same on true and separated stems (F1 at 10 ms
+  0.768 and 0.766 on these 13 songs). On-grid drums lead off-grid ones on p95 by about 1 ms
+  (E-pair mixed − D2: −1.18 [−7.89, −0.19]).
+- **Separation costs the pitched parts, unequally.** E-pair mixed on the same 13 songs, true
+  stems to separated: piano F1 at 10 ms 0.921 to 0.781 and p95 6.4 to 11.0 ms, bass 0.489 to
+  0.406, "other" 0.240 to 0.167; guitar holds (0.507 to 0.545). Bleed rises from 0.02 to
+  0.11 on piano and from 0.07 to 0.09 on bass.
+- **Bass.** E-att measured has the best F1 at 10 ms (0.544; it wins the bass rank among all
+  twelve). E-att's bias stays near zero here (−0.4 ms timed, +3.6 measured): the early attack
+  seen on Tier A's separated bass (section 6.3) does not show on Slakh's.
+- **Piano.** Among variants with pitch, E-pair and E-att measured lead (F1 at 10 ms 0.781,
+  p95 tied with A and D1); SuperFlux on the grid (B timed) is the most precise (5.3 ms) with
+  half the recall and no pitch.
+- **Vocals.** Slakh has none; the separator's vocal stem gives 4 or 5 expert notes in all,
+  every one unmatched.
+
 ## 7. Winner
 
-(pending)
+### 7.1 The rule, and how it is read here
+
+bench/BENCHMARK.md: a variant must pass every Tier A gate; rank on Tier B and C by
+`timing_p95_ms`, then `f1_10ms`, then cost, then licence class; a lead counts only beyond the
+bootstrap 95 % interval over songs, otherwise keep the simpler or more permissive variant.
+`split_bench.py rank` applies this per instrument: the best variant on a key wins if it clears
+every other; those it does not clear go on to the next key with it. Every rank below was run
+twice: on these keys against all truth, and on their tight versions (`timing_p95_ms_tight`,
+`f1_tight_10ms`: aligned stems only, truth known to 3 ms), which the proposed rule uses. The
+winning profiles are the same under both; where a leading group differs, it is said (outputs:
+`shared/cache/split/scratch/rank_*.txt`).
+
+1. **Two readings of the gate.** As written, the gate pools every event of a profile: only
+   the `bp_fluxpair` events pass (10.50 and 10.63 ms, section 6.1), so the eligible profiles
+   are the E-pair ones, whatever their selection (section 7.2). Per instrument, as proposed in
+   section 5, a variant is eligible for an instrument when that instrument's expert chart
+   passes on both Tier A sets (section 7.3). Which one applies is decision 2 of section 9.
+2. **Guitar and piano have no Tier A truth**, so no per-instrument gate: every variant is
+   eligible for them.
+   Vocals have no truth anywhere and are not ranked.
+3. **Ranking set**: `tier_b_slakh_split` (BENCHMARK.md lists Slakh under Tier B) with the tempo
+   detected, as in use: true stems (20 songs, the events and selection alone) and separated
+   stems (end to end, section 6.5). Oracle tempo flatters the grid (section 6.4) and does not
+   rank.
+4. **Cost and licence do not separate the variants.** Every Basic Pitch variant costs 26.6 to
+   35.1 s per audio minute on true stems (the same variant measured 31.0 and 35.1 in two runs),
+   SuperFlux ones 24.3 to 31.3, all about 820 to 870 MB; after separation (376 to 745 s per
+   minute) the differences vanish. Every variant is `unverified` through the shared backends.
+   So a tie on both keys goes to the simpler variant.
+5. **A pitched chart needs pitch for its lanes.** SuperFlux variants (B) put every note in one
+   lane. They are ranked like the others, and named where they would win, but not chosen for a
+   pitched instrument (section 4.2; decision for the human).
+
+### 7.2 As written: `split_bp_fluxpair_mixed`
+
+Only the E-pair events pass the pooled gate, so the choice is among their selections. Per
+instrument, true stems, tempo detected, 20 songs, E-pair timed − E-pair measured:
+
+| instrument | timing_p95_ms | f1_10ms | decided |
+|---|---|---|---|
+| drums | **−1.31 [−2.80, −0.03]** (7.18 against 8.49) | −0.022 | timed, on timing |
+| bass | +4.05 [−6.32, +11.85] | −0.043 [−0.121, +0.021] | tie |
+| guitar | +18.19 [−1.45, +22.74] | −0.086 [−0.211, +0.041] | tie |
+| piano | −0.55 [−1.07, +0.16] | **−0.151 [−0.227, −0.079]** (0.766 against 0.917) | measured, on F1 |
+| other | +0.22 [−0.72, +2.08] | −0.005 [−0.025, +0.016] | tie |
+
+Neither selection wins every instrument: off-grid drum events (flams, ghost notes, fills
+between the detected grid's positions) are timed worse than on-grid ones, while the piano
+loses a quarter of its notes on the grid (R 50 0.66 against 0.91). `split_v1` 0.2.1 lets `off_grid`
+name instruments, and `split_bp_fluxpair_mixed` takes off-grid events for every part but the
+drums. Its charts are E-pair measured's on every pitched part (identical numbers) and E-pair
+timed's on the drums (2,590 notes against 2,592: the selector's notes-per-second targets use
+the span of all eligible events, which the pitched parts' off-grid events stretch slightly).
+`rank` over the three puts it in the leading group on every instrument, the only one of them
+that is (on the tight keys too, where E-pair timed also drops out on bass: F1t at 10 ms 0.725
+against 0.785, +0.060 [+0.000, +0.137]): **under BENCHMARK.md as written, the winner is `split_bp_fluxpair_mixed`**. The ties
+on bass, guitar and "other" go to the measured selection, which keeps one setting for every
+pitched part and recalls more of each part (R 50 0.96 against 0.62 on bass, 0.74 against
+0.45 on guitar); the rule itself does not decide them.
+
+Against the ineligible variants, `split_bp_fluxpair_mixed` − D2 and − A (true stems, tempo
+detected, 20 songs; bold: beyond the interval on the primary key):
+
+| instrument | − D2: timing_p95_ms | − D2: f1_10ms | − A: timing_p95_ms | − A: f1_10ms |
+|---|---|---|---|---|
+| drums | **−1.37 [−2.74, −0.04]** | −0.020 [−0.046, −0.002] | −0.90 [−3.98, +2.97] | −0.006 [−0.036, +0.019] |
+| bass | −2.39 [−6.02, +0.63] | +0.047 [+0.005, +0.090] | **−10.61 [−17.50, −5.89]** | +0.165 [+0.032, +0.315] |
+| guitar | −4.48 [−7.90, +11.21] | +0.012 [−0.023, +0.057] | −13.09 [−18.69, +5.96] | +0.147 [+0.053, +0.232] |
+| piano | **−3.93 [−4.92, −2.64]** | +0.068 [+0.036, +0.102] | **−8.75 [−11.51, −5.05]** | +0.177 [+0.097, +0.282] |
+| other | −0.10 [−4.03, +2.02] | +0.015 [−0.010, +0.038] | −1.16 [−8.16, +2.07] | +0.023 [−0.016, +0.061] |
+
+It is ahead of or tied with both on every instrument and key but one: drums F1 at 10 ms,
+0.020 below D2's (the off-grid drum notes it leaves out).
+
+### 7.3 Per instrument: `split_bp_attack_mixed`, without "other"
+
+Eligibility by the per-instrument gate (expert chart, both Tier A sets, sections 6.1 and 6.3),
+and the leaders on Slakh (true stems, tempo detected, 20 songs; `rank` over the 11 variants
+of section 6.4 plus the two mixed profiles; full output in
+`shared/cache/split/scratch/rank_detected13.txt` and `rank_detected_pitched.txt`):
+
+| instrument | eligible | leader on timing_p95_ms, then f1_10ms | among eligible variants with pitch |
+|---|---|---|---|
+| drums | all | tie: every on-grid drum selection (A, B, D1, E timed, both mixed; p95 7.1 to 8.0 ms); the off-grid ones are behind on p95 by 1.4 ms, beyond the interval | tie; both mixed profiles in it |
+| bass | B, B timed (no pitch), E-att timed, E-att mixed | E-att measured (not eligible: 14.29 and 19.63 ms) | **E-att timed = E-att mixed**: p95 tied with B timed (24.9 against 24.6 ms), F1 at 10 ms 0.722 against 0.451 (+0.271 [+0.187, +0.370]) |
+| guitar | all (no Tier A truth) | tie among eight Basic Pitch variants, both mixed included | tie |
+| piano | all (no Tier A truth) | B timed on p95 (4.4 ms), then B measured on F1 (0.763): no pitch, no lanes | tie: E-pair and E-att measured and mixed (p95 6.3 to 6.4 ms, F1 0.917) |
+| other | none | B timed and B measured (no pitch; fail Tier A) | none |
+| vocals | no truth | | |
+
+`split_bp_attack_mixed` takes, from one events backend (`bp_attack`: the bass at its attack
+starts, every other stem by `bp_fluxpair`), on-grid events for drums and bass and off-grid
+events too for the other parts: its bass is E-att timed's and its guitar, piano and other are
+E-att measured's (equal to E-pair measured's to a few notes), as the numbers confirm. It leads
+the bass among eligible variants and is in the leading group on drums, guitar and piano; no
+other profile is (E-att timed drops out on piano, F1 0.767 against 0.917; the E-pair and
+E-att measured basses are not eligible). Under the per-instrument gate it is the winning
+profile, for drums, bass, guitar and piano. On the tight keys the picture is the same, and
+sharper on bass: E-att timed and mixed tie with E-att measured at the top of all 13 variants
+(p95t 8.5 ms against 15.4 to 27.5 for every other variant with pitch, beyond the intervals
+against A, D1, D2 and E-band), and D2 drops out of the guitar's leading group.
+
+"Other" has no eligible variant at expert. At easy only the grid charts pass (A, B, C: 0.33
+to 0.35 ms); the composed profiles chart "other" on measured time, where easy fails too (26.4
+and 26.9 ms; the `_timed` selections 17.6 and 18.4). Under the per-instrument gate "other"
+is left out (`instruments` without `other`); an easy "other" chart from the grid would need a
+time basis per instrument, which `split_v1` does not have. Whether to chart it anyway is the
+human's call (section 9).
+
+Run on Tier A, the two composed profiles get their components' numbers on every instrument
+(E-pair mixed: drums 2.60, bass 9.64 and 21.66 ms; E-att mixed: drums 2.60, bass 11.44 and
+8.01 ms; table of section 6.3), and their events' whole-song verdicts: `gates_passed` true
+for `split_bp_fluxpair_mixed` on both sets, false for `split_bp_attack_mixed`.
+
+The two winners differ only in the bass: E-pair measured's (eligible as written; fails
+`tier_a_struct` at 21.66 ms; F1 at 10 ms 0.646, R 50 0.96) or E-att timed's (passes both
+sets; F1 at 10 ms 0.722, F1 at 5 ms 0.619 against 0.461, R 50 0.74; p95 tied, +1.9
+[−14.4, +8.5] ms). On bladee the on-grid bass keeps 51 expert notes of the 184 that the
+measured selections chart: the 808 sits about 26 ms behind the kick at its attack start,
+off the 150 BPM grid (section 9).
+
+### 7.4 End to end: the same answer, with two small exceptions
+
+The ranks of 7.2 and 7.3 on the 13 separated songs (outputs `rank_sep_*.txt`):
+
+- **As written**: `split_bp_fluxpair_mixed` is in the leading group of every instrument among
+  the E-pair selections on BENCHMARK's keys. On the tight keys "other" goes to E-pair timed
+  (the on-grid "other", F1t at 10 ms): the one place where the composed profile drops out.
+- **Per instrument**: E-att timed and mixed lead the eligible bass variants (F1 at 10 ms
+  0.477 against B timed's 0.217, +0.259 [+0.147, +0.336]; p95 tied; B timed joins them on the
+  tight keys). Drums and piano as on true stems. On guitar `split_bp_attack_mixed` misses the
+  leading group (E-pair measured, D2, E-pair mixed) by 0.002 F1 at 10 ms [+0.000, +0.004]: its
+  guitar events are E-pair's, and its charts differ by 7 notes of 2,360 because `split_v1`
+  sets every instrument's density over the span of all eligible events, which the bass's
+  events move slightly. The rule counts the lead; no player would hear it. On the tight keys it
+  is back in the group.
+
+`split_bp_fluxpair_mixed` against D2 and A, separated, 13 songs (bold: beyond the interval on
+the primary key):
+
+| instrument | − D2: timing_p95_ms | − D2: f1_10ms | − A: timing_p95_ms | − A: f1_10ms |
+|---|---|---|---|---|
+| drums | **−1.18 [−7.89, −0.19]** | −0.005 [−0.029, +0.013] | +0.71 [−3.05, +2.48] | −0.018 [−0.053, +0.010] |
+| bass | **−5.17 [−6.65, −1.65]** | −0.010 [−0.067, +0.039] | **−10.52 [−16.56, −4.66]** | +0.065 [−0.061, +0.195] |
+| guitar | −0.86 [−2.66, +0.66] | +0.015 [−0.013, +0.052] | −5.44 [−13.43, +3.43] | +0.187 [+0.097, +0.274] |
+| piano | −0.80 [−3.31, +1.21] | +0.057 [+0.020, +0.115] | −3.51 [−8.19, +2.20] | +0.062 [−0.047, +0.215] |
+| other | +1.41 [−2.11, +4.23] | −0.021 [−0.052, +0.013] | −0.18 [−7.48, +4.05] | −0.011 [−0.058, +0.036] |
+
+The two composed profiles' basses, separated (E-att mixed − E-pair mixed): timing p95 +3.5
+[−4.9, +7.0] ms and F1 at 10 ms +0.071 [−0.009, +0.157], so tied on both keys; F1 at 5 ms
++0.122 [+0.031, +0.202], tight p95 −6.4 [−10.2, −2.7] ms, recall at 50 ms −0.365 [−0.459,
+−0.271]. E-att's bass is the more precise, E-pair's the more complete.
+
+### 7.5 What to ship
+
+- **By BENCHMARK.md as it stands: `split_bp_fluxpair_mixed`.** It is the only eligible
+  profile family's best selection, on true and separated stems, and ahead of D2 and A on the
+  bass and piano timing that the E backends were built for.
+- **If split charts are gated per instrument (decision 2): `split_bp_attack_mixed`, without
+  "other"** (`instruments: [drums, bass, guitar, piano, vocals]`). Its bass is the only
+  pitched bass that passes Tier A on both sets, and it leads the eligible bass variants on
+  true and separated stems.
+- **My recommendation is the second**, because a split chart is judged at its own notes'
+  times, and under the pooled gate one instrument's precise events carry another's imprecise
+  chart through (E-pair's bass fails `tier_a_struct` at 21.66 ms). Two cautions before it
+  becomes a default: its bass is sparse where the bass sits off the grid (bladee's 808s: 51
+  expert notes against 184; section 9, decision 4, has the two overlays to compare by ear),
+  and E's defaults were tuned on these same songs' true stems (section 6.3), so its leads on
+  true stems are optimistic; the separated stems were not used for tuning.
+- **Vocals** are charted by both profiles from the vocal stem (Basic Pitch notes timed by
+  `bp_fluxpair`), with no truth anywhere: ship them as untested or hold them back (decision
+  6).
 
 ## 8. Cost
 
@@ -375,6 +826,10 @@ CPU only (16 threads, torch at 6), from the result files and stage records.
 | ADTOF on the mix | 2.8 | | modular_drums_guard's |
 | Basic Pitch on the pitched stems | 10.3 (4 stems with energy) | 461 MB (child process) | about 2.2 s per stem-minute |
 | SuperFlux onsets on the pitched stems (B) | under 1 | | |
+| E timing backends, detection alone (2 Slakh songs, 5 true pitched stems, one backend per process) | subframe 6.7, noteband 4.9, fluxpair 9.9, attack 10.0 (Basic Pitch alone 5.9, SuperFlux alone 3.6) | 266 MB; 267 MB; 710 MB; 710 MB (SuperFlux's) | measured by the timing subagent |
+| E variants, whole bench on true stems | 25.5 to 32.0 (all 15 profiles) | 818 to 867 MB | the same as A to D within noise |
+| composed profiles (section 7), whole bench on true stems, tempo detected | 41.3 (`split_bp_fluxpair_mixed`), 38.2 (`split_bp_attack_mixed`) | 833, 831 MB | run beside two other jobs; E-pair measured in the same conditions: 40.9 |
+| any variant end to end on separated Slakh (13 songs, tempo detected) | 781 to 790 | 813 to 845 MB (bench); separation about 2.4 GB | separation's recorded compute added; it ran beside other jobs |
 | lattice (snapping, merging, per-band drum timing) | 7.1 | | |
 | `heuristic_v1` + `split_v1` | 1.7 | | |
 | A, C, D1, D2 on true stems (Slakh, `--oracle tempo,stems`) | 32 to 35 | 823 to 829 MB | the variants share their detectors; the spread is noise |
@@ -395,8 +850,12 @@ Decisions (the research report's "Five decisions belong to the human" has the de
    them, the split-chart keys and decision rules in BENCHMARK.md, and track `SPLIT` in
    result.schema.json. Until then split charts live in `stats` and ids (section 4.1) and
    results say track `P`. The exact diff is in the track's report to the coordinator.
-2. **Whether split charts are gated per instrument** (section 5). Under the current rule no
-   variant with pitched notes is eligible, because the gate pools every event of the profile.
+2. **Whether split charts are gated per instrument** (section 5). The current rule pools every
+   event of the profile: it passes the `bp_fluxpair` variants, whose expert bass chart fails
+   on `tier_a_struct` and whose "other" chart fails everywhere, and it fails `bp_attack`
+   timed, whose bass passes on both sets. Per instrument, the gate decides which instruments
+   a profile may chart (section 7.3). The choice picks the profile: `split_bp_fluxpair_mixed`
+   as written, `split_bp_attack_mixed` without "other" per instrument (section 7.5).
 3. **Data above the 5 GB limit or under a non-commercial licence.** Full-rate Slakh (30 test
    songs, about 1.5 GB, from a gated Hugging Face mirror of unverified integrity, or the
    official 104 GB tarball): removes BabySlakh's 8 kHz bandwidth and its training-split overlap
@@ -405,19 +864,28 @@ Decisions (the research report's "Five decisions belong to the human" has the de
    bowed proxy).
 4. **Feel**, by ear on `shared/cache/split/bladee/` (click overlays per instrument): how
    sparse Easy and Normal should be, holds, Easy drums, and whether vocals are judged by
-   pitch or charted as lanes.
+   pitch or charted as lanes. Both composed profiles are rendered there, with overlays
+   (`<profile>/audition_<instrument>.<tier>.flac`); their bass is the one difference:
+   `split_bp_fluxpair_mixed/audition_bass.hard.flac` (measured, 49 hard notes) against
+   `split_bp_attack_mixed/audition_bass.hard.flac` (attack start, on the grid, 33).
 5. **Licence records** for the shared backends (BS-RoFormer SW, Beat This!, ADTOF:
    `unverified`) and for non-commercial data.
+6. **"Other" and vocals.** No variant charts "other" within the gate at expert, and vocals
+   have no truth anywhere. Ship them ungated and say so, or leave them out until there is
+   truth (section 7.3).
 
 Open questions:
 
 - **808 bass.** On bladee, 213 of 262 bass notes lie within 120 ms of a kick, a median 62 ms
-  after it (quartiles 43 and 69 ms). In trap the 808 usually starts with the kick, so Basic
-  Pitch probably fires once the 808's pitch settles, or the separator gives the 808's attack
-  to the drum stem. Either way the bass chart of such a song is about 60 ms late on measured
-  time, and on the grid its notes snap to 32nds and triplets, which empties Easy and Normal
-  (4 notes each). No truth here has pitched 808s (`tier_a_808` has 808 kicks, no bass notes):
-  a Tier A case with a pitched 808 under the kick would measure it.
+  after it (quartiles 43 and 69 ms) with Basic Pitch's times, 58 ms with `bp_fluxpair`'s.
+  `bp_attack` (the attack start of the bass stem's power) puts them a median 26 ms after the
+  kick (quartiles 9 and 34 ms), and the share of bass notes on beats, 8ths and 16ths rises
+  from 4 % to 29 %, so Easy and Normal bass get 42 and 74 notes instead of 4 and 4 (D2). In trap the 808
+  usually starts with the kick, so Basic Pitch and SuperFlux most likely fire once the 808's
+  pitch settles, about 35 ms after its power starts. No truth here has pitched 808s
+  (`tier_a_808` has 808 kicks and no bass notes), and `bp_attack` fails the bass gate on Tier A.
+  A Tier A case with a pitched 808 under the kick would settle this. Until then, the click
+  overlays in `shared/cache/split/bladee/` let the human judge it by ear.
 - **"Other".** On true stems Basic Pitch charts "other" (organs, strings, synths, brass) at
   precision 0.34 at 50 ms: soft attacks and sustained notes become many onsets. SuperFlux
   onsets (B) are precise (0.90) but find 15 % of the notes and give no pitch, so no lanes.
