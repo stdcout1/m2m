@@ -1,0 +1,13 @@
+# Diagnostic (chosen after seeing the results, not a candidate under the predeclared rule):
+# holds_kick808_replace with easy's minimum hold length lowered from 2 to 1.5 beats, the
+# length of a dotted-quarter 808 (174 of bladee's 239 measured kick lengths at 150 BPM).
+name: holds_kick808_replace_easy1p5
+extends: holds_kick808_replace
+description: holds_kick808_replace with a 1.5-beat minimum hold in easy (diagnostic).
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_drum_classes: [kick]
