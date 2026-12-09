@@ -144,14 +144,18 @@ def test_sustain_stops_where_a_staccato_bass_note_stops():
     assert first is not None and first > 1.8 * step
 
 
-def test_a_kick_inside_a_held_bass_note_does_not_end_it():
-    """struct's trap: a 2-beat bass note with a second kick one beat in, which starts nothing."""
+def test_a_kick_inside_a_held_bass_note_ends_it_unless_asked():
+    """struct's trap: a 2-beat bass note with a second kick one beat in, which starts nothing.
+    By default the second kick ends the first one's sound; next_hit_needs_onset lets it run."""
     from m2m import sustain
 
-    cfg = sustain.settings({})
     beat = round(SR * 60 / 145)
     n = SR * 4
-    band = sustain.Band(_bass_notes([(SR, 2 * beat, 36, 0.9)], n), SR, cfg)
+    x = _bass_notes([(SR, 2 * beat, 36, 0.9)], n)
+    default = sustain.settings({})
+    assert sustain.lengths([SR, SR + beat], sustain.Band(x, SR, default), n, default)[0] == beat
+    cfg = sustain.settings({"next_hit_needs_onset": True})
+    band = sustain.Band(x, SR, cfg)
     rules: list = []
     got = sustain.lengths([SR, SR + beat], band, n, cfg, rules)
     assert got[1] is None  # no sound starts with the second kick

@@ -11,9 +11,10 @@ For each event of a listed class, on the listed stem's low band (STFT `n_fft`, h
    `onset_ms` of the hit, and the band level right after the hit within `active_db` of the
    stem's loud level (its 95th percentile over frames above silence).
 2. The sound stops at the first of:
-   - `next_hit`: the next listed hit that starts a sound on the stem (by test 1's onset rule;
-     with `next_hit_needs_onset` false, any next listed hit). A kick over a bass note that
-     goes on does not end it.
+   - `next_hit`: the next listed hit (a new kick is a hit the player hears, so a kick's hold
+     ends there). With `next_hit_needs_onset`, only a next hit that starts a sound on the
+     stem by test 1's onset rule, so a kick over a bass note that goes on does not end it
+     (off: on struct's trap it merges a note with a same-pitch legato one, docs/tracks/E.md).
    - `retrigger`: a band onset at least `guard_ms` after the hit whose level jumps
      `cut_jump_db` or more, moved by `onset_offset_ms`.
    - `change`: the band's spectral shape changes, at least `change_guard_ms` after the hit,
@@ -43,8 +44,8 @@ from scipy.ndimage import maximum_filter1d
 from m2m import dsp
 from m2m.audio import read_pcm16
 
-# 0.1.0: drop 10 dB, every next hit cuts, no shape change (merged at a41b28e).
-# 0.2.0: shape-change cut, a next hit cuts only if it starts a sound, drop 20 dB.
+# 0.1.0: drop 10 dB, no shape change (merged at a41b28e).
+# 0.2.0: shape-change cut, drop 20 dB; next_hit_needs_onset added (off).
 VERSION = "0.2.0"
 
 DEFAULTS = {
@@ -65,7 +66,7 @@ DEFAULTS = {
     "guard_ms": 80.0,
     "attack_ms": 60.0,
     "min_ms": 100.0,
-    "next_hit_needs_onset": True,
+    "next_hit_needs_onset": False,
     # None: no shape-change cut (version 0.1.0's rule)
     "change_cut": 0.15,
     "change_lag_ms": 30.0,
