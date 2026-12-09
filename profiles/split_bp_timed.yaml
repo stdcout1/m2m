@@ -1,0 +1,10 @@
+# Track SPLIT: split_bp's notes (on-grid events only, as heuristic_v1), but every split chart is
+# judged at its events' measured samples instead of their grid positions. Separates the time
+# basis from split_bp_measured's other change, off-grid eligibility (docs/tracks/SPLIT.md).
+name: split_bp_timed
+extends: split_bp
+description: split_bp with per-instrument charts judged on measured time; on-grid events only.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
