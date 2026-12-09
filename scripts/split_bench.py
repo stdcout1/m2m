@@ -130,6 +130,15 @@ def cmd_run(a) -> int:
         truth = read_json(dataset / item["truth"])
         song_id = sha256_file(dataset / item["file"])[:16]
         doc = read_json(Path(a.work) / song_id / "chart.json")
+        # The work directory holds the last chart written for the song: refuse a chart that
+        # another run (another profile, or another checkout) wrote there in the meantime.
+        made = doc["provenance"]["pipeline"]
+        if made["profile"] != a.profile or made["git_sha"] != result["git_sha"]:
+            raise RuntimeError(
+                f"{item['id']}: {Path(a.work) / song_id / 'chart.json'} was written by "
+                f"{made['profile']} at {made['git_sha']}, not by this run ({a.profile} at "
+                f"{result['git_sha']}): another run shares the work directory"
+            )
         # An MP3 variant decodes to other samples than the truth's lossless original, at the
         # same rate and, after stage 0's delay compensation, the same length.
         ca, ta = doc["audio"], truth["audio"]
