@@ -13,8 +13,10 @@ true peak +0.7 dBTP). No human chart, so judge by ear.
 
 | Directory | Profile | Commit | Tempo |
 |---|---|---|---|
-| `bladee_default_detected` | default (`holds_kick808_replace_easy1p5`) | cbbd498 | detected: the MP3 alone (acceptance 1) |
-| `bladee_default_bpm150` | default (`holds_kick808_replace_easy1p5`) | cbbd498 | `--bpm 150`, the human's beat level |
+| `bladee_default_detected` | default (`holds_kick808_replace_easy1p5`, `m2m.sustain` 0.2.0) | 08bc155 | detected: the MP3 alone (acceptance 1) |
+| `bladee_default_bpm150` | default (`holds_kick808_replace_easy1p5`, `m2m.sustain` 0.2.0) | 08bc155 | `--bpm 150`, the human's beat level |
+| `bladee_holds_v010_detected` | default at cbbd498 (`m2m.sustain` 0.1.0: the holds the human first heard) | cbbd498 | detected |
+| `bladee_holds_v010_bpm150` | the same | cbbd498 | `--bpm 150` |
 | `bladee_modular_drums_guard_gate_detected` | `modular_drums_guard_gate` (the default until cbbd498: no holds) | fd3e4f9 | detected |
 | `bladee_modular_drums_guard_gate_bpm150` | `modular_drums_guard_gate` | fd3e4f9 | `--bpm 150` |
 | `bladee_modular_drums_guard_detected` | `modular_drums_guard` (the default until fd3e4f9) | 1019e34 | detected |
@@ -45,21 +47,27 @@ Every chart passes `spec/validate_chart.py --strict`.
   level gate moves 7 hi-hats about 5 ms later. 16 are off the grid. No pitched notes and no
   vocals: the default charts drums only (no pitched-note backend passes the Tier A gate).
 - **Long notes** (150 BPM). All 239 kicks carry the measured length of the 808 they start in
-  the bass stem (track E); 174 last exactly 1.5 beats (dotted quarters). Holds: easy 144 (88 s
-  held, mostly back to back), normal 37, hard 46, expert 45, every one an 808; in easy a hold
+  the bass stem (track E); 175 last exactly 1.5 beats (dotted quarters). Holds: easy 142 (85.5 s
+  held, mostly back to back), normal 37, hard 45, expert 44, every one an 808; in easy a hold
   replaces the taps inside it, the other tiers hold only where no tap falls inside (single
   lane). `holds.txt`-style lists: `shared/cache/track_c/v2_bladee_holds_kick808_replace_easy1p5/holds.txt`
-  (the same chart). At the detected 75 BPM an 808 is 0.75 beat, under every tier's minimum, so
-  that chart holds 1 per tier: holds need the beat level (`--bpm 150` or `--double-tempo`).
-- **Tiers** (150 BPM), notes per second against the selector's targets: easy 236 (1.47 / 1.5;
-  144 of them holds), normal 440 (2.74 / 3.0), hard 491 (3.06 / 5.0), expert 495 (3.08 / 7.5). Each tier is a
+  (`m2m.sustain` 0.1.0). At the detected 75 BPM an 808 is 0.75 beat, under every tier's minimum, so
+  that chart holds none: holds need the beat level (`--bpm 150` or `--double-tempo`).
+  `m2m.sustain` 0.2.0 (08bc155, lengths stop where the bass sound stops) changed three holds
+  against the 0.1.0 charts the human heard: the easy holds at 0:25.7 and 1:36.2 go (about 0.2 s
+  after the kick the 808 moves from 29 to 41 Hz with no kick on it), and the outro's 5-beat hold
+  at 2:37.2 becomes 1.5 beats (the 808 retriggers every dotted quarter; the lattice has a kick
+  only under the first). The 1-beat hard and expert hold at 0:34.2 goes (a change cuts its kick
+  to 0.75 beat). Taps are unchanged.
+- **Tiers** (150 BPM), notes per second against the selector's targets: easy 237 (1.48 / 1.5;
+  142 of them holds), normal 440 (2.74 / 3.0), hard 491 (3.06 / 5.0), expert 495 (3.08 / 7.5). Each tier is a
   subset of the next; every note sits on a detected event. Hard and expert run short of
   eligible events: the song has 955 drum hits in 160 s, about 6 per second in all.
 - **Repeatability.** A second run from an empty work directory, separation included, gives
   identical `audio.flac` and `validation.json` and a `chart.json` that differs only in
   `provenance.created_utc` (acceptance 7), for `modular_drums` at ef41e64 and again for
   `modular_drums_guard` at 1019e34. For `modular_drums_guard_gate` at fd3e4f9 and the
-  long-note default at cbbd498, every stage after separation was recomputed in a copy of the
+  long-note default at cbbd498 and at 08bc155, every stage after separation was recomputed in a copy of the
   work directory (the separation itself is unchanged), with the same result.
 - **Cost.** BS-RoFormer 1005 s (16.8 min) for the 2:40 song; every other stage about 20 s.
   `no_separation` takes about 20 s in all.
@@ -112,5 +120,8 @@ To hear the difference, play `audition_expert_split.flac` in `bladee_modular_dru
    ear, would settle which suits this music.
 6. **Long notes: the 808s** (version 2, the human's choice by ear: "the 808s are exactly what
    the longs are"). In the default since cbbd498. Open: holds are per beat, so they vanish at
-   the wrong beat level; kicks over staccato bass get lengths that run past it (not this
-   song; track E is fixing it); vocal holds would need more work (track C's report).
+   the wrong beat level; vocal holds would need more work (track C's report). Kicks over
+   staccato bass got lengths that ran past it (E-GMD; not this song); `m2m.sustain` 0.2.0 fixed
+   it (08bc155), which also removed two easy holds here where the 808 changes note. Open: the
+   20 dB ring-out convention wants an ear check, and trap's 2-beat 808s measure 1 beat where a
+   second kick falls inside (whether a hold may run through a heard kick).

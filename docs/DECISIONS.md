@@ -399,6 +399,19 @@ length runs past the bass note, so its holds are wrong (E-GMD: 7 easy holds in 3
 for E's voice events and holds that may start where no tap is (track C's report). Split
 beatmaps must carry these holds (the human's request).
 
+**Follow-up: `m2m.sustain` 0.2.0** (track E, 275f551..71fbe4f; track C's agreed truth,
+a82a8e0). A length now stops where the bass sound stops: where the bass band's spectral shape
+changes (a new note at another pitch; an 808 that only decays does not change it), at the next
+kick, or 20 dB below the 808's peak (the ring-out convention E and C agreed; a
+reasoned choice, not measured). Every hold of the default on the four sets is right at 0.2.0
+(86 holds; 80 of 164 at 0.1.0): E-GMD's wrong holds are gone, the 808 set's easy holds are 24 of
+24 right, and the taps are unchanged on every set. On the 808 set the p95 end error of a
+beat-or-longer 808 falls from 344 to 9 ms. On bladee (150 BPM) the easy tier holds 142 (144
+before): two holds go where the 808 changes note without a kick, and the outro's 5-beat hold
+(four retriggered 808s) becomes 1.5 beats (docs/tier_c/bladee.md). Open: trap's 2-beat 808s
+measure 1 beat when a second kick falls inside, and whether a hold may run through a heard kick
+is for the ear (E's `next_hit_needs_onset`, off, would need its own benchmark).
+
 ## Version 2: split beatmaps (2026-12-09)
 
 The human: "look into split beatmaps, i.e. beatmaps for each main stem line (instrument)";
