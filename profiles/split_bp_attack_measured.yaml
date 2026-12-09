@@ -1,0 +1,9 @@
+# Track SPLIT, note timing: split_bp_measured (charts judged at the events' samples, off-grid
+# events eligible) with events.bp_attack in place of basic_pitch_stems
+# (m2m.backends.events_split_notes).
+name: split_bp_attack_measured
+extends: split_bp_measured
+description: split_bp_measured, Basic Pitch notes timed by paired SuperFlux onsets, the bass at its attack starts.
+events:
+  - backend: adtof_mix
+  - backend: bp_attack
