@@ -1,0 +1,13 @@
+# Track C, long notes, ideas 1 + 3: c_holds_replace, but normal, hard and expert keep their taps
+# inside a hold (assumes a game with at least two lanes: the hold in one, taps in another);
+# easy stays single-lane (no note inside a hold).
+name: c_holds_replace_lanes
+extends: c_holds_replace
+description: c_holds_replace; harder tiers may put taps inside a hold (two lanes assumed).
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 2, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}

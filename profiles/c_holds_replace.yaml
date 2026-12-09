@@ -1,0 +1,13 @@
+# Track C, long notes, idea 1 (with idea 4): in easy a hold on a long sustained sound may start
+# on a slot of normal and replace the taps inside its span, when its score times its length
+# cost (1 + length / 2 beats) is at least the scores of the notes it displaces. Other tiers:
+# holds where they fit. No note starts inside a hold in any tier.
+name: c_holds_replace
+extends: modular_drums_guard
+description: modular_drums_guard; heuristic_v1 holds; in easy a hold replaces the taps inside it when it scores higher.
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 2, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]

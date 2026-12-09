@@ -1,0 +1,12 @@
+# Track C, long notes (version 2), idea "fit": a tap becomes a hold on the slot's best sustained
+# sound (any holdable event in the slot, not only the one representing it) where no other note
+# of the tier starts inside the hold. Minimum lengths per tier (idea 4). No tap is removed.
+# For development on true events: --oracle tempo,events,structure (docs/tracks/C.md, "Long notes").
+name: c_holds_fit
+extends: modular_drums_guard
+description: modular_drums_guard; heuristic_v1 holds where they fit (min 2/1.5/1/1 beats, no overlap).
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: fit
+    hold_min_beats: {easy: 2, normal: 1.5, hard: 1, expert: 1}

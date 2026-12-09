@@ -2,7 +2,9 @@
 
 There is no game yet, so sync and selection are judged by ear. Clicks sit at the time a
 consumer would judge the note against (the chart's time_basis: grid position or measured
-sample). Downbeat notes get a higher click. The canonical file is read, never modified.
+sample). Downbeat notes get a higher click. A hold also sounds a quiet tone from its start to
+the grid time of its `end_beat`, ending with a soft low tick at the release, so long notes can
+be judged by ear too. The canonical file is read, never modified.
 """
 
 from __future__ import annotations
@@ -14,7 +16,10 @@ import numpy as np
 from m2m import audio as audio_io
 from m2m.jsonio import read_json
 from m2m.metrics import note_samples
-from m2m.timebase import BarGrid, beat_to_fraction
+from m2m.timebase import BarGrid, TempoMap, beat_to_fraction
+
+HOLD_HZ = 660.0
+RELEASE_HZ = 900.0
 
 
 def click(sample_rate: int, accent: bool) -> np.ndarray:
@@ -25,6 +30,23 @@ def click(sample_rate: int, accent: bool) -> np.ndarray:
     return np.sin(2 * np.pi * f * t) * np.exp(-t / 0.005) * ramp
 
 
+def hold_tone(sample_rate: int, n: int) -> np.ndarray:
+    """A soft tone n samples long (fundamental plus a quieter octave), 10 ms fade in, 40 ms out."""
+    t = np.arange(n) / sample_rate
+    tone = np.sin(2 * np.pi * HOLD_HZ * t) + 0.3 * np.sin(4 * np.pi * HOLD_HZ * t)
+    env = np.ones(n)
+    a, r = min(n, int(0.010 * sample_rate)), min(n, int(0.040 * sample_rate))
+    env[:a] = np.linspace(0.0, 1.0, a, endpoint=False)
+    env[n - r :] = np.minimum(env[n - r :], np.linspace(1.0, 0.0, r))
+    return tone * env / 1.3
+
+
+def release_tick(sample_rate: int) -> np.ndarray:
+    n = int(0.020 * sample_rate)
+    t = np.arange(n) / sample_rate
+    return 0.5 * np.sin(2 * np.pi * RELEASE_HZ * t) * np.exp(-t / 0.004)
+
+
 def render(
     chart_path: Path,
     tier: str | None = None,
@@ -32,6 +54,8 @@ def render(
     mode: str = "mix",
     click_db: float = -6.0,
     music_db: float = -3.0,
+    hold_db: float = -20.0,
+    holds: bool = True,
 ) -> Path:
     chart_path = Path(chart_path)
     chart = read_json(chart_path)
@@ -61,8 +85,20 @@ def render(
         if 0 <= s < len(track):
             end = min(len(track), s + len(k))
             track[s:end] += k[: end - s]
-    music = audio.float() * 10 ** (music_db / 20)
     clicks = track * 10 ** (click_db / 20)
+    if holds:
+        tm = TempoMap(chart["tempo_map"]["anchors"])
+        sustain = np.zeros(audio.num_samples)
+        for s, n in zip(times, c["notes"], strict=True):
+            if n["type"] != "hold":
+                continue
+            e = min(len(sustain), tm.grid_sample(beat_to_fraction(n["end_beat"])))
+            if 0 <= s < e:
+                sustain[s:e] += hold_tone(sr, e - s) * 10 ** (hold_db / 20)
+                tick = release_tick(sr)[: len(sustain) - e]
+                sustain[e : e + len(tick)] += tick * 10 ** (click_db / 20)
+        clicks = clicks + sustain
+    music = audio.float() * 10 ** (music_db / 20)
     if mode == "split":
         mixed = np.stack([music.mean(axis=1), clicks], axis=1)
     elif mode == "mix":
