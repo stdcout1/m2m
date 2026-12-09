@@ -116,7 +116,13 @@ def cmd_run(a) -> int:
         truth = read_json(dataset / item["truth"])
         song_id = sha256_file(dataset / item["file"])[:16]
         doc = read_json(Path(a.work) / song_id / "chart.json")
-        if doc["audio"]["pcm_sha256"] != truth["audio"]["pcm_sha256"]:
+        # An MP3 variant decodes to other samples than the truth's lossless original, at the
+        # same rate and, after stage 0's delay compensation, the same length.
+        ca, ta = doc["audio"], truth["audio"]
+        if ca["pcm_sha256"] != ta["pcm_sha256"] and (
+            ca["sample_rate"] != ta["sample_rate"]
+            or abs(ca["num_samples"] - ta["num_samples"]) > ta["sample_rate"] // 20
+        ):
             raise RuntimeError(f"{item['id']}: chart and truth audio differ")
         songs[item["id"]] = sm.score_song(doc, truth, parts)
         keep = (
