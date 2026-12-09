@@ -307,7 +307,7 @@ were reused and pYIN never ran.
 - **Taps and gates stay the default's.**
   - `tier_a` (33) and `tier_a_struct` are identical to the digit in every single-lane variant,
     and their gates pass (p99 2.17 and 2.54 ms).
-  - On the 808 set, `replace` removes one easy tap in the five songs (pacing 0.933 against
+  - On the 808 set, `replace` removes one easy tap in the five songs (`pacing_corr` 0.933 against
     0.950); `replace_budget` removes none.
   - On E-GMD easy has 48.8 notes per song against 48.9. The 808 set fails its gates exactly as
     the default does (Beat This reads the 150 BPM cases at 75).
@@ -422,7 +422,9 @@ mean is an 808"). That is the events stage's to fix; the selector cannot tell.
 - Subset consistency is 1.000 and events F1 is unchanged.
 - The gates are unchanged in every variant.
 - Repeat consistency and onset support are unchanged.
-- Easy notes per song, easy density error and pacing differ only as follows:
+- Easy notes per song, easy density error and pacing (`pacing_corr`, over all tiers; easy's
+  own `pacing_corr.easy` on the 808 set is 1.000 for the default and `replace_budget`, 0.933
+  for the other four, and 0.799 for all on E-GMD) differ only as follows:
 
 | Set | `default` | `replace`, `lanes`, `voice_replace`, `easy1p5` | `replace_budget` |
 |---|---|---|---|
