@@ -569,3 +569,13 @@ def test_hold_budget_keeps_the_density_budget(tmp_path):
     # Replacing holds free what they cost, so the tier costs no more than fit's.
     assert cost(hard["bud"]) <= cost(hard["fit"]) + 1e-9
     assert cost(hard["bud"]) <= cost(hard["rep"])
+
+
+def test_truth_sustains_count_a_chord_once_and_two_sounds_twice():
+    ev = [
+        {"sample": 100, "duration_samples": 400, "stem": "other", "class": "pad"},
+        {"sample": 100, "duration_samples": 420, "stem": "other", "class": "pad"},
+        {"sample": 100, "duration_samples": 200, "stem": "other", "class": "bowed"},
+        {"sample": 100, "stem": "drums", "class": "kick"},
+    ]
+    assert cm.truth_sustains(ev) == [(100, 300, "other"), (100, 520, "other")]

@@ -25,7 +25,8 @@ whole-chart shifts and kind to looping. Track C adds:
 
 Holds (long notes; docs/tracks/C.md, "Long notes"). A hold starts at its note's judged time
 and ends at the grid time of its `end_beat`. A truth sustained sound is a truth event with
-`duration_samples`, one per (stem, onset) (a chord is one sound), ending at its longest voice.
+`duration_samples`, one per (stem, class, onset) (a chord is one sound), ending at its longest
+voice.
 
 - hold_precision_{5,10,20,50}ms: share of holds matched one-to-one to a truth sustained sound
   whose onset is within the tolerance of the hold's start and whose end is within
@@ -194,14 +195,15 @@ def hold_spans(chart: dict, by_id: dict[str, dict], tempo_map: dict) -> list[tup
 
 
 def truth_sustains(truth_events: list[dict]) -> list[tuple[int, int, str]]:
-    """Distinct truth sustained sounds: (onset, end, stem), one per (stem, onset)."""
-    best: dict[tuple[str, int], int] = {}
+    """Distinct truth sustained sounds: (onset, end, stem), one per (stem, class, onset), so a
+    chord is one sound and a pad and a bowed note starting together are two."""
+    best: dict[tuple[str, str, int], int] = {}
     for e in truth_events:
         d = e.get("duration_samples")
         if d:
-            k = (e["stem"], int(e["sample"]))
+            k = (e["stem"], e["class"], int(e["sample"]))
             best[k] = max(best.get(k, 0), int(e["sample"]) + int(d))
-    return sorted((s, end, stem) for (stem, s), end in best.items())
+    return sorted((s, end, stem) for (stem, _c, s), end in best.items())
 
 
 def hold_match(holds: list[tuple], sustains: list[tuple], sr: int, tol_ms: float) -> int:
