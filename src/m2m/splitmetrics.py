@@ -22,6 +22,7 @@ Per (song, instrument, tier), from `score_chart`:
 |---|---|
 | counts[tol] | (tp, fp, fn) of chart onsets against the part's truth onsets, one-to-one |
 | counts_tight[tol] | the same on tight truth only |
+| counts_pitched[tol] | pitched charts: against every pitched part's truth (drums aside), so precision_pitched minus precision is the share of real notes given to the wrong instrument |
 | errors_ms / errors_tight_ms | signed error (chart minus truth) of pairs matched at 50 ms |
 | bleed | chart onsets unmatched at 50 ms that lie within 50 ms of another part's truth |
 | lane_steps, lane_agree, lane_reversals | pitched charts, successive matched single-note onsets with a single truth pitch where the true pitch changes: steps, steps whose lane moves the same way, steps whose lane moves the other way |
@@ -158,13 +159,24 @@ def _sign(x: float) -> int:
     return (x > 0) - (x < 0)
 
 
-def score_chart(chart: ChartOnsets, truth: list[Onset], others: list[Onset], sr: int) -> dict:
+def score_chart(
+    chart: ChartOnsets,
+    truth: list[Onset],
+    others: list[Onset],
+    sr: int,
+    pitched: list[Onset] | None = None,
+) -> dict:
     est = chart.onsets
     out: dict = {"n_chart": len(est), "n_truth": len(truth)}
     out["counts"] = {}
     for tol in TOLERANCES_MS:
         tp = len(_pairs(truth, est, sr, tol))
         out["counts"][tol] = (tp, len(est) - tp, len(truth) - tp)
+    if pitched is not None:  # any pitched part: a real note, whichever instrument plays it
+        out["counts_pitched"] = {}
+        for tol in TOLERANCES_MS:
+            tp = len(_pairs(pitched, est, sr, tol))
+            out["counts_pitched"][tol] = (tp, len(est) - tp, len(pitched) - tp)
     p50 = _pairs(truth, est, sr, 50.0)
     out["errors_ms"] = [(est[j].sample - truth[i].sample) * 1000.0 / sr for i, j in p50]
 
@@ -231,7 +243,12 @@ def score_song(doc: dict, truth_doc: dict, parts: tuple[str, ...]) -> dict:
     tev = truth_doc["events"]
     charts = song_charts(doc)
     out: dict = {}
-    for inst in (*parts, split.LEAD):
+    # Every part the truth knows, every instrument charted (a chart of a part that does not
+    # play is a presence error), and the lead.
+    extra = [i for i in charts if i not in parts and i not in (split.MIX, split.LEAD)]
+    pitched_parts = {p for p in parts if p != "drums"}
+    pitched = truth_onsets(tev, pitched_parts, sr) if pitched_parts else []
+    for inst in (*parts, *extra, split.LEAD):
         if inst == split.LEAD:
             own: set[str] = {p for p in parts if p in split.PITCHED and p != "bass"}
             if not own or inst not in charts:
@@ -247,7 +264,9 @@ def score_song(doc: dict, truth_doc: dict, parts: tuple[str, ...]) -> dict:
             "tiers": {},
         }
         for c in charts.get(inst, []):
-            row["tiers"][c.tier] = score_chart(c, truth, others, sr)
+            row["tiers"][c.tier] = score_chart(
+                c, truth, others, sr, pitched if inst != "drums" else None
+            )
         out[inst] = row
     return out
 
@@ -287,6 +306,11 @@ def pooled(rows: list[dict]) -> dict:
             out[f"precision{suffix}_{tol}ms"] = tp / (tp + fp) if tp + fp else None
             out[f"recall{suffix}_{tol}ms"] = tp / (tp + fn) if tp + fn else None
             out[f"f1{suffix}_{tol}ms"] = 2 * tp / (2 * tp + fp + fn) if tp + fp + fn else None
+    if all("counts_pitched" in r for r in rows) and rows:
+        for tol in TOLERANCES_MS:
+            tp = sum(r["counts_pitched"][tol][0] for r in rows)
+            fp = sum(r["counts_pitched"][tol][1] for r in rows)
+            out[f"precision_pitched_{tol}ms"] = tp / (tp + fp) if tp + fp else None
     out.update(_timing([x for r in rows for x in r["errors_ms"]]))
     out.update(
         {

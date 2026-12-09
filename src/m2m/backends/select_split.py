@@ -261,7 +261,7 @@ class SplitSelector(SelectorBackend):
             n_lanes = int(p["lanes_per_tier"].get(tier, 5))
             picked = [(b, note, self._chord(note, evs, limit)) for b, note, evs in positions]
             lane_of = self._lane_map(picked, n_lanes, bars)
-            nxt = [b for b, _n, _e in picked][1:] + [None]
+            nxt = [b for b, _n, _e in picked][1:] + [None] * bool(picked)
             for (b, note, chord), b_next in zip(picked, nxt, strict=True):
                 out += self._pitched_notes(note, chord, lane_of, b, b_next)
             chart["stats"]["lanes"] = {
