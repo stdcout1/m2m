@@ -1,10 +1,11 @@
-# The profile `m2m run` uses when none is named (docs/DECISIONS.md). Phase 2 chose
-# modular_drums: the only separated profile that passes every Tier A gate, ahead of
-# no_separation on Tier B drums at 5 and 10 ms. Version 2 added track S's band guard (task 1:
-# a drum hit keeps ADTOF's time where the drum stem lacks its band, which puts 808 kicks back
-# on the beat) and level gate (task 2: the stem's peak must be loud just after it, which skips
-# the separator's pre-echo before a kick layered on an 808, and tightens real kicks and
-# snares). It takes minutes per song on CPU (BS-RoFormer); `--profile no_separation` is the
-# fast alternative, `permissive_only` the permissive one.
+# The profile `m2m run` uses when none is named (docs/DECISIONS.md).
+# - Phase 2 chose modular_drums: the only separated profile that passes every Tier A gate, ahead
+#   of no_separation on Tier B drums at 5 and 10 ms.
+# - Version 2 added track S's band guard and level gate to its drum timing
+#   (modular_drums_guard_gate), then long notes: kicks carry the measured length of the 808
+#   they start in the bass stem (track E), and heuristic_v1 holds them, replacing the taps
+#   inside in easy, minimum 1.5 / 1.5 / 1 / 1 beats (track C; the human chose the 808s).
+# It takes minutes per song on CPU (BS-RoFormer); `--profile no_separation` is the fast
+# alternative, `permissive_only` the permissive one.
 name: default
-extends: modular_drums_guard_gate
+extends: holds_kick808_replace_easy1p5

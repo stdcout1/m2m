@@ -264,6 +264,12 @@ def test_default_profile_is_the_phase2_decision():
     r = load_profile("default").resolved()
     assert r["lattice"]["timing_band_floor_db"] == -20
     assert r["lattice"]["timing_level_gate_db"] == 15
+    # version 2 long notes: 808 lengths on kicks (track E), held from 1.5 beats in easy (track C)
+    assert r["lattice"]["sustain"]["classes"] == ["kick"]
+    assert r["lattice"]["sustain"]["stem"] == "bass"
+    sel = r["select"]["params"]
+    assert sel["hold_mode"] == "replace" and sel["hold_drum_classes"] == ["kick"]
+    assert sel["hold_min_beats"]["easy"] == 1.5
     assert r["stems"]["backend"] == "bs_roformer_sw"
     assert r["tempo"]["backend"] == "beat_this"
     assert [e["backend"] for e in r["events"]] == ["adtof_mix"]

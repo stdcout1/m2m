@@ -1,9 +1,11 @@
-# Diagnostic (chosen after seeing the results, not a candidate under the predeclared rule):
-# holds_kick808_replace with easy's minimum hold length lowered from 2 to 1.5 beats, the
-# length of a dotted-quarter 808 (174 of bladee's 239 measured kick lengths at 150 BPM).
+# The default's long notes since 2026-12-09 (docs/DECISIONS.md, "Version 2: long notes"): the
+# human chose the 808s by ear ("the 808s are exactly what the longs are"). holds_kick808_replace
+# with easy's minimum hold length at 1.5 beats, the length of a dotted-quarter 808 (174 of
+# bladee's 239 measured kick lengths at 150 BPM). Made after seeing the results as a
+# diagnostic (docs/tracks/C.md, "Step 2"), then chosen by the human.
 name: holds_kick808_replace_easy1p5
 extends: holds_kick808_replace
-description: holds_kick808_replace with a 1.5-beat minimum hold in easy (diagnostic).
+description: holds_kick808_replace with a 1.5-beat minimum hold in easy (the 808s; the human's choice).
 select:
   backend: heuristic_v1
   params:
