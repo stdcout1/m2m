@@ -79,6 +79,10 @@ HOLD_END_TOL_FRAC = 0.2
 # A drum hit's measured length (lattice `sustain`, track E's long_kick808) is the sound it
 # starts on this stem.
 DRUM_SUSTAIN_STEM = "bass"
+# An 808 that nothing cuts ends where it has faded this far under its peak (amplitude a tenth;
+# agreed with track E's long-note scorer). The synthesizer renders it to 35 dB down, near
+# silence under any accompaniment.
+RING_OUT_DB = 20.0
 DRUM_CLASSES = frozenset({"kick", "snare", "hihat", "cymbal", "tom", "click"})
 SOUND_FAMILIES = {"bass": "bass", "drums": "drums"}  # any other stem: melodic
 
@@ -232,9 +236,11 @@ def truth_sustains(
     onset), so a chord is one sound and a pad and a bowed note starting together are two.
 
     On track S's 808 set (`case_spec` with `decay_s`; needs `sr` and `num_samples`) the 808s
-    carry no duration: each 808 (a pitched kick, or the layered case's bass note) lasts to the
-    next 808's start, which cuts it (synth_808.render), and the last one for 4 decay times.
-    They replace the bass stem's truth there, as in track E's scorer."""
+    carry no duration: each 808 (a pitched kick, or the layered case's bass note) ends where
+    the next 808 cuts it (synth_808.render) or where it has faded RING_OUT_DB under its peak
+    (decay_end_s), whichever is first, and at the audio's end. The fade decides only the last
+    808 (a ring-out) on today's set. They replace the bass stem's truth there, as in track E's
+    scorer."""
     s808 = bool(case_spec) and "decay_s" in case_spec
     best: dict[tuple[str, str, int], int] = {}
     for e in truth_events:
@@ -252,11 +258,23 @@ def truth_sustains(
                 if (e["class"] == "kick" and not layered) or e["stem"] == "bass"
             }
         )
-        ring = int(4 * float(case_spec["decay_s"]) * sr)
+        ring = int(decay_end_s(case_spec) * sr)
         for k, s in enumerate(starts):
-            end = starts[k + 1] if k + 1 < len(starts) else min(num_samples, s + ring)
-            out.append((s, end, "bass", "bass"))
+            cut = starts[k + 1] if k + 1 < len(starts) else num_samples
+            out.append((s, min(cut, s + ring, num_samples), "bass", "bass"))
     return sorted(out)
+
+
+def decay_end_s(case_spec: dict, db: float = RING_OUT_DB) -> float:
+    """Seconds from an 808's start until synth_808's rendered envelope (exp(-t / decay_s),
+    then tanh saturation by `drive`) is `db` under its peak; at most the 4 decay times the
+    synthesizer renders. Saturation holds a driven 808 up: dist_140's 20 dB point is 3.7
+    decay times, not ln(10)."""
+    a = 10.0 ** (-db / 20.0)
+    drive = float(case_spec.get("drive") or 0.0)
+    x = math.atanh(a * math.tanh(drive)) / drive if drive > 0 else a
+    tau = float(case_spec["decay_s"])
+    return min(tau * math.log(1.0 / x), 4.0 * tau)
 
 
 def hold_match(
