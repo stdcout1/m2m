@@ -27,8 +27,10 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   `learned_selector` not attempted.
 - **Failures:** no holds when drums lead the phrase; expert short of material; the loop
   corruption is weakly detected on loop-built songs.
-- **Version 2, long notes:** `heuristic_v1` 1.2.0 plans holds; the winner is `replace` (next
-  section). Not the default until the default's events carry measured ends (track E).
+- **Version 2, long notes:** `heuristic_v1` 1.2.0 plans holds; `replace` won on true events
+  (next section). On track E's measured 808 lengths (step 2) no variant passes the predeclared
+  rule: the 2-beat easy minimum lets almost no 808 hold in easy. The human's choice of easy
+  minimum decides (1.5 beats holds every dotted-quarter 808); the renders are listed there.
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
@@ -58,7 +60,7 @@ at `5eebf5a` (clean tree) and are in `shared/results/C/holds_*`.
   `modular_drums_guard` results at `2baf825` on every metric of `tier_a_struct` and
   `tier_a_808`; S benched `tier_a` on another item list). On detected sustains (Basic Pitch, the only events with ends
   today) holds start right but end wrong (precision 0.00 to 0.33). Rerun `replace` on track E's
-  events with measured ends before switching.
+  events with measured ends before switching. (Done: "Step 2" below.)
 - **The human's song gets one easy hold today** (15.76 to 16.56 s) with the winner: its
   sustained sounds are not yet measured (Basic Pitch splits them and starts the 808s 64 ms
   late). Renders to listen to are listed below, with true-event renders of a synthetic song
@@ -275,6 +277,198 @@ left and clicks right; a hold is a soft tone with a tick at its release):
   harder tiers need two lanes), Mapperatorinator as a teacher.
 - Next: when track E's events have measured ends, run `c_holds_replace` with them on the same
   four sets and on bladee (only the selection reruns), then switch the default.
+
+### Step 2: holds on track E's measured ends
+
+Request (coordinator, after E's branch merged at `a41b28e`):
+- On the current default's drums (`modular_drums_guard_gate`), with track E's winner
+  `long_kick808`, rerun `replace`, `replace_budget` and `replace_lanes`. E's winner gives each
+  kick the measured length of the 808 it starts in the bass stem.
+- Rerun `replace` on `long_kick808_voice`, which adds pYIN voiced segments of the vocal stem.
+- Use no oracles. Run on the four sets and on bladee at 150 BPM, and pick a winner by the
+  predeclared rule.
+
+Results are in `shared/results/C/{default,holds_kick808_*}/`, at `0da5117` (five profiles,
+the default included) and `78cfa1e` (the diagnostic), on a clean tree. The work directory is a
+hard-linked copy of E's (`shared/cache/track_c/work_e`), so E's separations and voice events
+were reused and pYIN never ran.
+
+**Summary**
+
+- **No variant passes the predeclared rule.** That rule is: single lane, easy hold precision
+  at least 0.9, tap metrics unchanged, then the most easy coverage.
+  - With the minimum lengths fixed before (2 / 1.5 / 1 / 1 beats), E's kick lengths rarely
+    reach easy's 2 beats. The four sets give 9 easy holds in all, and none matches a true sound
+    (precision 0.00 at every tolerance).
+  - E's measure errs at 2 beats or more in two ways. An 808 that rings out has a derived true
+    end of 4 decay times, while the measure stops 10 dB down, about 0.8 s early. And a measured
+    length can run past the sound it starts: a short bass note (`waltz`, E-GMD), or the next
+    808 (0.75 s past it on `dist_140`).
+- **Taps and gates stay the default's.**
+  - `tier_a` (33) and `tier_a_struct` are identical to the digit in every single-lane variant,
+    and their gates pass (p99 2.17 and 2.54 ms).
+  - On the 808 set, `replace` removes one easy tap in the five songs (pacing 0.933 against
+    0.950); `replace_budget` removes none.
+  - On E-GMD easy has 48.8 notes per song against 48.9. The 808 set fails its gates exactly as
+    the default does (Beat This reads the 150 BPM cases at 75).
+- **Where kick holds are many, they are mostly right.** `replace_lanes`' harder tiers hold 6
+  to 21 kicks per song, with precision at 50 ms of:
+  - 0.75 on `tier_a`;
+  - 0.85 to 0.96 on struct;
+  - 0.87 to 0.92 on the 808 set;
+  - 0.00 on E-GMD (staccato bass, below).
+- **The voice events never reach the selector.**
+  - Their confidence is pYIN's mean voiced probability, median 0.05 on bladee, so 90 of 91 fall
+    under the selector's floor of 0.5. 38 are also off the grid.
+  - With no floor at all, easy gains one vocal hold, and the taps change.
+  - `holds_kick808_voice_replace` equals `holds_kick808_replace` on every set and on bladee.
+- **The easy minimum is what blocks easy.**
+  - 174 of bladee's 239 measured 808s last exactly 1.5 beats (dotted quarters at 150 BPM).
+  - A diagnostic with easy's minimum at 1.5 beats (`holds_kick808_replace_easy1p5`, chosen
+    after seeing these results) gives right easy holds on 808-style bass: `trap` 48 of 48 and
+    the 808 set 21 of 25. It is wrong on E-GMD (0 of 7) and on `waltz` (0 of 1).
+  - Pooled precision is 0.85, the taps are as `replace`'s, and bladee's easy tier gets 144
+    holds.
+
+**Profiles.** Each repeats `modular_drums_guard_gate`'s lattice block and adds E's
+`sustain: {classes: [kick], stem: bass}`. The selector runs `heuristic_v1` with
+`hold_drum_classes: [kick]`, minimum 2 / 1.5 / 1 / 1 beats from easy to expert.
+
+| Profile | Selection |
+|---|---|
+| `holds_kick808_replace` | `replace` in easy (a hold may replace the taps inside it); other tiers hold where no note starts inside |
+| `holds_kick808_replace_budget` | as above, and a replacing hold must free the notes it counts for |
+| `holds_kick808_replace_lanes` | as `replace`; normal, hard and expert may have taps inside a hold (two lanes) |
+| `holds_kick808_voice_replace` | `replace`, plus E's `sustain_voice` events (min 1 beat) as hold-only candidates (`sustain_only: [vocal_note, bowed]`), so the taps stay the default's |
+| `holds_kick808_replace_easy1p5` | diagnostic: `replace` with easy's minimum at 1.5 beats |
+
+**Scorer changes** (`chartmetrics`, as the coordinator asked). The hold metrics now follow
+track E's long-note scorer in three ways:
+
+- **Stem families.** Holds and truth sounds are matched, covered and spilled only within a
+  stem family: bass, drums or melodic. A kick's measured length is a bass sound
+  (`sound_family`), so a kick hold can never match the pad that starts on its downbeat.
+- **808 truth.** On track S's 808 set each 808 lasts until the next one starts, and the last
+  rings for 4 decay times (from `case.json`; `truth_sustains`).
+- **Tier minimum in true beats.** A sound is measured against the tier's minimum on the truth
+  tempo map, so a wrong beat level does not move sounds across the line.
+
+The bench and `m2m chartcheck` read `case.json` beside the truth. A new corruption,
+`holds_cross_family`, moves every hold's event to another family with its times unchanged.
+Tests cover the families, the 808 derivation and that corruption.
+
+Rescored this way, `pop_long`'s true-event `replace` chart keeps its numbers (precision 1.00,
+recall 0.375, coverage 0.375, spill 0). On a chart with many kick holds (`dist_140`, 808 set,
+`replace_lanes`, hard tier, 30 holds) every hold metric moves under its corruption:
+
+| Metric | original | shift 15 / 30 / 60 ms | holds to taps | ends halved | ends doubled | drum taps held 2 beats | holds moved to another family |
+|---|---|---|---|---|---|---|---|
+| precision 5 ms | 0.90 | 0.00 / 0.00 / 0.00 | – | 0.03 | 0.00 | 0.20 | 0.00 |
+| precision 50 ms | 0.90 | 0.90 / 0.90 / 0.00 | – | 0.03 | 0.00 | 0.20 | 0.00 |
+| recall 50 ms | 0.51 | 0.51 / 0.51 / 0.00 | 0.00 | 0.02 | 0.00 | 0.51 | 0.00 |
+| sustain coverage | 0.37 | 0.36 / 0.35 / 0.33 | 0.00 | 0.18 | 0.45 | 0.43 | 0.35 |
+| spill | 0.00 | 0.00 / 0.00 / 0.00 | – | 0.00 | 0.31 | 0.77 | 0.06 |
+
+Coverage barely moves when the holds change family, because that song's pads overlap its
+808s; precision and recall catch it.
+
+**Easy tier on the four sets** (no oracles). Each cell gives the easy holds in the whole set
+and their precision. Precision is the same at 5, 10, 20 and 50 ms throughout.
+
+| Profile | tier_a (33) | tier_a_struct (6) | tier_a_808 (5) | tier_b_egmd_mix (32) |
+|---|---|---|---|---|
+| `default` | 0 | 0 | 0 | 0 |
+| `holds_kick808_replace` | 0 | 1, 0.00 | 3, 0.00 | 5, 0.00 |
+| `holds_kick808_replace_budget` | 0 | 1, 0.00 | 2, 0.00 | 5, 0.00 |
+| `holds_kick808_replace_lanes` | 0 | 1, 0.00 | 3, 0.00 | 5, 0.00 |
+| `holds_kick808_voice_replace` | 0 | 1, 0.00 | 3, 0.00 | 5, 0.00 |
+| diagnostic `easy1p5` | 0 | 49, 0.98 | 25, 0.84 | 7, 0.00 |
+
+No easy hold overlaps a note. Easy spill is 0.00 to 0.10, the 0.10 coming from holds that run
+past a short bass note. Easy coverage (true sounds of 2 beats or more) is at most 0.02. The
+struct row comes from two songs: `trap`'s 1.5-beat 808-style bass gives 48 holds, all right,
+and `waltz` 1, wrong. Struct's 2-beat bass notes come out shorter in E's measure: only 2 of
+its kick lengths reach 2 beats.
+
+**Harder tiers** (holds per song normal / hard / expert, precision at 50 ms):
+
+| Set | `replace` (single lane) | `replace_lanes` (taps inside holds in normal to expert) |
+|---|---|---|
+| tier_a | 0 / 0 / 0 | 0 / 11.4 / 11.4, P 0.75 (a note inside every hold) |
+| tier_a_struct | 0 / 0.8 / 0.8, P 1.00 | 9.3 / 21.2 / 21.2, P 0.96 / 0.85 / 0.85, overlap 0.96 to 1.00 |
+| tier_a_808 | 0.4 / 0.2 / 0, P 0.00 / 1.00 / – | 6.0 / 16.8 / 16.8, P 0.87 / 0.92 / 0.92, recall at 50 ms 0.11 / 0.28 / 0.28 |
+| tier_b_egmd_mix | 0.2 / 1.0 / 1.0, P 0.00 | 0.5 / 3.1 / 3.4, P 0.00 |
+
+In a single lane the harder tiers rarely hold, since their drum taps fall inside an 808's
+span. On E-GMD every kick hold is wrong. E-GMD's bass is staccato (0.2 s), and E's measure
+gives its kicks lengths of 1 to 2 beats that run past it (E's report: "has a length does not
+mean is an 808"). That is the events stage's to fix; the selector cannot tell.
+
+**Existing tap metrics against the default** (same commit):
+- Note precision is unchanged at every tolerance.
+- Subset consistency is 1.000 and events F1 is unchanged.
+- The gates are unchanged in every variant.
+- Repeat consistency and onset support are unchanged.
+- Easy notes per song, easy density error and pacing differ only as follows:
+
+| Set | `default` | `replace`, `lanes`, `voice_replace`, `easy1p5` | `replace_budget` |
+|---|---|---|---|
+| tier_a_808 | 39.8, 0.013, 0.950 | 39.6, 0.008, 0.933 | as the default |
+| tier_b_egmd_mix | 48.9, 0.070, 0.519 | 48.8, 0.071, 0.519 | 48.8, 0.071, 0.519 |
+
+**The human's song** (`--bpm 150`; holds per tier, every hold a kick):
+
+| Profile | easy (of 238 notes) | normal (440) | hard (491) | expert (495) |
+|---|---|---|---|---|
+| `default` | 0 | 0 | 0 | 0 |
+| `replace`, `replace_budget`, `voice_replace` | 3 (237 notes) | 37 | 46 | 45 |
+| `replace_lanes` | 3 | 163 | 182 | 182 |
+| diagnostic `easy1p5` | 144 (236 notes; 88 s held) | 37 | 46 | 45 |
+
+The taps are the default's apart from easy's 1 or 2 replaced taps. Most holds are 1.5 beats
+(0.6 s), with nine of 1 beat in hard and expert and one 5-beat 808 in every tier. The easy
+holds of `replace` are:
+- 0:25.8 to 0:26.6 (2 beats, end of the intro);
+- 1:36.2 to 1:37.0 (2 beats, bridge);
+- 2:37.2 to 2:39.2 (5 beats, outro).
+
+With `easy1p5`, the easy holds by section are:
+
+| Section | intro 0:00.4 | build 0:26.0 | drop 0:38.8 | build 0:51.6 | drop 0:58.0 | bridge 1:30.0 | build 2:08.4 | drop 2:14.8 | outro 2:27.6 |
+|---|---|---|---|---|---|---|---|---|---|
+| holds | 33 | 11 | 14 | 0 | 34 | 36 | 0 | 15 | 1 |
+
+They run mostly back to back: every dotted-quarter 808. Normal then has fewer holds (37) than
+easy, because only easy may replace the taps inside a hold.
+
+**To listen** (in `shared/cache/track_c/`; a hold is a soft tone with a tick at its end; each
+folder's `holds.txt` lists every hold by time):
+- `v2_bladee_holds_kick808_replace/audition_{easy,normal,hard,expert}_{mix,split}.flac`: the
+  candidate.
+- `v2_bladee_holds_kick808_voice_replace/audition_*`: the voice variant. Its charts are
+  identical to the candidate's, so these renders are too.
+- `v2_bladee_holds_kick808_replace_easy1p5/audition_easy_{mix,split}.flac`: easy with every
+  dotted-quarter 808 held.
+
+**Recommendation.**
+- Do not change the default's holds on this evidence. Under the predeclared rule none passes:
+  with the 2-beat easy minimum the four sets give 9 easy holds in all, none right. Among the
+  candidates, `holds_kick808_replace_budget` is the one whose taps equal the default's on every
+  set.
+- The decision is the easy minimum, and it is the human's, by ear: compare
+  `v2_bladee_holds_kick808_replace` (3 easy holds) with `_easy1p5` (144).
+  - If the dotted-quarter 808s are the long notes the human hears, make
+    `holds_kick808_replace_easy1p5` the default. It is single lane, its taps and gates are the
+    default's, and its easy holds are right on 808-style bass (69 of 73).
+  - Until E's sustain stops at the end of a short bass note, it will add wrong holds where a
+    kick sits over staccato bass: E-GMD gets 7 easy holds in 32 songs and 1 hard hold per song.
+- If the human meant the vocals, the voice route needs work first:
+  - E's voice events need a confidence that measures the sound, not pYIN's voiced
+    probability.
+  - The selector needs a floor of its own for hold-only candidates.
+  - Only 7 to 14 on-grid voice segments share a note's beat. Most vocal holds would have to
+    start where no tap is, which today's rule (a hold never adds a note without displacing one)
+    does not allow.
 
 ### Failures and open questions (version 2)
 
@@ -959,3 +1153,8 @@ became `0a6d6ec`, `1ab3695` became `8c8b6cf`, `5eebf5a` became `d2b510f` and the
 `49ef864` became `7b91874`. Main's changes are off unless a profile sets
 `timing_level_gate_db` or a run passes a tempo scale, and the `c_holds_*` profiles do neither,
 so the results stand.
+
+Version 2, step 2 (holds on track E's events): rebased onto main `a41b28e`; `0da5117` (the
+`holds_kick808_*` profiles, the per-family hold scorer, the 808 truth and the
+`holds_cross_family` corruption) and `78cfa1e` (the `easy1p5` diagnostic profile). The step's
+results ran at those two commits on a clean tree.
