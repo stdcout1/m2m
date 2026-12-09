@@ -12,6 +12,9 @@ hardest tier (or --tier).
 
 `table`: markdown tables of split files, per instrument and tier.
 
+`rescore`: recompute a split file from the charts `run` kept under
+shared/cache/split/charts/<variant>/ (after a metrics change).
+
 Usage:
   split_bench.py run --profile P --dataset D --work W [--oracle tempo,stems] [--variant V]
   split_bench.py compare A.split.json B.split.json [--tier expert] [--boot 1000]
@@ -21,6 +24,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import gzip
+import json
 import sys
 from pathlib import Path
 
@@ -29,7 +34,9 @@ import numpy as np
 from m2m import bench, split
 from m2m import splitmetrics as sm
 from m2m.jsonio import read_json, sha256_file, write_json
+from m2m.paths import shared_dir
 
+CHARTS = shared_dir() / "cache" / "split" / "charts"
 KEYS = (
     "precision_5ms",
     "precision_10ms",
@@ -54,6 +61,8 @@ KEYS = (
     "timing_bias_ms_tight",
     "timing_p95_ms_tight",
     "timing_p99_ms_tight",
+    "precision_pitched_10ms",
+    "precision_pitched_50ms",
     "bleed_rate",
     "lane_contour_agreement",
     "lane_reversal_rate",
@@ -95,6 +104,14 @@ def cmd_run(a) -> int:
         if doc["audio"]["pcm_sha256"] != truth["audio"]["pcm_sha256"]:
             raise RuntimeError(f"{item['id']}: chart and truth audio differ")
         songs[item["id"]] = sm.score_song(doc, truth, parts)
+        keep = (
+            CHARTS
+            / (result.get("variant") or a.profile)
+            / f"{item['id'].replace('/', '__')}.json.gz"
+        )
+        keep.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(keep, "wt") as fh:  # for rescoring with later metrics
+            json.dump(doc, fh)
     out = {
         "result": str(result_path),
         "profile": a.profile,
@@ -136,8 +153,9 @@ def _rows(doc: dict, inst: str, tier: str, cases: list[str]) -> list[dict]:
 
 def _fix_counts(r: dict) -> dict:
     """JSON turns tolerance keys into strings; splitmetrics wants ints."""
-    for key in ("counts", "counts_tight"):
-        r[key] = {int(k): v for k, v in r[key].items()}
+    for key in ("counts", "counts_tight", "counts_pitched"):
+        if key in r:
+            r[key] = {int(k): v for k, v in r[key].items()}
     return r
 
 
@@ -230,6 +248,25 @@ def cmd_table(a) -> int:
     return 0
 
 
+def cmd_rescore(a) -> int:
+    """Recompute a split file's metrics from the charts `run` kept (current metrics code)."""
+    doc = read_json(a.split_file)
+    dataset = Path(a.dataset)
+    index = {i["id"]: i for i in read_json(dataset / "index.json")["items"]}
+    songs = {}
+    for item_id in doc["songs"]:
+        item = index[item_id]
+        truth = read_json(dataset / item["truth"])
+        keep = CHARTS / doc["variant"] / f"{item_id.replace('/', '__')}.json.gz"
+        with gzip.open(keep, "rt") as fh:
+            chart = json.load(fh)
+        songs[item_id] = sm.score_song(chart, truth, tuple(doc["parts"]))
+    doc.update(songs=songs, presence=sm.presence(list(songs.values())), summary=summary(songs))
+    write_json(a.split_file, doc)
+    print(f"rescored {a.split_file}")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -252,8 +289,12 @@ def main(argv=None) -> int:
     t = sub.add_parser("table")
     t.add_argument("files", nargs="+")
     t.add_argument("--tier")
+    rs = sub.add_parser("rescore")
+    rs.add_argument("split_file")
+    rs.add_argument("--dataset", required=True)
     a = ap.parse_args(argv)
-    return {"run": cmd_run, "compare": cmd_compare, "table": cmd_table}[a.cmd](a)
+    cmds = {"run": cmd_run, "compare": cmd_compare, "table": cmd_table, "rescore": cmd_rescore}
+    return cmds[a.cmd](a)
 
 
 if __name__ == "__main__":
