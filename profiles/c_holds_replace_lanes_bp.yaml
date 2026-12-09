@@ -1,0 +1,18 @@
+# Track C, long notes: c_holds_replace_lanes on detected events, until track E's events carry measured
+# ends: the default's drums, plus Basic Pitch notes on the separated pitched stems used only as
+# sustains (hold candidates, never taps), so the taps stay the default's. Basic Pitch fails the
+# Tier A timing gate (track E): for measuring holds on detected sustains and for hearing them.
+name: c_holds_replace_lanes_bp
+extends: c_holds_replace_lanes
+description: c_holds_replace_lanes with Basic Pitch notes on the separated stems as sustain-only hold candidates.
+events:
+  - backend: adtof_mix
+  - backend: basic_pitch_stems
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 2, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+    sustain_only: [note, vocal_note]
