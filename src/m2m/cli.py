@@ -268,6 +268,15 @@ def cmd_chartcheck(a) -> int:
         "supported_notes",
         "layer_purity",
         "pacing_corr",
+        "holds",
+        *(f"hold_precision_{t}ms" for t in cm.TOLERANCES_MS),
+        *(f"hold_recall_{t}ms" for t in cm.TOLERANCES_MS),
+        "sustain_coverage",
+        "hold_spill",
+        "hold_overlap",
+        "hold_repeat_consistency",
+        "hold_time_share",
+        "density_err_holds",
     ]
     tiers = [c["id"] for c in sorted(doc["charts"], key=lambda c: c["level"])]
     for tier in [a.tier] if a.tier else tiers:
@@ -299,7 +308,16 @@ def cmd_chartplot(a) -> int:
 def cmd_audition(a) -> int:
     from m2m import audition
 
-    print(audition.render(Path(a.chart), a.tier, Path(a.out) if a.out else None, a.mode))
+    print(
+        audition.render(
+            Path(a.chart),
+            a.tier,
+            Path(a.out) if a.out else None,
+            a.mode,
+            hold_db=a.hold_db,
+            holds=not a.no_holds,
+        )
+    )
     return 0
 
 
@@ -534,6 +552,10 @@ def main(argv: list[str] | None = None) -> int:
     au.add_argument(
         "--mode", choices=["mix", "split"], default="mix", help="split: music left, clicks right"
     )
+    au.add_argument(
+        "--hold-db", type=float, default=-20.0, help="level of the tone sounded through each hold"
+    )
+    au.add_argument("--no-holds", action="store_true", help="clicks only, holds as taps")
     au.set_defaults(func=cmd_audition)
 
     ck = sub.add_parser(

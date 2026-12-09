@@ -34,8 +34,24 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    copy bar k to bar k only then) whose slots line up (Jaccard of (position, stem, class) at
    least `repeat_min_jaccard`) share one layer per phrase and one score per section-relative
    position, so the same material gets the same notes and only differing material differs.
-7. Holds: a note whose event is a pitched or vocal sound lasting at least `hold_min_beats`
-   becomes a hold to the event's `end_beat`, unless that would overlap the tier's next note.
+7. Holds (`hold_mode`; docs/tracks/C.md, "Long notes"). `legacy` (the default, 1.1.0's rule):
+   a note whose own event is a pitched or vocal sound lasting at least `hold_min_beats` becomes
+   a hold to the event's `end_beat`, unless that would overlap the tier's next note. The other
+   modes plan holds after the taps, hardest tier first, from each slot's best sustained event
+   (any holdable event in the slot, not only the one representing it, scored with
+   `hold_instrument_weights` and a length term), with a minimum length per tier:
+   - `fit`: a tap becomes a hold where no other note of the tier starts inside its span.
+   - `replace`: as `fit`; in `hold_replace_tiers` a hold may also start on a slot of the tier
+     above and remove the taps inside its span, when its score times its length cost
+     (1 + length / `hold_beats_per_note`) is at least the scores of the notes it displaces.
+   - `anchor`: one hold per phrase on its longest strong sustained sound (the phrase's layer
+     first), in every tier; easy removes the taps inside it, harder tiers keep them.
+   `hold_overlap` per tier: `none` (no note starts inside a hold) or `lanes` (notes may start
+   inside a hold: a game needs a second lane for them). Holds never overlap each other. A hold
+   ends at its event's `end_beat`, or with `hold_truncate` at the next note's beat; a slot that
+   is a hold in any tier is represented by its sustained event in every tier, so each tier
+   stays a subset of the next, and repeated sections decide their holds together.
+   `sustain_only` (event classes or `stem:*`) are hold candidates only, never taps.
 
 Lanes stay null. Tiers and densities are the placeholder table of the track brief. The
 selector writes selection.json (layers, budgets, repeat groups) beside charts.json.
@@ -90,6 +106,18 @@ DEFAULT_METRIC_WEIGHTS = {
     "finer": 0.35,
 }
 
+# Hold scoring: a sustained sound's weight as a hold, not as a tap (a pad is a weak tap and a
+# good hold). Same lookup order as DEFAULT_INSTRUMENT_WEIGHTS.
+DEFAULT_HOLD_INSTRUMENT_WEIGHTS = {
+    "vocal_note": 1.0,
+    "vocals:*": 1.0,
+    "pad": 0.9,
+    "bowed": 0.9,
+    "note": 0.7,
+    "bass:*": 0.6,
+    "default": 0.5,
+}
+
 DEFAULT_SCORE_WEIGHTS = {
     "instrument": 0.3,
     "strength": 0.2,
@@ -119,6 +147,10 @@ class Slot:
     score: float = 0.0
     rep: dict | None = None
     in_layer: bool = False
+    sustains: list[dict] = field(default_factory=list)  # sustain_only events at this beat
+    hold: dict | None = None  # best sustained event (hold modes other than legacy)
+    hold_end: Fraction | None = None
+    hold_score: float = 0.0
 
 
 @dataclass
@@ -144,7 +176,7 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
-        version="1.1.0",
+        version="1.2.0",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -171,7 +203,18 @@ class HeuristicSelector(SelectorBackend):
         "share_repeats": True,
         "repeat_min_jaccard": 0.5,
         "holds": True,
-        "hold_min_beats": 1,
+        "hold_mode": "legacy",  # legacy | fit | replace | anchor
+        "hold_min_beats": 1,  # a number, or per tier {"easy": 2, ...}
+        "hold_overlap": "none",  # none | lanes, or per tier
+        "hold_replace_tiers": [],
+        "hold_beats_per_note": 2,
+        "hold_min_score": 0.0,
+        "hold_length_weight": 0.2,
+        "hold_length_ref_beats": 4,
+        "hold_instrument_weights": DEFAULT_HOLD_INSTRUMENT_WEIGHTS,
+        "hold_drum_classes": [],  # drum classes that may hold when they carry an end (808s)
+        "hold_truncate": False,
+        "sustain_only": [],
     }
 
     # ---------------------------------------------------------------------------------- #
@@ -190,11 +233,22 @@ class HeuristicSelector(SelectorBackend):
             and e["timing_confidence"] >= p["min_timing_confidence"]
             and e["confidence"] >= p["min_confidence"]
         ]
+        legacy = p["hold_mode"] == "legacy"
+        sustain_only = set(p["sustain_only"]) if not legacy else set()
         by_beat: dict[Fraction, list[dict]] = defaultdict(list)
+        sustains: dict[Fraction, list[dict]] = defaultdict(list)
         for e in eligible:
-            by_beat[beat_to_fraction(e["beat"])].append(e)
+            if sustain_only & {e["class"], f"{e['stem']}:*"}:
+                sustains[beat_to_fraction(e["beat"])].append(e)
+            else:
+                by_beat[beat_to_fraction(e["beat"])].append(e)
         slots = [
-            Slot(b, tm.grid_sample(b), sorted(evs, key=lambda e: e["id"]))
+            Slot(
+                b,
+                tm.grid_sample(b),
+                sorted(evs, key=lambda e: e["id"]),
+                sustains=sorted(sustains.get(b, []), key=lambda e: e["id"]),
+            )
             for b, evs in sorted(by_beat.items())
         ]
         starts = [s["start"] for s in sections]
@@ -223,17 +277,28 @@ class HeuristicSelector(SelectorBackend):
 
         tiers = sorted(p["tiers"], key=lambda t: -t["level"])  # hardest first
         pool = slots
-        charts, budgets = {}, {}
+        charts, budgets, chosen_by = {}, {}, {}
         for t in tiers:
             chosen, budget = self._choose(t, pool, phrases, span_s, tm, sr)
-            charts[t["tier"]] = self._chart(t, self._notes(chosen, t, tm), span_s, len(chosen))
+            chosen_by[t["tier"]] = chosen
             budgets[t["tier"]] = budget
             pool = chosen
 
-        write_json(
-            out_dir / "selection.json",
-            self._diagnostics(sections, phrases, groups, budgets, charts, span_s),
-        )
+        hold_plan = None
+        if legacy or not p["holds"]:
+            for t in tiers:
+                chosen = chosen_by[t["tier"]]
+                charts[t["tier"]] = self._chart(t, self._notes(chosen, t, tm), span_s, len(chosen))
+        else:
+            final, holds, pinned, hold_plan = self._plan_holds(tiers, chosen_by, phrases, groups)
+            for t in tiers:
+                notes = self._planned_notes(final[t["tier"]], holds[t["tier"]], pinned)
+                charts[t["tier"]] = self._chart(t, notes, span_s, len(notes))
+
+        diag = self._diagnostics(sections, phrases, groups, budgets, charts, span_s)
+        if hold_plan is not None:
+            diag["holds"] = hold_plan
+        write_json(out_dir / "selection.json", diag)
         return [charts[t["tier"]] for t in p["tiers"]]
 
     # -- sections and phrases ----------------------------------------------------------- #
@@ -521,6 +586,234 @@ class HeuristicSelector(SelectorBackend):
                 alloc[i] += min(r, left * wd[i] / rsum)
         return alloc
 
+    # -- holds (hold_mode other than legacy) -------------------------------------------- #
+
+    def _per_tier(self, key: str, tier: str, default):
+        v = self.params[key]
+        return v.get(tier, default) if isinstance(v, dict) else v
+
+    def _holdable(self, e: dict) -> bool:
+        if "end_beat" not in e:
+            return False
+        if e["class"] in DRUM_CLASSES:
+            return e["class"] in set(self.params["hold_drum_classes"])
+        return _is_holdable(e)
+
+    def _hold_weight(self, e: dict) -> float:
+        w = self.params["hold_instrument_weights"]
+        for key in (f"{e['stem']}:{e['class']}", f"{e['stem']}:*", e["class"]):
+            if key in w:
+                return float(w[key])
+        return float(w.get("default", 0.5))
+
+    def _hold_event_score(self, e: dict, slot: Slot, length: Fraction, layer) -> float:
+        p = self.params
+        w = p["score_weights"]
+        return (
+            w["instrument"] * self._hold_weight(e)
+            + w["strength"] * _clamp01(e["strength"])
+            + w["confidence"] * _clamp01(e["confidence"])
+            + w["timing"] * _clamp01(e["timing_confidence"])
+            + w["metric"] * slot.metric
+            + w["novelty"] * slot.novelty
+            + p["hold_length_weight"] * min(1.0, float(length) / float(p["hold_length_ref_beats"]))
+            + (p["layer_bonus"] if layer is not None and e["stem"] == layer else 0.0)
+        )
+
+    def _hold_cost(self, length: Fraction) -> float:
+        """Notes a hold counts for: its head plus its length (idea 4 of the brief)."""
+        return 1.0 + float(length) / float(self.params["hold_beats_per_note"])
+
+    def _hold_candidates(self, slots: list[Slot], phrases: list[Phrase], member_of) -> None:
+        """Each slot's best sustained event, its end and its score (pooled across repeats)."""
+        for s in slots:
+            layer = phrases[s.phrase].layer
+            best = None
+            for e in [*s.events, *s.sustains]:
+                if not self._holdable(e):
+                    continue
+                end = beat_to_fraction(e["end_beat"])
+                if end <= s.beat:
+                    continue
+                sc = self._hold_event_score(e, s, end - s.beat, layer)
+                k = (sc, end - s.beat, -_id_key(e))
+                if best is None or k > best[0]:
+                    best = (k, e, end, sc)
+            if best is not None:
+                _k, s.hold, s.hold_end, s.hold_score = best
+        pooled: dict[tuple, list[Slot]] = defaultdict(list)
+        for s in slots:
+            if s.hold is not None and s.section in member_of:
+                pooled[(member_of[s.section], s.rel)].append(s)
+        for same in pooled.values():
+            mean = math.fsum(x.hold_score for x in same) / len(same)
+            for x in same:
+                x.hold_score = mean
+
+    def _anchors(self, slots, phrases, groups, min_len: Fraction) -> set[Fraction]:
+        """Per phrase, the slot of its longest strong sustained sound, its layer first;
+        a repeated phrase takes its reference phrase's position when it has a candidate there."""
+        p = self.params
+        by_phrase: dict[int, list[Slot]] = defaultdict(list)
+        for s in slots:
+            if (
+                s.hold is not None
+                and s.hold_end - s.beat >= min_len
+                and s.hold_score >= p["hold_min_score"]
+            ):
+                by_phrase[s.phrase].append(s)
+        group_of = {m: g for g in groups for m in g}
+        by_pos = {(ph.section, ph.k): ph for ph in phrases}
+        chosen: dict[int, Slot] = {}
+        for ph in phrases:
+            cands = by_phrase.get(ph.index, [])
+            if not cands:
+                continue
+            g = group_of.get(ph.section)
+            if g is not None and g[0] != ph.section:
+                ref = by_pos.get((g[0], ph.k))
+                a = chosen.get(ref.index) if ref is not None else None
+                same = [s for s in cands if a is not None and s.rel == a.rel]
+                if same:
+                    chosen[ph.index] = same[0]
+                    continue
+            chosen[ph.index] = max(
+                cands,
+                key=lambda s: (
+                    ph.layer is not None and s.hold["stem"] == ph.layer,
+                    s.hold_end - s.beat,
+                    s.hold_score,
+                    -s.beat,
+                ),
+            )
+        return {s.beat for s in chosen.values()}
+
+    def _plan_holds(self, tiers, chosen_by, phrases, groups):
+        """Holds per tier, hardest first. Returns each tier's slots, its holds (beat -> end),
+        the event each held slot follows in every tier, and diagnostics."""
+        p = self.params
+        mode = p["hold_mode"]
+        if mode not in ("fit", "replace", "anchor"):
+            raise ValueError(f"unknown hold_mode {mode!r}")
+        member_of = {m: gi for gi, g in enumerate(groups) for m in g}
+        self._hold_candidates(chosen_by[tiers[0]["tier"]], phrases, member_of)
+        easiest_min = Fraction(str(self._per_tier("hold_min_beats", tiers[-1]["tier"], 1)))
+        anchors = (
+            self._anchors(chosen_by[tiers[0]["tier"]], phrases, groups, easiest_min)
+            if mode == "anchor"
+            else set()
+        )
+        final: dict[str, list[Slot]] = {}
+        holds: dict[str, dict[Fraction, Fraction]] = {}
+        upper: list[Slot] | None = None
+        for t in tiers:
+            name = t["tier"]
+            if upper is None:
+                base, pool = chosen_by[name], chosen_by[name]
+            else:
+                kept = {s.beat for s in upper}
+                base, pool = [s for s in chosen_by[name] if s.beat in kept], upper
+            final[name], holds[name] = self._tier_holds(name, base, pool, anchors, member_of)
+            upper = final[name]
+        pinned: dict[Fraction, dict] = {}
+        by_beat = {s.beat: s for s in chosen_by[tiers[0]["tier"]]}
+        for held in holds.values():
+            for b in held:
+                pinned[b] = by_beat[b].hold
+        plan = {
+            "mode": mode,
+            "anchors": [fraction_to_beat(b) for b in sorted(anchors)],
+            "tiers": {
+                name: [
+                    [fraction_to_beat(b), fraction_to_beat(e), pinned[b]["id"]]
+                    for b, e in sorted(held.items())
+                ]
+                for name, held in holds.items()
+            },
+        }
+        return final, holds, pinned, plan
+
+    def _tier_holds(self, name, base, pool, anchors, member_of):
+        p = self.params
+        mode = p["hold_mode"]
+        min_len = Fraction(str(self._per_tier("hold_min_beats", name, 1)))
+        lanes = self._per_tier("hold_overlap", name, "none") == "lanes"
+        replace = name in p["hold_replace_tiers"]
+        notes = {s.beat: s for s in base}
+        if mode == "anchor":
+            cands = [s for s in pool if s.beat in anchors]
+        else:
+            cands = [
+                s
+                for s in (pool if replace else base)
+                if s.hold is not None
+                and s.hold_end - s.beat >= min_len
+                and s.hold_score >= p["hold_min_score"]
+            ]
+        # Repeated sections decide together: one group per section-relative position.
+        by_key: dict[tuple, list[Slot]] = defaultdict(list)
+        for s in cands:
+            key = (member_of[s.section], s.rel) if s.section in member_of else (-1, s.beat)
+            by_key[key].append(s)
+
+        def value(group):
+            return math.fsum(s.hold_score * self._hold_cost(s.hold_end - s.beat) for s in group)
+
+        order = sorted(by_key.values(), key=lambda g: (-value(g), min(s.beat for s in g)))
+        spans: list[tuple[Fraction, Fraction]] = []
+        held: dict[Fraction, Fraction] = {}
+        for group in order:
+            plan, removed, displaced, ok = [], set(), 0.0, True
+            for s in group:
+                end = s.hold_end
+                if any(a <= s.beat < e or s.beat < a < end for a, e in spans):
+                    ok = False  # holds never overlap each other
+                    break
+                inside = sorted(b for b in notes if s.beat < b < end)
+                new = s.beat not in notes
+                if inside and not lanes:
+                    if replace:
+                        removed |= set(inside)
+                        displaced += math.fsum(notes[b].score for b in inside)
+                    elif p["hold_truncate"] and inside[0] - s.beat >= min_len:
+                        end = inside[0]
+                    else:
+                        ok = False
+                        break
+                if mode != "anchor":
+                    if new and not (replace and inside and not lanes):
+                        ok = False  # a hold adds no note unless it replaces taps
+                        break
+                    if not new and (replace and inside and not lanes):
+                        displaced += s.score
+                plan.append((s, end))
+            if not ok:
+                continue
+            if mode != "anchor" and removed and value(group) < displaced:
+                continue
+            for b in removed:
+                notes.pop(b, None)
+            for s, end in plan:
+                notes[s.beat] = s
+                held[s.beat] = end
+                spans.append((s.beat, end))
+        return sorted(notes.values(), key=lambda s: s.beat), held
+
+    def _planned_notes(self, slots, held, pinned) -> list[dict]:
+        notes = []
+        for s in slots:
+            ev = pinned.get(s.beat, s.rep)
+            note = {"event": ev["id"], "type": "tap", "lane": None}
+            if s.beat in held:
+                note["type"] = "hold"
+                note["end_beat"] = fraction_to_beat(held[s.beat])
+            merged = [e["id"] for e in s.events if e["id"] != ev["id"]]
+            if merged:
+                note["merged_events"] = merged
+            notes.append((ev["sample"], ev["id"], note))
+        notes.sort(key=lambda x: (x[0], x[1]))
+        return [n for _s, _id, n in notes]
+
     # -- notes and charts --------------------------------------------------------------- #
 
     def _notes(self, chosen: list[Slot], tier: dict, tm: TempoMap) -> list[dict]:
@@ -577,7 +870,11 @@ class HeuristicSelector(SelectorBackend):
                 "layer": ph.layer,
                 "salience": ph.salience,
                 "notes": {
-                    t: sum(1 for s in ph.slots if s.rep and s.rep["id"] in ids)
+                    t: sum(
+                        1
+                        for s in ph.slots
+                        if (s.rep and s.rep["id"] in ids) or (s.hold and s.hold["id"] in ids)
+                    )
                     for t, ids in in_chart.items()
                 },
             }

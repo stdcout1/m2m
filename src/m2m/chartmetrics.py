@@ -23,17 +23,37 @@ whole-chart shifts and kind to looping. Track C adds:
 - pacing_corr (descriptive): Spearman correlation over sections between `intensity` and
   notes per second. Says whether density follows the song's intensity.
 
+Holds (long notes; docs/tracks/C.md, "Long notes"). A hold starts at its note's judged time
+and ends at the grid time of its `end_beat`. A truth sustained sound is a truth event with
+`duration_samples`, one per (stem, onset) (a chord is one sound), ending at its longest voice.
+
+- hold_precision_{5,10,20,50}ms: share of holds matched one-to-one to a truth sustained sound
+  whose onset is within the tolerance of the hold's start and whose end is within
+  max(100 ms, 20 % of its duration) of the hold's end.
+- hold_recall_{5,10,20,50}ms: share of truth sustained sounds at least the tier's minimum
+  length (HOLD_MIN_BEATS, beats on the chart's tempo map) matched that way.
+- sustain_coverage: share of the time inside those sustained sounds (their union) that the
+  tier's holds cover. hold_spill: share of hold time outside every truth sustained sound.
+- hold_overlap: share of holds inside whose span another note of the tier starts (a hold
+  overlapping a note: needs a second lane, since lanes are null).
+- hold_repeat_consistency: as repeat_consistency, on holds' section-relative (start, end).
+- hold_time_share: held time over the tier's span. density_err_holds: density_err counting a
+  hold as 1 + length / HOLD_BEATS_PER_NOTE notes.
+
 `corruption_table` applies the protocol's corruptions (shift every note by 15, 30, 60 ms;
 loop one bar; delete a tier's downbeats) plus four of its own (thin one section of each repeat
 cluster; mark half the notes' events unsupported; move every other note to a co-located event
-of another stem; thin the louder half of the sections) and reports every metric on each, so a
-metric that does not react to its corruption is caught before it is reported.
+of another stem; thin the louder half of the sections) and five for holds (holds become taps;
+hold lengths halved; doubled; every drum tap a 2-beat hold; the second section of each repeat
+cluster loses its holds) and reports every metric on each, so a metric that does not react to
+its corruption is caught before it is reported.
 """
 
 from __future__ import annotations
 
 import copy
-from bisect import bisect_right
+import math
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from fractions import Fraction
 
@@ -46,6 +66,11 @@ from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat
 
 TOLERANCES_MS = metrics.TOLERANCES_MS
 SUPPORT_TOLERANCES_MS = (10, 20)
+# Minimum hold length per tier, in beats (the hold profiles' setting; the recall's threshold).
+HOLD_MIN_BEATS = {"easy": 2, "normal": 1.5, "hard": 1, "expert": 1}
+HOLD_BEATS_PER_NOTE = 2
+HOLD_END_TOL_MS = 100.0
+HOLD_END_TOL_FRAC = 0.2
 
 
 def note_times(chart: dict, by_id: dict[str, dict], tempo_map: dict) -> np.ndarray:
@@ -148,6 +173,184 @@ def pacing_corr(
     return float(spearmanr(xs, ys).statistic)
 
 
+# ------------------------------------------------------------------------------------ #
+# Holds
+# ------------------------------------------------------------------------------------ #
+
+
+def hold_spans(chart: dict, by_id: dict[str, dict], tempo_map: dict) -> list[tuple]:
+    """(start sample, end sample, start beat, end beat) per hold, in note order."""
+    if not chart["notes"]:
+        return []
+    tm = TempoMap(tempo_map["anchors"])
+    t = note_times(chart, by_id, tempo_map)
+    out = []
+    for s, n in zip(t, chart["notes"], strict=True):
+        if n["type"] != "hold":
+            continue
+        b, e = beat_to_fraction(by_id[n["event"]]["beat"]), beat_to_fraction(n["end_beat"])
+        out.append((float(s), float(tm.grid_sample(e)), b, e))
+    return out
+
+
+def truth_sustains(truth_events: list[dict]) -> list[tuple[int, int, str]]:
+    """Distinct truth sustained sounds: (onset, end, stem), one per (stem, onset)."""
+    best: dict[tuple[str, int], int] = {}
+    for e in truth_events:
+        d = e.get("duration_samples")
+        if d:
+            k = (e["stem"], int(e["sample"]))
+            best[k] = max(best.get(k, 0), int(e["sample"]) + int(d))
+    return sorted((s, end, stem) for (stem, s), end in best.items())
+
+
+def hold_match(holds: list[tuple], sustains: list[tuple], sr: int, tol_ms: float) -> int:
+    """Holds matched one-to-one to sustained sounds (onset within tol_ms of the start, end
+    within max(HOLD_END_TOL_MS, HOLD_END_TOL_FRAC of the duration)); closest starts first."""
+    starts = [s[0] for s in sustains]
+    tol = tol_ms * sr / 1000.0
+    pairs = []
+    for i, (hs, he, *_r) in enumerate(holds):
+        for j in range(bisect_left(starts, hs - tol), bisect_right(starts, hs + tol)):
+            ts, te = sustains[j][0], sustains[j][1]
+            if abs(he - te) <= max(HOLD_END_TOL_MS * sr / 1000.0, HOLD_END_TOL_FRAC * (te - ts)):
+                pairs.append((abs(hs - ts), i, j))
+    pairs.sort()
+    used_i, used_j, m = set(), set(), 0
+    for _d, i, j in pairs:
+        if i not in used_i and j not in used_j:
+            used_i.add(i)
+            used_j.add(j)
+            m += 1
+    return m
+
+
+def _union(iv) -> list[tuple[float, float]]:
+    out: list[list[float]] = []
+    for a, b in sorted((float(a), float(b)) for a, b in iv if b > a):
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [(a, b) for a, b in out]
+
+
+def _overlap(u: list[tuple[float, float]], v: list[tuple[float, float]]) -> float:
+    i = j = 0
+    total = 0.0
+    while i < len(u) and j < len(v):
+        lo, hi = max(u[i][0], v[j][0]), min(u[i][1], v[j][1])
+        if hi > lo:
+            total += hi - lo
+        if u[i][1] < v[j][1]:
+            i += 1
+        else:
+            j += 1
+    return total
+
+
+def hold_overlap(chart: dict, by_id: dict[str, dict]) -> float | None:
+    holds = [n for n in chart["notes"] if n["type"] == "hold"]
+    if not holds:
+        return None
+    beats = sorted(beat_to_fraction(by_id[n["event"]]["beat"]) for n in chart["notes"])
+    hit = 0
+    for n in holds:
+        b, e = beat_to_fraction(by_id[n["event"]]["beat"]), beat_to_fraction(n["end_beat"])
+        i = bisect_right(beats, b)
+        if i < len(beats) and beats[i] < e:
+            hit += 1
+    return hit / len(holds)
+
+
+def hold_repeat_consistency(
+    chart: dict, by_id: dict[str, dict], sections: list[dict]
+) -> float | None:
+    """Mean Jaccard of holds' section-relative (start, end) between sections of one repeat
+    cluster with equal length; pairs where neither section has a hold are skipped."""
+    holds = [
+        (beat_to_fraction(by_id[n["event"]]["beat"]), beat_to_fraction(n["end_beat"]))
+        for n in chart["notes"]
+        if n["type"] == "hold"
+    ]
+    by_cluster: dict[str, list[tuple[Fraction, Fraction]]] = defaultdict(list)
+    for s in sections:
+        if s.get("repeat_cluster"):
+            by_cluster[s["repeat_cluster"]].append(
+                (beat_to_fraction(s["start_beat"]), beat_to_fraction(s["end_beat"]))
+            )
+    scores = []
+    for spans in by_cluster.values():
+        pats = [(e - s, {(b - s, z - s) for b, z in holds if s <= b < e}) for s, e in spans]
+        for i in range(len(pats)):
+            for j in range(i + 1, len(pats)):
+                (li, pi), (lj, pj) = pats[i], pats[j]
+                if li == lj and pi | pj:
+                    scores.append(len(pi & pj) / len(pi | pj))
+    return float(np.mean(scores)) if scores else None
+
+
+def hold_rows(chart: dict, by_id: dict[str, dict], doc: dict, sustains: list[tuple] | None) -> dict:
+    """The hold metrics of one tier; with truth sustains, also the counts behind precision,
+    recall, coverage and spill (pooled over songs by aggregate_bench)."""
+    sr = doc["audio"]["sample_rate"]
+    tm = doc["tempo_map"]
+    stats = chart.get("stats", {})
+    span = stats.get("span_s", 0.0)
+    spans = hold_spans(chart, by_id, tm)
+    held_s = math.fsum(e - s for s, e, *_r in spans) / sr
+    count = len(chart["notes"]) + math.fsum(
+        float(e - b) / HOLD_BEATS_PER_NOTE for *_t, b, e in spans
+    )
+    row: dict = {
+        "holds": len(spans),
+        "hold_time_share": held_s / span if span else None,
+        "hold_overlap": hold_overlap(chart, by_id),
+        "hold_repeat_consistency": hold_repeat_consistency(chart, by_id, doc["sections"]),
+        "density_err_holds": metrics.density_err(count, span, stats.get("target_nps", 0.0)),
+    }
+    if sustains is None:
+        return row
+    t = TempoMap(tm["anchors"])
+    min_beats = Fraction(str(HOLD_MIN_BEATS.get(chart["id"], 1)))
+    long_ = [x for x in sustains if t.beat_exact(x[1]) - t.beat_exact(x[0]) >= min_beats]
+    sus_u = _union((a, b) for a, b, _s in long_)
+    all_u = _union((a, b) for a, b, _s in sustains)
+    hold_u = _union((s, e) for s, e, *_r in spans)
+    hold_time = math.fsum(e - s for s, e, *_r in spans)
+    raw = {
+        "n_holds": len(spans),
+        "n_sustains": len(long_),
+        "precision": {tol: hold_match(spans, sustains, sr, tol) for tol in TOLERANCES_MS},
+        "recall": {tol: hold_match(spans, long_, sr, tol) for tol in TOLERANCES_MS},
+        "sustain_time": math.fsum(b - a for a, b in sus_u),
+        "covered": _overlap(sus_u, hold_u),
+        "hold_time": hold_time,
+        "spill": hold_time - _overlap(hold_u, all_u),
+    }
+    row["_hold_match"] = raw
+    row.update(aggregate_hold_match([raw]))
+    return row
+
+
+def aggregate_hold_match(rows: list[dict], suffix: str = "") -> dict:
+    n_h = sum(r["n_holds"] for r in rows)
+    n_s = sum(r["n_sustains"] for r in rows)
+    out: dict[str, float | None] = {}
+    for tol in TOLERANCES_MS:
+        out[f"hold_precision_{tol}ms{suffix}"] = (
+            sum(r["precision"][tol] for r in rows) / n_h if n_h else None
+        )
+        out[f"hold_recall_{tol}ms{suffix}"] = (
+            sum(r["recall"][tol] for r in rows) / n_s if n_s else None
+        )
+    st = math.fsum(r["sustain_time"] for r in rows)
+    ht = math.fsum(r["hold_time"] for r in rows)
+    out[f"sustain_coverage{suffix}"] = math.fsum(r["covered"] for r in rows) / st if st else None
+    out[f"hold_spill{suffix}"] = math.fsum(r["spill"] for r in rows) / ht if ht else None
+    return out
+
+
 def chart_song(
     doc: dict,
     env: Envelope | None,
@@ -161,6 +364,7 @@ def chart_song(
     onsets = (
         np.array([e["sample"] for e in truth_events], dtype=np.float64) if truth_events else None
     )
+    sustains = truth_sustains(truth_events) if truth_events else None
     out: dict[str, dict] = {}
     for c in charts:
         t = note_times(c, by_id, tm)
@@ -185,6 +389,7 @@ def chart_song(
         if onsets is not None:
             row["_onset_match"] = onset_match(t, onsets, sr)
             row.update({k: v for k, v in aggregate_onset_match([row["_onset_match"]]).items()})
+        row.update(hold_rows(c, by_id, doc, sustains))
         out[c["id"]] = row
     for easier, harder in zip(charts, charts[1:], strict=False):
         out[easier["id"]]["subset_consistency"] = metrics.subset_consistency(easier, harder)
@@ -196,8 +401,9 @@ def chart_song(
 # ------------------------------------------------------------------------------------ #
 
 
-def _with_new_events(doc: dict, tier_notes: dict[str, list[tuple[int, Fraction, dict]]]) -> dict:
-    """A copy of doc whose listed tiers are replaced by notes on new events (sample, beat, src).
+def _with_new_events(doc: dict, tier_notes: dict[str, list[tuple]]) -> dict:
+    """A copy of doc whose listed tiers are replaced by notes on new events (sample, beat, src,
+    and optionally the hold's end beat).
 
     The copy is for metrics only: its new events are judged at their sample (time_basis
     measured) and do not satisfy the format's invariants."""
@@ -207,15 +413,22 @@ def _with_new_events(doc: dict, tier_notes: dict[str, list[tuple[int, Fraction, 
         if c["id"] not in tier_notes:
             continue
         notes = []
-        for sample, beat, src in sorted(tier_notes[c["id"]], key=lambda x: x[0]):
+        for sample, beat, src, *end in sorted(tier_notes[c["id"]], key=lambda x: x[0]):
             eid = f"x{k:06d}"
             k += 1
             out["events"].append(
                 {**src, "id": eid, "sample": int(round(sample)), "beat": fraction_to_beat(beat)}
             )
-            notes.append({"event": eid, "type": "tap", "lane": None})
+            note = {"event": eid, "type": "tap", "lane": None}
+            if end and end[0] is not None:
+                note["type"], note["end_beat"] = "hold", fraction_to_beat(end[0])
+            notes.append(note)
         c["notes"], c["time_basis"] = notes, "measured"
     return out
+
+
+def _hold_end(n: dict) -> Fraction | None:
+    return beat_to_fraction(n["end_beat"]) if n["type"] == "hold" else None
 
 
 def corrupt_shift(doc: dict, shift_ms: float) -> dict:
@@ -226,7 +439,7 @@ def corrupt_shift(doc: dict, shift_ms: float) -> dict:
     for c in doc["charts"]:
         t = note_times(c, by_id, doc["tempo_map"])
         tiers[c["id"]] = [
-            (s + d, beat_to_fraction(by_id[n["event"]]["beat"]), by_id[n["event"]])
+            (s + d, beat_to_fraction(by_id[n["event"]]["beat"]), by_id[n["event"]], _hold_end(n))
             for s, n in zip(t, c["notes"], strict=True)
         ]
     return _with_new_events(doc, tiers)
@@ -246,14 +459,15 @@ def corrupt_loop_bar(doc: dict) -> dict:
             e = by_id[n["event"]]
             b = beat_to_fraction(e["beat"])
             start = bars.bar_start(b)
-            per_bar[start].append((b - start, e))
+            end = _hold_end(n)
+            per_bar[start].append((b - start, e, None if end is None else end - start))
         src_bar = max(sorted(per_bar), key=lambda s: len(per_bar[s]))
         pattern = per_bar[src_bar]
         starts = bars.bar_lines(min(per_bar), max(per_bar))
         tiers[c["id"]] = [
-            (tm.grid_sample(s + rel), s + rel, e)
+            (tm.grid_sample(s + rel), s + rel, e, None if end is None else s + end)
             for s in starts
-            for rel, e in pattern
+            for rel, e, end in pattern
             if bars.numerator_at(s) > rel
         ]
     return _with_new_events(doc, tiers)
@@ -353,6 +567,62 @@ def corrupt_thin_loud(doc: dict) -> dict:
     return out
 
 
+def corrupt_holds_to_taps(doc: dict) -> dict:
+    out = copy.deepcopy(doc)
+    for c in out["charts"]:
+        for n in c["notes"]:
+            n["type"] = "tap"
+            n.pop("end_beat", None)
+    return out
+
+
+def corrupt_hold_ends(doc: dict, factor: Fraction) -> dict:
+    """Every hold's length times `factor` (its start stays)."""
+    out = copy.deepcopy(doc)
+    by_id = {e["id"]: e for e in out["events"]}
+    for c in out["charts"]:
+        for n in c["notes"]:
+            if n["type"] == "hold":
+                b = beat_to_fraction(by_id[n["event"]]["beat"])
+                n["end_beat"] = fraction_to_beat(b + (beat_to_fraction(n["end_beat"]) - b) * factor)
+    return out
+
+
+def corrupt_holds_on_drums(doc: dict, beats: Fraction = Fraction(2)) -> dict:
+    """Every tap on a drum event becomes a hold `beats` long."""
+    out = copy.deepcopy(doc)
+    by_id = {e["id"]: e for e in out["events"]}
+    drums = {"kick", "snare", "hihat", "tom", "cymbal", "click"}
+    for c in out["charts"]:
+        for n in c["notes"]:
+            e = by_id[n["event"]]
+            if n["type"] == "tap" and e["class"] in drums:
+                n["type"] = "hold"
+                n["end_beat"] = fraction_to_beat(beat_to_fraction(e["beat"]) + beats)
+    return out
+
+
+def corrupt_thin_repeat_holds(doc: dict) -> dict:
+    """In every repeat cluster, the second section's holds become taps."""
+    out = copy.deepcopy(doc)
+    by_id = {e["id"]: e for e in out["events"]}
+    seen: dict[str, int] = defaultdict(int)
+    spans = []
+    for s in out["sections"]:
+        cl = s.get("repeat_cluster")
+        if cl:
+            seen[cl] += 1
+            if seen[cl] == 2:
+                spans.append((beat_to_fraction(s["start_beat"]), beat_to_fraction(s["end_beat"])))
+    for c in out["charts"]:
+        for n in c["notes"]:
+            b = beat_to_fraction(by_id[n["event"]]["beat"])
+            if n["type"] == "hold" and any(a <= b < z for a, z in spans):
+                n["type"] = "tap"
+                n.pop("end_beat", None)
+    return out
+
+
 def corruption_table(
     doc: dict, env: Envelope | None, truth_events: list[dict] | None = None
 ) -> dict[str, dict[str, dict]]:
@@ -369,12 +639,18 @@ def corruption_table(
         "unsupported": corrupt_unsupported(doc),
         "swap_layers": corrupt_swap_layers(doc),
         "thin_loud": corrupt_thin_loud(doc),
+        "holds_to_taps": corrupt_holds_to_taps(doc),
+        "hold_ends_half": corrupt_hold_ends(doc, Fraction(1, 2)),
+        "hold_ends_double": corrupt_hold_ends(doc, Fraction(2)),
+        "holds_on_drums": corrupt_holds_on_drums(doc),
+        "thin_repeat_holds": corrupt_thin_repeat_holds(doc),
     }
     table = {}
     for name, d in variants.items():
         rows = chart_song(d, env, truth_events)
         for r in rows.values():
             r.pop("_onset_match", None)
+            r.pop("_hold_match", None)
         table[name] = rows
     return table
 
@@ -408,10 +684,14 @@ POOLED_KEYS = (
 )
 
 
+HOLD_MEAN_KEYS = ("holds", "hold_time_share", "hold_repeat_consistency", "density_err_holds")
+
+
 def aggregate_bench(tier_rows: dict[str, list[dict]]) -> dict[str, float | None]:
     """Per-tier keys ('note_precision_10ms.easy') and keys pooled over tiers and songs.
 
-    Note precision pools matched notes over every note; the other keys are means over
+    Note precision pools matched notes over every note, and the hold keys pool holds, sustained
+    sounds and time the same way (hold_overlap over holds); the other keys are means over
     (song, tier) rows that have a value."""
     out: dict[str, float | None] = {}
     all_match = []
@@ -420,6 +700,15 @@ def aggregate_bench(tier_rows: dict[str, list[dict]]) -> dict[str, float | None]
         all_match += matches
         if matches:
             out.update(aggregate_onset_match(matches, f".{tier}"))
+        held = [r["_hold_match"] for r in rows if "_hold_match" in r]
+        if held:
+            out.update(aggregate_hold_match(held, f".{tier}"))
+        n_h = sum(r.get("holds", 0) for r in rows)
+        hit = math.fsum((r.get("hold_overlap") or 0.0) * r.get("holds", 0) for r in rows)
+        out[f"hold_overlap.{tier}"] = hit / n_h if n_h else None
+        for k in HOLD_MEAN_KEYS:
+            vals = [r[k] for r in rows if r.get(k) is not None]
+            out[f"{k}.{tier}"] = float(np.mean(vals)) if vals else None
         for k in POOLED_KEYS:
             vals = [r[k] for r in rows if r.get(k) is not None]
             out[f"{k}.{tier}"] = float(np.mean(vals)) if vals else None
