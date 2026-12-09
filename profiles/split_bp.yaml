@@ -1,10 +1,12 @@
-# Track SPLIT, approach A ("transcribe each stem"): modular_drums_guard's drums plus Basic Pitch
-# notes (pitch, duration) on every pitched stem, kept at the detector's time; split_v1 writes
-# one chart set per instrument (kit lanes for drums, pitch-rank lanes for pitched parts) next to
-# the whole-song charts (docs/tracks/SPLIT.md).
+# Track SPLIT, approach A ("transcribe each stem"): the default's drums and lattice
+# (holds_kick808_replace_easy1p5: modular_drums_guard_gate plus track E's 808 lengths on kicks)
+# plus Basic Pitch notes (pitch, duration) on every pitched stem, kept at the detector's time;
+# split_v1 writes one chart set per instrument (kit lanes for drums, pitch-rank lanes for
+# pitched parts, the default's holds) next to the whole-song charts (docs/tracks/SPLIT.md).
+# Until split_v1 0.3.0 (holds) this extended modular_drums_guard; every result before it did.
 name: split_bp
-extends: modular_drums_guard
-description: modular_drums_guard plus Basic Pitch notes on pitched stems; split_v1 per-instrument charts with lanes.
+extends: holds_kick808_replace_easy1p5
+description: the default's drums and 808 lengths plus Basic Pitch notes on pitched stems; split_v1 per-instrument charts with lanes and holds.
 events:
   - backend: adtof_mix
   - backend: basic_pitch_stems

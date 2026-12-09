@@ -27,12 +27,18 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
      merge.
    Events of the position left out are listed in a kept note's `merged_events`. Easier tiers
    pick from the same ordered list, so chord tones stay subsets of the tier above.
-5. Holds (Rock Band Network rules): a pitched note becomes a hold when its event lasts
-   longer than a dotted 8th above 100 BPM, an 8th at or below (`hold_min_beats`), and its end
-   leaves a gap before the next chosen position (`hold_gap_beats`: a quarter of a beat on hard
-   and expert, a beat on easy and normal); otherwise it stays a tap (the hold is dropped,
-   never shortened). Drums: `drum_priority` per tier (easy: snare and cymbal before the kick).
-   (0.1.0 used heuristic_v1's rule: at least a beat, ending at or before the next position.)
+5. Holds (0.3.0): heuristic_v1's hold planner (track C, docs/tracks/C.md "Long notes"), run
+   per instrument with the default profile's settings (`heuristic`, DEFAULT_HOLDS: `replace`,
+   minimum 1.5 / 1.5 / 1 / 1 beats from easy to expert, taps replaced in easy only, kicks may
+   hold). It chooses which positions hold and until when: a hold ends at its event's measured
+   end (`end_beat`), and no other note of the tier starts inside it. A kick holds when the
+   lattice gave it a length (track E's `sustain`: the 808 it starts in the bass stem), so the
+   drums chart holds the 808s where the default's whole-song chart does, and the bass chart
+   holds the bass stem's own long notes. With lanes, the hold goes to the held event's lane;
+   chord tones and other pads at its position stay taps, and a held drum lane is kept before
+   `drum_priority` (easy: snare and cymbal before the kick) picks the others. (0.2.x used
+   Rock Band Network holds on pitched notes only: longer than a dotted 8th above 100 BPM and a
+   gap before the next position.)
 6. Time basis. Split charts are judged on `time_basis` (default grid, as heuristic_v1).
    With `off_grid: true` an event off the grid is eligible too (its `beat` is still the
    nearest grid position; heuristic_v1 alone takes on-grid events only); meant for
@@ -56,14 +62,10 @@ from fractions import Fraction
 from pathlib import Path
 
 from m2m import split
-from m2m.backends.select_heuristic import (
-    DEFAULT_TIERS,
-    HOLD_CLASSES,
-    HeuristicSelector,
-)
+from m2m.backends.select_heuristic import DEFAULT_TIERS, HeuristicSelector
 from m2m.jsonio import write_json
 from m2m.stages import BackendInfo, SelectorBackend, StageInputs, register
-from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat
+from m2m.timebase import BarGrid, TempoMap, beat_to_fraction
 
 # frac: share of the instrument's own eligible positions per second; cap: notes per second.
 SPLIT_TIERS = [
@@ -73,6 +75,14 @@ SPLIT_TIERS = [
     {"tier": "expert", "level": 9, "frac": 1.0, "cap": 8.0, "max_divisor": None},
 ]
 DRUM_PRIORITY = ("kick", "snare", "cymbal", "hihat", "tom")
+# The default profile's hold settings (profiles/holds_kick808_replace_easy1p5.yaml), for the
+# inner heuristic_v1 runs. `heuristic` replaces them as a whole: repeat them when setting it.
+DEFAULT_HOLDS = {
+    "hold_mode": "replace",
+    "hold_min_beats": {"easy": 1.5, "normal": 1.5, "hard": 1, "expert": 1},
+    "hold_replace_tiers": ["easy"],
+    "hold_drum_classes": ["kick"],
+}
 
 
 @register
@@ -80,7 +90,9 @@ class SplitSelector(SelectorBackend):
     key = "split_v1"
     info = BackendInfo(
         name="split selector v1 (heuristic_v1 per instrument)",
-        version="0.2.1",  # 0.2.1: `off_grid` may list instruments (same charts otherwise)
+        # 0.3.0: holds from heuristic_v1's planner (the default's settings), kicks included;
+        # 0.2.1: `off_grid` may list instruments (same charts otherwise)
+        version="0.3.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -99,8 +111,6 @@ class SplitSelector(SelectorBackend):
             "easy": ["snare", "cymbal", "kick", "hihat", "tom"],
             "default": list(DRUM_PRIORITY),
         },
-        "hold_min_beats": {"bpm": 100, "slow": 0.5, "fast": 0.75},
-        "hold_gap_beats": {"easy": 1, "normal": 1, "hard": 0.25, "expert": 0.25},
         "lane_window_bars": 4,
         "time_basis": "grid",
         "off_grid": False,
@@ -109,7 +119,7 @@ class SplitSelector(SelectorBackend):
         "lead_instruments": ["vocals", "guitar", "piano", "other"],
         "lead_window_bars": 4,
         "lead_switch_margin": 0.2,
-        "heuristic": {},  # parameters for the inner heuristic_v1 runs
+        "heuristic": dict(DEFAULT_HOLDS),  # parameters for the inner heuristic_v1 runs
     }
 
     # ---------------------------------------------------------------------------------- #
@@ -131,7 +141,6 @@ class SplitSelector(SelectorBackend):
         tm = TempoMap(inp.tempo_map["anchors"])
         bars = BarGrid(inp.tempo_map["time_signatures"])
         sr = inp.audio.sample_rate
-        self._sr = sr
         events = list(inp.events or [])
         probe = self._inner()
         hp = probe.params
@@ -201,7 +210,7 @@ class SplitSelector(SelectorBackend):
                 c["id"] = split.chart_id(inst, c["tier"])
                 c["stats"]["instrument"] = inst
                 if p["lanes"]:
-                    self._lanes(c, inst, by_id, tm, bars)
+                    self._lanes(c, inst, by_id, bars)
                 charts.append(c)
         write_json(out_dir / "split.json", report)
         return charts
@@ -262,7 +271,7 @@ class SplitSelector(SelectorBackend):
 
     # -- lanes and chords ------------------------------------------------------------------ #
 
-    def _lanes(self, chart: dict, inst: str, by_id: dict, tm: TempoMap, bars: BarGrid) -> None:
+    def _lanes(self, chart: dict, inst: str, by_id: dict, bars: BarGrid) -> None:
         p = self.params
         tier = chart["tier"]
         drums = inst == "drums"
@@ -283,11 +292,8 @@ class SplitSelector(SelectorBackend):
             n_lanes = int(p["lanes_per_tier"].get(tier, 5))
             picked = [(b, note, self._chord(note, evs, limit)) for b, note, evs in positions]
             lane_of = self._lane_map(picked, n_lanes, bars)
-            nxt = [b for b, _n, _e in picked][1:] + [None] * bool(picked)
-            gap = Fraction(p["hold_gap_beats"].get(tier, 0.25))
-            for (b, note, chord), b_next in zip(picked, nxt, strict=True):
-                min_len = self._hold_min(tm, by_id[note["event"]]["sample"])
-                out += self._pitched_notes(note, chord, lane_of, b, b_next, min_len, gap)
+            for _b, note, chord in picked:
+                out += self._pitched_notes(note, chord, lane_of)
             chart["stats"]["lanes"] = {
                 "scheme": "pitch_rank",
                 "count": n_lanes,
@@ -296,14 +302,19 @@ class SplitSelector(SelectorBackend):
         out.sort(key=lambda x: (x[0], x[1], x[2]["lane"] if x[2]["lane"] is not None else -1))
         chart["notes"] = [n for _s, _i, n in out]
         chart["stats"]["chord_notes"] = len(chart["notes"]) - len(positions)
-
-    def _hold_min(self, tm: TempoMap, sample: int) -> Fraction:
-        h = self.params["hold_min_beats"]
-        bpm = tm.bpm_at_sample(sample, self._sr)
-        return Fraction(h["fast"] if bpm > h["bpm"] else h["slow"])
+        chart["stats"]["holds"] = sum(1 for n in chart["notes"] if n["type"] == "hold")
 
     @staticmethod
-    def _drum_notes(note: dict, evs: list[dict], limit: int, prio) -> list[tuple]:
+    def _held(note: dict, e: dict) -> dict:
+        """The lane note of event `e`: heuristic_v1's hold when `e` is the held event."""
+        n = {"event": e["id"], "type": "tap", "lane": None}
+        if note["type"] == "hold" and e["id"] == note["event"]:
+            n["type"] = "hold"
+            n["end_beat"] = note["end_beat"]
+        return n
+
+    @classmethod
+    def _drum_notes(cls, note: dict, evs: list[dict], limit: int, prio) -> list[tuple]:
         rep = evs[0] if evs else None
         by_lane: dict[int, list[dict]] = defaultdict(list)
         other = []
@@ -318,11 +329,14 @@ class SplitSelector(SelectorBackend):
                 next(c for c, v in split.DRUM_LANES.items() if v == ln)
             ),
         )
+        held_lane = split.DRUM_LANES.get(rep["class"]) if note["type"] == "hold" else None
+        if held_lane is not None:  # the held hit's pad first: the hold is the position's note
+            order = [held_lane] + [ln for ln in order if ln != held_lane]
         keep = order[:limit]
         notes = []
         for ln in keep:
-            first = sorted(by_lane[ln], key=lambda e: e["id"])[0]
-            n = {"event": first["id"], "type": "tap", "lane": ln}
+            first = rep if ln == held_lane else sorted(by_lane[ln], key=lambda e: e["id"])[0]
+            n = {**cls._held(note, first), "lane": ln}
             notes.append([first, n])
         rest = [e["id"] for e in evs if e["id"] not in {x[0]["id"] for x in notes}]
         if rest:
@@ -377,10 +391,9 @@ class SplitSelector(SelectorBackend):
                     lane_of[e["id"]] = min(n_lanes - 1, r * n_lanes // k)
         return lane_of
 
-    def _pitched_notes(
-        self, note, chord, lane_of, beat, beat_next, min_len: Fraction, gap: Fraction
-    ) -> list[tuple]:
-        hp = self._inner().params
+    def _pitched_notes(self, note: dict, chord: list[dict], lane_of: dict) -> list[tuple]:
+        """One note per lane; the held event (the representative, first in chord order)
+        keeps heuristic_v1's hold, the other chord tones are taps."""
         plays = [e for e in chord if "_merged" not in e]
         merged = [e["_merged"]["id"] for e in chord if "_merged" in e]
         notes: dict[int, list] = {}
@@ -389,13 +402,7 @@ class SplitSelector(SelectorBackend):
             if lane in notes:  # same lane: one note
                 merged.append(e["id"])
                 continue
-            n = {"event": e["id"], "type": "tap", "lane": lane}
-            if hp["holds"] and "end_beat" in e and e["class"] in HOLD_CLASSES:
-                end = beat_to_fraction(e["end_beat"])
-                if end - beat > min_len and (beat_next is None or end + gap <= beat_next):
-                    n["type"] = "hold"
-                    n["end_beat"] = fraction_to_beat(end)
-            notes[lane] = [e, n]
+            notes[lane] = [e, {**self._held(note, e), "lane": lane}]
         if not notes:
             return []
         first = min(notes.values(), key=lambda x: x[0]["id"] != note["event"])
