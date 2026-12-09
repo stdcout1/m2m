@@ -19,11 +19,18 @@ songs every file has (identical items for every row).
 `rescore`: recompute a split file from the charts `run` kept under
 shared/cache/split/charts/<variant>/ (after a metrics change).
 
+`gate`: the Tier A timing gate per instrument. bench/BENCHMARK.md gates a profile on the
+p99 of its events' timing on clean cases; a split chart is judged at its notes' times, so
+here each instrument's chart is gated on its own: p99 of |error - bias| of its notes matched
+at 50 ms to tight truth (soft attacks dropped), on the non-soft items, against the same
+12 ms.
+
 Usage:
   split_bench.py run --profile P --dataset D --work W [--oracle tempo,stems] [--variant V]
   split_bench.py compare A.split.json B.split.json [--tier expert] [--boot 1000]
   split_bench.py table A.split.json [B.split.json ...] [--tier expert]
   split_bench.py pivot A.split.json B.split.json ... [--tier expert] [--names a,b,...]
+  split_bench.py gate A.split.json ... --dataset D [--tier expert] [--names a,b,...]
 """
 
 from __future__ import annotations
@@ -339,6 +346,34 @@ def cmd_rescore(a) -> int:
     return 0
 
 
+def cmd_gate(a) -> int:
+    """Per-instrument Tier A timing gate (module docstring, `gate`)."""
+    docs = [load(p) for p in a.files]
+    names = a.names.split(",") if a.names else [d["variant"] for d in docs]
+    index = {i["id"]: i for i in read_json(Path(a.dataset) / "index.json")["items"]}
+    limit = bench.GATES["timing_p99_ms"]
+    insts = [i for i in (*split.INSTRUMENTS, split.LEAD) if any(i in d["summary"] for d in docs)]
+    tiers = a.tier.split(",")
+    print(f"gate: p99 < {limit} ms on tight truth, non-soft items; tiers {', '.join(tiers)}\n")
+    head = " | ".join(f"{i} p99 ms" for i in insts)
+    print(f"| variant | tier | {head} | passed |")
+    print("|---|---|" + "---|" * (len(insts) + 1))
+    for name, d in zip(names, docs, strict=True):
+        cases = sorted(c for c in d["songs"] if not index[c].get("soft", False))
+        for tier in tiers:
+            cells, ok = [], True
+            for inst in insts:
+                rs = _rows(d, inst, tier, cases)
+                p99 = sm.pooled(rs)["timing_p99_ms_tight"] if rs else None
+                if p99 is None:
+                    cells.append("-")
+                    continue
+                ok &= p99 < limit
+                cells.append(f"{p99:.2f}" + ("" if p99 < limit else " (fail)"))
+            print(f"| {name} | {tier} | " + " | ".join(cells) + f" | {'yes' if ok else 'no'} |")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -365,6 +400,11 @@ def main(argv=None) -> int:
     pv.add_argument("files", nargs="+")
     pv.add_argument("--tier", default="expert")
     pv.add_argument("--names", help="comma-separated row names (default: variants)")
+    g = sub.add_parser("gate")
+    g.add_argument("files", nargs="+")
+    g.add_argument("--dataset", required=True)
+    g.add_argument("--tier", default="expert", help="comma-separated tiers")
+    g.add_argument("--names", help="comma-separated row names (default: variants)")
     rs = sub.add_parser("rescore")
     rs.add_argument("split_file")
     rs.add_argument("--dataset", required=True)
@@ -375,6 +415,7 @@ def main(argv=None) -> int:
         "table": cmd_table,
         "pivot": cmd_pivot,
         "rescore": cmd_rescore,
+        "gate": cmd_gate,
     }
     return cmds[a.cmd](a)
 
