@@ -38,6 +38,8 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    nearest grid position; heuristic_v1 alone takes on-grid events only); meant for
    `time_basis: measured`, where a note is judged at its measured sample, so an instrument
    that sits behind the beat (a renderer's latency, a laid-back bass) keeps its own time.
+   `off_grid` may also list instruments: only their events are eligible off the grid (an
+   event's instrument is the one whose stems hold it), e.g. every pitched part but the drums.
 7. Optional charts: `mix_charts` adds heuristic_v1's whole-song charts (plain tier ids);
    `lead_chart` adds a LEAD chart set: per `lead_window_bars` window the pitched instrument
    (of `lead_instruments`) with the most salient eligible events (sum of strength times
@@ -78,7 +80,7 @@ class SplitSelector(SelectorBackend):
     key = "split_v1"
     info = BackendInfo(
         name="split selector v1 (heuristic_v1 per instrument)",
-        version="0.2.0",
+        version="0.2.1",  # 0.2.1: `off_grid` may list instruments (same charts otherwise)
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -133,10 +135,18 @@ class SplitSelector(SelectorBackend):
         events = list(inp.events or [])
         probe = self._inner()
         hp = probe.params
+        inst_of = {s: i for i in (*split.INSTRUMENTS, *p["instruments"]) for s in self._stems(i)}
+
+        def off(e: dict) -> bool:
+            """Whether this event may be charted off the grid (`off_grid`, rule 6)."""
+            og = p["off_grid"]
+            if isinstance(og, bool):
+                return og
+            return inst_of.get(e["stem"], e["stem"]) in og
 
         def eligible(e: dict) -> bool:
             return (
-                (e["on_grid"] or p["off_grid"])
+                (e["on_grid"] or off(e))
                 and e["timing_confidence"] >= hp["min_timing_confidence"]
                 and e["confidence"] >= hp["min_confidence"]
             )
@@ -183,7 +193,7 @@ class SplitSelector(SelectorBackend):
             row["target_nps"] = {t["tier"]: t["nps"] for t in tiers}
             d = out_dir / inst
             d.mkdir(parents=True, exist_ok=True)
-            pool = [{**e, "on_grid": True} for e in evs] if p["off_grid"] else evs
+            pool = [{**e, "on_grid": True} if off(e) else e for e in evs]
             sub = self._inner(tiers).select(replace(inp, events=pool), d)
             by_id = {e["id"]: e for e in evs}
             for c in sub:
