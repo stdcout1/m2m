@@ -1,0 +1,12 @@
+# Track SPLIT: the two bp_fluxpair selections per instrument. Drums take on-grid events only
+# (as split_bp_fluxpair_timed, which times drums better); pitched parts take off-grid events
+# too (as split_bp_fluxpair_measured). Every split chart is judged at its events' samples
+# (docs/tracks/SPLIT.md, section 7).
+name: split_bp_fluxpair_mixed
+extends: split_bp_fluxpair_measured
+description: split_bp_fluxpair_measured with the drums on-grid only (split_bp_fluxpair_timed's drums).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [bass, guitar, piano, other, vocals]
