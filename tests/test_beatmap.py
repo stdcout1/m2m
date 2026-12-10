@@ -369,8 +369,13 @@ def test_export_refuses_a_foreign_directory_and_replaces_its_own(chart_with_audi
     out = tmp_path / "pkg"
     export_package(chart_with_audio, out)
     (out / "maps" / "stale.json").write_text("{}")
+    for derived in ("preview.html", "audition_drums.easy.flac"):  # would show the old maps
+        (out / derived).write_text("old")
+    (out / "notes.txt").write_text("mine")
     export_package(chart_with_audio, out, ExportOptions(audio="wav"))
     assert not (out / "maps" / "stale.json").exists() and not (out / "audio.flac").exists()
+    assert not (out / "preview.html").exists() and not (out / "audition_drums.easy.flac").exists()
+    assert (out / "notes.txt").read_text() == "mine"
 
 
 def test_core_detail_writes_only_the_core(chart_with_audio, tmp_path):

@@ -148,6 +148,7 @@ def _export(chart: Path, out: Path, a, stems_dir: Path | None) -> int:
         gap_ms=getattr(a, "gap_ms", 60.0),
         detail=getattr(a, "detail", "full"),
     )
+    had_preview = (out / "preview.html").exists()  # the export removes the stale page
     try:
         res = export_package(chart, out, opts)
     except ExportError as e:
@@ -170,7 +171,7 @@ def _export(chart: Path, out: Path, a, stems_dir: Path | None) -> int:
     for w in m["warnings"]:
         print(f"  warning: {w}")
     # A preview left by a previous export would show the old maps: refresh it too.
-    if getattr(a, "preview", False) or (out / "preview.html").exists():
+    if getattr(a, "preview", False) or had_preview:
         from m2m.beatmap.preview import write_preview
 
         print(f"preview: {write_preview(out)}")

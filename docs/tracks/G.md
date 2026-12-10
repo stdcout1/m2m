@@ -6,7 +6,9 @@ map and as a map per piece, and a format that makes the future integration easy.
 
 ## Recommendation
 
-- **Ship `m2m export CHART --out PKG`** and **`m2m run ... --export PKG [--export-stems]`**.
+- **Ship `m2m export CHART --out PKG [--preview]`** and **`m2m run ... --export PKG
+  [--export-stems]`**, with `m2m audition PKG --map ID` and `m2m preview PKG` to check a map by
+  ear and eye.
   They write a package that holds a manifest, one map per (part, tier), the kit map plus one
   map per drum piece and tier, the whole song's tiers, `song.json` (tempo, beats, sections,
   preview, energy) and the audio. The spec is `docs/formats/m2m-beatmap.md` and the game-side
@@ -50,9 +52,13 @@ map and as a map per piece, and a format that makes the future integration easy.
 | `scripts/g_export_stats.py` | Exports every chart and summarises the round trip, densities, checks and same-lane gaps per dataset. |
 
 Files changed outside the exporter:
-- `src/m2m/cli.py`: the `export` subcommand, plus `run --export DIR` and `--export-stems`. The
-  stems come from the run's own `10_stems` directory whose backend is in the chart's provenance.
-- `CLAUDE.md`: two command rows and the code-layout entry.
+- `src/m2m/cli.py`:
+  - the `export` subcommand, plus `run --export DIR` and `--export-stems` (the stems come from
+    the run's own `10_stems` directory whose backend is in the chart's provenance);
+  - `preview`, `export --preview`, and `audition PKG --map` (a package beside a chart).
+- `src/m2m/audition.py`: `render` is split into `overlay()` and `write_mix()`, so a package
+  map sounds like a chart tier. Seven chart renders are byte-identical before and after.
+- `CLAUDE.md`: four command rows and the code-layout entry.
 
 `spec/` and `bench/BENCHMARK.md` are unchanged; the proposed contract change is a diff file only.
 
@@ -293,7 +299,31 @@ Easy and normal have no gap under 150 ms anywhere.
 
 Two workmux sub-agents, briefed with the invariants and the privacy rule, at most two at once:
 
-- `track-g-preview`: something to check by ear and eye. (Filled in at merge.)
+- `track-g-preview` (report `docs/tracks/G-preview.md`, merged): something to check by ear
+  and eye.
+  - **`m2m audition PKG --map ID`** renders any map of a package, drum pieces included, as a
+    click overlay with the chart audition's sound. Clicks sit at the exact `sample` (or within
+    0.5 ms for `--detail core`). It refuses audio whose PCM does not match the manifest.
+    - Tested: `full.expert`, `drums.hard` and `bass.expert` render sample-identical to
+      `m2m audition chart.json --tier <id>`.
+    - `drums.kick.hard` renders identical to the kit map cut down to its kicks, 808 holds
+      included.
+  - **`m2m preview PKG`** (or `m2m export ... --preview`) writes `preview.html`, one
+    self-contained page with no network access (about 36 bytes per note). It has a map picker
+    with nps and check badges, a note highway with beat and bar lines and sections, an overview
+    strip, the checks with clickable examples, and optional note clicks.
+    - Opened from disk it uses the audio element's clock and says its sync is approximate.
+    - With the audio file loaded into the page it schedules music and clicks on one Web Audio
+      clock at exact frames, after checking the decoded PCM against `pcm_sha256`.
+    - Its logic is tested under Node with a stubbed DOM: every click lands on its note's frame.
+  - **No browser was available, so the page has never been rendered or heard.** The human's
+    first check is to export a Tier A song with `--preview`, load `audio.flac`, pick
+    `drums.kick.expert` and turn on clicks. They should sound like
+    `m2m audition PKG --map drums.kick.expert`.
+  - Its proposal 1 was adopted: a re-export removes `preview.html` and `audition_*.flac` of the
+    old package, the CLI writes the page again, and the spec says unlisted files are not part of
+    the package. Proposal 4 too: the integration guide points at `preview.js` as a worked
+    example of one-clock scheduling. Half speed and stem solo were not built.
 - `track-g-ts` (report `docs/tracks/G-ts.md`, merged): the TypeScript reader in
   `docs/formats/m2m-beatmap/reference/typescript/`.
   - It has no dependencies and no build step, and Node 22.18+ runs it as is. The core
@@ -316,7 +346,7 @@ Two workmux sub-agents, briefed with the invariants and the privacy rule, at mos
   - four new cases: `tap_with_end` (ok), `fractional_time`, `unknown_note_type` and
     `path_escape` (reject).
 
-## Tests (`tests/test_beatmap.py`, 27; `tests/test_beatmap_ts.py`, 1)
+## Tests (`tests/test_beatmap.py` 27, `tests/test_beatmap_preview.py` 21, `tests/test_beatmap_ts.py` 1)
 
 - Golden packages are reproduced byte for byte.
 - Round trip within 0.5 ms, and 100 % within 5/10/20/50 ms.
@@ -330,8 +360,10 @@ Two workmux sub-agents, briefed with the invariants and the privacy rule, at mos
 - Unit tests of each check, including the beat rule.
 - Statistics, and half-even rounding.
 - Audio copy and WAV, energy, and stems (wrong length left out, uncharted stems flagged).
-- Refusal of a foreign directory, core detail, the CLI, and a single lane for charts without
-  lanes.
+- Preview and package audition: see the preview sub-track above (21 tests, Node harness
+  included).
+- Refusal of a foreign directory (and removal of the stale preview and auditions on
+  re-export), core detail, the CLI, and a single lane for charts without lanes.
 
 ## How to reproduce
 
@@ -369,6 +401,10 @@ python scripts/g_piece_variants.py x --out shared/cache/track_g/pieces/all.json 
 # Tests and golden packages.
 pytest tests/test_beatmap.py
 python -m m2m.beatmap.conformance --write   # only after a deliberate format change
+
+# By ear and eye, on a Tier A song.
+m2m export shared/cache/track_g/charts/tier_a/song_34/chart.json --out shared/cache/track_g/song_34_pkg --preview
+m2m audition shared/cache/track_g/song_34_pkg --map drums.kick.expert   # writes audition_drums.kick.expert.flac
 ```
 
 ## Open questions and notes for the coordinator

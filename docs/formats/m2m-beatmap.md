@@ -76,6 +76,11 @@ version) and `document` (`manifest`, `map` or `song`).
 segment, no leading `/` and no drive letter. A reader refuses any other path, since a package
 may come from elsewhere.
 
+Files the manifest does not list (`preview.html`, `audition_*.flac`, a game's own) are not
+part of the package; readers ignore them. Re-exporting into a package's directory replaces
+the package and removes `preview.html` and `audition_*.flac`, which would show or sound the old
+maps (`m2m export` writes the page again when there was one); other files stay.
+
 **Ids.** Map ids are `<part>.<tier>` (`bass.hard`), `full.<tier>` for the whole song, and
 `drums.<piece>.<tier>` for a drum piece. File names are `maps/<id>.json`. A note's `event`
 is the canonical chart's event id: the same sound has the same id in every map and tier, so

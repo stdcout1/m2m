@@ -467,16 +467,21 @@ def _hit_windows(part: str) -> dict:
 
 
 def _prepare_out(out: Path) -> None:
-    """Use an empty or missing directory, or replace a previous package in place."""
+    """Use an empty or missing directory, or replace a previous package in place: its files,
+    and the files derived from it (`preview.html`, `audition_*.flac`), which would show or
+    sound the old maps. Other files are left alone."""
     if out.exists() and any(out.iterdir()):
         if not (out / "manifest.json").exists():
             raise ExportError(f"{out} is not empty and holds no manifest.json; use a new directory")
         for name in ("maps", "stems"):
             if (out / name).is_dir():
                 shutil.rmtree(out / name)
-        for name in ("manifest.json", "song.json", "audio.flac", "audio.wav"):
-            if (out / name).exists():
-                (out / name).unlink()
+        derived = [out / "preview.html", *sorted(out.glob("audition_*.flac"))]
+        for path in [out / n for n in ("manifest.json", "song.json", "audio.flac", "audio.wav")]:
+            derived.append(path)
+        for path in derived:
+            if path.is_file():
+                path.unlink()
     out.mkdir(parents=True, exist_ok=True)
 
 

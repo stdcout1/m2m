@@ -70,6 +70,11 @@ write it into the package.
 **Exact timing.** `time_ms` is within 0.5 ms of the exact time. If you schedule hit sounds by
 sample, use `sample` (and `audio.sample_rate`) instead.
 
+**A worked example.** `src/m2m/beatmap/preview.js` (the page `m2m preview` writes) runs the
+music and every note click from one Web Audio clock, starting each on the sample frame of its
+note, and checks that the decoded audio matches `audio.pcm_sha256` before calling itself
+sample-accurate.
+
 ## 4. Judge
 
 - For a press on lane `L` at song time `t`, take the earliest unjudged note on `L` with
