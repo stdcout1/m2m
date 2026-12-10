@@ -86,8 +86,8 @@ Running now, in the background: the catalogue, then the five per-genre sets of i
 below (CPU only, no models, about 1 GB; `tier_b_gigamidi build`, into
 `shared/datasets/tier_b_{rock,rock_live,pop,electronic,rap}/`).
 
-1. **Per-genre sets, one method:** rock, pop, electronic and rap, 25 excerpts of 45 s each
-   (RWC-P's size), from GigaMIDI's curated styles.
+1. **Per-genre sets, one method:** rock, pop, electronic and rap, 25 excerpts of 60 s each
+   (the coordinator prefers 60 s; 2026-12-10), from GigaMIDI's curated styles.
    - Whole songs only: at most 4 per artist.
    - Every file in the Lakh MIDI Dataset's matched set is left out: Slakh2100 rendered those
      files byte for byte (all 171 local Slakh songs are in GigaMIDI under their Lakh md5), and

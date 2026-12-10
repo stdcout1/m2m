@@ -59,7 +59,17 @@ from m2m.timebase import TempoMap, beat_to_fraction
 
 TOLERANCES_MS = metrics.TOLERANCES_MS
 MERGE_MS = 20.0
-LOOSE_SOURCES = frozenset({"truth.slakh_loose", "truth.slakh_unaligned", "truth.rwc_midi"})
+# Truth not known to 3 ms: Slakh stems a constant fits loosely or not at all, RWC-P's aligned MIDI,
+# rendered notes whose attack rises slowly (m2m.tier_b_gigamidi), and aligned MIDI (m2m.align).
+LOOSE_SOURCES = frozenset(
+    {
+        "truth.slakh_loose",
+        "truth.slakh_unaligned",
+        "truth.rwc_midi",
+        "truth.render_soft",
+        "truth.aligned_midi",
+    }
+)
 PRESENT_MIN_ONSETS = 16  # a part with fewer truth onsets in a song is "absent"
 
 

@@ -100,7 +100,7 @@ SOURCE = (
     "study. Rendered with m2m.sf2 from the SoundFonts in case.json."
 )
 SR = 44100
-SECONDS = 45.0
+SECONDS = 60.0
 LEAD_IN_S = 1.0
 FADE_S = 0.02
 EDGE_S = 0.1

@@ -121,9 +121,9 @@ def cmd_run(a) -> int:
         out_root=staging,
         keep_work=Path(a.work),
         reuse_work=True,
-        notes="; ".join(x for x in ("track SPLIT", a.notes) if x),
+        notes="; ".join(x for x in (f"track {a.results_track}", a.notes) if x),
     )
-    result_path = results_dir() / "SPLIT" / result["variant"] / staged.name
+    result_path = results_dir() / a.results_track / result["variant"] / staged.name
     result_path.parent.mkdir(parents=True, exist_ok=True)
     for f in (staged, staged.with_name(staged.stem + ".items.json")):
         shutil.move(f, result_path.parent / f.name)
@@ -575,6 +575,9 @@ def main(argv=None) -> int:
     r.add_argument("--cases")
     r.add_argument("--variants", help="dataset variants (e.g. flac); default all")
     r.add_argument("--notes")
+    r.add_argument(
+        "--results-track", default="SPLIT", help="folder under shared/results (track B: B)"
+    )
     c = sub.add_parser("compare")
     c.add_argument("a")
     c.add_argument("b")
