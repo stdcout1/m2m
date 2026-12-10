@@ -217,6 +217,59 @@ This is shared code; I have not changed it. Proposal for the lead, as exact chan
 Both change the shipped split charts slightly, by the size measured above, so they are the
 lead's or SPLIT's call.
 
+### 4.3 Constructed set, true vocal stem: how close, to which landmark, by context
+
+- **Data.** `scripts/track_v/detect/landmarks.py` on `tier_b_vocal_construct@0.1.0`, `flac`
+  items: the dev harness on the true vocal stem, no pipeline, every note as one chart.
+- **Matching.** Tight notes (`truth.vocal_ref`, 792) are matched one to one within 50 ms. Each
+  matched note's error is taken against every landmark of that note in `landmarks.json`.
+- **Shift and scoring.** The shift is the median error over the calibration group. |error −
+  shift| is reported on the evaluation group (10 songs, other singers).
+- **Columns.** p50 and p95 in ms, then the share of notes within 1, 2, 3, 5 and 10 ms.
+
+Against the chart landmark (`chart_time` = `vowel_onset` = `level10`; legato notes at
+`pitch_mid`):
+
+| method | matched (of 792) | shift | n eval | p50 | p95 | ≤ 1 | ≤ 2 | ≤ 3 | ≤ 5 | ≤ 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `vocal_bp_periodic` 0.2.0 | 728 | −2.4 | 330 | 1.8 | 12.4 | 0.30 | 0.54 | 0.68 | 0.85 | 0.94 |
+| `vocal_voicing` 0.1.0 | 562 | −3.1 | 264 | 2.0 | 15.2 | 0.21 | 0.50 | 0.63 | 0.80 | 0.91 |
+| `vocal_bp_vop` 0.1.0 | 717 | +2.0 | 319 | 2.3 | 15.5 | 0.25 | 0.45 | 0.59 | 0.78 | 0.93 |
+| `bp_attack` (the shipped split's vocals) | 720 | +1.2 | 321 | 6.8 | 37.4 | 0.09 | 0.16 | 0.24 | 0.41 | 0.64 |
+| Basic Pitch's own frame times | 722 | +2.4 | 322 | 7.4 | 36.2 | 0.09 | 0.15 | 0.23 | 0.37 | 0.61 |
+
+**Which landmark each detector tracks** (p95 on the evaluation group, each landmark with its
+own shift):
+
+| method | voicing_start | level6 | level10 | level15 | steepest | sound_start |
+|---|---|---|---|---|---|---|
+| `vocal_bp_periodic` | 28.3 | 17.1 | **12.4** | 16.9 | 21.0 | 173 |
+| `vocal_voicing` | 20.0 | 18.2 | **15.2** | 15.8 | 19.8 | 176 |
+| `vocal_bp_vop` | 33.6 | 17.0 | **15.5** | 22.9 | 26.8 | 160 |
+| `bp_attack` | 41.6 | 37.1 | 37.4 | 38.7 | **37.0** | 167 |
+
+The periodic-power detectors track the level landmarks, `level10` best. Basic Pitch's times
+track none of them more closely than about 36 ms at p95.
+
+**By context** (chart landmark, evaluation group: n, p50, p95, share within 3 ms):
+
+| method | silence | unvoiced consonant | voiced consonant | legato |
+|---|---|---|---|---|
+| `vocal_bp_periodic` | 103, 1.4, 15.8, 0.77 | 93, 1.2, **6.7**, **0.80** | 116, 2.9, 17.1, 0.53 | 18, 2.6, 8.7, 0.56 |
+| `vocal_voicing` | 90, 1.7, 15.3, 0.69 | 89, 1.7, 9.5, 0.72 | 78, 3.3, 18.9, 0.49 | 7, 3.5, 9.0, 0.43 |
+| `vocal_bp_vop` | 95, 1.8, 8.4, 0.63 | 88, 3.0, 28.3, 0.50 | 116, 2.4, 12.4, 0.57 | 20, 1.9, 6.5, 0.85 |
+| `bp_attack` | 97, 6.8, 38.1, 0.29 | 88, 7.3, 35.3, 0.24 | 116, 7.5, 37.8, 0.21 | 20, 4.9, 20.1, 0.25 |
+
+- **Unvoiced consonants.** `vocal_bp_periodic` is within 3 ms of the chart landmark for 80 % of
+  these notes, with a p95 of 6.7 ms. Its periodicity weight ignores the consonant (section
+  3.1).
+- **Voiced consonants** are its weak context: only 53 % within 3 ms.
+  - The landmark is a level of the voiced power in a 400–3000 Hz vowel band (the truth
+    labeller's `level_band`).
+  - A nasal's voiced power lies mostly below 400 Hz, so broadband periodic power rises at the
+    nasal, before the vowel.
+  - Section 4.4 applies the definition's band.
+
 ## 5. Calibration and licences
 
 ### 5.1 The committed calibration: tier_b_vocal_construct's calibration singers

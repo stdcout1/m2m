@@ -10,6 +10,7 @@ errors minus that shift give |e| quantiles and the share within 1, 2, 3, 5 and 1
 and per context (silence, unvoiced, voiced_consonant, legato).
 
 Usage: landmarks.py METHOD ... [--dataset shared/datasets/tier_b_vocal_construct]
+                    [--score-group evaluation|calibration]
 """
 
 from __future__ import annotations
@@ -49,6 +50,11 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("methods", nargs="+")
     ap.add_argument("--dataset", default="shared/datasets/tier_b_vocal_construct")
+    ap.add_argument(
+        "--score-group",
+        default="evaluation",
+        help="the group whose errors are reported (calibration: to choose parameters there)",
+    )
     a = ap.parse_args(argv)
     root = Path(a.dataset)
     index = read_json(root / "index.json")
@@ -89,7 +95,7 @@ def main(argv=None) -> int:
             if not cal:
                 continue
             shift = float(np.median(cal))
-            ev = np.abs(np.array([x for gg, _c, x in e if gg == "evaluation"]) - shift)
+            ev = np.abs(np.array([x for gg, _c, x in e if gg == a.score_group]) - shift)
             if not len(ev):
                 continue
             print(
@@ -99,9 +105,9 @@ def main(argv=None) -> int:
             )
         e = errors["chart_time"]
         shift = float(np.median([x for gg, _c, x in e if gg == "calibration"]))
-        print("by context (chart_time, evaluation group, same shift):")
+        print(f"by context (chart_time, {a.score_group} group, same shift):")
         for ctx in sorted({c for _g, c, _x in e}):
-            ev = np.abs(np.array([x for gg, c, x in e if gg == "evaluation" and c == ctx]) - shift)
+            ev = np.abs(np.array([x for gg, c, x in e if gg == a.score_group and c == ctx]) - shift)
             if len(ev):
                 print(
                     f"  {ctx:16s} n={len(ev):4d} p50 {np.percentile(ev, 50):5.1f} "
