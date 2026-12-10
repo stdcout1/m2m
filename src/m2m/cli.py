@@ -169,11 +169,31 @@ def _export(chart: Path, out: Path, a, stems_dir: Path | None) -> int:
         )
     for w in m["warnings"]:
         print(f"  warning: {w}")
+    # A preview left by a previous export would show the old maps: refresh it too.
+    if getattr(a, "preview", False) or (out / "preview.html").exists():
+        from m2m.beatmap.preview import write_preview
+
+        print(f"preview: {write_preview(out)}")
     return 0
 
 
 def cmd_export(a) -> int:
     return _export(Path(a.chart), Path(a.out), a, Path(a.stems) if a.stems else None)
+
+
+def cmd_preview(a) -> int:
+    from m2m.beatmap.loader import BeatmapError
+    from m2m.beatmap.preview import PreviewError, write_preview
+
+    root = Path(a.package)
+    if root.name == "manifest.json":
+        root = root.parent
+    try:
+        print(write_preview(root, Path(a.out) if a.out else None))
+    except (BeatmapError, PreviewError, FileNotFoundError) as e:
+        print(f"preview: {e}", file=sys.stderr)
+        return 1
+    return 0
 
 
 def _tempo_report(chart: dict, profile) -> tuple[list[str], bool]:
@@ -477,12 +497,50 @@ def cmd_chartplot(a) -> int:
     return 0
 
 
+def _is_package(path: Path) -> bool:
+    return (path.is_dir() and (path / "manifest.json").exists()) or path.name == "manifest.json"
+
+
 def cmd_audition(a) -> int:
     from m2m import audition
 
+    target = Path(a.chart)
+    if _is_package(target):
+        from m2m.beatmap.audition import PackageAuditionError, render_map
+        from m2m.beatmap.loader import BeatmapError, load_package
+
+        root = target.parent if target.name == "manifest.json" else target
+        if a.tier:
+            print(
+                "audition: --tier is for a chart.json; give a package map with --map",
+                file=sys.stderr,
+            )
+            return 2
+        if not a.map:
+            ids = load_package(root).map_ids()
+            print(f"audition: give --map, one of: {', '.join(ids)}", file=sys.stderr)
+            return 2
+        try:
+            out = render_map(
+                root,
+                a.map,
+                Path(a.out) if a.out else None,
+                a.mode,
+                hold_db=a.hold_db,
+                holds=not a.no_holds,
+                audio=Path(a.audio) if a.audio else None,
+            )
+        except (PackageAuditionError, BeatmapError) as e:
+            print(f"audition: {e}", file=sys.stderr)
+            return 1
+        print(out)
+        return 0
+    if a.map or a.audio:
+        print("audition: --map and --audio are for a beatmap package directory", file=sys.stderr)
+        return 2
     print(
         audition.render(
-            Path(a.chart),
+            target,
             a.tier,
             Path(a.out) if a.out else None,
             a.mode,
@@ -696,7 +754,19 @@ def main(argv: list[str] | None = None) -> int:
         default="full",
         help="core: notes carry only time_ms, lane, type, end_time_ms",
     )
+    ex.add_argument(
+        "--preview",
+        action="store_true",
+        help="also write preview.html into the package (m2m preview)",
+    )
     ex.set_defaults(func=cmd_export)
+
+    pv = sub.add_parser(
+        "preview", help="write preview.html: a self-contained page to check a package's maps"
+    )
+    pv.add_argument("package", help="a beatmap package directory")
+    pv.add_argument("--out", help="the page (default: <package>/preview.html)")
+    pv.set_defaults(func=cmd_preview)
 
     v = sub.add_parser("validate", help="validate chart documents (schema + invariants)")
     v.add_argument("files", nargs="+", type=Path)
@@ -777,9 +847,16 @@ def main(argv: list[str] | None = None) -> int:
     lb.add_argument("--out", help="write markdown here (e.g. docs/LEADERBOARD.md)")
     lb.set_defaults(func=cmd_leaderboard)
 
-    au = sub.add_parser("audition", help="render a click overlay for one tier")
-    au.add_argument("chart")
-    au.add_argument("--tier", help="tier id (default: the hardest)")
+    au = sub.add_parser(
+        "audition", help="render a click overlay for one tier of a chart or one map of a package"
+    )
+    au.add_argument("chart", help="a chart.json, or a beatmap package directory (with --map)")
+    au.add_argument("--tier", help="chart: tier id (default: the hardest)")
+    au.add_argument("--map", help="package: map id (e.g. drums.kick.easy)")
+    au.add_argument(
+        "--audio",
+        help="package: audio to use instead of its audio.file (must match audio.pcm_sha256)",
+    )
     au.add_argument("--out")
     au.add_argument(
         "--mode", choices=["mix", "split"], default="mix", help="split: music left, clicks right"
