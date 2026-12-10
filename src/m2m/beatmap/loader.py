@@ -11,22 +11,53 @@ Standalone: Python 3.9+ standard library only, no m2m imports, so a game can cop
     pkg.audio_path                                 # play this file; time 0 is its first frame
 
 Compatibility (the format's policy): a reader of major version 1 reads every 1.y document
-and ignores fields it does not know; it refuses another major version.
+and ignores fields it does not know; it refuses another major version. It never rounds or
+moves a note: a time that is not an integer, a note type other than tap or hold (closed in
+1.x), a lane outside the map's lanes or a path leaving the package is refused. Every refusal
+is a BeatmapError.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
 FORMAT = "m2m-beatmap"
 READER_MAJOR = 1
+NOTE_TYPES = ("tap", "hold")
 
 
 class BeatmapError(Exception):
-    """The package cannot be read: wrong format, unsupported version, bad checksum."""
+    """The package cannot be read: wrong format or version, bad checksum, a malformed
+    document or note, a missing file, a path leaving the package."""
+
+
+def _int(value, what: str) -> int:
+    """An integer field: JSON 1000 or 1000.0, never 1000.7 (a reader does not round)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise BeatmapError(f"{what} {value!r} is not an integer")
+    if isinstance(value, float):
+        if not value.is_integer():
+            raise BeatmapError(f"{what} {value!r} is not an integer")
+        return int(value)
+    return value
+
+
+def check_relative_path(rel: str, where: str = "manifest.json") -> str:
+    """A path named in a manifest: relative to it, with '/', never leaving the package."""
+    if (
+        not isinstance(rel, str)
+        or rel == ""
+        or rel.startswith("/")
+        or "\\" in rel
+        or re.match(r"^[A-Za-z]:", rel)
+        or ".." in rel.split("/")
+    ):
+        raise BeatmapError(f"{where}: path {rel!r} leaves the package")
+    return rel
 
 
 @dataclass(frozen=True)
@@ -80,17 +111,21 @@ def _sha256(path: Path) -> str:
 
 
 def parse_note(raw: dict) -> Note:
+    if not isinstance(raw, dict):
+        raise BeatmapError(f"a note must be an object, not {raw!r}")
     try:
         kind = raw["type"]
+        if kind not in NOTE_TYPES:
+            raise BeatmapError(f"note type {kind!r} is not tap or hold")
         end = raw.get("end_time_ms")
         if kind == "hold" and end is None:
             raise BeatmapError(f"hold without end_time_ms at {raw.get('time_ms')}")
         core = ("time_ms", "lane", "type", "end_time_ms")
         return Note(
-            int(raw["time_ms"]),
-            int(raw["lane"]),
-            str(kind),
-            None if end is None else int(end),
+            _int(raw["time_ms"], "time_ms"),
+            _int(raw["lane"], "lane"),
+            kind,
+            None if end is None else _int(end, "end_time_ms"),
             {k: v for k, v in raw.items() if k not in core},
         )
     except KeyError as e:
@@ -99,22 +134,42 @@ def parse_note(raw: dict) -> Note:
 
 def parse_map(doc: dict, where: str = "map") -> Beatmap:
     _check_header(doc, "map", where)
-    lanes = doc["lanes"]
-    notes = [parse_note(n) for n in doc["notes"]]
-    for n in notes:
-        if not 0 <= n.lane < int(lanes["count"]):
-            raise BeatmapError(f"{where}: lane {n.lane} outside 0..{lanes['count'] - 1}")
-    return Beatmap(
-        id=doc["id"],
-        part=doc["part"],
-        piece=doc.get("piece"),
-        tier=doc["tier"],
-        level=doc["level"],
-        lane_count=int(lanes["count"]),
-        lane_names=lanes.get("names"),
-        notes=notes,
-        doc=doc,
-    )
+    try:
+        lanes = doc["lanes"]
+        count = _int(lanes["count"], "lanes.count")
+        if count < 1:
+            raise BeatmapError(f"{where}: lanes.count {count} is not >= 1")
+        notes = []
+        for i, n in enumerate(doc["notes"]):
+            try:
+                notes.append(parse_note(n))
+            except BeatmapError as e:
+                raise BeatmapError(f"{where} notes[{i}]: {e}") from e
+        for n in notes:
+            if not 0 <= n.lane < count:
+                raise BeatmapError(f"{where}: lane {n.lane} outside 0..{count - 1}")
+        return Beatmap(
+            id=doc["id"],
+            part=doc["part"],
+            piece=doc.get("piece"),
+            tier=doc["tier"],
+            level=doc["level"],
+            lane_count=count,
+            lane_names=lanes.get("names"),
+            notes=notes,
+            doc=doc,
+        )
+    except (KeyError, TypeError) as e:
+        raise BeatmapError(f"{where}: malformed map ({type(e).__name__}: {e})") from e
+
+
+def _json(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except OSError as e:
+        raise BeatmapError(f"{path}: cannot be read ({e.strerror or e})") from e
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise BeatmapError(f"{path}: not JSON ({e})") from e
 
 
 class Package:
@@ -124,24 +179,29 @@ class Package:
         path = self.root / "manifest.json"
         if not path.exists():
             raise BeatmapError(f"{self.root}: no manifest.json")
-        self.manifest = json.loads(path.read_text(encoding="utf-8"))
+        self.manifest = _json(path)
         _check_header(self.manifest, "manifest", str(path))
-        self.maps = list(self.manifest["maps"])
-        self._by_id = {m["id"]: m for m in self.maps}
-        self._sums = {f["file"]: f["sha256"] for f in self.manifest.get("files", [])}
+        try:
+            self.maps = list(self.manifest["maps"])
+            self._by_id = {m["id"]: m for m in self.maps}
+            self._sums = {f["file"]: f["sha256"] for f in self.manifest.get("files", [])}
+        except (KeyError, TypeError) as e:
+            raise BeatmapError(f"{path}: malformed manifest ({type(e).__name__}: {e})") from e
 
     def _read(self, rel: str, expected: str | None = None) -> dict:
-        path = self.root / rel
+        path = self.root / check_relative_path(rel)
         if self.verify:
             want = expected or self._sums.get(rel)
+            if not path.is_file():
+                raise BeatmapError(f"{path}: missing")
             if want and _sha256(path) != want:
                 raise BeatmapError(f"{path}: sha256 does not match the manifest")
-        return json.loads(path.read_text(encoding="utf-8"))
+        return _json(path)
 
     @property
     def audio_path(self) -> Path | None:
-        f = self.manifest["audio"].get("file")
-        return self.root / f if f else None
+        f = (self.manifest.get("audio") or {}).get("file")
+        return self.root / check_relative_path(f) if f else None
 
     def map_ids(self) -> list[str]:
         return [m["id"] for m in self.maps]
@@ -160,6 +220,8 @@ class Package:
 
     def load_map(self, map_id: str) -> Beatmap:
         e = self.entry(map_id)
+        if "file" not in e:
+            raise BeatmapError(f"map {map_id!r} has no file")
         return parse_map(self._read(e["file"], e.get("sha256")), e["file"])
 
     def song(self) -> dict:
@@ -171,8 +233,12 @@ class Package:
         """Every file the manifest lists whose checksum does not match (or that is missing)."""
         bad = []
         for f in self.manifest.get("files", []):
-            path = self.root / f["file"]
-            if not path.exists() or _sha256(path) != f["sha256"]:
+            try:
+                path = self.root / check_relative_path(f["file"])
+            except BeatmapError:
+                bad.append(f["file"])
+                continue
+            if not path.is_file() or _sha256(path) != f["sha256"]:
                 bad.append(f["file"])
         return bad
 

@@ -135,6 +135,19 @@ def test_same_as_names_identical_tiers():
     assert named  # song_34 has identical tiers (full.hard and full.expert, 104 notes each)
 
 
+# The reference loader's message for each reject case's reason.
+REASONS = {
+    "version": r"is not readable by a 1\.x reader",
+    "format": r"not an m2m-beatmap document",
+    "checksum": r"sha256 does not match the manifest",
+    "hold_end": r"hold without end_time_ms",
+    "lane": r"lane \d+ outside",
+    "integer": r"is not an integer",
+    "note_type": r"is not tap or hold",
+    "path": r"leaves the package",
+}
+
+
 def test_conformance_cases_with_the_reference_loader():
     doc = read_json(FIXTURES / "conformance.json")
     assert doc["format_version"] == FORMAT_VERSION
@@ -158,12 +171,63 @@ def test_conformance_cases_with_the_reference_loader():
                 assert bm.lane_count == want["lane_count"]
             assert pkg.song()["format"] == "m2m-beatmap"
         elif case["stage"] == "manifest":
-            with pytest.raises(BeatmapError):
+            with pytest.raises(BeatmapError, match=REASONS[case["reason"]]):
                 load_package(root)
         else:
             pkg = load_package(root)  # the manifest is fine; the map is not
-            with pytest.raises(BeatmapError):
+            with pytest.raises(BeatmapError, match=REASONS[case["reason"]]):
                 pkg.load_map(case["map"])
+    reasons = {c["reason"] for c in doc["cases"] if c["expect"] == "reject"}
+    assert reasons == set(REASONS)
+
+
+def test_loader_refuses_with_beatmap_error_only(tmp_path):
+    """Malformed input never escapes as KeyError, JSONDecodeError or FileNotFoundError, and
+    nothing is rounded: 1000.0 is an integer, 1000.5 is refused."""
+    from m2m.beatmap.loader import check_relative_path, parse_map, parse_note
+
+    assert parse_note({"time_ms": 1000.0, "lane": 0, "type": "tap"}).time_ms == 1000
+    for bad in (
+        {"time_ms": True, "lane": 0, "type": "tap"},
+        {"time_ms": "1000", "lane": 0, "type": "tap"},
+        {"time_ms": 1000, "lane": 0.5, "type": "tap"},
+        {"time_ms": 1000, "lane": 0, "type": "hold", "end_time_ms": 1200.25},
+        {"lane": 0, "type": "tap"},
+        [1000, 0, "tap"],
+    ):
+        with pytest.raises(BeatmapError):
+            parse_note(bad)
+    header = {"format": "m2m-beatmap", "format_version": "1.0.0", "document": "map"}
+    with pytest.raises(BeatmapError, match="lanes.count 0"):
+        parse_map(
+            {
+                **header,
+                "id": "x",
+                "part": "full",
+                "tier": "easy",
+                "level": 1,
+                "lanes": {"count": 0},
+                "notes": [],
+            }
+        )
+    with pytest.raises(BeatmapError, match="malformed map"):
+        parse_map({**header, "lanes": {"count": 1}, "notes": []})  # no id
+    for rel in ("/etc/passwd", "../x.json", "maps/../../x.json", "C:/x.json", "maps\\x.json", ""):
+        with pytest.raises(BeatmapError, match="leaves the package"):
+            check_relative_path(rel)
+    assert check_relative_path("maps/drums.kick.easy.json") == "maps/drums.kick.easy.json"
+
+    pkg_dir = tmp_path / "pkg"
+    import shutil
+
+    shutil.copytree(FIXTURES / "example" / "package", pkg_dir)
+    pkg = load_package(pkg_dir)
+    (pkg_dir / "maps" / "full.hard.json").unlink()
+    with pytest.raises(BeatmapError, match="missing"):
+        pkg.load_map("full.hard")
+    (pkg_dir / "manifest.json").write_text("{not json", encoding="utf-8")
+    with pytest.raises(BeatmapError, match="not JSON"):
+        load_package(pkg_dir)
 
 
 def test_future_minor_documents_validate_against_the_open_schema():

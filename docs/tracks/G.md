@@ -40,11 +40,12 @@ map and as a map per piece, and a format that makes the future integration easy.
 | `src/m2m/beatmap/checks.py` | Playability checks and per-map statistics, computed on exact samples. |
 | `src/m2m/beatmap/schema.py` | Loads the schemas. `strict` closes every object except `ext`, for tests. |
 | `src/m2m/beatmap/loader.py` | Reference reader in one file, standard library only: version gate, SHA-256 verification, `find(part, tier, piece)`. |
-| `src/m2m/beatmap/conformance.py` | Golden packages (the spec example, Tier A song_34 and song_tempo_change) and reader cases (future minor, future major, wrong format, bad checksum, hold without end, lane out of range) in `tests/fixtures/beatmap/`, with `conformance.json`. Rebuild with `--write` after a deliberate format change. |
+| `src/m2m/beatmap/conformance.py` | Golden packages (the spec example, Tier A song_34 and song_tempo_change) and reader cases in `tests/fixtures/beatmap/`, with `conformance.json`: future minor and a tap with an end (ok); future major, wrong format, bad checksum, hold without end, lane out of range, fractional time, unknown note type and a path leaving the package (reject, each with a `reason`). Rebuild with `--write` after a deliberate format change. |
+| `docs/formats/m2m-beatmap/reference/typescript/` | The TypeScript reference reader (sub-track `track-g-ts`). |
 | `src/m2m/schemas/beatmap/*.schema.json` | manifest, map and song schemas (JSON Schema 2020-12). They are open to unknown fields, and identical copies are kept in `docs/formats/m2m-beatmap/`. |
 | `docs/formats/m2m-beatmap.md` | The format: core, layout, conventions, time, documents, checks, integrity, optional extensions, precedents, changelog. |
 | `docs/formats/m2m-beatmap-integration.md` | For the game: load, pick a map, the audio clock per engine, latency calibration, judging (windows, chords, holds, releases), drawing, stems, provenance. |
-| `tests/test_beatmap.py` | 26 tests (list below). |
+| `tests/test_beatmap.py`, `tests/test_beatmap_ts.py` | 27 tests, and the TypeScript suite (list below). |
 | `scripts/g_piece_variants.py` | The per-piece comparison: A, B and B+pin, with `--summary` tables. |
 | `scripts/g_export_stats.py` | Exports every chart and summarises the round trip, densities, checks and same-lane gaps per dataset. |
 
@@ -293,10 +294,29 @@ Easy and normal have no gap under 150 ms anywhere.
 Two workmux sub-agents, briefed with the invariants and the privacy rule, at most two at once:
 
 - `track-g-preview`: something to check by ear and eye. (Filled in at merge.)
-- `track-g-ts`: the TypeScript reader in `docs/formats/m2m-beatmap/reference/`, tested
-  against the conformance suite. (Filled in at merge.)
+- `track-g-ts` (report `docs/tracks/G-ts.md`, merged): the TypeScript reader in
+  `docs/formats/m2m-beatmap/reference/typescript/`.
+  - It has no dependencies and no build step, and Node 22.18+ runs it as is. The core
+    (`m2m-beatmap.ts`, `tempo.ts`) uses no engine API: file access and SHA-256 are injected,
+    and the exact tempo map uses BigInt rationals.
+  - All 13 conformance cases pass, including every `core_sha256`. The tempo arithmetic
+    reproduces every beat line, timing point and note sample of the golden packages.
+  - `tsc --strict` passes against the ES2022 libraries only.
+  - A mutation check (five planted bugs) shows the suite catches each one.
+  - `tests/test_beatmap_ts.py` runs the suite under pytest when Node is on the PATH (it is,
+    inside `direnv exec`) and skips otherwise.
 
-## Tests (`tests/test_beatmap.py`, 26)
+  Its proposals were adopted, in both readers, the spec and the suite:
+  - non-integer times are refused, not truncated;
+  - every refusal of the Python reader is a `BeatmapError`;
+  - manifest paths must be relative, use `/` and contain no `..`;
+  - note `type` is closed in 1.x;
+  - `lanes.count` must be at least 1;
+  - each reject case carries a machine-readable `reason`;
+  - four new cases: `tap_with_end` (ok), `fractional_time`, `unknown_note_type` and
+    `path_escape` (reject).
+
+## Tests (`tests/test_beatmap.py`, 27; `tests/test_beatmap_ts.py`, 1)
 
 - Golden packages are reproduced byte for byte.
 - Round trip within 0.5 ms, and 100 % within 5/10/20/50 ms.
@@ -304,8 +324,9 @@ Two workmux sub-agents, briefed with the invariants and the privacy rule, at mos
   package copies.
 - Piece maps partition the kit map.
 - `subset_of` counts merged events, and `same_as` holds exactly when the notes are identical.
-- Conformance cases are accepted or rejected at the right stage, and a future minor version
-  passes the open schema.
+- Conformance cases are accepted, or rejected at the right stage for the stated reason, and a
+  future minor version passes the open schema. The loader refuses malformed input only with
+  `BeatmapError`. The TypeScript suite runs from pytest.
 - Unit tests of each check, including the beat rule.
 - Statistics, and half-even rounding.
 - Audio copy and WAV, energy, and stems (wrong length left out, uncharted stems flagged).

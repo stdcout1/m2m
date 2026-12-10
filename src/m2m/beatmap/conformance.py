@@ -145,6 +145,7 @@ def build_cases(golden_example: Path, out: Path) -> list[dict]:
             "id": "future_major",
             "package": "cases/future_major",
             "expect": "reject",
+            "reason": "version",
             "stage": "manifest",
             "why": "format 2.0.0: another major version is not readable",
         }
@@ -159,6 +160,7 @@ def build_cases(golden_example: Path, out: Path) -> list[dict]:
             "id": "wrong_format",
             "package": "cases/wrong_format",
             "expect": "reject",
+            "reason": "format",
             "stage": "manifest",
             "why": "not an m2m-beatmap document",
         }
@@ -174,6 +176,7 @@ def build_cases(golden_example: Path, out: Path) -> list[dict]:
             "id": "bad_checksum",
             "package": "cases/bad_checksum",
             "expect": "reject",
+            "reason": "checksum",
             "stage": "map",
             "map": "full.hard",
             "why": "the map's bytes do not match the manifest's sha256 (a reader that verifies)",
@@ -190,6 +193,7 @@ def build_cases(golden_example: Path, out: Path) -> list[dict]:
             "id": "hold_without_end",
             "package": "cases/hold_without_end",
             "expect": "reject",
+            "reason": "hold_end",
             "stage": "map",
             "map": "full.hard",
             "why": "a hold needs end_time_ms",
@@ -205,9 +209,74 @@ def build_cases(golden_example: Path, out: Path) -> list[dict]:
             "id": "lane_out_of_range",
             "package": "cases/lane_out_of_range",
             "expect": "reject",
+            "reason": "lane",
             "stage": "map",
             "map": "full.hard",
             "why": "lane must be below lanes.count",
+        }
+    )
+
+    d = fresh("tap_with_end")
+    doc = read_json(d / rel)
+    tap = next(n for n in doc["notes"] if n["type"] == "tap")
+    tap["end_time_ms"] = tap["time_ms"] + 100
+    _rewrite(d, rel, doc, fix_manifest=True)
+    cases.append(
+        {
+            "id": "tap_with_end",
+            "package": "cases/tap_with_end",
+            "expect": "ok",
+            "why": "a tap carrying end_time_ms is still a tap: the end is ignored (core line '-')",
+            "maps": _expect_ok(d),
+        }
+    )
+
+    d = fresh("fractional_time")
+    doc = read_json(d / rel)
+    doc["notes"][0]["time_ms"] += 0.5
+    _rewrite(d, rel, doc, fix_manifest=True)
+    cases.append(
+        {
+            "id": "fractional_time",
+            "package": "cases/fractional_time",
+            "expect": "reject",
+            "reason": "integer",
+            "stage": "map",
+            "map": "full.hard",
+            "why": "times are integers: a reader refuses 1000.5 rather than round it",
+        }
+    )
+
+    d = fresh("unknown_note_type")
+    doc = read_json(d / rel)
+    doc["notes"][0]["type"] = "slide"
+    _rewrite(d, rel, doc, fix_manifest=True)
+    cases.append(
+        {
+            "id": "unknown_note_type",
+            "package": "cases/unknown_note_type",
+            "expect": "reject",
+            "reason": "note_type",
+            "stage": "map",
+            "map": "full.hard",
+            "why": "note types are closed in 1.x (tap, hold): a new type needs a major version",
+        }
+    )
+
+    d = fresh("path_escape")
+    m = read_json(d / "manifest.json")
+    entry = next(e for e in m["maps"] if e["id"] == "full.hard")
+    entry["file"] = "../path_escape/" + entry["file"]  # exists: only the path check refuses it
+    _write(d / "manifest.json", m)
+    cases.append(
+        {
+            "id": "path_escape",
+            "package": "cases/path_escape",
+            "expect": "reject",
+            "reason": "path",
+            "stage": "map",
+            "map": "full.hard",
+            "why": "manifest paths are relative, with '/', and never contain '..'",
         }
     )
     return cases
@@ -234,7 +303,8 @@ def build(fixtures: Path = FIXTURES) -> dict:
     doc = {
         "about": "m2m-beatmap reader conformance (src/m2m/beatmap/conformance.py). A reader "
         "loads each package's manifest, then each listed map; 'reject' cases must fail at "
-        "'stage' (manifest or map). core_sha256: SHA-256 of one line per note, "
+        "'stage' (manifest or map), for 'reason' (version, format, checksum, hold_end, lane, "
+        "integer, note_type, path). core_sha256: SHA-256 of one line per note, "
         "'<time_ms> <lane> <type> <end_time_ms or ->\\n'.",
         "format_version": "1.0.0",
         "cases": golden + cases,

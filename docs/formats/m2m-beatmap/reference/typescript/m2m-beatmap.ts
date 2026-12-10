@@ -87,8 +87,8 @@ export interface Note {
   time_ms: number;
   /** Integer lane in 0 .. lane_count - 1. */
   lane: number;
-  /** "tap" or "hold" (the reader passes any other string through). */
-  type: NoteType | (string & {});
+  /** "tap" or "hold": closed in format 1.x (the reader refuses any other type). */
+  type: NoteType;
   /** When a hold ends (always set for holds); null when the note has none. */
   end_time_ms: number | null;
   detail: NoteDetail;
@@ -358,7 +358,7 @@ export function parseNote(raw: unknown, where = "note"): Note {
   need(isObject(raw), where, "a note must be an object");
   need("type" in raw, where, "note without 'type'");
   const kind = raw.type;
-  need(typeof kind === "string", where, `note type ${JSON.stringify(kind)} is not a string`);
+  need(kind === "tap" || kind === "hold", where, `note type ${JSON.stringify(kind)} is not tap or hold`);
   const end = raw.end_time_ms ?? null;
   need(
     !(kind === "hold" && end === null),

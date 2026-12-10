@@ -1,0 +1,153 @@
+{
+  "format": "m2m-beatmap",
+  "format_version": "1.0.0",
+  "document": "manifest",
+  "song": {
+    "title": "m2m-chart example",
+    "artist": null,
+    "duration_ms": 28800,
+    "source_file": "song.mp3",
+    "source_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "audio": {
+    "file": null,
+    "encoding": null,
+    "sample_rate": 44100,
+    "channels": 2,
+    "num_samples": 1270080,
+    "duration_ms": 28800,
+    "pcm_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "sha256": null
+  },
+  "timing": {
+    "unit": "ms",
+    "origin": "time 0 is the first PCM frame of the audio file; no lead-in, no offset",
+    "rounding": "round half to even of sample * 1000 / sample_rate",
+    "max_rounding_error_ms": 0.5,
+    "measured": {
+      "times": 12,
+      "max_error_ms": 0.292517,
+      "within_ms": {
+        "5": 1.0,
+        "10": 1.0,
+        "20": 1.0,
+        "50": 1.0
+      }
+    },
+    "sync_reference": "onset_strength_peak",
+    "sync_bias_ms": 0
+  },
+  "song_file": "song.json",
+  "parts": [
+    {
+      "id": "full",
+      "tiers": ["easy", "hard"],
+      "pieces": [],
+      "timing_p95_ms": 14.29,
+      "timing_measured": true,
+      "hit_windows_ms": {
+        "perfect": 35,
+        "great": 65,
+        "good": 105,
+        "miss": 150
+      },
+      "stem": null
+    }
+  ],
+  "maps": [
+    {
+      "id": "full.easy",
+      "file": "maps/full.easy.json",
+      "sha256": "42d1d372ddac0fd80f66aab535cd393c21df21cca9766a2f55e9f5baf1d8ab36",
+      "part": "full",
+      "piece": null,
+      "tier": "easy",
+      "level": 2.0,
+      "difficulty_index": 0,
+      "lane_count": 1,
+      "time_basis": "grid",
+      "notes": 3,
+      "holds": 1,
+      "nps": 1.875,
+      "peak_nps": 2.0,
+      "subset_of": "full.hard",
+      "same_as": null,
+      "checks": {}
+    },
+    {
+      "id": "full.hard",
+      "file": "../path_escape/maps/full.hard.json",
+      "sha256": "43c06adc2f6c8855ecb31528b11bc473623c0a65b7010576702dd344d7f6c90d",
+      "part": "full",
+      "piece": null,
+      "tier": "hard",
+      "level": 7.5,
+      "difficulty_index": 1,
+      "lane_count": 1,
+      "time_basis": "grid",
+      "notes": 7,
+      "holds": 1,
+      "nps": 2.1,
+      "peak_nps": 4.0,
+      "subset_of": null,
+      "same_as": null,
+      "checks": {}
+    }
+  ],
+  "stems": [],
+  "files": [
+    {"file": "song.json", "sha256": "544c7a2ccbc382440f601f9784b1b3467f4a2d6f1ef8e4b1c65cdc3131d054ef", "bytes": 7448},
+    {"file": "maps/full.easy.json", "sha256": "42d1d372ddac0fd80f66aab535cd393c21df21cca9766a2f55e9f5baf1d8ab36", "bytes": 1517},
+    {"file": "maps/full.hard.json", "sha256": "43c06adc2f6c8855ecb31528b11bc473623c0a65b7010576702dd344d7f6c90d", "bytes": 2381}
+  ],
+  "provenance": {
+    "canonical_chart": {
+      "file": "example.chart.json",
+      "format": "m2m-chart/0.1",
+      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
+    },
+    "pipeline": {
+      "name": "m2m",
+      "version": "0.0.0-example",
+      "profile": "example",
+      "config_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "models": {
+      "drums_adtof": {
+        "name": "ADTOF",
+        "version": "example",
+        "license": "CC-BY-NC-SA-4.0"
+      },
+      "notes_basic_pitch": {
+        "name": "basic-pitch",
+        "version": "example",
+        "license": "Apache-2.0"
+      },
+      "onsets_superflux": {
+        "name": "SuperFlux-style onset detector",
+        "version": "example",
+        "license": "MIT"
+      },
+      "selector_heuristic_v1": {
+        "name": "heuristic salience selector",
+        "version": "example",
+        "license": "MIT"
+      },
+      "structure_songformer": {
+        "name": "SongFormer",
+        "version": "example",
+        "license": "unverified"
+      },
+      "vocals_notes": {
+        "name": "example vocal transcriber",
+        "version": "example",
+        "license": "unverified"
+      }
+    },
+    "exporter": {
+      "name": "m2m.beatmap",
+      "version": "1.0.0"
+    }
+  },
+  "warnings": []
+}

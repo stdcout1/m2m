@@ -50,6 +50,7 @@ interface Case {
   package: string;
   expect: "ok" | "reject";
   why: string;
+  reason?: string;
   stage?: "manifest" | "map";
   map?: string;
   maps?: Record<string, ExpectedMap>;
@@ -61,17 +62,21 @@ const conformance = JSON.parse(readFileSync(join(FIXTURES, "conformance.json"), 
 };
 const okCases = conformance.cases.filter((c) => c.expect === "ok");
 
-// Why each known reject case must fail (a case not listed here only has to throw BeatmapError).
+// This reader's message for each reject case's `reason` (an unknown reason only has to throw
+// BeatmapError).
 const REASONS: Record<string, RegExp> = {
-  future_major: /format 2\.0\.0 is not readable by a 1\.x reader/,
-  wrong_format: /not an m2m-beatmap document/,
-  bad_checksum: /sha256 does not match the manifest/,
-  hold_without_end: /hold without end_time_ms/,
-  lane_out_of_range: /lane \d+ outside/,
+  version: /is not readable by a 1\.x reader/,
+  format: /not an m2m-beatmap document/,
+  checksum: /sha256 does not match the manifest/,
+  hold_end: /hold without end_time_ms/,
+  lane: /lane \d+ outside/,
+  integer: /is not an integer/,
+  note_type: /is not tap or hold/,
+  path: /leaves the package/,
 };
 
 function rejectsFor(c: Case): RegExp | typeof BeatmapError {
-  return REASONS[c.id] ?? BeatmapError;
+  return (c.reason !== undefined ? REASONS[c.reason] : undefined) ?? BeatmapError;
 }
 
 function coreSha256(notes: readonly Note[]): string {

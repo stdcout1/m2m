@@ -63,9 +63,18 @@ version) and `document` (`manifest`, `map` or `song`).
   version it does not know.
 - **Readers ignore fields they do not know**, everywhere, and accept unknown values of open
   enumerations (`lanes.scheme`, `checks[].check`, `part`, section `label`).
+- **Note `type` is closed** in 1.x: `tap` or `hold`. A new note type changes what the player
+  must do, so it needs a major version; a reader refuses any other type.
+- **Readers never round or move a note.** A time, lane or end that is not an integer is
+  refused, not rounded (`1000.0` is an integer; `1000.5` is not).
 - **Extensions** by anyone but this format go under `ext`, an object allowed on every document
   and note, keyed by a namespaced name (`"com.example.lighting": {...}`). The format never
   defines keys inside `ext`, so an extension can never collide with a later version.
+
+**Paths.** Every path a manifest names (`audio.file`, `song_file`, `maps[].file`,
+`files[].file`, `stems[].file`) is relative to the manifest, uses `/`, and has no `..`
+segment, no leading `/` and no drive letter. A reader refuses any other path, since a package
+may come from elsewhere.
 
 **Ids.** Map ids are `<part>.<tier>` (`bass.hard`), `full.<tier>` for the whole song, and
 `drums.<piece>.<tier>` for a drum piece. File names are `maps/<id>.json`. A note's `event`
@@ -259,7 +268,13 @@ Example (`song_34`):
 ## Integrity and provenance
 
 - `manifest.files[]` lists every other file with its SHA-256; `maps[].sha256` repeats the
-  map's. The reference reader checks a map's checksum when it loads it.
+  map's. The reference readers check a map's checksum when they load it.
+- Reference readers: `src/m2m/beatmap/loader.py` (Python, one file, standard library) and
+  `docs/formats/m2m-beatmap/reference/typescript/` (TypeScript, no dependencies). Both pass
+  `tests/fixtures/beatmap/conformance.json`: a reader must load every `ok` case and reproduce
+  each map's `core_sha256`, and refuse every `reject` case at its `stage` (`manifest` or
+  `map`). Each reject case names its `reason` (`version`, `format`, `checksum`, `hold_end`,
+  `lane`, `integer`, `note_type`, `path`).
 - `audio.pcm_sha256` identifies the timebase independently of the audio encoding.
 - `provenance` leads back to the canonical chart (its SHA-256), the pipeline version and
   profile that wrote it, and every model with its licence (several are non-commercial: the
