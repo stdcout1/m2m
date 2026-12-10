@@ -32,6 +32,30 @@ The flux and the shape change only find where a sound starts or stops; they neve
 onset. The end is a frame of the band (hop 5 ms) or a measured hit time; its error against
 the truth is measured in docs/tracks/E.md ("Long notes"), not calibrated (no harness
 measures ends). VERSION is recorded in the lattice stats and its cache key.
+
+Bass events (`bass_events`, off by default; model `lattice.bass808`). A split chart plays one
+stem's events (spec I9), so a kick cannot stand in for its 808 in the bass chart. With
+`bass_events`, each hit that got a length also gives a `note` event on the stem, timed by
+the stem itself:
+
+- Its time is the stem's attack near the hit (`bass_attacks`): the attack start where the
+  stem is quiet just before it (m2m.backends.events_split_notes.attack_starts, the truth
+  builder's rule of tier_b_slakh_split, with bp_attack's settings), else the peak of a
+  log-flux envelope (n_fft 1024, 1 ms hop, 20-1200 Hz) within +-15 ms of the hit. Each path
+  has its own bias, measured on track S's 808 set's separated bass stems against the 808s'
+  first samples (scripts/track_e/calibrate_bass808.py; calibration/lattice.bass808.json) and
+  removed here.
+- It is made only where that attack lies within `bass_agree_ms` of the hit: then the stem's
+  sound starts with the hit (an 808 is the kick's body). Elsewhere the stem's own notes
+  stand, as their detectors timed them.
+- Its length runs to the end measured for the hit; its pitch is the stem's strongest peak
+  between 25 and 300 Hz over 250 ms from 40 ms after the attack (the 808's pitch sweep left
+  out), or a sub-octave peak within 10 dB of it.
+- Another detector's note on the stem starting `bass_merge_ms` (from -30 to +80 ms) around
+  it is the same sound: the two merge into one event with this time and length, the other
+  note's pitch (Basic Pitch measures pitch, this does not need to), the larger confidence,
+  and a composite source as the lattice's own merge. Basic Pitch starts bladee's 808s a
+  median 26 ms after the kick (docs/tracks/E.md, "Bass-stem 808 events").
 """
 
 from __future__ import annotations
@@ -43,6 +67,7 @@ from scipy.ndimage import maximum_filter1d
 
 from m2m import dsp
 from m2m.audio import read_pcm16
+from m2m.stages import BackendInfo
 
 # 0.1.0: drop 10 dB, no shape change (merged at a41b28e).
 # 0.2.0: shape-change cut, drop 20 dB; next_hit_needs_onset added (off).
@@ -72,7 +97,66 @@ DEFAULTS = {
     "change_lag_ms": 30.0,
     "change_guard_ms": 80.0,
     "change_lead_ms": 30.0,
+    # bass events (module docstring)
+    "bass_events": False,
+    "bass_agree_ms": 5.0,
+    "bass_merge_ms": [-30.0, 80.0],
 }
+
+BASS_MODEL_ID = "lattice.bass808"
+# 0.1.0: attack start or flux peak, within 5 ms of the hit; merge -30..+80 ms.
+BASS_VERSION = "0.1.0"
+BASS_INFO = BackendInfo(
+    name="808 notes on the bass stem (m2m.sustain)",
+    version=BASS_VERSION,
+    role="a bass-stem note for each kick that starts an 808: the stem's attack, the 808's "
+    "measured length and pitch. bias_samples is the flux-peak path's; the attack-start "
+    "path's bias is removed separately (calibration/lattice.bass808.json)",
+    license="MIT",
+    license_class="permissive",
+    measures_time=True,
+    notes="own code; the attack-start rule is track SPLIT's (events_split_notes.attack_starts)",
+)
+# Timing settings: calibrated with these values; change them only with a new BASS_VERSION.
+BASS_ATTACK = {
+    "rms_ms": 1.0,
+    "peak_before_ms": 15.0,
+    "peak_after_ms": 40.0,
+    "back_ms": 60.0,
+    "quiet_ms": 10.0,
+    "min_rise_db": 12.0,
+    "peak_fraction": 0.01,
+    "quiet_gain_db": 10.0,
+}
+BASS_FLUX = {"n_fft": 1024, "hop_ms": 1.0, "band_hz": (20.0, 1200.0), "radius_ms": 15.0}
+BASS_PITCH = {"skip_ms": 40.0, "win_ms": 250.0, "band_hz": (25.0, 300.0), "sub_db": 10.0}
+
+
+def code_files(cfg: dict | None) -> list[Path]:
+    """The source files whose code decides what the sustain settings produce."""
+    files = [Path(__file__)]
+    if cfg and cfg.get("bass_events"):
+        from m2m import timing_source
+        from m2m.backends import events_split_notes
+
+        files += [Path(events_split_notes.__file__), Path(timing_source.__file__)]
+    return files
+
+
+def bass_biases() -> dict:
+    """{"attack": ms, "flux": ms, "status": measured | stale | missing} of lattice.bass808."""
+    from m2m.jsonio import read_json
+    from m2m.stages import calibration_path
+
+    p = calibration_path(BASS_MODEL_ID)
+    if not p.exists():
+        return {"attack": 0.0, "flux": 0.0, "status": "missing"}
+    rec = read_json(p)
+    return {
+        "attack": float(rec["paths"]["attack"]["bias_ms"]),
+        "flux": float(rec["paths"]["flux"]["bias_ms"]),
+        "status": "measured" if rec.get("version") == BASS_VERSION else "stale",
+    }
 
 
 def settings(cfg: dict | None) -> dict | None:
@@ -204,8 +288,154 @@ def _length(
     return int(stop - s), rule
 
 
-def apply(events: list[dict], stems: dict[str, Path], num_samples: int, sr: int, cfg: dict) -> dict:
-    """Set duration_samples on events (lattice dicts with sample, class) in place.
+def bass_attacks(
+    x: np.ndarray, sr: int, hits: list[float], biases: dict
+) -> list[tuple[float | None, float | None, str | None, float]]:
+    """For each hit sample: the attack of the sound it starts on the stem (mono x), as
+    (time with its path's bias removed, raw time, path "attack" | "flux", timing confidence),
+    or (None, None, None, 0.0) where neither path finds one."""
+    from m2m.backends.events_split_notes import attack_starts
+    from m2m.timing_source import EnvelopeBank
+
+    starts = attack_starts(x, sr, [float(h) for h in hits], BASS_ATTACK)
+    bank = EnvelopeBank(x, sr, {"n_fft": BASS_FLUX["n_fft"], "hop_ms": BASS_FLUX["hop_ms"]})
+    env = bank.envelope(BASS_FLUX["band_hz"])
+    ms = sr / 1000.0
+    out: list[tuple[float | None, float | None, str | None, float]] = []
+    for h, a in zip(hits, starts, strict=True):
+        if a is not None:
+            out.append((a - biases["attack"] * ms, a, "attack", 1.0))
+            continue
+        peak = dsp.refine_peak(env, float(h), BASS_FLUX["radius_ms"] * ms)
+        if peak is None:
+            out.append((None, None, None, 0.0))
+        else:
+            out.append((peak[0] - biases["flux"] * ms, peak[0], "flux", float(peak[1])))
+    return out
+
+
+def pitch_midi(x: np.ndarray, sr: int, start: float, end: float) -> int | None:
+    """The sound's pitch (MIDI) from the stem's spectrum after its attack (module docstring),
+    or None when the sound is too short to measure."""
+    p, ms = BASS_PITCH, sr / 1000.0
+    a = int(start + p["skip_ms"] * ms)
+    if end - a < 40 * ms:
+        a = int(start + 10 * ms)
+    b = int(min(end, a + p["win_ms"] * ms, len(x)))
+    if b - a < 30 * ms:
+        return None
+    n = 1 << 16
+    while n < 2 * (b - a):
+        n <<= 1
+    db = 20 * np.log10(np.abs(np.fft.rfft(x[a:b] * np.hanning(b - a), n)) + 1e-12)
+    f = np.fft.rfftfreq(n, 1.0 / sr)
+    lo, hi = p["band_hz"]
+    idx = np.flatnonzero((f >= lo) & (f <= hi))
+    i = int(idx[np.argmax(db[idx])])
+
+    def interp(i: int) -> float:
+        if 0 < i < len(db) - 1:
+            al, be, ga = db[i - 1], db[i], db[i + 1]
+            den = al - 2 * be + ga
+            return float(f[i] + (0.5 * (al - ga) / den if den < 0 else 0.0) * (f[1] - f[0]))
+        return float(f[i])
+
+    hz = interp(i)
+    sub = np.flatnonzero((f >= max(lo, hz / 2 * 0.94)) & (f <= hz / 2 * 1.06))
+    if len(sub):
+        j = int(sub[np.argmax(db[sub])])
+        if (
+            db[j] >= db[i] - p["sub_db"]
+            and 0 < j < len(db) - 1
+            and db[j] > max(db[j - 1], db[j + 1])
+        ):
+            hz = interp(j)
+    if hz <= 0:
+        return None
+    return int(round(69 + 12 * np.log2(hz / 440.0)))
+
+
+def _bass_events(
+    events: list[dict],
+    sounds: list[tuple[dict, int]],
+    x: np.ndarray,
+    sr: int,
+    cfg: dict,
+    merged_models: dict | None,
+) -> dict:
+    """Add a stem note for each (hit, length) in sounds, in place (module docstring)."""
+    biases = bass_biases()
+    ms = sr / 1000.0
+    stem = cfg["stem"]
+    stats = {"model": BASS_MODEL_ID, "bias_status": biases["status"], "n": 0, "paths": {}}
+    stats.update(not_at_hit=0, no_attack=0, merged=0, pitch_measured=0, pitch_none=0)
+    attacks = bass_attacks(x, sr, [h["sample"] for h, _ in sounds], biases)
+    others = [e for e in events if e["stem"] == stem and e["class"] not in cfg["classes"]]
+    others.sort(key=lambda e: e["sample"])
+    taken: set[int] = set()
+    lo_ms, hi_ms = cfg["bass_merge_ms"]
+    new = []
+    for (hit, length), (t, raw, path, tconf) in zip(sounds, attacks, strict=True):
+        if t is None:
+            stats["no_attack"] += 1
+            continue
+        if abs(t - hit["sample"]) > cfg["bass_agree_ms"] * ms:
+            stats["not_at_hit"] += 1
+            continue
+        sample = int(round(t))
+        end = hit["sample"] + length
+        same = [
+            e
+            for e in others
+            if id(e) not in taken and sample + lo_ms * ms <= e["sample"] <= sample + hi_ms * ms
+        ]
+        ev = {
+            "sample": sample,
+            "raw_sample": int(round(raw)),
+            "stem": stem,
+            "class": "note",
+            "strength": hit["strength"],
+            "confidence": max([hit["confidence"], *(e["confidence"] for e in same)]),
+            "timing_confidence": max(0.0, min(1.0, tconf)),
+            "timing_source": "stem",
+            "source": BASS_MODEL_ID,
+            "duration_samples": max(1, end - sample),
+        }
+        pitched = [e for e in same if e.get("pitch_midi") is not None]
+        if pitched:
+            ev["pitch_midi"] = int(max(pitched, key=lambda e: e["confidence"])["pitch_midi"])
+        else:
+            p = pitch_midi(x, sr, t, end)
+            stats["pitch_measured" if p is not None else "pitch_none"] += 1
+            if p is not None:
+                ev["pitch_midi"] = p
+        if same:
+            parts = {BASS_MODEL_ID}
+            for e in same:
+                taken.add(id(e))
+                parts |= set(e["source"].split("+"))
+            ev["source"] = "+".join(sorted(parts))
+            if merged_models is not None:
+                merged_models[ev["source"]] = sorted(parts)
+            stats["merged"] += len(same)
+        new.append(ev)
+        stats["n"] += 1
+        stats["paths"][path] = stats["paths"].get(path, 0) + 1
+    events[:] = [e for e in events if id(e) not in taken] + new
+    return stats
+
+
+def apply(
+    events: list[dict],
+    stems: dict[str, Path],
+    num_samples: int,
+    sr: int,
+    cfg: dict,
+    merged_models: dict | None = None,
+) -> dict:
+    """Set duration_samples on events (lattice dicts with sample, class) in place; with
+    `bass_events`, also add the stem's notes (and drop the notes they merge, recording the
+    composite sources in merged_models). The caller re-sorts events.
 
     Returns stats, with the number of lengths each end rule gave. An event that already has a
     duration keeps it."""
@@ -217,17 +447,23 @@ def apply(events: list[dict], stems: dict[str, Path], num_samples: int, sr: int,
     pcm, stem_sr = read_pcm16(path)
     if stem_sr != sr or pcm.shape[0] != num_samples:
         raise ValueError(f"stem {cfg['stem']} is not aligned with the canonical audio")
-    band = Band(pcm.astype(np.float64).mean(axis=1) / 32768.0, sr, cfg)
+    x = pcm.astype(np.float64).mean(axis=1) / 32768.0
+    band = Band(x, sr, cfg)
     classes = set(cfg["classes"])
     hits = sorted((e for e in events if e["class"] in classes), key=lambda e: e["sample"])
     stats["n_hits"] = len(hits)
     rules: list = []
     found = lengths([e["sample"] for e in hits], band, num_samples, cfg, rules)
     ends: dict[str, int] = {}
+    sounds: list[tuple[dict, int]] = []
     for e, length, rule in zip(hits, found, rules, strict=True):
+        if length is not None:
+            sounds.append((e, length))
         if length is not None and not e.get("duration_samples"):
             e["duration_samples"] = length
             stats["n_sustained"] += 1
             ends[rule] = ends.get(rule, 0) + 1
     stats["ends"] = dict(sorted(ends.items()))
+    if cfg["bass_events"]:
+        stats["bass_events"] = _bass_events(events, sounds, x, sr, cfg, merged_models)
     return stats

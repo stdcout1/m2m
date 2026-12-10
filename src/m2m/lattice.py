@@ -495,10 +495,17 @@ def build_layers(
     primary, split = built
     sustain_stats = None
     if cfg["sustain"] is not None:  # track E: lengths of the sounds hits start (m2m.sustain)
-        sustain_stats = sustain.apply(primary, stems, audio.num_samples, sr, cfg["sustain"])
+        sustain_stats = sustain.apply(
+            primary, stems, audio.num_samples, sr, cfg["sustain"], merged_models
+        )
         if any(e["class"] in set(cfg["sustain"]["classes"]) for e in split):
             sustain_stats["split_only"] = sustain.apply(
-                split, stems, audio.num_samples, sr, cfg["sustain"]
+                split, stems, audio.num_samples, sr, cfg["sustain"], merged_models
+            )
+        # bass_events adds notes measured on the stem (and drops the ones they merge)
+        for layer in (primary, split):
+            layer.sort(
+                key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"])
             )
     snapper = Snapper(tempo_map, sr, cfg)
     s_primary = [e["sample"] for e in primary]
