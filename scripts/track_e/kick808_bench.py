@@ -204,6 +204,7 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     shared = Path(a.shared)
+    git = sha()  # at the start: edits during the run do not stamp it
     per_song, by_group = {}, defaultdict(list)
     for group, d, label, truth in items(shared):
         r = song(d, truth)
@@ -221,7 +222,7 @@ def main() -> None:
         )
     res = {
         "created_utc": utc_now(),
-        "git": sha(),
+        "git": git,
         "sustain_version": sustain.VERSION,
         "settings": {
             k: v for k, v in sustain.DEFAULTS.items() if k.startswith(("one_sound", "sub_"))
