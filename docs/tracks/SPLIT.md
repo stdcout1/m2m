@@ -53,8 +53,9 @@ associated beatmaps in research papers").
   (+0.013 [+0.008, +0.018] on F1t at 10 ms). Every lead E had on BabySlakh over Basic Pitch on
   measured time and over the grid holds there, most of them larger, except the piano's over
   the grid, which ties.
-- **Vocals have truth now** (section 6.10). On RWC-P's F0-timed notes (known to about 5 ms,
-  not 3) E-band's timing leads the shipped vocals on F1t at 10 ms, +0.020 [+0.005, +0.037],
+- **Vocals have truth now** (section 6.10). Read with rule 2 on RWC-P's F0-timed notes
+  (known to about 5 ms, not 3), E-band's timing wins, and the shipped vocals are out on p95t
+  (3.3 ms [0.6, 5.4] behind D1). E-band leads them on F1t at 10 ms, +0.020 [+0.005, +0.037],
   p95 tied; with each variant's bias removed the lead doubles. Whether that ranks is
   decision 8. Against RWC-P's MIDI at 50 ms, measured drums and bass beat `split`'s grid ones
   (+0.027 and +0.109): a caution for recorded music that cannot rank.
@@ -1317,7 +1318,7 @@ request both builders now cut a truth note at the excerpt's last sample, the lat
   separated stems, from the same work directories.
 - The separated run on 0.1.0 equals track E's 1148ec5 run, key for key.
 - The charts of section 6.7 (0c00ab9) were also rescored on 0.2.0.
-- Full tables: the last block of `SPLIT/tables.md`.
+- Full tables: the block "Truth ends at the excerpt" of `SPLIT/tables.md`.
 
 **Only hold keys move.**
 - **Unchanged:** every onset key, on every part and tier: F1, precision and recall at 5 to
@@ -1374,7 +1375,7 @@ guitar and piano). For drums and bass the two are equal.
 Six profiles at 1447f2b on `tier_b_slakh_test_split@0.2.0` (section 2.3), tempo detected,
 expert tier, on true stems (`--oracle stems`) and on separated stems (no oracle). Rule 2 ranks
 on tight truth (aligned stems, 69 % of the events here), so the tables are on it too. Every
-table, with all truth as well: the last block of `SPLIT/tables.md`; raw output:
+table, with all truth as well: the Slakh test split block of `SPLIT/tables.md`; raw output:
 `shared/cache/split/scratch/slakhtest_*.txt`.
 
 **Which profiles, and why.**
@@ -1857,7 +1858,7 @@ RWC-P's recorded songs. Per part, under the per-instrument rules (tight keys, ex
 | bass | Basic Pitch notes at the bass stem's attack starts, on the grid, plus E's 808 notes | first of the eligible, tied with `split_bp_only` / the same | the same / wins outright | cannot rank; at 50 ms E-pair mixed (not eligible) leads, +0.109 [+0.071, +0.148] |
 | guitar | Basic Pitch notes at the stem's SuperFlux onsets (E-pair), off the grid too | in it / in it | in it / in it | cannot rank; tied at 50 ms |
 | piano | the same | in it / in it | in it, A tied / in it, A tied | cannot rank; tied at 50 ms |
-| vocals | the same | Slakh has no voice | Slakh has no voice | E-band leads on F1t at 10 ms, +0.020 [+0.005, +0.037], on truth known to about 5 ms (decision 8) |
+| vocals | the same | Slakh has no voice | Slakh has no voice | on F0 truth known to about 5 ms, rule 2 picks E-band; `split` is out on p95t, 3.3 ms [0.6, 5.4] behind D1, and E-band leads it on F1t at 10 ms, +0.020 [+0.005, +0.037] (decision 8) |
 | other | not charted | no eligible variant | no eligible variant (p99 42.7 to 47.8 ms) | no eligible variant |
 
 **The winners do not change.** On both Slakh sets, true and separated, `split` is in the
@@ -1964,9 +1965,10 @@ Decisions (the research report's "Five decisions belong to the human" has the de
      stand-in was not built.
 8. **Vocals: rank them on F0 truth known to about 5 ms?** (coordinator; section 6.10). Rule 2
    asks for truth known to 3 ms, and no legal pop vocals with note truth meet it. Read on
-   RWC-P's F0-timed notes anyway, rule 2 picks E-band's timing (`bp_noteband`) over the
-   shipped E-pair vocals: F1t at 10 ms +0.020 [+0.005, +0.037], p95 tied. The lead is not a
-   bias effect: with each variant's bias removed it doubles (+0.042 [+0.024, +0.059]). If
+   RWC-P's F0-timed notes anyway, rule 2 picks E-band's timing (`bp_noteband`). The shipped
+   E-pair vocals are out of its leading group on p95t (3.3 ms [0.6, 5.4] behind D1), and
+   E-band leads them on F1t at 10 ms, +0.020 [+0.005, +0.037], with p95 tied. The lead is not
+   a bias effect: with each variant's bias removed it doubles (+0.042 [+0.024, +0.059]). If
    that counts, `split` would need an events backend that times the vocal stem by
    `bp_noteband` and the rest as now. If it does not, vocals stay unranked and ship as they
    are.
