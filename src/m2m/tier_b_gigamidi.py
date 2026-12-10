@@ -68,6 +68,7 @@ import random
 import re
 import shutil
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -520,13 +521,19 @@ def render(
     n: int,
     kit_map: dict[int, int],
     vocal_tracks: set[int],
+    warp: Callable[[float, int | None], float] | None = None,
 ) -> Rendered:
     """Render every instrument alone into its part, and time every chartable note-on inside
-    the buffer by its own attack start (module docstring)."""
+    the buffer by its own attack start (module docstring).
+
+    `warp(seconds, note_index)` moves a note-on (note_index given) or a note-off (None) from
+    the MIDI's clock to the rendering's (m2m.align_eval: a known tempo drift and jitter); a
+    note-on it maps to NaN is left out.
+    Rows carry `note_index`, the note's position in song.notes."""
     meter = OnsetMeter(sf)
-    groups: dict[tuple, list[midifile.Note]] = {}
-    for nt in song.notes:
-        groups.setdefault(instrument_key(nt), []).append(nt)
+    groups: dict[tuple, list[tuple[int, midifile.Note]]] = {}
+    for idx, nt in enumerate(song.notes):
+        groups.setdefault(instrument_key(nt), []).append((idx, nt))
     parts = {p: np.zeros((n, 2)) for p in PARTS}
     instruments, rows, left_out = [], [], {}
     lo_s = float(start_s) - 12.0
@@ -535,15 +542,23 @@ def render(
     for key in sorted(groups):
         track, channel, program, drum = key
         notes = groups[key]
-        part = "drums" if drum else part_of(notes[0])
+        part = "drums" if drum else part_of(notes[0][1])
         voices, kept = [], []
-        for nt in notes:
+        for idx, nt in notes:
             on_s = float(clock.seconds(nt.on))
             if not lo_s <= on_s < hi_s:
                 continue
             prog = kit_map.get(nt.program, nt.program) if drum else nt.program
-            t_on = float((clock.seconds(nt.on) - start_s) * SR)
-            t_off = float((clock.seconds(nt.off) - start_s) * SR)
+            if warp is None:
+                t_on = float((clock.seconds(nt.on) - start_s) * SR)
+                t_off = float((clock.seconds(nt.off) - start_s) * SR)
+            else:
+                t_on = (warp(on_s, idx) - float(start_s)) * SR
+                if not math.isfinite(t_on):
+                    continue  # the warp drops this note (a section left out)
+                t_off = max(
+                    t_on + 1.0, (warp(float(clock.seconds(nt.off)), None) - float(start_s)) * SR
+                )
             voices.append(
                 sf2.Voice(
                     t_on,
@@ -558,7 +573,7 @@ def render(
                     nt.channel,
                 )
             )
-            kept.append(nt)
+            kept.append((idx, nt))
         if not voices:
             continue
         voices = sf2.exclusive_cuts(sf, voices)
@@ -567,7 +582,7 @@ def render(
             sf2.render_voice(sf, v, SR, buf)
         parts[part] += buf
         lat, soft, inst_rows = [], 0, 0
-        for nt, v in zip(kept, voices, strict=True):
+        for (idx, nt), v in zip(kept, voices, strict=True):
             if not edge_lo <= v.t_on < edge_hi:
                 continue
             cls = chartable(nt)
@@ -592,6 +607,7 @@ def render(
                 "source": "truth.render" if sharp else "truth.render_soft",
                 "rise_ms": rise,
                 "instrument": f"{track}:{channel}:{program}",
+                "note_index": idx,
             }
             if part != "drums":
                 row["pitch_midi"] = nt.pitch
@@ -1104,6 +1120,41 @@ def build_whole(md5s: list[str], genre: Genre, out_root: Path, seed: int, log=pr
     return index
 
 
+def stats(root: Path) -> dict:
+    """What a built set holds (docs/tracks/B.md, the sets table)."""
+    index = read_json(root / "index.json")
+    cases = [read_json(root / c / "case.json") for c in sorted(index["cases"])]
+    events: dict[str, int] = {}
+    tight: dict[str, int] = {}
+    for c in cases:
+        for k, v in c["events_by_part_class"].items():
+            events[k.split(":")[0]] = events.get(k.split(":")[0], 0) + v
+        for k, v in c["tight_events_by_part"].items():
+            tight[k] = tight.get(k, 0) + v
+    kinds = [timing_kind(c) for c in cases]
+    return {
+        "dataset": index["dataset"],
+        "items": len(index["items"]),
+        "minutes": round(sum(c["excerpt"]["num_samples"] for c in cases) / SR / 60, 1),
+        "artists": len({artist_key(c.get("artist") or "") for c in cases}),
+        "styles": dict(
+            sorted(
+                {c["style"]: sum(x["style"] == c["style"] for x in cases) for c in cases}.items()
+            )
+        ),
+        "soundfonts": {
+            k: sum(c["soundfont"]["key"] == k for c in cases) for k in sorted(SOUNDFONTS)
+        },
+        "timing": {str(k): kinds.count(k) for k in ("grid", "live", None)},
+        "tempo_truth": sum(bool(c["tempo_truth"]) for c in cases),
+        "lmd_matched": sum(bool(c["lmd_matched"]) for c in cases),
+        "parts_present": {p: sum(p in c["parts_present"] for c in cases) for p in PARTS},
+        "events": dict(sorted(events.items())),
+        "tight_share": {p: round(tight.get(p, 0) / n, 3) for p, n in sorted(events.items())},
+        "vocal_line_cases": sum(bool(c["vocal_line_tracks"]) for c in cases),
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1129,7 +1180,13 @@ def main(argv: list[str] | None = None) -> int:
     w.add_argument("--genre", default="rock", choices=sorted(GENRES))
     w.add_argument("--seed", type=int, default=2026)
     w.add_argument("--out", type=Path, required=True)
+    st = sub.add_parser("stats", help="what built sets hold")
+    st.add_argument("dataset", type=Path, nargs="+")
     a = ap.parse_args(argv)
+    if a.cmd == "stats":
+        for d in a.dataset:
+            print(json.dumps(stats(d)))
+        return 0
     if a.cmd == "catalogue":
         CATALOGUE.mkdir(parents=True, exist_ok=True)
         for name in a.genres.split(","):
