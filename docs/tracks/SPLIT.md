@@ -98,16 +98,18 @@ are in `SPLIT/research_notes/`). What it changed here:
 | Source | Parts with note truth | Licence | Timing truth | Status here |
 |---|---|---|---|---|
 | BabySlakh (Zenodo 4603870), first 20 songs of Slakh2100 | drums, bass, guitar, piano, other (no vocals) | CC BY 4.0 | MIDI that drove each stem; 1 to 20 ms renderer latency per patch, measured and removed (2.2) | used: `tier_b_slakh_split` (local, fetched by track T, 1.7 GB) |
-| Slakh2100 full rate (2,100 songs) | as above, 44.1 kHz | CC BY 4.0 | as above | not fetched: 104 GB tarball, shuffled (no partial fetch), or a gated Hugging Face mirror of unverified integrity (decision 1, section 9) |
+| Slakh2100-redux full rate (Zenodo 4599666; 1,710 songs after de-duplication) | as above, 44.1 kHz | CC BY 4.0 | as above, measured again at 44.1 kHz (2.3) | used: `tier_b_slakh_test_split`, 32 excerpts of the test split (2.3); the 104 GB tarball was streamed once and only its test split kept |
 | AAM (3,000 generated songs) | band instruments | CC BY 4.0 | generated MIDI | not fetched; zip byte ranges would work |
 | E-GMD | drums | CC BY 4.0 | audit offsets per recording | used by track S (`tier_b_egmd_mix`); the split drums chart is the same pipeline |
-| RWC-P | pop vocals, melody | CC BY-NC 4.0 (since 2026) | DTW-aligned | not fetched (4.07 GB); the only legal pop vocal notes (decision 2) |
+| RWC-P (RWC 2.0, Zenodo 18656623; annotations rwc-music/rwc-annotations) | every part from aligned MIDI; vocal notes, F0 and beats | CC BY-NC 4.0 (open download since 2026-02-16) | DTW-aligned MIDI, loose (MAD about 20 ms against the F0); vocal notes timed by AIST's hand-adjusted F0 where the voice starts | used: `tier_b_rwc_p_split`, 30 excerpts (2.4) |
 | URMP, GuitarSet, MAESTRO, MDB Drums, vocadito | one instrument each | CC0; CC BY 4.0; CC BY-NC-SA 4.0; CC BY-NC-SA 4.0; CC BY 4.0 | hand-corrected or aligned: 20 and 50 ms | not fetched |
 | Frets on Fire songs (8) | guitar chart + isolated stem | CC BY-SA 3.0, Expat | human chart: agreement only | not fetched |
 | YARG setlist, osu!, BMS, DDC packs | charts | not licensed for this use | | excluded |
 
-This track downloaded no new data. Tier A's synthetic songs (drums, bass, pad, lead; a bowed
-"vocal" in `tier_a_struct`) carry the gate (section 6.1).
+Until 2026-12-10 this track downloaded no new data. The human then approved the two larger
+sets, full-rate Slakh and RWC-P, both fetched from their official sources (sections 2.3 and
+2.4). Tier A's synthetic songs (drums, bass, pad, lead; a bowed "vocal" in `tier_a_struct`)
+carry the gate (section 6.1).
 
 ### 2.2 `tier_b_slakh_split` (built here)
 
@@ -154,6 +156,154 @@ from `shared/datasets/babyslakh_16k` in about 3 minutes).
   sounds; the builder trusts the files and copies the flags.
 - **Caveat.** BabySlakh is from Slakh2100's training split, and Basic Pitch was trained on
   Slakh. Basic Pitch's numbers here may be optimistic.
+
+### 2.3 `tier_b_slakh_test_split` (built here): full rate, songs Basic Pitch did not train on
+
+Thirty-two 60-second excerpts of Slakh2100-redux's test split, at its native 44.1 kHz.
+Builder: `src/m2m/tier_b_slakh_split.py`, `build-test`. Committed manifest (no audio):
+`docs/tracks/SPLIT/tier_b_slakh_test_split.manifest.json`. Data:
+`shared/datasets/tier_b_slakh_test_split/`.
+
+- **Source.** Slakh2100 (Manilow, Wichern, Seetharaman and Le Roux, WASPAA 2019) in its
+  de-duplicated "redux" release: Zenodo record 4599666, CC BY 4.0, one 104 GB tarball of FLAC
+  at 44.1 kHz. Redux has 1,289 training songs, 270 validation and 151 test; 390 duplicates sit
+  in `omitted/`.
+- **Basic Pitch did not train on the test split.**
+  - The paper (Bittner et al., ICASSP 2022, arXiv:2203.09893, section 4): "We use the
+    de-duplicated 'redux' version of Slakh, and test on an instrument-balanced subset of 120
+    of the non-percussive test-set stems with the least silence"; "A random 5% of tracks from
+    the training set are used for validation".
+  - The released training code (spotify/basic-pitch) says the same. In
+    `basic_pitch/data/datasets/slakh.py`, each track keeps mirdata's split (mirdata's default
+    Slakh is 2100-redux, whose split is the track's directory), and omitted tracks and drum
+    stems are skipped. `tf_example_deserialization.py` trains on the train split and
+    validates on the validation split.
+  - One doubt remains. Table 1 of the paper counts Slakh as 1,590 training and 120 test
+    "tracks", and those sum to all 1,710 redux songs. MAESTRO's row does the same (1,154 + 128
+    = 1,282, all of MAESTRO v2). Read literally, test-split songs outside the 120 evaluated
+    stems could have been trained on. The code says they were not, and the table cannot rule
+    it out. These songs are out of training by the code, not certainly by the paper.
+- **The other models.**
+  - BS-RoFormer SW, the separator, does not disclose its training data, so Slakh may be in it.
+  - Beat This!'s training data (CPJKU's annotation collection) has no Slakh.
+- **Fetch.**
+  - The tarball's members are shuffled, so no byte range holds the test split. It was streamed
+    once from Zenodo with parallel ranged requests, and only `slakh2100_flac_redux/test/` was
+    written to disk.
+  - The stream's MD5 was checked against Zenodo's over all 104 GB.
+  - The first attempt died at 11 % on an `IncompleteRead` that the retry did not catch. It was
+    fixed and restarted from the start, since a gzip stream cannot resume.
+- **Selection.**
+  - The 151 test songs are sorted, shuffled with seed 2100, and built in that order until 32
+    pass.
+  - An excerpt must hold drums, bass, and guitar or piano, with at least 16 onsets each
+    (`REQUIRED_PARTS`). So every song tests the parts this track ranks. Songs that fail are
+    skipped and listed in index.json's `skipped`.
+- **Why 32 excerpts of 60 s.**
+  - Separation costs about 11.5 minutes per audio minute here (section 8). So 32 minutes of
+    audio is about 6 hours under the heavy lock that tracks E and C share, plus about 2 hours
+    of other runs.
+  - The bootstrap resamples songs, so intervals narrow with the square root of the song count.
+    32 songs instead of BabySlakh's 20 makes them about 20 % narrower; 40 would buy another
+    10 % for 1.5 more hours.
+  - Thirty-two sits inside the coordinator's 30 to 40.
+- **Excerpt, truth and alignment** are those of 2.2, at the native rate: no resampling, so
+  hi-hats and cymbals keep their top. The per-stem latency is measured again, below.
+
+### 2.4 `tier_b_rwc_p_split` (built here): recorded pop songs, for the vocals
+
+Thirty 45-second excerpts of RWC-P, the first set here with vocal note truth. Builder:
+`src/m2m/tier_b_rwc_p_split.py`. Committed manifest (no audio):
+`docs/tracks/SPLIT/tier_b_rwc_p_split.manifest.json`. Data: `shared/datasets/tier_b_rwc_p_split/`
+(`python -m m2m.tier_b_rwc_p_split build` rebuilds it byte for byte in about 80 s).
+
+- **Source.** RWC Music Database: Popular Music (Goto, Hashiguchi, Nishimura and Oka, ISMIR
+  2002). It holds 100 songs written and recorded for research by professional musicians
+  (Japanese and English pop), mixed in a studio, with no stems.
+- **Audio route.** Until 2026 the audio came on CDs, by application to AIST. Since 2026-02-16
+  it is an open download on Zenodo as "RWC 2.0": record 18656623, by Goto, Balke and Müller,
+  licensed CC BY-NC 4.0. Fetched: `RWC-P.zip` (4.07 GB, MD5 checked against Zenodo's).
+- **Annotations.** From rwc-music/rwc-annotations, CC BY-NC 4.0 (Balke et al., "RWC
+  Revisited", TISMIR 2026). Fetched at commit 0a1a6c3 as GitHub's tarball, with the commit
+  and the tarball's SHA-256 recorded.
+- **Nothing for the human to sign or buy.** The application route predates RWC 2.0. The one
+  obligation is the licence's: no commercial use, and attribution (the manifest's
+  `attribution`).
+- **Annotations used.** Each one says where its timing comes from:
+  - aligned MIDI: transcriptions by Japan's karaoke industry, warped onto the recording with
+    DTW and checked by listening in 2026. No millisecond accuracy is claimed;
+  - the vocal mapping: which MIDI tracks are the voice, and how many semitones above it they
+    are written. The F0 confirms the offset's octave on all 100 songs;
+  - AIST's melody F0 (Goto, ISMIR 2006), in 10 ms frames, with 0 Hz where no melody sounds.
+    It was initialised from the vocal track before mixdown where one existed and adjusted by
+    hand on the recording, so the audio times it, not the MIDI;
+  - AIST's beats and downbeats, likewise adjusted by hand.
+- **Truth.**
+  - The tempo map has an anchor on every annotated beat, and bars from the downbeats.
+  - Each MIDI note-on in the excerpt is one event. The mapped tracks are vocals. Channel 10 is
+    drums, by Slakh's General MIDI map. Every other track goes by its General MIDI program:
+    piano, guitar, bass, or other.
+  - A vocal note paired with a voicing onset of the F0 is timed by that onset
+    (`truth.rwc_f0`). A voicing onset is the first voiced frame of a run of at least 30 ms
+    after silence; the pairing is one to one, nearest first, within 150 ms and 1.5 semitones.
+  - Every other event keeps its MIDI note-on (`truth.rwc_midi`), which splitmetrics treats as
+    loose. So the `*_tight` metrics score vocals on F0-timed notes only, and the other parts
+    have no tight truth.
+- **The MIDI is loose, measured on the voice.**
+  - Over all 100 songs, a median 35 % of a song's vocal notes pair with a voicing onset
+    (13,071 notes in all).
+  - On those pairs, the F0 onset comes a median 13.9 ms after the MIDI note-on, with a MAD of
+    19.9 ms. Only 44 % are within 20 ms of it, and 85 % within 50 ms.
+  - Per-song medians run from −11 to +38 ms (5th to 95th percentile).
+  - The pairs themselves are sound: widening the pitch tolerance from 1 to 2.5 semitones
+    pairs 31 to 42 % of the notes and leaves those numbers unchanged.
+  - So MIDI-timed truth ranks at 50 ms, and the F0-timed vocals are the only RWC-P truth for
+    5 and 10 ms.
+  - How the MIDI fits the drums is measured from the benchmark's own ADTOF events (section 6.9).
+- **F0-timed onsets are vowel onsets.** The voice has a pitch only from the vowel, after any
+  unvoiced consonant (k, s, t, h, p), and rhythm in singing is heard near the vowel's start.
+  A detector that fires on the consonant shows as negative bias against this truth.
+- **Excerpts.**
+  - Each excerpt starts 1 s before an annotated downbeat and stays inside the annotated music.
+  - The window chosen is the one with the most vocal note-ons, then the most onsets of all.
+  - The mix is cut with 20 ms fades and is otherwise unchanged (44.1 kHz, 16 bit, stereo).
+- **Selection.**
+  - The 100 songs are shuffled with seed 2002 and built in that order until 30 pass.
+  - Two songs are left out:
+    - RWC_P009, whose drum MIDI holds transcription errors (Balke et al. 2026);
+    - RWC_P026, whose mapped vocal track is, in the chorus, "the back vocals or some
+      instrument" (the mapping's own comment). Its excerpt would have been that chorus.
+  - The mapping's other comments do not matter here. Octave slips (P003, P031) and an upper
+    harmony at three places (P099) touch pitch, not timing. Sub-vocal tracks (P031, P073) are
+    sung lines in the vocal stem, so they stay vocals, MIDI-timed.
+  - The set has 16 male singers, 13 female and one group, and 26 Japanese songs to 4 English.
+- **Truth counts** (30 excerpts):
+
+  | part | events | timed by |
+  |---|---|---|
+  | vocals | 1,157 and 2,043 | F0 voicing onset (36 % of the excerpts' vocal notes); MIDI |
+  | drums | 10,079 | MIDI |
+  | bass | 4,697 | MIDI |
+  | guitar | 16,586 | MIDI |
+  | piano | 5,375 | MIDI |
+  | other | 6,977 | MIDI |
+
+- **Why 30 excerpts of 45 s.**
+  - Separation is the cost: about 11.5 minutes per audio minute here (section 8). So 22.5
+    audio minutes take about 4.3 hours under the shared heavy lock.
+  - A 45 s window from the densest vocal section holds a median of about 100 vocal onsets.
+  - The bootstrap resamples songs, so more songs narrow the intervals and longer excerpts do
+    not.
+- **Caveats.**
+  - With no stems, every run is separated (`--oracle stems` cannot exist here).
+  - Beat This!, the tempo backend, trained on RWC pop. Its README warns that results on its
+    training data may be unfairly good, so the detected tempo is in-sample here and flatters
+    the on-grid selections.
+  - BS-RoFormer SW does not disclose its training data.
+  - Basic Pitch did not train on RWC. Its training data is GuitarSet, MAESTRO, Slakh, iKala and
+    MedleyDB (Bittner et al. 2022, Table 1).
+  - The separated vocal stem carries backing vocals that the karaoke melody does not list.
+    That lowers precision alike for every variant.
 
 ## 3. Brainstorm
 
@@ -1325,12 +1475,12 @@ Decisions (the research report's "Five decisions belong to the human" has the de
    timed, whose bass passes on both sets. Per instrument, the gate decides which instruments
    a profile may chart (section 7.3). The choice picks the profile: `split_bp_fluxpair_mixed`
    as written, `split_bp_attack_mixed` without "other" per instrument (section 7.5).
-3. **Data above the 5 GB limit or under a non-commercial licence.** Full-rate Slakh (30 test
-   songs, about 1.5 GB, from a gated Hugging Face mirror of unverified integrity, or the
-   official 104 GB tarball): removes BabySlakh's 8 kHz bandwidth and its training-split overlap
-   with Basic Pitch. RWC-P (CC BY-NC 4.0, 4.07 GB): the only legal pop vocals with note truth;
-   vocals charts are untested on truth until then (Slakh has no vocals; Tier A's "vocal" is a
-   bowed proxy).
+3. **Data above the 5 GB limit or under a non-commercial licence.** Decided: yes (the human,
+   2026-12-10). Both sets come from their official sources (sections 2.3 and 2.4).
+   - Full-rate Slakh: the official 104 GB tarball, streamed once, keeping only its test split.
+     This removes BabySlakh's 8 kHz bandwidth and its training-split overlap with Basic Pitch.
+   - RWC-P: an open download since February 2026 (CC BY-NC 4.0). It is the only legal pop
+     vocals with note truth, so vocals are now measured (section 6.9).
 4. **Feel**, by ear on `shared/cache/split/bladee/` (click overlays per instrument): how
    sparse Easy and Normal should be, holds, Easy drums, and whether vocals are judged by
    pitch or charted as lanes. Both composed profiles are rendered there at 0.3.0, with holds
