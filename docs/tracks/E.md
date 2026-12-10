@@ -1652,7 +1652,8 @@ sound).
   confidence for "a kick and a stem attack agree" would lift them. That needs its own
   decision and benchmark.
 - **Slakh's easy and normal holds (above).** A bleed-proof "the stem starts a sound" test
-  would serve both length rules.
+  would serve both length rules. (Done in `m2m.sustain` 0.3.0: "Kick lengths that continue
+  through kicks inside them", below.)
 - **The 808 set calibrates and evaluates.** The biases (two numbers) and the flux path's
   settings (n_fft, band, radius) were chosen on it. Tier A, struct and Slakh are the
   independent checks.
@@ -1717,3 +1718,299 @@ The result files are at d9b7112, under `shared/results/E/`; each `*.json` has a
 - `split_bass808+oracle_tempo/`: T011730Z.
 
 Bladee's charts are in `shared/cache/track_e/b808_bladee_{default,split,split_bass808}_bpm150/`.
+
+## Kick lengths that continue through kicks inside them (`m2m.sustain` 0.3.0)
+
+Request (coordinator, with the human's decisions of 2026-12-10):
+- "fading 808s are fine": the 20 dB ring-out convention stands.
+- "it should continue": a long note continues through a kick the player hears inside it,
+  where the 808 or bass sound goes on (no new bass sound starts).
+
+So:
+- make a kick's length end where the bass sound ends (`next_hit_needs_onset` on by default);
+- make "the stem starts a sound" robust to the kick's bleed into the separated bass stem;
+- say how the truth counts same-pitch notes with no gap and no onset, agreed with track C;
+- measure on tier_a, tier_a_struct, the 808 set, E-GMD, tier_b_slakh_split (bass holds) and
+  bladee at 150 BPM.
+
+### What the bleed does
+
+At each of the lattice's kicks, the truth says whether a bass sound starts there (a true
+onset within 30 ms), or one goes on through it (started more than 30 ms before, ends more
+than 100 ms after), on the separated bass stem the lattice measures.
+
+0.2.0's "the stem starts a sound" was any band-flux onset within 40 ms. A kick's bleed into
+the separated stem is such an onset, so:
+- a kick inside a held note got a length of its own;
+- with `next_hit_needs_onset`, it still ended the note before it;
+- through the `retrigger` rule (any onset that raises the level 2 dB), even a kick that was
+  not the next hit could cut the note.
+
+At the lattice's kicks on the separated bs_roformer_sw bass stems, 0.2.0 → 0.3.0:
+
+| set | kicks | inside a sound, counted as a start | where a sound starts, missed | at a tie, counted as a start |
+|---|---|---|---|---|
+| tier_a | 258 | 0 → 0 of 10 | 1 → 4 of 225 | – |
+| tier_a_struct | 850 | 16 → 8 of 54 | 119 → 121 of 656 | 14 → 0 of 24 |
+| tier_a_808 | 239 | 5 → 2 of 7 | 0 → 0 of 232 | – |
+| tier_b_egmd_mix | 1539 | 74 → 8 of 387 | 187 → 187 of 726 | – |
+| tier_b_slakh_split | 1631 | 32 → 1 of 328 | 87 → 95 of 1089 | 19 → 18 of 20 |
+
+A tie is a note that starts where a note of the same pitch ends (below). Slakh's sampler
+re-attacks them, so there a tie is a start.
+
+("Missed" includes starts the flux never marks. On struct, the separated bass stem is silent
+at those kicks. On E-GMD, they are the octave notes whose onset the flux misses (part A
+follow-up); their shape change still ends the note before.)
+
+### The start test
+
+The features at the kicks that the flux marks, where something already sounds:
+
+| | shape change within 120 ms | peak over 0–60 ms against 60–10 ms before | level 60–110 ms after against before |
+|---|---|---|---|
+| a sound goes on (bleed) | p95 0.05 (Slakh), 0.19 (E-GMD), 0.20 (struct) | p95 1.2 dB (Slakh, E-GMD), 11 dB (struct, whose synthetic kick leaks most) | median −3.5 to −0.4 dB |
+| a sound starts | p5 0.12 (Slakh) to 0.37 (E-GMD); 808 set 0.25 | median +2.4 (E-GMD) to +6.8 dB (Slakh); 808 set +3.1 | median 0 (struct) to +4.0 dB (Slakh) |
+| struct's ties | 0.05 to 0.09 | −0.4 to +2.7 dB | 0 dB |
+
+An onset starts a sound only if one of these holds:
+- the stem was quiet before it (30 dB under its loud level);
+- the peak over the 60 ms from it rises 3 dB over the level 60 to 10 ms before;
+- the level 60 to 110 ms after, once a kick's bleed has faded, is 3 dB up;
+- the band's shape change reaches 0.1 within 120 ms.
+
+The last test is the one that keeps the 808 set's starts. An 808 retriggered at the same
+pitch before it has decayed rises only 1 to 3 dB, but its pitch sweep changes the band's
+shape (0.25 or more).
+
+The same test serves three rules:
+- whether a hit gets a length (test 1);
+- whether a next hit ends one (`next_hit_needs_onset`, now on);
+- whether an onset cuts it as a retrigger.
+
+With the test on, an onset within 40 ms of a listed hit belongs to that hit, and the hit's
+own test decides. A retrigger is a new sound no hit was found for.
+
+Chosen by a grid over the four thresholds (start-change 0.1 to 0.25, rise 2 to 4 dB, after
+3 dB or off). 0.1 / 3 / 3 gives the fewest false starts for the fewest new misses.
+`start_change: null` restores 0.2.0's rule. The thresholds were set on the same kicks they
+are scored on here. The benches below are the end-to-end check.
+
+### Ties: how the truth counts a continuous tone (agreed with track C)
+
+Same-pitch notes with no gap and no onset are one sound to the ear, so by the human's rule
+they are one long note. Agreed with track C on 2026-12-10. C implements it in
+`m2m.chartmetrics.merge_ties` (4238e78, on C's branch); `scripts/track_e/long_notes.py` has
+the same rule (`merge_ties`, identical on all 74 truth files of the five sets):
+- a truth note that starts within 2 ms (either side) of the end of a note with the same stem,
+  class and pitch continues it, and a chain of ties is one sound, merged before the
+  (stem, class, onset) chord dedup;
+- bass stem only, and only where the truth's renderer does not re-attack a tie: sources
+  `truth.synth` and `truth.egmd`. Slakh's sampler re-attacks (above), so `truth.slakh*`
+  keeps its notes apart;
+- the 808 set is unchanged: its 808s are derived from the starts (a drum kick that starts no
+  bass sound never ends one; C writes this rule out).
+
+Ties in the truth: struct 24 of 1360 bass notes (all trap's), E-GMD 0 bass notes, Slakh 285
+of 2606 (kept apart). Pads and other stems have more (struct pad 202, Slakh guitar 825); the
+rule leaves them alone for now.
+
+**Trap's "2-beat 808s".** Trap's chorus bass is a 1.5-beat note at beat 0 and a 2-beat note
+at 1.5, same pitch, no gap, with kicks at 0, 1.5 and 2.5. All 24 of trap's 2-beat notes are
+the second half of such a tie. Under the agreed rule they are 24 sounds of 3.5 beats that
+start on the bar's first kick, so there is no 2-beat 808 to measure: the request's "should
+measure 2 beats" becomes "should measure 3.5 beats from the bar's first kick, and the kicks
+at 1.5 and 2.5 get no length". C reports the same to the coordinator.
+
+### Results
+
+Benches at 877f0fc, the same code with three sets of settings (scratch profiles that differ
+from the shipped one only in `sustain`):
+- **0.2.0**: `next_hit_needs_onset: false, start_change: null` (0.2.0's rules);
+- **needs only**: `start_change: null` (the next-hit rule without the start test);
+- **0.3.0**: the shipped profile.
+
+`default` was then holds_kick808_replace_easy1p5; since 8a660c2 `default` writes split charts
+and its whole-song charts are byte for byte that profile's, so `default` here is the new
+default's whole-song charts and `split` its split charts. The rebase onto main touched no file
+these benches run. Rescored with C's chartmetrics at 4238e78 (ties merged, easy minimum 1.5
+beats); rescoring with main's chartmetrics reproduces the benches' own hold metrics for all
+20 runs (to their 6 decimals).
+
+**End accuracy** (`long_notes.py`, ties merged; mir: end within max(50 ms, 20 %)):
+
+| set | charts | bass sounds: ends within mir | long kicks: precision | long bass sounds: recall, ends within mir |
+|---|---|---|---|---|
+| tier_a | default | 0.938 / 0.985 / 0.984 | – (none) | – (none) |
+| tier_a_struct | default | 0.675 / 0.692 / 0.802 | 0.873 / 0.873 / 1.000 | 1.000, 0.536 / 0.607 / 0.893 (56) |
+| tier_a_struct | split | 0.534 → 0.589 | 0.336 → 0.379 | 1.000, 0.554 → 0.893 |
+| tier_a_808 | default | 0.973 / 0.982 / 0.991 | 0.992 / 0.992 / 1.000 | 0.842, 0.973 / 0.987 / 1.000 (177) |
+| tier_b_egmd_mix | default | 0.927 / 0.973 / 0.980 | – (none) | – (none) |
+| tier_b_slakh_split | split | 0.639 → 0.686 | 0.328 → 0.440 | 0.998, 0.694 → 0.879 (423) |
+
+(0.2.0 / needs only / 0.3.0; split charts 0.2.0 → 0.3.0. Recall of bass sounds by any
+estimate is unchanged within 0.01. On tier_a and E-GMD no kick length reaches a beat.)
+
+**Holds** (C's metrics, ties merged; precision and recall at 5/10/20/50 ms; 0.2.0 → 0.3.0;
+the full table, every tier and the needs-only rows: `k030_rescore/ctable.md`):
+
+| set | chart | holds per song | hold precision | hold recall (50 ms) | coverage |
+|---|---|---|---|---|---|
+| tier_a_struct | easy | 8.0 → 5.5 | 0.50 → 0.79 (all four) | 0.03 → 0.03 | 0.03 → 0.01 |
+| tier_a_struct | bass.easy | 7.0 → 7.2 | 0.61 → 0.93 (all four) | 0.03 → 0.06 | 0.03 → 0.05 |
+| tier_a_struct | bass.normal | 10.8 → 10.8 | 0.58 → 0.81 (all four) | 0.04 → 0.08 | 0.04 → 0.06 |
+| tier_a_struct | bass.hard | 36.0 → 36.8 | 0.67/0.75/0.76/0.76 → 0.74/0.82/0.83/0.83 | 0.06 → 0.08 | 0.08 → 0.09 |
+| tier_b_slakh_split | drums.easy | 2.3 → 2.7 | 0.43/0.61/0.80/0.82 → 0.42/0.62/0.94/0.96 | 0.02 → 0.02 | 0.04 → 0.05 |
+| tier_b_slakh_split | drums.normal | 1.1 → 0.8 | 0.25/0.30/0.55/0.60 → 0.40/0.47/0.87/0.93 | 0.01 → 0.01 | 0.02 → 0.02 |
+| tier_b_slakh_split | drums.hard | 8.4 → 6.3 | 0.18/0.31/0.64/0.72 → 0.24/0.41/0.85/0.95 | 0.02 → 0.02 | 0.05 → 0.04 |
+| tier_b_slakh_split | drums.expert | 6.9 → 5.1 | 0.18/0.30/0.61/0.70 → 0.23/0.39/0.81/0.94 | 0.02 → 0.02 | 0.04 → 0.03 |
+| tier_b_slakh_split | bass.expert | 17.2 → 17.3 | 0.44/0.67/0.79/0.83 → 0.44/0.68/0.79/0.84 | 0.07 → 0.07 | 0.14 → 0.14 |
+
+- **E-GMD stays free of wrong holds**: 0 holds in every tier, before and after; no kick length
+  reaches a beat.
+- The 808 set's and tier_a's holds are unchanged in every chart (808 set: precision 1.00).
+- Slakh's bass holds are unchanged (Basic Pitch's notes dominate them). Its drum holds (kicks
+  holding their 808) lose the kicks inside a sounding bass note that the bleed gave a length
+  of their own (32 of 328 such kicks before, 1 after): precision at 50 ms rises from 0.60–0.82
+  to 0.93–0.96 per tier.
+- **Struct's easy tier loses holds.** In trap the bar's first kick now carries the 3.6-beat
+  tied sound. In easy (heuristic_v1 `replace`) that hold must outscore the kicks at 1.5 and
+  2.5 it would displace, and it loses: 18 chorus holds became taps. 0.2.0 gave a 1.5-beat
+  hold there, which ends early against the tied truth (hence the precision). Holding the
+  808 through the kicks inside it is the selection side, track C's (hold_absorb and the
+  other inner-tap options of 4238e78); C has these numbers.
+
+**Trap, per sound** (tier_a_struct, ties merged; truth beats → the kick length at its start,
+in beats, with the 20 dB ring-out):
+
+| truth sound | 0.2.0 | 0.3.0 |
+|---|---|---|
+| 1.5 beats (32, verse) | 30 at 1.60–1.62, 2 at 0.94 | 32 at 1.60–1.62 |
+| 3.5 beats (24, chorus ties) | 24 at 1.50 | 18 at 3.59–3.61, 6 at 1.51–1.52 |
+
+The 6 short ones end by the `change` rule, not at a kick: the band's shape change at the join
+is 0.16 to 0.17, just over the 0.15 cut, with no onset and the level 2 dB under loud. The
+start test calls all 24 joins continuous; the change cut, which looks at every frame of the
+sound, does not. See "What is left".
+
+**Bladee at 150 BPM** (`shared/cache/track_e/k030_bladee_{default,split}_bpm150`): no hold
+changes. Against `shared/cache/phase3/bladee_default_bpm150` (0.2.0) the whole-song charts
+and events are byte for byte the same; the split charts are the same under 0.2.0's rules and
+0.3.0 (easy to expert: 142/37/45/44 whole-song holds; bass 38/71/133/186; drums
+142/99/63/44). Recomputed from the cached bass stem, the 239 kick lengths and their end
+rules are identical (202 next_hit, 23 drop, 13 change, 1 retrigger). Every one of the 202
+kicks that ends a length passes the start test by the shape change (0.24 or more, median
+0.31; the level rises only 1 dB, median, as the 808 before it is still loud): 81 change the
+pitch, 121 keep it (MIDI 27), so those are 808s re-struck at the same pitch, or a kick's
+bleed above anything measured on Tier A or B (bleed's shape change p95 at most 0.20). To
+judge by ear: `m2m audition shared/cache/track_e/k030_bladee_split_bpm150/chart.json --tier
+bass.easy --mode split` around 0:29.2–0:29.8, 1:18.9–1:19.6 or 1:38.2–1:38.8 (a hold that
+ends on a kick at the same pitch).
+
+### Ends past the audio (track G)
+
+Track G's exporter found 103 events whose `end_beat` lies past the end of the audio, up to
+163 ms (4 on the 808 set, 99 on Slakh, in split charts). The same 103 are in this section's
+charts:
+- 91 Basic Pitch notes (`events.bp_attack`) whose length runs past the audio;
+- 12 ends inside the audio whose nearest grid position (the lattice snaps an end to a grid of
+  at least four per beat) lies past it; the 808 set's 4 are kick and bass-808 lengths that
+  stop at the last sample (`audio_end`) and round up.
+
+The lattice now cuts a length at the audio's last sample, and an `end_beat` whose nearest
+grid position lies past it takes the position below, or the end's exact beat if that is not
+after the start (`lattice.py`, docstring step 5; 1148ec5). Ends inside the audio keep their
+grid position, and a `Snapper` built without the audio's length (the truth builders) works
+as before. Test: `test_no_length_or_end_beat_past_the_audio` (fails on the old lattice).
+
+Rerun with `split` at 1148ec5 on the 808 set and Slakh (the only sets with such ends; struct,
+tier_a, E-GMD and bladee have none): no length and no `end_beat` past the last sample
+(103 → 0). Against the 877f0fc runs, only hold keys move:
+- the 808 set: hold time, spill and coverage only (spill falls, e.g. bass.normal
+  0.022 → 0.009); every hold precision and recall is unchanged;
+- Slakh: bass hold precision rises slightly (expert 0.839 → 0.841 at 50 ms; 2 holds fewer);
+  piano and guitar lose about one matched hold per tier (piano easy precision at 50 ms
+  0.549 → 0.537). The Slakh truth itself runs past its excerpts: 183 notes (81 other, 58
+  piano, 26 guitar, 18 bass) end after the audio, by up to 7.2 s. A hold that matched such a
+  note only because both ran past the audio now ends 100 ms or more before it. The truth
+  builder (`tier_b_slakh_split`) or the scorer could end truth notes at the audio as well;
+  neither is mine.
+- (The pooled keys without a tier, such as `density_err` and `downbeat_coverage`, also differ
+  from the 877f0fc files: main now pools them over the whole-song charts only, fab01d6.)
+
+### What is left
+
+- **The change cut at a tie.** 6 of trap's 24 tied sounds are cut at the join by a shape
+  change of 0.16 to 0.17, just over the 0.15 cut. A new pitch changes the band's shape for
+  good; a continuing tone under a kick changes it for a moment. Testing the shape 60–110 ms
+  after against 60–10 ms before (as the start test does for the level) would tell them
+  apart. It needs measuring against the E-GMD octave notes the change cut catches today
+  (change median 0.44), so it is not in 0.3.0.
+- **Holds through kicks in the selection.** Track C's side (above): with 0.3.0 the easy tier
+  needs to keep the 808's hold and drop the kicks inside it. C's `hold_absorb` (0ecb0c4, on
+  C's branch) does that in a single-lane replace tier: a kick inside its own 808's hold
+  costs nothing in the score test. C reports, from lengths taken from the truth (ties
+  merged): struct easy holds per song 4.3 → 8.3, precision 1.00, recall 0.03 → 0.09. C
+  reruns on main once this merges.
+- **Bladee's same-pitch ends** (121 of 202): re-struck 808s or bleed. An ear can tell; the
+  times are above.
+- **The thresholds were set on the kicks they are scored on.** The benches are the
+  end-to-end check; no held-out set has kicks inside held bass notes yet.
+- Unchanged by 0.3.0: struct's starts where the separated bass stem is silent (119, a
+  separation matter) and E-GMD's octave notes the flux misses (187; their shape change still
+  ends the note before).
+- Ties are merged on the bass stem only. Pads and Slakh's guitars have many (above); the
+  convention can extend to them when a scorer needs it.
+
+### Changes outside the events stage (0.3.0)
+
+- `src/m2m/lattice.py`: no length or `end_beat` past the audio's last sample (`Snapper` takes
+  the audio's length, `end_beat`, `_event`; docstring step 5). The coordinator asked for it,
+  after track G's report.
+- Nothing in `chartmetrics`, `splitmetrics`, `split_bench`, the selectors, `bench` or `spec/`
+  changed. C's tie rule is C's (4238e78); the rescoring loads that file from the results
+  directory, not from the tree.
+- Mine:
+  - `src/m2m/sustain.py` 0.3.0 (the start test, `next_hit_needs_onset` on) and
+    `lattice.bass808` 0.4.0 (recalibrated, biases unchanged);
+  - `scripts/track_e/long_notes.py`: `merge_ties`, `--no-ties`;
+  - `scripts/track_e/bass808_bench.py`: `--profile` may be a file path;
+  - tests: a kick inside a held note does not end it, same-pitch notes with no gap are one
+    sound, a bass event runs through a kick that starts no sound, no length or end past the
+    audio.
+
+### Reproducing (0.3.0)
+
+```sh
+# Scratch profiles (shared/results/E/k030_rescore/profiles/): default or split plus, under
+# sustain, next_hit_needs_onset: false and start_change: null (0.2.0's rules), or
+# start_change: null (needs only). Each restates the lattice block (extends merges shallowly).
+# Per profile P, variant V and set D (work W: work_split808 for tier_a_808, work_split_a for
+# tier_a and tier_a_struct, work for tier_b_egmd_mix, work_split for tier_b_slakh_split, all
+# hard-linked copies under shared/cache/track_e/; --variants flac except on tier_a):
+python scripts/track_e/bass808_bench.py --profile P --dataset shared/datasets/D \
+  --variants flac --work W --variant V
+python scripts/track_e/long_notes.py --dataset shared/datasets/D --variants flac --work W \
+  --profile V --out shared/results/E/long_notes/V__D__SHA_ties.json   # --no-ties: apart
+# C's hold metrics with ties merged, on the kept charts (k030_rescore/charts/V/D/):
+python shared/results/E/k030_rescore/rescore.py V D [--split] [--plain]
+# bladee, under the heavy lock:
+flock "$M2M_SHARED/cache/heavy.lock" m2m run shared/datasets/user_songs/bladee.mp3 --bpm 150 \
+  --profile P --work shared/cache/track_e/work_split_bladee \
+  --out shared/cache/track_e/k030_bladee_V_bpm150
+```
+
+Result files, under `shared/results/E/` (each `*.json` with a `*.split.json` beside it):
+- at 877f0fc (0.3.0's code; rebased since, unchanged): `default/` 20261210T063618Z (the 808
+  set), T063740Z (struct), T063936Z (tier_a), T070432Z (E-GMD); `default_s020/` T063959Z,
+  T064133Z, T064328Z, T070846Z; `default_needs/` T064348Z, T064523Z, T064758Z, T071240Z;
+  `split/` T064957Z, T065416Z, T065633Z, T071900Z (Slakh); `split_s020/` T065655Z, T065824Z,
+  T070104Z, T072833Z;
+- `long_notes/V__D__877f0fc_{ties,noties}.json` (`noties` reproduces the chain's
+  `V__D__877f0fc.json`);
+- `k030_rescore/`: the rescored hold metrics (`whole_V_D.json`, `split_V_D.split.json`;
+  `_plain` with main's chartmetrics), `ctable.md`, `long_notes_table.md`, the kept charts and
+  the scripts as run;
+- the end clamp at 1148ec5: `split/` 20261210T075340Z (the 808 set), T075905Z (Slakh).
+
+Bladee's charts: `shared/cache/track_e/k030_bladee_{default,default_s020,split,split_s020}_bpm150/`.
