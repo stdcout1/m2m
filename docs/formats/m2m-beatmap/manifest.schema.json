@@ -325,6 +325,10 @@
           "part": {
             "type": "string"
           },
+          "charted": {
+            "type": "boolean",
+            "description": "Whether the package has maps for this part. Uncharted stems come too, so that all stems together can replace the mix."
+          },
           "file": {
             "type": "string"
           },

@@ -238,6 +238,7 @@ def chart_with_audio(tmp_path):
     stems.mkdir()
     audio_io.write_flac16(stems / "drums.flac", pcm, sr)
     audio_io.write_flac16(stems / "bass.flac", pcm[:-1], sr)  # wrong length: left out
+    audio_io.write_flac16(stems / "other.flac", pcm, sr)  # no maps: comes, not charted
     return tmp_path / "chart.json"
 
 
@@ -270,7 +271,8 @@ def test_stems_of_charted_parts_with_the_canonical_length(chart_with_audio, tmp_
     chart_with_audio.write_text(json.dumps(chart))
     opts = ExportOptions(stems_dir=chart_with_audio.parent / "stems", min_piece_notes=1)
     res = export_package(chart_with_audio, tmp_path / "pkg", opts)
-    assert [s["part"] for s in res.manifest["stems"]] == ["drums"]
+    stems = {s["part"]: s["charted"] for s in res.manifest["stems"]}
+    assert stems == {"drums": True, "other": False}  # bass has the wrong length
     drums = next(p for p in res.manifest["parts"] if p["id"] == "drums")
     assert drums["stem"] == "stems/drums.flac" and drums["pieces"] == ["kick"]
     assert {m["id"] for m in res.manifest["maps"]} >= {"drums.easy", "drums.kick.easy"}

@@ -52,6 +52,8 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
 | `m2m bench --profile P [--oracle tempo] [--track T --variant NAME]` | Benchmark on Tier A; writes `shared/results/<track>/<variant>/<UTC>_<sha>.json` (+ `.items.json` per-item detail). |
 | `m2m leaderboard [--out docs/LEADERBOARD.md]` | Rank result files on identical item lists. |
 | `m2m audition out/chart.json [--tier hard] [--mode split]` | Click overlay of one tier, to judge sync and selection by ear. |
+| `m2m export out/chart.json --out PKG [--audio copy\|wav\|none] [--stems DIR]` | Beatmap package for the human's game (`docs/formats/m2m-beatmap.md`): manifest, a map per part and tier, per drum piece and tier, and the whole song's tiers; `song.json`; the audio. Times in integer ms within 0.5 ms; playability checks reported. |
+| `m2m run ... --export PKG [--export-stems]` | Also write the beatmap package (with the run's separated stems). |
 | `m2m backends [--check]` | Registered backends with licence and measured bias; `--check` fails on missing or stale calibration. |
 | `m2m validate FILE` / `python spec/validate_chart.py --strict FILE` | Validate a chart document. |
 | `pytest spec tests` | Contract tests and package tests (including the Phase 0 exit test). |
@@ -71,6 +73,11 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
 - `src/m2m/metrics.py`, `bench.py`, `calibrate.py`, `leaderboard.py`: the benchmark
   protocol. `metrics.py`'s docstring fixes the interpretations `bench/BENCHMARK.md` leaves open.
 - `src/m2m/synth.py`: the Tier A generator (`bench/synth`).
+- `src/m2m/beatmap/`: the game export (track G). `export.py` writes a package from a chart (the
+  only quantisation: integer ms), `checks.py` the playability checks, `loader.py` the standalone
+  reference reader, `conformance.py` the golden packages and reader cases in
+  `tests/fixtures/beatmap/` (`python -m m2m.beatmap.conformance --write` after a deliberate
+  format change). Schemas in `src/m2m/schemas/beatmap/`, copied to `docs/formats/m2m-beatmap/`.
 
 ## Adding a backend
 
