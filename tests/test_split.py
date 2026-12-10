@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from m2m import chartmetrics as cm
 from m2m import split
 from m2m import splitmetrics as sm
 from m2m.audio import CanonicalAudio
@@ -687,3 +688,57 @@ def test_an_empty_tier_still_gets_its_lane_scheme():
     chart = {"id": "bass.easy", "tier": "easy", "level": 2, "notes": [], "stats": {}}
     b._lanes(chart, "bass", {}, BarGrid(tm["time_signatures"]))
     assert chart["notes"] == [] and chart["stats"]["lanes"]["count"] == 3
+
+
+ABSORB_DRUMS = {
+    "drums": {
+        "hold_overlap": {"easy": "none", "normal": "lanes", "hard": "lanes", "expert": "lanes"},
+        "hold_absorb": {"normal": True, "hard": True, "expert": True},
+    }
+}
+
+
+def test_drum_holds_continue_through_inner_kicks_on_other_lanes(tmp_path):
+    """A kick's 808 that continues through the next kick (m2m.sustain 0.3.0): with kit lanes
+    and `hold_absorb`, the drums chart holds it on the kick lane, drops the kick inside it
+    (the hold's own lane) and keeps the snare and hi-hats inside on theirs. The whole-song
+    charts stay heuristic_v1's with `heuristic`."""
+    events = events_with_guitar()
+    for e in events:
+        b = beat_to_fraction(e["beat"])
+        if e["class"] == "kick" and b % 4 == 0 and (b // 16) % 2 == 1:
+            e["duration_samples"] = 3 * SPB
+            e["end_beat"] = fraction_to_beat(b + 3)
+    by_id = {e["id"]: e for e in events}
+    charts, inp, _ = run_split(tmp_path / "a", events, {"instrument_holds": ABSORB_DRUMS})
+    plain, _, _ = run_split(tmp_path / "b", events)
+    drums = {c["tier"]: c for c in charts if split.chart_instrument(c) == "drums"}
+    for tier in ("normal", "hard", "expert"):
+        c = drums[tier]
+        holds = [n for n in c["notes"] if n["type"] == "hold"]
+        assert holds and all(n["lane"] == split.DRUM_LANES["kick"] for n in holds)
+        assert cm.hold_lane_overlap(c, by_id) == 0.0
+        assert cm.hold_overlap(c, by_id) == 1.0  # other pieces play inside on their lanes
+        lanes_inside = set()
+        for h in holds:
+            b, end = beat_to_fraction(by_id[h["event"]]["beat"]), beat_to_fraction(h["end_beat"])
+            lanes_inside |= {
+                n["lane"]
+                for n in c["notes"]
+                if b < beat_to_fraction(by_id[n["event"]]["beat"]) < end
+            }
+        assert split.DRUM_LANES["kick"] not in lanes_inside
+        assert {split.DRUM_LANES["snare"], split.DRUM_LANES["hihat"]} <= lanes_inside
+    plain_drums = {c["tier"]: c for c in plain if split.chart_instrument(c) == "drums"}
+    assert not [n for n in plain_drums["expert"]["notes"] if n["type"] == "hold"]
+
+    def ids(c):
+        return {i for n in c["notes"] for i in [n["event"], *n.get("merged_events", [])]}
+
+    order = ["easy", "normal", "hard", "expert"]
+    for easier, harder in zip(order, order[1:], strict=False):
+        assert ids(drums[easier]) <= ids(drums[harder])
+    for c in charts:  # the whole-song charts are the default's
+        if split.chart_instrument(c) == split.MIX:
+            assert c == next(x for x in plain if x["id"] == c["id"])
+    assert validate(split_doc(charts, inp), strict=True) == []
