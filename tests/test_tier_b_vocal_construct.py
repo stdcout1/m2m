@@ -51,13 +51,33 @@ def manifest():
     return read_json(vc.MANIFEST)
 
 
+def _groups_of(manifest, song):
+    if song.get("source") is None:
+        return manifest["groups"]
+    return next(b for b in manifest["batches"] if b["name"] == song["source"])["groups"]
+
+
 def test_manifest_groups_are_disjoint_and_songs_use_their_group(manifest):
-    cal, ev = set(manifest["groups"]["calibration"]), set(manifest["groups"]["evaluation"])
+    cal = set(manifest["groups"]["calibration"])
+    ev = set(manifest["groups"]["evaluation"])
+    for b in manifest.get("batches", []):
+        assert not (set(b["groups"]["calibration"]) | set(b["groups"]["evaluation"])) & (cal | ev)
+        cal |= set(b["groups"]["calibration"])
+        ev |= set(b["groups"]["evaluation"])
     assert cal and ev and not cal & ev
-    assert 20 <= len(manifest["songs"]) <= 30
+    batch1 = [s for s in manifest["songs"] if s.get("source") is None]
+    assert 20 <= len(batch1) <= 30
     for song in manifest["songs"]:
-        group = manifest["groups"][song["group"]]
+        group = _groups_of(manifest, song)[song["group"]]
         assert {p["singer"] for p in song["phrases"]} <= set(group)
+
+
+def test_manifest_backings_never_cross_groups(manifest):
+    seen: dict[str, str] = {}
+    for song in manifest["songs"]:
+        b = song.get("backing", song["case"])
+        assert seen.setdefault(b, song["group"]) == song["group"]
+    assert len({s["case"] for s in manifest["songs"]}) == len(manifest["songs"])
 
 
 def test_manifest_phrases_fit_once_without_overlap(manifest):

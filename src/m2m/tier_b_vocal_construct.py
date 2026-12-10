@@ -23,7 +23,8 @@ MATCH_S; every time is m2m.vocal_ref's, measured on the written `stems/vocals.fl
 the annotations as hints only. A note is `truth.vocal_ref` (tight) when both annotators have
 it and the labeller's chart time is robust (vocal_ref.robust: a 1 dB change of level moves
 it by at most 3 ms, the power does not fall back below the level before the attack peak,
-the rise passes the level by 3 dB, and no missed voicing before a voicing start). Every
+the rise passes the level by 3 dB, and no missed voicing before a voicing start) and stays
+within POLARITY_MS when the stem is labelled at the inverted polarity. Every
 other note is `truth.vocal_ref_loose` (in splitmetrics.LOOSE_SOURCES): the labeller's time
 when it has one, else the annotators' mean onset.
 
@@ -42,7 +43,18 @@ ratio near 1 dB since about 1975 in "Lead-vocal level in recordings of popular m
 https://pubs.aip.org/asa/jel/article/3/4/043201/2885300 (both read in search abstracts
 only: unverified in detail).
 
+Batch 2 (0.3.0): about 20 songs more, with phrases from VocalSet's song excerpts sung
+straight (Wilkins et al. 2018; CC BY 4.0), on the backings batch 1 left unused and then on
+batch-1 backings reused within their own group (case names end in SUFFIX_VOCALSET). VocalSet
+has no note annotations: the notes are a segmentation (m2m.tier_b_vocal_segment on pYIN
+F0), committed as VOCALSET_NOTES; notes whose chart time repeats the previous note's are
+dropped, and a note is tight when its chart time is robust. Its singers are split within
+each sex into calibration and evaluation halves. Batch 1's songs are untouched: their files
+depend only on their manifest entry and SONG_VERSION.
+
 Usage: python -m m2m.tier_b_vocal_construct plan [--n 20] [--seed 2026]
+       python -m m2m.tier_b_vocal_construct segment-vocalset F0_DIR
+       python -m m2m.tier_b_vocal_construct plan-vocalset
        python -m m2m.tier_b_vocal_construct build [OUT]
 """
 
@@ -67,15 +79,17 @@ from m2m.tier_b_slakh_split import truth_length
 from m2m.timebase import TempoMap, fraction_to_beat
 from m2m.validate import validate
 
-BUILDER_VERSION = "0.2.0"  # the dataset (index.json)
+BUILDER_VERSION = "0.3.0"  # the dataset (index.json). 0.3.0: batch 2 (VocalSet)
 # A song's files: changes only when a song's build changes, so adding songs to the dataset
-# leaves the existing ones byte for byte. 0.2.0: vocal truth from vocal_ref 0.2.0.
-SONG_VERSION = "0.2.0"
+# leaves the existing ones byte for byte. 0.2.0: vocal truth from vocal_ref 0.2.0. 0.2.1:
+# tight notes also keep their chart time (within POLARITY_MS) at the other polarity.
+SONG_VERSION = "0.2.1"
 DATASET = "tier_b_vocal_construct"
 LICENSE = "CC-BY-4.0"
 SOURCE = (
     "Backings: Slakh2100-redux test split via tier_b_slakh_test_split (Zenodo 4599666, "
-    "CC BY 4.0). Vocals: vocadito (Bittner et al. 2021, Zenodo 5557945, CC BY 4.0)."
+    "CC BY 4.0). Vocals: vocadito (Bittner et al. 2021, Zenodo 5557945, CC BY 4.0) and "
+    "VocalSet (Wilkins et al. 2018, Zenodo 1442513, CC BY 4.0)."
 )
 BACKING = "tier_b_slakh_test_split"
 VOCAL_SOURCE = "vocadito"
@@ -94,7 +108,21 @@ ACTIVE_DB = 30.0
 SOURCE_TIGHT = "truth.vocal_ref"
 SOURCE_LOOSE = "truth.vocal_ref_loose"
 TIMING_CONFIDENCE = {SOURCE_TIGHT: 0.9, SOURCE_LOOSE: 0.5}
+POLARITY_MS = 1.0  # a tight note's chart time at the inverted polarity, at most this far
 MANIFEST = Path(__file__).with_suffix(".manifest.json")
+# Batch 2: VocalSet's song excerpts sung straight (no vibrato), notes from a segmentation
+VOCALSET = "vocalset"
+VOCALSET_SEED = 2027
+VOCALSET_STYLE = "straight"
+VOCALSET_SONGS = 20
+VOCALSET_NOTES = Path(__file__).with_name("tier_b_vocal_construct.vocalset_notes.json")
+SUFFIX_VOCALSET = "_vs"  # batch 2's case names: the backing's plus this
+
+
+def _singer_key(s: str) -> tuple[str, int]:
+    """Singers sort by prefix, then number (vocadito S1..S29, VocalSet VS-F1.., VS-M1..)."""
+    k = len(s.rstrip("0123456789"))
+    return (s[:k], int(s[k:]))
 
 
 # ------------------------------------------------------------------------------------ #
@@ -185,6 +213,145 @@ def read_voice(path: Path) -> np.ndarray:
     return x.mean(axis=1)
 
 
+# ------------------------------------------------------------------------------------ #
+# VocalSet (batch 2)
+# ------------------------------------------------------------------------------------ #
+
+
+def vocalset_singer(folder: str) -> str:
+    """female3 -> VS-F3, male10 -> VS-M10."""
+    k = len(folder.rstrip("0123456789"))
+    return f"VS-{folder[0].upper()}{folder[k:]}"
+
+
+def segment_vocalset(root: Path, f0_dir: Path, log=print) -> dict:
+    """Note hints for VocalSet's straight song excerpts: m2m.tier_b_vocal_segment on pYIN
+    F0 tracks (scripts/track_v/truth/f0_tracks.py, 441-sample hop). Committed as
+    VOCALSET_NOTES so the build needs neither pYIN nor the F0 files."""
+    from m2m import tier_b_vocal_segment as sg
+
+    files = {}
+    for wav in sorted(root.glob(f"*/excerpts/{VOCALSET_STYLE}/*.wav")):
+        z = np.load(f0_dir / (wav.stem + ".npz"))
+        hop = int(z["hop"])
+        x = read_voice(wav)
+        notes = sg.segment(z["f0"], hop, SR, sg.band_db(x, SR, hop))
+        files[wav.stem] = {
+            "path": wav.relative_to(root).as_posix(),
+            "sha256": sha256_file(wav),
+            "singer": vocalset_singer(wav.parent.parent.parent.name),
+            "num_samples": len(x),
+            "notes": [
+                [n["onset"], n["end"], round(n["pitch_hz"], 2), n["boundary"]] for n in notes
+            ],
+        }
+        log(f"  {wav.stem}: {len(notes)} notes")
+    return {
+        "what": "Note hints for VocalSet song excerpts (which notes, roughly where); every "
+        "time in the truth is m2m.vocal_ref's. Notes: [onset sample, end sample, pitch Hz, "
+        "boundary].",
+        "f0": {
+            "method": "pYIN (librosa 0.11.0, ISC), scripts/track_v/truth/f0_tracks.py",
+            "hop": 441,
+            "frame_length": 2048,
+            "fmin_hz": 60.0,
+            "fmax_hz": 1100.0,
+        },
+        "segment": sg.DEFAULTS,
+        "style": VOCALSET_STYLE,
+        "files": files,
+    }
+
+
+def read_vocalset(root: Path, notes_doc: dict) -> dict[str, dict]:
+    tracks = {}
+    for stem, f in notes_doc["files"].items():
+        tracks[stem] = {
+            "singer": f["singer"],
+            "audio": root / f["path"],
+            "sha256": f["sha256"],
+            "notes": [
+                {
+                    "onset": on / SR,
+                    "end": end / SR,
+                    "midi": _midi(hz),
+                    "both": None,
+                    "A1": None,
+                    "A2": None,
+                    "boundary": b,
+                }
+                for on, end, hz, b in f["notes"]
+            ],
+        }
+    return tracks
+
+
+def vocalset_groups(tracks: dict[str, dict], seed: int) -> dict[str, list[str]]:
+    """Singers split in halves within each sex (VS-F, VS-M), by a seeded shuffle, so both
+    groups have both voice types; the odd singer of a sex goes to evaluation."""
+    out: dict[str, list[str]] = {"calibration": [], "evaluation": []}
+    for sex in ("VS-F", "VS-M"):
+        singers = sorted(
+            {t["singer"] for t in tracks.values() if t["singer"].startswith(sex)}, key=_singer_key
+        )
+        random.Random(f"{seed}:{sex}").shuffle(singers)
+        h = len(singers) // 2
+        out["calibration"] += singers[:h]
+        out["evaluation"] += singers[h:]
+    return {g: sorted(v, key=_singer_key) for g, v in out.items()}
+
+
+def plan_vocalset(
+    slakh: Path,
+    root: Path,
+    manifest: dict,
+    notes_doc: dict,
+    seed: int = VOCALSET_SEED,
+    n_songs: int = VOCALSET_SONGS,
+    log=print,
+) -> dict:
+    """Batch 2 appended to `manifest` (batch 1 untouched): VocalSet phrases on the Slakh
+    backings batch 1 left unused, alternating groups as batch 1 does, then batch-1 backings
+    again, each reused only within its own group (so no backing is heard by both groups)."""
+    tracks = read_vocalset(root, notes_doc)
+    for tr in tracks.values():
+        if sha256_file(tr["audio"]) != tr["sha256"]:
+            raise SystemExit(f"{tr['audio']}: not the file the notes were made from")
+    groups = vocalset_groups(tracks, seed)
+    pools = _pools(tracks, groups, seed, log)
+    index = read_json(slakh / "index.json")
+    allb = [i["case"] for i in index["items"]]
+    b1 = {s["case"] for s in manifest["songs"] if s.get("source") is None}
+    unused = [b for b in allb if b not in b1]
+    used = [b for b in allb if b in b1]
+    half = n_songs // 2
+    per_group: dict[str, list[tuple[str, str]]] = {}
+    for g in ("calibration", "evaluation"):
+        par = 0 if g == "calibration" else 1
+        mine = [b for k, b in enumerate(unused) if k % 2 == par][:half]
+        # batch 1 gave even backings to calibration and odd ones to evaluation
+        again = [b for k, b in enumerate(used) if k % 2 == par][: half - len(mine)]
+        per_group[g] = [(b + SUFFIX_VOCALSET, b) for b in mine + again]
+    songs = _place(per_group, pools, slakh, seed, extra={"source": VOCALSET}, log=log)
+    order = [c for g in ("calibration", "evaluation") for c, _b in per_group[g]]
+    songs.sort(key=lambda s: order.index(s["case"]))
+    batch = {
+        "name": VOCALSET,
+        "added_in": BUILDER_VERSION,
+        "labeller_version": vr.LABELLER_VERSION,
+        "seed": seed,
+        "n_songs": n_songs,
+        "vocal_source": f"VocalSet excerpts, {VOCALSET_STYLE} (notes: {VOCALSET_NOTES.name})",
+        "notes_sha256": sha256_json(notes_doc),
+        "groups": groups,
+    }
+    out = {k: v for k, v in manifest.items() if k not in ("songs", "batches")}
+    out["builder_version"] = manifest["builder_version"]
+    out["batches"] = [b for b in manifest.get("batches", []) if b["name"] != VOCALSET] + [batch]
+    out["songs"] = [s for s in manifest["songs"] if s.get("source") != VOCALSET] + songs
+    return out
+
+
 def phrases_of(notes: list[dict], n: int) -> list[dict]:
     """Phrases: runs of notes with no gap of PHRASE_GAP_S between one's end and the next
     onset. Span in samples: PRE_S before the first onset and POST_S after the last end, at
@@ -236,7 +403,7 @@ def hints_of(notes: list[dict], shift: int = 0) -> list[dict]:
 
 
 def singer_groups(tracks: dict[int, dict], seed: int) -> dict[str, list[str]]:
-    singers = sorted({t["singer"] for t in tracks.values()}, key=lambda s: int(s[1:]))
+    singers = sorted({t["singer"] for t in tracks.values()}, key=_singer_key)
     random.Random(seed).shuffle(singers)
     count = {s: sum(t["singer"] == s for t in tracks.values()) for s in singers}
     half = len(tracks) / 2
@@ -248,8 +415,8 @@ def singer_groups(tracks: dict[int, dict], seed: int) -> dict[str, list[str]]:
         else:
             ev.append(s)
     return {
-        "calibration": sorted(cal, key=lambda s: int(s[1:])),
-        "evaluation": sorted(ev, key=lambda s: int(s[1:])),
+        "calibration": sorted(cal, key=_singer_key),
+        "evaluation": sorted(ev, key=_singer_key),
     }
 
 
@@ -264,10 +431,9 @@ def beat_samples(tempo_map: dict, n: int) -> list[int]:
         b += 1
 
 
-def plan(slakh: Path, voc: Path, n_songs: int = N_SONGS, seed: int = SEED, log=print) -> dict:
-    tracks = read_vocadito(voc)
-    groups = singer_groups(tracks, seed)
-    # Phrases with their placement landmark (first note's chart time, labelled on the track)
+def _pools(tracks: dict, groups: dict[str, list[str]], seed, log=print) -> dict[str, list[dict]]:
+    """Each group's phrases, in a seeded order of its tracks, with their placement landmark:
+    the first note's chart time, labelled on the source track (else the note's onset)."""
     pools: dict[str, list[dict]] = {}
     for g, singers in groups.items():
         tids = sorted(t for t in tracks if tracks[t]["singer"] in singers)
@@ -311,19 +477,25 @@ def plan(slakh: Path, voc: Path, n_songs: int = N_SONGS, seed: int = SEED, log=p
             f"  {g}: {len(singers)} singers, {len(tids)} tracks, {len(pool)} phrases, "
             f"{sum(p['b'] - p['a'] for p in pool) / SR:.1f} s"
         )
+    return pools
 
-    index = read_json(slakh / "index.json")
-    backings = [i["case"] for i in index["items"]][:n_songs]
-    per_group = {
-        g: [s for k, s in enumerate(backings) if (k % 2 == 0) == (g == "calibration")]
-        for g in groups
-    }
+
+def _place(
+    per_group: dict[str, list[tuple[str, str]]],
+    pools: dict[str, list[dict]],
+    slakh: Path,
+    seed,
+    extra: dict | None = None,
+    log=print,
+) -> list[dict]:
+    """Songs: for each group, its (case, backing) pairs in order, each given its share of the
+    group's phrases, every phrase shifted so its placement landmark lands on a beat."""
     songs = []
     for g, names in per_group.items():
         pool = list(pools[g])
         budget = sum(p["b"] - p["a"] for p in pool) / max(1, len(names))
-        for k, song in enumerate(names):
-            truth = read_json(slakh / song / "truth.chart.json")
+        for k, (song, backing) in enumerate(names):
+            truth = read_json(slakh / backing / "truth.chart.json")
             n = int(truth["audio"]["num_samples"])
             beats = beat_samples(truth["tempo_map"], n)
             rng = random.Random(f"{seed}:{song}")
@@ -361,15 +533,33 @@ def plan(slakh: Path, voc: Path, n_songs: int = N_SONGS, seed: int = SEED, log=p
                 placed.append({**p, "beat_sample": beat, "dst": dst, "shift": dst - p["a"]})
                 cursor = dst + (p["b"] - p["a"])
             gain = round(rng.uniform(*GAIN_DB), 2)
-            songs.append(
-                {"case": song, "group": g, "gain_db": gain, "num_samples": n, "phrases": placed}
-            )
+            entry = {"case": song, "group": g, "gain_db": gain, "num_samples": n}
+            if extra is not None:
+                entry.update({**extra, "backing": backing})
+            songs.append({**entry, "phrases": placed})
             log(
                 f"  {song} ({g}): {len(placed)} phrases, "
                 f"{sum(p['b'] - p['a'] for p in placed) / SR:.1f} s of voice, gain {gain} dB"
             )
         if pool:
             log(f"  {g}: {len(pool)} phrases left unused")
+    return songs
+
+
+def plan(slakh: Path, voc: Path, n_songs: int = N_SONGS, seed: int = SEED, log=print) -> dict:
+    """Batch 1 (vocadito). The manifest records the labeller version the placements were
+    measured with; with another labeller the plan differs, and the committed manifest stays
+    the source of the build."""
+    tracks = read_vocadito(voc)
+    groups = singer_groups(tracks, seed)
+    pools = _pools(tracks, groups, seed, log)
+    index = read_json(slakh / "index.json")
+    backings = [i["case"] for i in index["items"]][:n_songs]
+    per_group = {
+        g: [(s, s) for k, s in enumerate(backings) if (k % 2 == 0) == (g == "calibration")]
+        for g in groups
+    }
+    songs = _place(per_group, pools, slakh, seed, log=log)
     songs.sort(key=lambda s: backings.index(s["case"]))
     return {
         "dataset": DATASET,
@@ -427,7 +617,12 @@ def _vocal_rows(song: dict, tracks: dict, labs: list[dict], hints: list[dict]) -
     for h, lb in zip(hints, labs, strict=True):
         nt = h["note"]
         ct = lb.get("chart_time")
-        tight = bool(nt["both"] and ct is not None and lb.get("robust"))
+        # vocadito: the note must be in both annotations; VocalSet (a segmentation, no
+        # annotators): duplicates are already dropped, the robust onset shows the note
+        confirmed = nt["both"] if "boundary" not in nt else True
+        pol = lb.get("polarity_ms")
+        steady = pol is not None and abs(pol) <= POLARITY_MS
+        tight = bool(confirmed and ct is not None and lb.get("robust") and steady)
         sample = int(ct) if ct is not None else h["onset"]
         end = int(round(nt["end"] * SR)) + h["shift"]
         rows.append(
@@ -492,10 +687,28 @@ def _renumber(events: list[dict]) -> list[dict]:
     ]
 
 
-def _models(base: dict) -> dict:
+def _models(base: dict, vocalset: bool = False) -> dict:
     m = dict(base)
+    if vocalset:
+        m[SOURCE_TIGHT] = {
+            "name": "m2m.vocal_ref chart time (relative-level vowel onset), robust at both "
+            "polarities, "
+            "note from a segmentation of the VocalSet excerpt",
+            "version": vr.LABELLER_VERSION,
+            "role": "ground truth",
+            "license": LICENSE,
+        }
+        m[SOURCE_LOOSE] = {
+            "name": "m2m.vocal_ref chart time not robust (else the segmentation's onset): "
+            "timing approximate",
+            "version": vr.LABELLER_VERSION,
+            "role": "ground truth",
+            "license": LICENSE,
+        }
+        return m
     m[SOURCE_TIGHT] = {
-        "name": "m2m.vocal_ref chart time (relative-level vowel onset), robust, "
+        "name": "m2m.vocal_ref chart time (relative-level vowel onset), robust at both "
+        "polarities, "
         "note in both vocadito annotations",
         "version": vr.LABELLER_VERSION,
         "role": "ground truth",
@@ -513,7 +726,9 @@ def _models(base: dict) -> dict:
 
 def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dict) -> dict:
     name = song["case"]
-    src = slakh / name
+    vs = song.get("source") == VOCALSET
+    bname = song.get("backing", name)
+    src = slakh / bname
     d = out_root / name
     (d / "stems").mkdir(parents=True, exist_ok=True)
     base_truth = read_json(src / "truth.chart.json")
@@ -567,7 +782,19 @@ def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dic
                 }
             )
     hints.sort(key=lambda h: (h["onset"], h["key"]))
-    labs = vr.label_notes(xv, SR, [{"onset": h["onset"], "pitch_hz": h["pitch_hz"]} for h in hints])
+    hl = [{"onset": h["onset"], "pitch_hz": h["pitch_hz"]} for h in hints]
+    labs = vr.label_notes(xv, SR, hl)
+    # The same notes at the other polarity: a recording's polarity is arbitrary, so a tight
+    # note's time must not depend on it (docs/tracks/V/truth.md, polarity)
+    for lb, li in zip(labs, vr.label_notes(-xv, SR, hl), strict=True):
+        a, b = lb.get("chart_time"), li.get("chart_time")
+        lb["polarity_ms"] = None if a is None or b is None else round((b - a) / (SR / 1000), 3)
+    if vs:  # two segmented notes that found one onset are one note
+        from m2m import tier_b_vocal_segment as sg
+
+        keep = [not d for d in sg.duplicates(labs, SR)]
+        hints = [h for h, k in zip(hints, keep, strict=True) if k]
+        labs = [lb for lb, k in zip(labs, keep, strict=True) if k]
     vrows = _vocal_rows(song, tracks, labs, hints)
 
     tm_doc = base_truth["tempo_map"]
@@ -618,10 +845,12 @@ def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dic
                         "marginal",
                         "recross",
                         "pre_above",
+                        "polarity_ms",
                         "why",
                     )
                 },
                 "criteria": lb.get("criteria"),
+                **({"boundary": h["note"]["boundary"]} if vs else {}),
             }
         )
     for e in all_ev:
@@ -630,11 +859,17 @@ def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dic
     mix_pcm, _ = audio_io.read_pcm16(d / "mix.flac")
     note = (
         f"{SOURCE_TIGHT}: m2m.vocal_ref {vr.LABELLER_VERSION} chart time (the vowel onset: "
-        "the voiced power in 400-3000 Hz rising through 10 dB below its attack peak), robust, "
-        f"note in both vocadito annotations. {SOURCE_LOOSE}: the rest (approximate). Backing "
+        "the voiced power in 400-3000 Hz rising through 10 dB below its attack peak), robust "
+        "and the same within 1 ms at the inverted polarity, "
+        + (
+            "note from a segmentation of the VocalSet excerpt (pYIN F0 and band power). "
+            if vs
+            else "note in both vocadito annotations. "
+        )
+        + f"{SOURCE_LOOSE}: the rest (approximate). Backing "
         "events as tier_b_slakh_test_split. landmarks.json holds every vocal landmark."
     )
-    models = _models(base_truth["provenance"]["models"])
+    models = _models(base_truth["provenance"]["models"], vs)
     cfg = sha256_json({"song": song, "builder": SONG_VERSION, "labeller": vr.LABELLER_VERSION})
     for fname, audio_name, events, pcm in (
         ("truth.chart.json", "mix.flac", all_ev, mix_pcm),
@@ -642,8 +877,9 @@ def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dic
     ):
         truth = {
             "format": "m2m-chart/0.1",
-            "comment": f"Tier B (track V) constructed song {name}: Slakh backing plus vocadito "
-            f"phrases shifted onto beats (m2m.tier_b_vocal_construct {SONG_VERSION}).",
+            "comment": f"Tier B (track V) constructed song {name}: Slakh backing plus "
+            f"{'VocalSet' if vs else 'vocadito'} phrases shifted onto beats "
+            f"(m2m.tier_b_vocal_construct {SONG_VERSION}).",
             "audio": _audio_block(d / audio_name, pcm, audio_name),
             "sync_convention": {
                 "reference": "attack_start",
@@ -692,7 +928,7 @@ def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dic
         "builder_version": SONG_VERSION,
         "labeller_version": vr.LABELLER_VERSION,
         "group": song["group"],
-        "singers": sorted({p["singer"] for p in song["phrases"]}, key=lambda s: int(s[1:])),
+        "singers": sorted({p["singer"] for p in song["phrases"]}, key=_singer_key),
         "gain_db": song["gain_db"],
         "gain_linear": round(g, 6),
         "scale": round(scale, 6),
@@ -705,7 +941,7 @@ def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dic
         },
         "backing": {
             "dataset": BACKING,
-            "case": name,
+            "case": bname,
             "truth_sha256": sha256_file(src / "truth.chart.json"),
         },
         "files": {
@@ -718,9 +954,30 @@ def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dic
     return case
 
 
-def build(manifest: dict, slakh: Path, voc: Path, out_root: Path, log=print) -> dict:
+def build(
+    manifest: dict,
+    slakh: Path,
+    voc: Path,
+    out_root: Path,
+    log=print,
+    vocalset: Path | None = None,
+) -> dict:
     out_root.mkdir(parents=True, exist_ok=True)
-    tracks = read_vocadito(voc)
+    tracks: dict = read_vocadito(voc)
+    if any(s.get("source") == VOCALSET for s in manifest["songs"]):
+        notes_doc = read_json(VOCALSET_NOTES)
+        batch = next(b for b in manifest["batches"] if b["name"] == VOCALSET)
+        if sha256_json(notes_doc) != batch["notes_sha256"]:
+            raise SystemExit(f"{VOCALSET_NOTES.name} is not the one the batch was planned on")
+        vtr = read_vocalset(vocalset or datasets_dir() / "vocalset_raw" / "x" / "FULL", notes_doc)
+        for tr in vtr.values():
+            if sha256_file(tr["audio"]) != tr["sha256"]:
+                raise SystemExit(f"{tr['audio']}: not the file the notes were made from")
+        tracks.update(vtr)
+    groups = {g: list(v) for g, v in manifest["groups"].items()}
+    for b in manifest.get("batches", []):
+        for g, v in b["groups"].items():
+            groups[g] = groups.get(g, []) + list(v)
     cache: dict = {}
     items, cases = [], {}
     for song in manifest["songs"]:
@@ -759,7 +1016,7 @@ def build(manifest: dict, slakh: Path, voc: Path, out_root: Path, log=print) -> 
         "manifest_sha256": sha256_json(manifest),
         "groups": {
             g: {"singers": s, "cases": [c for c, v in cases.items() if v["group"] == g]}
-            for g, s in manifest["groups"].items()
+            for g, s in groups.items()
         },
         "gain_db": manifest["gain_db"],
         "cases": cases,
@@ -777,27 +1034,51 @@ def build(manifest: dict, slakh: Path, voc: Path, out_root: Path, log=print) -> 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("plan", help="choose phrases and placements; write the manifest")
+    p = sub.add_parser("plan", help="batch 1 (vocadito): choose phrases; write the manifest")
     p.add_argument("--n", type=int, default=N_SONGS)
     p.add_argument("--seed", type=int, default=SEED)
     p.add_argument("--slakh", type=Path, default=None)
     p.add_argument("--vocadito", type=Path, default=None)
     p.add_argument("--manifest", type=Path, default=MANIFEST)
+    g = sub.add_parser("segment-vocalset", help="batch 2: VocalSet note hints from F0 tracks")
+    g.add_argument("f0", type=Path, help="directory of f0_tracks.py outputs")
+    g.add_argument("--vocalset", type=Path, default=None)
+    g.add_argument("--out", type=Path, default=VOCALSET_NOTES)
+    v = sub.add_parser("plan-vocalset", help="batch 2: append VocalSet songs to the manifest")
+    v.add_argument("--n", type=int, default=VOCALSET_SONGS)
+    v.add_argument("--seed", type=int, default=VOCALSET_SEED)
+    v.add_argument("--slakh", type=Path, default=None)
+    v.add_argument("--vocalset", type=Path, default=None)
+    v.add_argument("--manifest", type=Path, default=MANIFEST)
     b = sub.add_parser("build", help="write the dataset from the manifest")
     b.add_argument("out", nargs="?", type=Path, default=None)
     b.add_argument("--slakh", type=Path, default=None)
     b.add_argument("--vocadito", type=Path, default=None)
+    b.add_argument("--vocalset", type=Path, default=None)
     b.add_argument("--manifest", type=Path, default=MANIFEST)
     a = ap.parse_args(argv)
-    slakh = a.slakh or datasets_dir() / BACKING
-    voc = a.vocadito or datasets_dir() / "vocadito_raw" / "x"
+    slakh = (getattr(a, "slakh", None)) or datasets_dir() / BACKING
+    voc = getattr(a, "vocadito", None) or datasets_dir() / "vocadito_raw" / "x"
+    vset = getattr(a, "vocalset", None) or datasets_dir() / "vocalset_raw" / "x" / "FULL"
     if a.cmd == "plan":
         m = plan(slakh, voc, a.n, a.seed)
         write_json(a.manifest, m)
         print(f"{len(m['songs'])} songs planned; manifest {a.manifest}")
         return 0
+    if a.cmd == "segment-vocalset":
+        doc = segment_vocalset(vset, a.f0)
+        write_json(a.out, doc)
+        print(f"{len(doc['files'])} files segmented; {a.out}")
+        return 0
+    if a.cmd == "plan-vocalset":
+        m = plan_vocalset(
+            slakh, vset, read_json(a.manifest), read_json(VOCALSET_NOTES), a.seed, a.n
+        )
+        write_json(a.manifest, m)
+        print(f"{sum(s.get('source') == VOCALSET for s in m['songs'])} VocalSet songs planned")
+        return 0
     out = a.out or datasets_dir() / DATASET
-    index = build(read_json(a.manifest), slakh, voc, out)
+    index = build(read_json(a.manifest), slakh, voc, out, vocalset=vset)
     print(f"{len(index['items'])} items written to {out}")
     return 0
 

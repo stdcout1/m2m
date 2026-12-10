@@ -1,0 +1,421 @@
+# Track V, sub-task truth: vocal onset truth to 3 ms, or its measured limit
+
+Branch `track-v-truth`. Labeller `m2m.vocal_ref` 0.2.0, synthesizer `m2m.synth_vocals` 0.2.0,
+constructed benchmark `m2m.tier_b_vocal_construct` 0.2.0. Every number below is copied from a
+result file named beside it, under `shared/cache/track_v/truth/` unless the path says
+otherwise; `scripts/track_v/truth/report.py SECTION` prints the tables from those files.
+Results of labeller 0.1.0 are kept in `shared/cache/track_v/truth/v0.1.0/` and are quoted only
+where the change to 0.2.0 is the point.
+
+## 1. Answer
+
+**On synthetic singing, yes.** The truth is exact by construction (section 3), and the
+labeller puts 100 % of the notes it calls robust within 3 ms of it on dry voices (p99
+1.46 ms). Inside a room the figure is 93.5 %, and with white noise 20 dB down it is 92.7 %.
+
+**On real singing, there is no outside reference at 3 ms.** vocadito's two annotators agree
+within 3 ms on 75 % of matched notes, but 95th-percentile disagreement is 41 ms. The 75 % is
+mostly shared values, not independent agreement (section 4.1). So the labeller's precision
+on real voices is measured by consistency, not against a truth:
+
+- **Hints:** the same note labelled from either annotator's hint gives the same time within
+  3 ms on 99.6 % of robust notes.
+- **Noise and room:** robust notes stay put under added noise and a simulated room.
+- **Polarity:** robust notes stay put when the recording's polarity is inverted.
+- **Independent methods:** REAPER, Praat and pYIN agree with the labeller (section 4.5).
+
+**The definition is a bigger uncertainty than the measurement.** On real singing, the
+landmarks one could call "the onset" sit several milliseconds apart (section 4.4). The
+choice of level in the relative-level criterion moves the vowel onset by about as much as
+3 ms. The chart landmark is therefore a named criterion (section 2), and the benchmark
+carries the other landmarks beside it.
+
+**Only robust notes are tight.** About 35 to 40 % of real notes qualify: their onset does not
+depend on a 1 dB change of the level. Legato notes almost never qualify (4 to 9 %), because
+nothing in the audio marks them to the millisecond.
+
+Separation and RWC-P: sections 6 and 7.
+
+## 2. Definitions (the chart landmark is a criterion)
+
+`m2m.vocal_ref`'s module docstring documents every method and parameter. In brief, for each
+note, with sample indices of the recording:
+
+| landmark | definition |
+|---|---|
+| `vowel_onset` (chart) | the vowel band's (400–3000 Hz) voiced power first reaches 10 dB below the attack peak; the power is a centred moving mean over one local pitch period, on the voiced run's glottal cycles |
+| `voicing_start` | first glottal cycle of the note's voiced run after a break in the voice; none when the voice runs on from the previous note |
+| `sound_start` | first sample 10 dB over the floor after the last 10 ms of quiet (consonants included) |
+| `steepest` | steepest rise of the same power curve, over one period |
+| `attack_peak` | first local maximum within 6 dB of the window maximum, not exceeded in the next 25 ms |
+| `pitch_start/mid/end` | 10, 50 and 90 % of a logistic pitch move fitted to per-period pitch |
+| `criteria` | first cycle, steepest, and the 6, 10 and 15 dB levels |
+| `chart_time` | `vowel_onset`; else `pitch_mid` when the pitch moves by 50 cents or more; else none |
+
+**Why a relative level.** Vos and Rasch (1981, Perception & Psychophysics 29) put the
+perceived onset of tones with slow attacks at 7 to 15 dB below the maximum (literature, not
+re-measured here). 10 dB is the middle of that range. Section 3.3 gives how far the truth
+moves at 6, 8, 12 and 15 dB.
+
+**`robust`.** All four conditions must hold:
+
+- a ±1 dB change of the level moves the onset by at most 3 ms;
+- the power does not fall back under the level before the peak;
+- the rise passes the level by 3 dB or starts at a voicing break;
+- after a break, the period before the first cycle holds no band power near the level (no
+  missed cycle).
+
+**Contexts** come from the audio:
+
+- `silence`: voicing from quiet;
+- `unvoiced`: sound precedes the voicing by more than 8 ms;
+- `voiced_consonant`: the cycles' spectral balance rises 6 dB into the vowel;
+- `legato`: none of these.
+
+On synth the contexts are the synthesizer's own consonant classes.
+
+## 3. Synthetic singing (`vocal_syllables`, truth exact by construction)
+
+### 3.1 Construction
+
+`m2m.synth_vocals` 0.2.0 adds the set `vocal_syllables`. The six `vocal_proxy` cases still
+rebuild byte for byte. The synthesizer's docstring explains why the truth is exact:
+
+- every part of the voice starts at a sample index chosen before synthesis: Rosenberg
+  glottal pulses with abrupt closures at integer samples, noise bursts and aspiration
+  gated by envelopes that are zero before their start, and causal filters only;
+- the room is a causal impulse response with h[0] = 1.
+
+The level-criterion truth is the labeller's own level rule applied to the clean voiced
+component (no consonant noise, no room) on the true glottal closures. The truth is the
+criterion itself; only the measurement is under test.
+
+There are 12 cases (`SYL_CASES`: a low and a high voice at six tempi) and 383 notes, with
+consonant classes as onset contexts:
+
+- after silence or a breath (`initial`) or inside a phrase (`internal`);
+- vowel, unvoiced stop, voiced stop, fricative, nasal, approximant, or legato.
+
+Breaths fall between phrases.
+
+### 3.2 Precision
+
+Tight notes' chart time against the truth (`precision.summary.json`), all 12 cases:
+
+| condition | tight of 383 | n | median | \|median\| | p95 | p99 | ≤1 ms % | ≤2 ms % | ≤3 ms % | ≤5 ms % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| dry | 232 | 232 | 0.00 | 0.11 | 1.00 | 1.46 | 96.1 | 99.6 | 100.0 | 100.0 |
+| room | 200 | 200 | -0.02 | 0.47 | 4.36 | 17.52 | 76.0 | 90.5 | 93.5 | 96.5 |
+| noise40 | 224 | 224 | 0.00 | 0.12 | 0.99 | 3.43 | 95.1 | 98.2 | 98.7 | 99.6 |
+| noise30 | 209 | 209 | 0.02 | 0.14 | 1.24 | 4.28 | 92.8 | 98.1 | 98.1 | 99.0 |
+| noise20 | 205 | 205 | 0.07 | 0.27 | 4.51 | 10.90 | 77.6 | 88.8 | 92.7 | 95.6 |
+
+Dry, by context (initial = after silence or a breath, internal = inside a phrase):
+
+| context | notes | tight % | tight ≤3 ms % | vowel_onset ≤3 ms % | voicing_start ≤3 ms % | sound_start ≤3 ms % | steepest ≤3 ms % |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| initial:approximant | 11 | 72.7 | 100.0 | 100.0 (11) | 100.0 (11) | 100.0 (11) | 90.9 (11) |
+| initial:fricative | 9 | 88.9 | 100.0 | 100.0 (9) | 100.0 (9) | 44.4 (9) | 100.0 (9) |
+| initial:nasal | 8 | 87.5 | 100.0 | 87.5 (8) | 87.5 (8) | 100.0 (8) | 75.0 (8) |
+| initial:unvoiced_stop | 17 | 88.2 | 100.0 | 100.0 (17) | 82.3 (17) | 94.1 (17) | 94.1 (17) |
+| initial:voiced_stop | 15 | 66.7 | 100.0 | 86.7 (15) | 73.3 (15) | 86.7 (15) | 80.0 (15) |
+| initial:vowel | 27 | 74.1 | 100.0 | 100.0 (27) | 88.9 (27) | 59.3 (27) | 88.9 (27) |
+| internal:approximant | 46 | 30.4 | 100.0 | 96.8 (31) |  |  | 87.0 (46) |
+| internal:fricative | 59 | 94.9 | 100.0 | 98.3 (59) | 98.3 (59) |  | 96.6 (59) |
+| internal:legato | 84 | 7.1 | 100.0 | 96.0 (25) |  |  | 78.6 (84) |
+| internal:nasal | 45 | 71.1 | 100.0 | 100.0 (41) |  |  | 93.3 (45) |
+| internal:unvoiced_stop | 38 | 97.4 | 100.0 | 100.0 (38) | 86.8 (38) | 97.4 (38) | 89.5 (38) |
+| internal:voiced_stop | 24 | 79.2 | 100.0 | 95.8 (24) | 77.8 (9) |  | 70.8 (24) |
+
+**At the other polarity** (`synth/precision_invert.summary.json`), the same recordings
+multiplied by −1:
+
+| condition | tight of 383 | n | median | \|median\| | p95 | p99 | ≤1 ms % | ≤2 ms % | ≤3 ms % | ≤5 ms % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| dry_invert | 233 | 233 | 0.00 | 0.14 | 1.00 | 1.46 | 96.1 | 99.6 | 100.0 | 100.0 |
+| room_invert | 192 | 192 | -0.01 | 0.45 | 4.56 | 19.28 | 74.0 | 88.5 | 92.2 | 96.4 |
+
+Paired note by note against the original polarity, on notes robust at both:
+
+- dry: 231 notes, every one within 1 ms, p95 0.11 ms;
+- room: 191 notes, 97.4 % within 1 ms.
+
+The two rows files are `precision.rows.json` and `precision_invert.rows.json`.
+
+**Reading the tables.**
+
+- Dry and up to noise at −30 dB, the tight set is within 3 ms on 98 to 100 % of notes.
+- At −20 dB noise, or in a room, 7 % of tight notes are off by more than 3 ms. The room
+  has RT60 0.3 to 0.9 s and a direct-to-reverberant ratio of 4 to 12 dB
+  (`synth_vocals.SYL_VARIANTS`).
+- In the room, 11 of the 13 failures are inside phrases (11 of 133 tight internal notes,
+  2 of 67 initial ones). There, an earlier note's reverberant tail fills the valley the
+  level is measured from.
+- Contexts with a low tight share are the ones whose onset has no sharp rise in the vowel
+  band: internal approximants (30 %) and legato notes (7 %).
+- `sound_start` misses after fricatives and vowels from silence (44 to 59 % within 3 ms).
+  The fricative's or breath's onset is gradual, and the synth's truth is the first
+  non-zero sample, which no detector can see.
+
+### 3.3 How far the truth moves with each parameter
+
+Source: `synth/params.summary.json`, all 12 cases. The truth is recomputed with one
+parameter changed, on notes whose default truth is a vowel onset (305 notes); the "truth
+move" is the new truth minus the default's. The last column is the labeller (dry, same
+parameter) against that truth.
+
+| setting | truth move median ms | \|move\| median | \|move\| p95 | labeller tight ≤3 ms % |
+|---|---:|---:|---:|---:|
+| level6 | 2.68 | 2.68 | 16.03 | 100.0 |
+| level8 | 1.09 | 1.09 | 8.47 | 100.0 |
+| level12 | -0.79 | 0.82 | 7.14 | 99.6 |
+| level15 | -1.61 | 1.95 | 36.47 | 99.0 |
+| band300_3000 | -0.04 | 0.14 | 6.44 | 100.0 |
+| band500_2500 | 0.04 | 0.14 | 6.80 | 100.0 |
+| band200_4000 | -0.14 | 0.29 | 15.77 | 100.0 |
+| band400_5000 | -0.04 | 0.04 | 0.74 | 99.6 |
+| peak_window_max | 0.00 | 0.00 | 0.24 | 100.0 |
+| peak_prom3 | 0.00 | 0.00 | 0.00 | 100.0 |
+| peak_prom10 | 0.00 | 0.00 | 0.00 | 100.0 |
+| peak_look15 | 0.00 | 0.00 | 0.02 | 100.0 |
+| peak_look40 | 0.00 | 0.00 | 0.00 | 100.0 |
+| peak_after30 | 0.00 | 0.00 | 0.00 | 100.0 |
+| peak_after60 | 0.00 | 0.00 | 0.00 | 100.0 |
+
+**Level.** Over the 7 to 15 dB range the literature allows, the truth moves by 1 to 2 ms
+(median), and by up to 36 ms on the notes whose attack has a shoulder (p95). 10 dB is the
+middle of the range. The level is a definition, not a measurement error: the labeller
+follows whichever level is chosen, within 3 ms on 99 % or more of tight notes.
+
+**Band.** Bands from 300–2500 to 400–5000 Hz move the median by 0.3 ms or less. A band
+reaching down to 200 Hz takes in the voice bar of voiced stops and nasal murmur, so its p95
+is 16 ms. 400–3000 Hz is kept.
+
+**Peak rule.** It hardly matters: the first maximum and the window maximum differ by at
+most 0.25 ms (p95).
+
+## 4. Real singing
+
+Sources, each licence read on its own page before use:
+
+- **vocadito** (Bittner et al. 2021): 40 tracks, 29 singers, CC BY 4.0, Zenodo 5557945.
+  Notes from two annotators. Raw data in `shared/datasets/vocadito_raw/`; checksums in
+  `vocadito.md5.txt`.
+- **VocalSet** (Wilkins et al. 2018): CC BY 4.0, Zenodo 1442513, `VocalSet11.zip`. Raw data
+  in `shared/datasets/vocalset_raw/`; checksums in `vocalset.md5.txt`.
+
+The lead ruled out MUSDB18 and MIR-1K.
+
+### 4.1 The two vocadito annotators
+
+Source: `vocadito/clean.summary.json` (`annotators`). Notes are matched one to one, closest
+first, within 100 ms; neither annotator is treated as the reference.
+
+- A1 has 2237 notes and A2 has 1876; 1716 pairs match.
+- Onset F at 50 ms is 0.80 (one-to-one matching, closest first; `vocadito_eval.py`).
+  The lead quoted about 0.64. I have not traced the difference; it may be another matching
+  rule or tolerance.
+
+A1 minus A2 on the matched pairs, by context (the labeller's context of A1's note):
+
+| context | n | median ms | MAD | \|·\| p95 | ≤1 % | ≤3 % | ≤5 % | ≤10 % | ≤20 % | ≤50 % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| all | 1716 | 0.00 | 0.00 | 40.63 | 73.9 | 74.9 | 76.2 | 81.3 | 89.2 | 96.5 |
+| silence | 271 | 0.00 | 0.00 | 20.32 | 81.5 | 81.9 | 81.9 | 87.5 | 94.8 | 98.2 |
+| unvoiced | 478 | 0.00 | 0.00 | 32.20 | 77.0 | 78.5 | 79.5 | 84.7 | 92.0 | 96.9 |
+| voiced_consonant | 606 | 0.00 | 0.00 | 41.35 | 73.4 | 73.9 | 75.1 | 79.9 | 87.5 | 96.4 |
+| legato | 357 | 0.00 | 0.00 | 49.45 | 65.5 | 67.5 | 70.0 | 75.6 | 84.6 | 95.2 |
+
+The annotators gave the identical time for 74 % of the pairs (within 1 ms), and only 1 %
+more fall between 1 and 3 ms. That is a shared starting point, not two independent
+measurements that agree. Where they differ, they differ by tens of milliseconds: p95 is
+41 ms, and 49 ms for legato.
+
+**Conclusion:** human note annotations are no reference at 3 ms. They decide which notes
+exist and roughly where; the audio decides the time.
+
+### 4.2 The labeller against each annotator
+
+Source: `vocadito/clean.summary.json`. Every note is labelled twice, once from A1's notes
+as hints and once from A2's.
+
+Robust share:
+
+| context | A1 notes | A1 robust % | A2 notes | A2 robust % |
+|---|---:|---:|---:|---:|
+| all | 2237 | 32.6 | 1876 | 38.7 |
+| silence | 327 | 53.8 | 285 | 59.0 |
+| unvoiced | 521 | 41.6 | 509 | 41.3 |
+| voiced_consonant | 676 | 44.7 | 731 | 42.4 |
+| legato | 695 | 5.0 | 351 | 10.8 |
+
+Annotator minus the robust chart time (positive: the annotator marks later):
+
+| annotator, context | n | median ms | MAD | \|·\| p95 | ≤1 % | ≤3 % | ≤5 % | ≤10 % | ≤20 % | ≤50 % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A1, all | 730 | 2.38 | 3.05 | 24.09 | 13.4 | 38.2 | 62.3 | 89.3 | 94.2 | 98.0 |
+| A1, silence | 176 | 2.68 | 2.82 | 10.10 | 15.3 | 39.2 | 65.9 | 94.3 | 98.9 | 100.0 |
+| A1, unvoiced | 217 | 2.45 | 2.77 | 11.28 | 14.3 | 37.8 | 64.5 | 91.2 | 97.7 | 100.0 |
+| A1, voiced_consonant | 302 | 1.85 | 3.19 | 49.21 | 12.6 | 39.4 | 60.9 | 85.4 | 89.7 | 95.0 |
+| A1, legato | 35 | 3.99 | 2.45 | 29.46 | 5.7 | 25.7 | 42.9 | 85.7 | 88.6 | 100.0 |
+| A2, all | 726 | 1.50 | 3.91 | 37.49 | 11.8 | 34.6 | 55.8 | 81.8 | 90.6 | 96.7 |
+| A2, silence | 168 | 1.81 | 3.65 | 23.93 | 13.1 | 34.5 | 57.7 | 85.1 | 94.6 | 97.6 |
+| A2, unvoiced | 210 | 0.93 | 3.81 | 20.82 | 13.3 | 34.3 | 59.1 | 84.8 | 93.8 | 98.1 |
+| A2, voiced_consonant | 310 | 1.28 | 3.91 | 49.02 | 11.3 | 36.4 | 54.5 | 79.0 | 87.4 | 95.2 |
+| A2, legato | 38 | 3.32 | 4.26 | 35.67 | 2.6 | 21.1 | 39.5 | 73.7 | 81.6 | 97.4 |
+
+On robust notes, both annotators mark 1.5 to 2.4 ms after the 10 dB vowel onset (median),
+with a MAD of 3 to 4 ms. Most of that spread is the annotators':
+
+- the labeller's time does not depend on which annotation hints it (4.3);
+- it is stable under noise and polarity (4.6);
+- on synthetic voices it is within 1 ms of the truth for 96 % of tight notes (3.2).
+
+### 4.3 Does the hint matter?
+
+Source: `vocadito/clean.summary.json` (`hint_A1_minus_hint_A2_robust`). The same note
+labelled from A1's hint and from A2's, robust under both: 673 notes, 99.6 % within 3 ms,
+p95 0.04 ms. The worst context, unvoiced, is still 99.5 %. The annotation picks the note;
+the time does not depend on it.
+
+### 4.4 How far apart the landmarks are on real singing
+
+Source: `vocadito/clean.summary.json` (`landmark_distance`), A1 hints, all labelled notes,
+in ms:
+
+| pair | context | n | median | MAD | \|·\| p95 | ≤3 % | ≤5 % |
+|---|---|---:|---:|---:|---:|---:|---:|
+| vowel onset − voicing start | silence | 327 | 3.33 | 1.20 | 17.01 | 41.9 | 74.0 |
+| | unvoiced | 521 | 3.02 | 1.00 | 8.89 | 49.7 | 83.3 |
+| | voiced consonant | 256 | 9.21 | 6.13 | 53.18 | 18.4 | 32.0 |
+| vowel onset − steepest rise | silence | 327 | −2.00 | 2.22 | 20.08 | 54.4 | 70.3 |
+| | unvoiced | 521 | −2.61 | 2.61 | 19.25 | 50.5 | 65.6 |
+| | voiced consonant | 595 | 0.68 | 3.76 | 44.04 | 43.0 | 57.6 |
+| | legato | 124 | −1.68 | 2.71 | 43.44 | 47.6 | 62.1 |
+| vowel onset − sound start | silence | 149 | 7.94 | 2.13 | 16.14 | 5.4 | 18.8 |
+| | unvoiced | 475 | 40.16 | 20.18 | 127.86 | 0.0 | 0.0 |
+| | voiced consonant | 162 | 33.49 | 17.40 | 139.46 | 0.6 | 2.5 |
+| 6 dB level − 10 dB level | silence | 327 | 0.52 | 0.52 | 12.58 | 73.4 | 82.6 |
+| | unvoiced | 521 | 0.00 | 0.00 | 9.03 | 82.3 | 88.7 |
+| | voiced consonant | 595 | 6.24 | 3.99 | 36.19 | 26.7 | 43.0 |
+| | legato | 124 | 6.51 | 3.50 | 42.05 | 14.5 | 37.1 |
+| 15 dB level − 10 dB level | silence | 327 | 0.00 | 0.00 | 7.13 | 87.8 | 93.9 |
+| | unvoiced | 521 | 0.00 | 0.00 | 3.38 | 92.9 | 97.7 |
+| | voiced consonant | 490 | −4.71 | 3.64 | 40.52 | 35.1 | 51.0 |
+| | legato | 49 | −8.41 | 5.69 | 59.26 | 16.3 | 34.7 |
+
+**After a break in the voice** (silence, unvoiced consonant):
+
+- The vowel reaches −10 dB about 3 ms after its first glottal cycle.
+- The level hardly matters: the 6, 10 and 15 dB levels agree within 0.5 ms (median), since
+  the first cycle is already within 6 dB of the peak on most notes.
+- The steepest rise comes 2 to 2.6 ms after the 10 dB point.
+- The sound starts 8 ms earlier after silence (breath, glottal noise) and 40 ms earlier
+  after an unvoiced consonant.
+
+**Through a voiced consonant or legato:**
+
+- The vowel's level rises slowly, so the criterion decides the time. 6 dB is 6 ms later
+  than 10 dB, and 15 dB is 5 to 8 ms earlier.
+- That is why a voiced consonant's robust share stays at 45 % and legato's at 5 to 10 %:
+  `robust` requires that ±1 dB moves the time by 3 ms or less.
+
+For a chart, "the onset" of such a note is not defined to 3 ms by the audio alone.
+
+### 4.5 to 4.7
+
+*In progress:* independent methods (REAPER, Praat, pYIN), recording conditions (noise,
+room, polarity) and parameter sensitivity on vocadito, and the VocalSet segmentation. The
+runs at labeller 0.2.0 are under way.
+
+## 5. The constructed benchmark `tier_b_vocal_construct`
+
+*In progress.* The construction is described in the module docstring of
+`m2m.tier_b_vocal_construct`. The 0.2.1 truth (vocal_ref 0.2.0 and the polarity rule) and
+the numbers follow when the dataset is rebuilt.
+
+## 6. Does separation keep vocal onsets to 3 ms?
+
+*In progress:* the evaluation group is being separated first
+(`shared/cache/track_v/truth/split_work`).
+
+## 7. RWC-P: how tight can `truth.rwc_f0` be?
+
+RWC-P has no isolated vocals, so its F0-timed truth (`truth.rwc_f0`) cannot be checked on
+RWC-P itself. tier_b_rwc_p_split times a note at the midpoint between the last unvoiced and
+the first voiced 10 ms frame of AIST's melody F0, paired with the MIDI note-on within
+150 ms and 1.5 semitones.
+
+**Simulation** (`scripts/track_v/truth/rwc_sim.py`, `rwc_sim/vocadito.json`). The same
+rule and pairing, using tier_b_rwc_p_split's own `voicing_onsets` and `match_voicing`,
+unchanged:
+
+- audio: vocadito's isolated singing;
+- F0: pYIN with a 10 ms hop and 2048-sample centred frames (`f0_tracks.py`), standing in for
+  AIST's F0;
+- notes: A1's annotations, standing in for the MIDI;
+- reference: the labeller's landmarks on robust notes (A1 hints).
+
+879 of 2237 notes pair with a voicing onset, 39 %. Legato notes pair with none (14 of 695),
+as tier_b_rwc_p_split's docstring says. Of the pairs, 514 are robust.
+
+F0 onset minus landmark, in ms (debiased: minus the median first):
+
+| landmark | context | n | median | MAD | \|·\| p95 | debiased ≤1 % | debiased ≤3 % | debiased ≤5 % |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| vowel onset | all | 514 | −20.25 | 5.18 | 37.90 | 9.0 | 30.4 | 48.1 |
+| | silence | 144 | −20.84 | 4.81 | 33.76 | 7.6 | 27.8 | 52.8 |
+| | unvoiced | 201 | −19.17 | 4.97 | 33.07 | 10.4 | 31.3 | 50.3 |
+| | voiced consonant | 168 | −20.68 | 5.65 | 49.97 | 11.3 | 29.2 | 47.0 |
+| voicing start | all | 491 | −15.64 | 4.67 | 28.49 | 12.0 | 34.2 | 53.6 |
+
+**What limits it.**
+
+- **The 10 ms frame grid.** Even with a perfect voicing decision, the midpoint rule's error
+  is uniform over ±5 ms: MAD 2.5 ms and 60 % within 3 ms. No F0 track at a 10 ms hop can
+  time onsets to 3 ms, whoever made it.
+- **The voicing decision.**
+  - pYIN's adds about 5 ms MAD on top of the grid.
+  - With its 46 ms window it calls a frame voiced about 20 ms before the vowel onset.
+  - AIST's F0 was corrected by hand on the recording, so its bias is probably smaller and
+    its spread possibly smaller. Neither can be measured without RWC-P's vocal tracks.
+  - The 20 ms bias is pYIN's and must not be applied to RWC-P.
+- **Coverage.** The rule only times notes after a break in the voice. On vocadito that is
+  39 % of notes, and none of the legato ones.
+
+**Conclusion:** `truth.rwc_f0` is good to about ±5 ms at best. It is useful at 10 ms and
+above, not as 3 ms truth.
+
+**Refinement without isolated vocals.** RWC-P's onsets could be refined on a separated
+vocal stem: the labeller takes the F0 onset as its hint and measures the time on the stem.
+
+- The hint only has to put the vowel within the anchor window, 20 to 120 ms after it. On
+  vocadito the chart time does not depend on which hint is used (4.3: 99.6 % within
+  3 ms).
+- So a refined onset is as good as the labeller on a separated stem, which section 6
+  measures.
+- The result would still not be tight truth: only RWC-P notes that are robust on the
+  separated stem could be called tight, and section 6 shows how often separation moves a
+  robust onset.
+
+I did not build such a set (the brief says not to overwrite `tier_b_rwc_p_split`).
+
+## 8. Licences of the tools
+
+| tool | version | licence | used for |
+|---|---|---|---|
+| numpy, scipy | (core venv) | BSD-3-Clause | the labeller, the synthesizer |
+| librosa | 0.11.0 | ISC | pYIN F0 (`shared/envs/vocal_ref`) |
+| pyreaper | 0.0.11 | MIT (wraps REAPER, Apache-2.0) | independent epochs (section 4.5) |
+| praat-parselmouth | 0.4.6 (Praat 6.1.38) | GPL-3.0 | independent voicing (section 4.5); a measurement script only, not linked into m2m |
+
+No generative or latent-space model is used anywhere. The separator in section 6 is the
+pipeline's own (`split` profile), unchanged.
+
+## 9. Proposed contract changes (for the coordinator)
+
+*To follow.*
+
+## 10. Files
+
+*To follow.*

@@ -7,7 +7,8 @@
 synth_vocals.SYL_VARIANTS; noiseNN adds white noise NN dB below the dry voice's RMS over its
 sounding samples, no room). Labeller minus truth per landmark, per onset context (position
 and consonant class), on all notes and on the notes the labeller calls robust (the tight
-set). Writes DIR/precision.rows.json and DIR/precision.summary.json.
+set). Writes DIR/NAME.rows.json and DIR/NAME.summary.json (NAME: --name, default precision);
+variants ending in _invert are the same condition at the other polarity.
 
 `params`: how far the truth (the level criterion on the clean voiced component and the true
 glottal cycles) moves when one parameter changes (PARAMS), per context; with --label, also
@@ -85,6 +86,8 @@ def render(case):
 
 
 def condition(x, seed, variant):
+    if variant.endswith("_invert"):  # the same recording at the other polarity
+        return -condition(x, seed, variant[: -len("_invert")])
     rng = np.random.default_rng(seed + 1000)
     if variant in sv.SYL_VARIANTS:
         return sv.syllable_variant(rng, x, variant)[0]
@@ -134,7 +137,7 @@ def cmd_precision(args) -> None:
                     }
                 )
         print(f"{case[0]}: {len(ms_)} notes", flush=True)
-    (out / "precision.rows.json").write_text(json.dumps(rows))
+    (out / f"{args.name}.rows.json").write_text(json.dumps(rows))
     summ: dict = {}
     for var in variants:
         rv = [r for r in rows if r["variant"] == var]
@@ -161,7 +164,7 @@ def cmd_precision(args) -> None:
                 "err_chart_time": stats(r["err_chart_time"] for r in t),
             }
         summ[var] = s
-    (out / "precision.summary.json").write_text(json.dumps(summ, indent=1))
+    (out / f"{args.name}.summary.json").write_text(json.dumps(summ, indent=1))
     for var in variants:
         a = summ[var]["tight"]["all"]
         print(var, "tight", a["tight"], "of", a["notes"], a["err_chart_time"])
@@ -223,6 +226,7 @@ def main() -> None:
     a = sub.add_parser("precision")
     a.add_argument("--out", required=True)
     a.add_argument("--variants", default="dry,room,noise40,noise30,noise20")
+    a.add_argument("--name", default="precision", help="output file stem")
     b = sub.add_parser("params")
     b.add_argument("--out", required=True)
     b.add_argument("--label", action="store_true")
