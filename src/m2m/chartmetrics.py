@@ -87,6 +87,12 @@ DRUM_CLASSES = frozenset({"kick", "snare", "hihat", "cymbal", "tom", "click"})
 SOUND_FAMILIES = {"bass": "bass", "drums": "drums"}  # any other stem: melodic
 
 
+def is_whole_song(chart_id: str) -> bool:
+    """A whole-song chart's id is a plain tier ("hard"); a split chart's is
+    "<instrument>.<tier>" (split.chart_id)."""
+    return "." not in chart_id
+
+
 def note_times(chart: dict, by_id: dict[str, dict], tempo_map: dict) -> np.ndarray:
     if not chart["notes"]:
         return np.array([], dtype=np.float64)
@@ -837,7 +843,7 @@ def aggregate_bench(tier_rows: dict[str, list[dict]]) -> dict[str, float | None]
     all_match = []
     for tier, rows in sorted(tier_rows.items()):
         matches = [r["_onset_match"] for r in rows if "_onset_match" in r]
-        if "." not in tier:  # a whole-song tier (split.chart_id)
+        if is_whole_song(tier):
             all_match += matches
         if matches:
             out.update(aggregate_onset_match(matches, f".{tier}"))
@@ -865,7 +871,7 @@ def aggregate_bench(tier_rows: dict[str, list[dict]]) -> dict[str, float | None]
         vals = [
             r[k]
             for tier, rows in tier_rows.items()
-            if "." not in tier
+            if is_whole_song(tier)
             for r in rows
             if r.get(k) is not None
         ]
