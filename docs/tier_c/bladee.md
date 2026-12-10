@@ -15,6 +15,7 @@ true peak +0.7 dBTP). No human chart, so judge by ear.
 |---|---|---|---|
 | `bladee_default_detected` | default (`holds_kick808_replace_easy1p5`, `m2m.sustain` 0.2.0) | 08bc155 | detected: the MP3 alone (acceptance 1) |
 | `bladee_default_bpm150` | default (`holds_kick808_replace_easy1p5`, `m2m.sustain` 0.2.0) | 08bc155 | `--bpm 150`, the human's beat level |
+| `bladee_split_bpm150` | `split` (per-instrument charts beside the default's; overlays `audition_<instrument>.<tier>.flac`) | 56f94de | `--bpm 150` |
 | `bladee_holds_v010_detected` | default at cbbd498 (`m2m.sustain` 0.1.0: the holds the human first heard) | cbbd498 | detected |
 | `bladee_holds_v010_bpm150` | the same | cbbd498 | `--bpm 150` |
 | `bladee_modular_drums_guard_gate_detected` | `modular_drums_guard_gate` (the default until cbbd498: no holds) | fd3e4f9 | detected |

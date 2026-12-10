@@ -453,11 +453,22 @@ tables in docs/tracks/SPLIT/tables.md, research with sources in docs/tracks/SPLI
 | guitar | 0.301 / 0.498 / 0.594 / 0.739 | 29.5 ms |
 | piano | 0.452 / 0.785 / 0.860 / 0.870 | 11.1 ms |
 
+- **Shipped: `--profile split`** (split_v1 0.6.1, 56f94de). `split_bp_attack_mixed` without
+  "other": drums, bass, guitar, piano and vocals, each skipped when its stems are flagged empty
+  (bladee: drums, bass, vocals). Basic Pitch's events are `split_only`: the lattice builds them
+  as a second layer, so the file's whole-song charts and the default's events are the default
+  profile's byte for byte (bladee, Tier A, the 808 set; checked by the coordinator on bladee).
+  The whole-song gate passes again (p99 2.17 / 2.54 ms). Drums and bass pass the per-instrument
+  gate; guitar, piano and vocals ship ungated. The default stays whole-song only: split charts
+  are opt-in until the human decides.
 - **Holds in split charts.** Every split profile extends the default (808 lengths, holds
-  from 1.5 beats in easy). Onsets unchanged. On bladee the split drum chart keeps 86 of the
-  default's 144 easy 808 holds (its easy is sparser: density relative to the instrument) and
-  the bass chart misses most 808s (Basic Pitch starts them 28 to 62 ms late). Both are follow-ups.
-- **Cost.** About 36 to 38 s per audio minute after separation; separation stays 95 % of it.
+  from 1.5 beats in easy). The drums' easy tier takes the default's easy target (1.5 per
+  second), so it holds the default's easy 808s: 142 of 142 on bladee, all of them on Tier A and
+  the 808 set, 87 of 91 on Slakh (one separated song keeps 2 of 6). Pinning normal at 3.0 as
+  well would keep those 4, but brings normal within 5 % of expert on 9 of 20 songs (2 now);
+  not done. Bass 808s are with track E (bass-stem 808 events, split-only, taken by split_v1 as
+  they are); today the bass chart holds few of them (Basic Pitch starts 808s late).
+- **Cost.** About 35 s per audio minute after separation; separation stays 95 % of it.
 
 ## Version 2: beat level (2026-12-09)
 
