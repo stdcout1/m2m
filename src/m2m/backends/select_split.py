@@ -52,7 +52,11 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    default's easy target, rule 2), and the bass chart holds the bass stem's own long notes.
    With lanes, the hold goes to the held event's lane;
    chord tones and other pads at its position stay taps, and a held drum lane is kept before
-   `drum_priority` (easy: snare and cymbal before the kick) picks the others. (0.2.x used
+   `drum_priority` (easy: snare and cymbal before the kick) picks the others.
+   `instrument_holds` (instrument -> heuristic_v1 settings over `heuristic`) changes how taps
+   sit inside an instrument's holds, e.g. for drums `hold_overlap: lanes` with `hold_absorb`:
+   a kick inside a kick's 808 goes (the hold's own lane), the snare and hi-hats stay on
+   theirs. Empty by default: every instrument as `heuristic`. (0.2.x used
    Rock Band Network holds on pitched notes only: longer than a dotted 8th above 100 BPM and a
    gap before the next position.)
 6. Time basis. Split charts are judged on `time_basis` (default grid, as heuristic_v1).
@@ -150,6 +154,9 @@ class SplitSelector(SelectorBackend):
         "lead_window_bars": 4,
         "lead_switch_margin": 0.2,
         "heuristic": dict(DEFAULT_HOLDS),  # parameters for the inner heuristic_v1 runs
+        # instrument -> heuristic_v1 settings over `heuristic` for that instrument's charts
+        # (rule 5: how taps sit inside holds on its lanes)
+        "instrument_holds": {},
         # instrument -> tier -> absolute notes per second (rule 2)
         "tier_targets": {"drums": {"easy": DEFAULT_EASY_NPS}},
     }
@@ -165,10 +172,13 @@ class SplitSelector(SelectorBackend):
         """The whole-song charts' selector (rule 7), for provenance.models."""
         return [self._inner()] if self.params["mix_charts"] else []
 
-    def _inner(self, tiers: list[dict] | None = None) -> HeuristicSelector:
+    def _inner(self, tiers: list[dict] | None = None, inst: str | None = None) -> HeuristicSelector:
         """heuristic_v1 with this selector's settings; `tiers=None` gives the whole-song
-        (MIX) selector, exactly heuristic_v1 with `heuristic` parameters."""
+        (MIX) selector, exactly heuristic_v1 with `heuristic` parameters. An instrument's
+        `instrument_holds` go over `heuristic` for its charts."""
         params = copy.deepcopy(self.params["heuristic"])
+        if inst is not None:
+            params.update(copy.deepcopy(self.params["instrument_holds"].get(inst) or {}))
         if tiers is not None:
             params["tiers"] = tiers
             params["time_basis"] = self.params["time_basis"]
@@ -251,7 +261,7 @@ class SplitSelector(SelectorBackend):
             d = out_dir / inst
             d.mkdir(parents=True, exist_ok=True)
             pool = [{**e, "on_grid": True} if off(e) else e for e in evs]
-            sub = self._inner(tiers).select(replace(inp, events=pool), d)
+            sub = self._inner(tiers, inst).select(replace(inp, events=pool), d)
             by_id = {e["id"]: e for e in evs}
             for c in sub:
                 c = self._own(c)

@@ -26,7 +26,8 @@ whole-chart shifts and kind to looping. Track C adds:
 Holds (long notes; docs/tracks/C.md, "Long notes"). A hold starts at its note's judged time
 and ends at the grid time of its `end_beat`. A truth sustained sound is a truth event with
 `duration_samples`, one per (stem, class, onset) (a chord is one sound), ending at its longest
-voice; on track S's 808 set the 808s are derived from the case's spec (truth_sustains). Holds
+voice; tied bass notes are one sound (TIE_MS); on track S's 808 set the 808s are derived from
+the case's spec (truth_sustains). Holds
 and sounds are matched, covered and spilled only within a stem family (bass, drums, melodic;
 a kick's measured length is a bass sound: sound_family), as track E's long-note scorer.
 
@@ -40,7 +41,9 @@ a kick's measured length is a bass sound: sound_family), as track E's long-note 
   that the tier's holds of the same family cover. hold_spill: share of hold time outside every
   truth sustained sound of its family.
 - hold_overlap: share of holds inside whose span another note of the tier starts (a hold
-  overlapping a note: needs a second lane, since lanes are null).
+  overlapping a note: needs a second lane, since lanes are null). hold_lane_overlap: the same
+  for notes on the hold's own lane (lanes null: one lane), the tap a player cannot play while
+  holding.
 - hold_repeat_consistency: as repeat_consistency, on holds' section-relative (start, end).
 - hold_time_share: held time over the tier's span. density_err_holds: density_err counting a
   hold as 1 + length / HOLD_BEATS_PER_NOTE notes.
@@ -71,8 +74,9 @@ from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat
 
 TOLERANCES_MS = metrics.TOLERANCES_MS
 SUPPORT_TOLERANCES_MS = (10, 20)
-# Minimum hold length per tier, in beats (the hold profiles' setting; the recall's threshold).
-HOLD_MIN_BEATS = {"easy": 2, "normal": 1.5, "hard": 1, "expert": 1}
+# Minimum hold length per tier, in beats: the default's setting (holds_kick808_replace_easy1p5,
+# easy 1.5 since 2026-12-10; 2 before), the recall's threshold.
+HOLD_MIN_BEATS = {"easy": 1.5, "normal": 1.5, "hard": 1, "expert": 1}
 HOLD_BEATS_PER_NOTE = 2
 HOLD_END_TOL_MS = 100.0
 HOLD_END_TOL_FRAC = 0.2
@@ -85,6 +89,17 @@ DRUM_SUSTAIN_STEM = "bass"
 RING_OUT_DB = 20.0
 DRUM_CLASSES = frozenset({"kick", "snare", "hihat", "cymbal", "tom", "click"})
 SOUND_FAMILIES = {"bass": "bass", "drums": "drums"}  # any other stem: melodic
+# Ties (agreed with track E, 2026-12-10): a truth note that starts within TIE_MS of the end of a
+# note with the same stem, class and pitch continues it: one sound, from the first onset to the
+# last end. Only where the truth's renderer does not re-attack a tie (each event's `source`):
+# m2m.synth and E-GMD's renderer ramp the next note in under the last one's release; Slakh's
+# sampler re-attacks. Bass stem only for now: the human's rule is about the bass sound ("a long
+# note continues through a kick ... where the 808 or bass sound goes on"), and the start test
+# was measured there (trap's 24 ties rise 0.6 to 2.6 dB on the true stem; its new bass notes
+# 28 dB and more).
+TIE_MS = 2.0
+TIE_SOURCES = frozenset({"truth.synth", "truth.egmd"})
+TIE_STEMS = frozenset({"bass"})
 
 
 def is_whole_song(chart_id: str) -> bool:
@@ -232,6 +247,40 @@ def hold_families(chart: dict, by_id: dict[str, dict]) -> list[str]:
     ]
 
 
+def merge_ties(truth_events: list[dict], sr: int | None = None) -> list[tuple[int, int, str, str]]:
+    """(onset, end, stem, class) of each truth event with a duration, ties merged: on TIE_STEMS,
+    for events whose `source` is in TIE_SOURCES, a note starting within TIE_MS (either side) of
+    the end of a note with the same stem, class and pitch continues it; a chain of ties is one
+    sound. Without `sr` only exact ties merge."""
+    tol = TIE_MS * sr / 1000.0 if sr else 0.0
+    out: list[tuple[int, int, str, str]] = []
+    chains: dict[tuple, list[tuple[int, int]]] = defaultdict(list)
+    for e in truth_events:
+        d = e.get("duration_samples")
+        if not d:
+            continue
+        s, end = int(e["sample"]), int(e["sample"]) + int(d)
+        if (
+            e["stem"] in TIE_STEMS
+            and e.get("source") in TIE_SOURCES
+            and e.get("pitch_midi") is not None
+        ):
+            chains[(e["stem"], e["class"], e["pitch_midi"])].append((s, end))
+        else:
+            out.append((s, end, e["stem"], e["class"]))
+    for (stem, cls, _pitch), notes in chains.items():
+        notes.sort()
+        cur_s, cur_e = notes[0]
+        for s, end in notes[1:]:
+            if abs(s - cur_e) <= tol:
+                cur_e = max(cur_e, end)
+            else:
+                out.append((cur_s, cur_e, stem, cls))
+                cur_s, cur_e = s, end
+        out.append((cur_s, cur_e, stem, cls))
+    return out
+
+
 def truth_sustains(
     truth_events: list[dict],
     case_spec: dict | None = None,
@@ -240,20 +289,23 @@ def truth_sustains(
 ) -> list[tuple[int, int, str, str]]:
     """Distinct truth sustained sounds: (onset, end, stem, family), one per (stem, class,
     onset), so a chord is one sound and a pad and a bowed note starting together are two.
+    Tied bass notes are one sound first (merge_ties).
 
     On track S's 808 set (`case_spec` with `decay_s`; needs `sr` and `num_samples`) the 808s
-    carry no duration: each 808 (a pitched kick, or the layered case's bass note) ends where
-    the next 808 cuts it (synth_808.render) or where it has faded RING_OUT_DB under its peak
-    (decay_end_s), whichever is first, and at the audio's end. The fade decides only the last
-    808 (a ring-out) on today's set. They replace the bass stem's truth there, as in track E's
-    scorer."""
+    carry no duration. An 808 starts where the bass starts a sound: a bass-stem truth event, or
+    a kick in a case whose kicks are 808s (not `layered`). It ends at the next such start (the
+    next 808 cuts it: synth_808.render), or where it has faded RING_OUT_DB under its peak
+    (decay_end_s), whichever is first, and at the audio's end. A kick that starts no bass sound
+    (a drum-stem kick of a layered case) never ends it: a long note continues through a kick
+    inside it where the 808 goes on (the human, 2026-12-10). The fade decides only the last
+    808 (a ring-out) on today's set. The derived 808s replace the bass stem's truth there, as
+    in track E's scorer."""
     s808 = bool(case_spec) and "decay_s" in case_spec
     best: dict[tuple[str, str, int], int] = {}
-    for e in truth_events:
-        d = e.get("duration_samples")
-        if d and not (s808 and e["stem"] == "bass"):
-            k = (e["stem"], e["class"], int(e["sample"]))
-            best[k] = max(best.get(k, 0), int(e["sample"]) + int(d))
+    for s, end, stem, cls in merge_ties(truth_events, sr):
+        if not (s808 and stem == "bass"):
+            k = (stem, cls, s)
+            best[k] = max(best.get(k, 0), end)
     out = [(s, end, stem, sound_family(stem, c)) for (stem, c, s), end in best.items()]
     if s808:
         layered = bool(case_spec.get("layered"))
@@ -351,6 +403,28 @@ def hold_overlap(chart: dict, by_id: dict[str, dict]) -> float | None:
     return hit / len(holds)
 
 
+def hold_lane_overlap(chart: dict, by_id: dict[str, dict]) -> float | None:
+    """Share of holds inside whose span another note on the hold's own lane starts: a tap a
+    player cannot play while holding (track G's playability check). Lanes null (whole-song
+    charts) are one lane, so there it equals hold_overlap."""
+    holds = [n for n in chart["notes"] if n["type"] == "hold"]
+    if not holds:
+        return None
+    by_lane: dict = defaultdict(list)
+    for n in chart["notes"]:
+        by_lane[n.get("lane")].append(beat_to_fraction(by_id[n["event"]]["beat"]))
+    for v in by_lane.values():
+        v.sort()
+    hit = 0
+    for n in holds:
+        beats = by_lane[n.get("lane")]
+        b, e = beat_to_fraction(by_id[n["event"]]["beat"]), beat_to_fraction(n["end_beat"])
+        i = bisect_right(beats, b)
+        if i < len(beats) and beats[i] < e:
+            hit += 1
+    return hit / len(holds)
+
+
 def hold_repeat_consistency(
     chart: dict, by_id: dict[str, dict], sections: list[dict]
 ) -> float | None:
@@ -402,13 +476,14 @@ def hold_rows(
         "holds": len(spans),
         "hold_time_share": held_s / span if span else None,
         "hold_overlap": hold_overlap(chart, by_id),
+        "hold_lane_overlap": hold_lane_overlap(chart, by_id),
         "hold_repeat_consistency": hold_repeat_consistency(chart, by_id, doc["sections"]),
         "density_err_holds": metrics.density_err(count, span, stats.get("target_nps", 0.0)),
     }
     if sustains is None:
         return row
     t = TempoMap((beat_map or tm)["anchors"])
-    min_beats = Fraction(str(HOLD_MIN_BEATS.get(chart["id"], 1)))
+    min_beats = Fraction(str(HOLD_MIN_BEATS.get(chart.get("tier", chart["id"]), 1)))
     long_ = [x for x in sustains if t.beat_exact(x[1]) - t.beat_exact(x[0]) >= min_beats]
     fams = hold_families(chart, by_id)
     hold_time = math.fsum(e - s for s, e, *_r in spans)
@@ -851,8 +926,9 @@ def aggregate_bench(tier_rows: dict[str, list[dict]]) -> dict[str, float | None]
         if held:
             out.update(aggregate_hold_match(held, f".{tier}"))
         n_h = sum(r.get("holds", 0) for r in rows)
-        hit = math.fsum((r.get("hold_overlap") or 0.0) * r.get("holds", 0) for r in rows)
-        out[f"hold_overlap.{tier}"] = hit / n_h if n_h else None
+        for k in ("hold_overlap", "hold_lane_overlap"):
+            hit = math.fsum((r.get(k) or 0.0) * r.get("holds", 0) for r in rows)
+            out[f"{k}.{tier}"] = hit / n_h if n_h else None
         for k in HOLD_MEAN_KEYS:
             vals = [r[k] for r in rows if r.get(k) is not None]
             out[f"{k}.{tier}"] = float(np.mean(vals)) if vals else None

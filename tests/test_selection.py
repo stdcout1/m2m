@@ -16,6 +16,7 @@ import pytest
 
 from m2m import chartmetrics as cm
 from m2m.audio import CanonicalAudio
+from m2m.backends.select_heuristic import DEFAULT_TIERS
 from m2m.dsp import Envelope
 from m2m.stages import StageInputs, make_backend
 from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat
@@ -436,6 +437,26 @@ HOLD_MODES = {
         "hold_replace_tiers": ["easy"],
         "hold_overlap": LANES,
     },
+    # 1.3.0: taps inside a hold, per tier
+    "replace_floor": {
+        "hold_mode": "replace",
+        "hold_min_beats": HOLD_MIN,
+        "hold_replace_tiers": ["easy"],
+        "hold_density_floor": {"normal": 0.8, "hard": 0.8, "expert": 0.8},
+    },
+    "replace_refill": {
+        "hold_mode": "replace",
+        "hold_min_beats": HOLD_MIN,
+        "hold_density_floor": {t: 0.0 for t in HOLD_MIN},
+        "hold_refill": {t: True for t in HOLD_MIN},
+    },
+    "replace_absorb": {
+        "hold_mode": "replace",
+        "hold_min_beats": HOLD_MIN,
+        "hold_replace_tiers": ["easy"],
+        "hold_overlap": LANES,
+        "hold_absorb": {"normal": True, "hard": True, "expert": True},
+    },
 }
 
 
@@ -604,7 +625,8 @@ def test_truth_sustains_derive_the_808s_from_the_case_spec():
     # A long gap: the first fades out before the next 808 starts.
     far = [{**ev[0]}, {**ev[1], "sample": 900}]
     assert cm.truth_sustains(far, spec, 10_000, 5_000)[0] == (0, 230, "bass", "bass")
-    # Layered: the bass notes are the 808s (their own durations ignored), not the kicks.
+    # Layered: the bass notes are the 808s (their own durations ignored), not the kicks; the
+    # kick at 200 starts no bass sound, so it does not end the 808 (it continues through it).
     ev_l = [*ev[:2], {"sample": 10, "duration_samples": 50, "stem": "bass", "class": "note"}]
     assert cm.truth_sustains(ev_l, {**spec, "layered": True}, 10_000, 5_000) == [
         (10, 240, "bass", "bass")
@@ -648,3 +670,164 @@ def test_pooled_chart_keys_are_the_whole_song_charts():
     for k in ("pacing_corr", "note_precision_10ms", "note_precision_50ms", "notes.easy"):
         assert a[k] == b[k], k
     assert b["notes.drums.easy"] == 2 and b["note_precision_10ms.drums.easy"] == 0.0
+
+
+def kick_808_events():
+    """build_events with an 808 under the first kick of every B bar: 3 beats, through the kick
+    at beat 2 (which starts no bass sound: m2m.sustain 0.3.0 gives it no length)."""
+    events = build_events()
+    for e in events:
+        b = beat_to_fraction(e["beat"])
+        if e["class"] == "kick" and b % 4 == 0 and (b // 16) % 2 == 1:
+            e["duration_samples"] = 3 * SPB
+            e["end_beat"] = fraction_to_beat(b + 3)
+    return events
+
+
+KICK_HOLDS = {**HOLD_MODES["replace"], "hold_drum_classes": ["kick"]}
+
+
+def test_absorb_drops_the_inner_kick_and_keeps_the_other_pieces(tmp_path):
+    events = kick_808_events()
+    params = {
+        **KICK_HOLDS,
+        "hold_overlap": LANES,
+        "hold_absorb": {"normal": True, "hard": True, "expert": True},
+    }
+    charts, inp, sel = run_selector(tmp_path, events=events, params=params)
+    by_id = {e["id"]: e for e in inp.events}
+    by_tier = {c["id"]: c for c in charts}
+    expert = by_tier["expert"]
+    kick_holds = [
+        (b, end) for b, end, n in holds_of(expert, by_id) if by_id[n["event"]]["class"] == "kick"
+    ]
+    assert kick_holds
+    for b, end in kick_holds:
+        inner = [
+            n for n in expert["notes"] if b < beat_to_fraction(by_id[n["event"]]["beat"]) < end
+        ]
+        assert inner  # the snare and hi-hats inside stay (other lanes)
+        for n in inner:  # no kick inside, as a note or merged into one
+            ids = [n["event"], *n.get("merged_events", [])]
+            assert all(by_id[i]["class"] != "kick" for i in ids)
+    assert sel["holds"]["absorbed"]["expert"]
+    order = ["easy", "normal", "hard", "expert"]
+    for easier, harder in zip(order, order[1:], strict=False):
+        a = {i for n in by_tier[easier]["notes"] for i in [n["event"], *n.get("merged_events", [])]}
+        h = {i for n in by_tier[harder]["notes"] for i in [n["event"], *n.get("merged_events", [])]}
+        assert a <= h
+    # Without hold_absorb the inner kicks stay (lanes alone).
+    lanes, _, _ = run_selector(
+        tmp_path / "l", events=events, params={**KICK_HOLDS, "hold_overlap": LANES}
+    )
+    ex = next(c for c in lanes if c["id"] == "expert")
+    assert len(ex["notes"]) > len(expert["notes"])
+
+
+def test_density_floor_bounds_what_holds_replace(tmp_path):
+    events = kick_808_events()
+    tiers = {"normal": 0.0, "hard": 0.0, "expert": 0.0}
+    loose, inp, _ = run_selector(
+        tmp_path / "a", events=events, params={**KICK_HOLDS, "hold_density_floor": tiers}
+    )
+    tight, _, _ = run_selector(
+        tmp_path / "b",
+        events=events,
+        params={**KICK_HOLDS, "hold_density_floor": {k: 1.0 for k in tiers}},
+    )
+    base, _, _ = run_selector(tmp_path / "c", events=events, params=KICK_HOLDS)
+    by_id = {e["id"]: e for e in inp.events}
+    for tier in ("normal", "hard", "expert"):
+        lo, ti, ba = (next(c for c in x if c["id"] == tier) for x in (loose, tight, base))
+        # floor 0: every hold replaces the taps inside it; floor 1: no hold may remove a tap.
+        assert len(holds_of(lo, by_id)) > len(holds_of(ba, by_id))
+        assert len(lo["notes"]) < len(ba["notes"])
+        assert len(ti["notes"]) >= len(ba["notes"])
+        for c in (lo, ti):
+            beats = note_beats(c, inp.events)
+            for b, end, _n in holds_of(c, by_id):
+                assert not [x for x in beats if b < x < end]  # single lane
+
+
+def test_refill_takes_back_the_taps_holds_displace(tmp_path):
+    """hold_refill: the holds of a floor-0 tier stay; the taps they displaced come back
+    elsewhere in the phrase, outside every hold, as far as the positions allow. Half the
+    default densities leave room: at full density the 16-bar lattice has none, and an easier
+    tier refills only from what the tier above kept (each tier stays a subset of the next)."""
+    events = kick_808_events()
+    tiers = ("normal", "hard", "expert")
+    half = [{**t, "nps": t["nps"] / 2} for t in DEFAULT_TIERS]
+    floor = {**KICK_HOLDS, "tiers": half, "hold_density_floor": {t: 0.0 for t in tiers}}
+    loose, inp, _ = run_selector(tmp_path / "a", events=events, params=floor)
+    refill, _, _ = run_selector(
+        tmp_path / "b", events=events, params={**floor, "hold_refill": {t: True for t in tiers}}
+    )
+    fit, _, _ = run_selector(
+        tmp_path / "c", events=events, params={**KICK_HOLDS, "tiers": half, "hold_mode": "fit"}
+    )
+    by_id = {e["id"]: e for e in inp.events}
+    for tier in tiers:
+        lo, re, fi = (next(c for c in x if c["id"] == tier) for x in (loose, refill, fit))
+        assert [h[:2] for h in holds_of(re, by_id)] == [h[:2] for h in holds_of(lo, by_id)]
+        assert len(lo["notes"]) <= len(re["notes"]) <= len(fi["notes"])
+        beats = note_beats(re, inp.events)
+        for b, end, _n in holds_of(re, by_id):
+            assert not [x for x in beats if b < x < end]
+    count = {c["id"]: len(c["notes"]) for c in refill}
+    assert count["expert"] > next(len(c["notes"]) for c in loose if c["id"] == "expert")
+    order = ["easy", *tiers]
+    for easier, harder in zip(order, order[1:], strict=False):
+        ids = [{n["event"] for n in c["notes"]} for c in refill if c["id"] in (easier, harder)]
+        assert ids[0] <= ids[1]
+
+
+def test_tied_bass_notes_are_one_sound():
+    """Agreed with track E (2026-12-10): a same-pitch bass note starting within 2 ms of the last
+    one's end continues it where the renderer does not re-attack (synth, E-GMD), as trap's
+    1.5 + 2-beat bass under the bar's first kick: one 3.5-beat sound, the kicks at 1.5 and
+    2.5 inside it."""
+    sr, spb = 1000, 500  # 120 BPM at 1 kHz
+
+    def note(beat, dur, pitch=33, source="truth.synth", stem="bass", cls="note"):
+        return {
+            "sample": int(beat * spb),
+            "duration_samples": int(dur * spb),
+            "stem": stem,
+            "class": cls,
+            "pitch_midi": pitch,
+            "source": source,
+        }
+
+    trap = [
+        note(0, 1.5),
+        note(1.5, 2),
+        {"sample": 750, "stem": "drums", "class": "kick"},
+        {"sample": 1250, "stem": "drums", "class": "kick"},
+        note(4, 1.5),
+        note(5.5, 2),
+    ]
+    assert cm.truth_sustains(trap, sr=sr) == [
+        (0, 1750, "bass", "bass"),
+        (2000, 3750, "bass", "bass"),
+    ]
+    # Within 2 ms on either side: still tied; 3 ms apart, another pitch or Slakh: two sounds.
+    assert len(cm.truth_sustains([note(0, 1.5), {**note(1.5, 2), "sample": 752}], sr=sr)) == 1
+    assert len(cm.truth_sustains([note(0, 1.5), {**note(1.5, 2), "sample": 753}], sr=sr)) == 2
+    assert len(cm.truth_sustains([note(0, 1.5), note(1.5, 2, pitch=35)], sr=sr)) == 2
+    slakh = [note(0, 1.5, source="truth.slakh"), note(1.5, 2, source="truth.slakh")]
+    assert len(cm.truth_sustains(slakh, sr=sr)) == 2
+    # Bass only for now: tied pads stay two sounds.
+    pads = [note(0, 1.5, stem="other", cls="pad"), note(1.5, 2, stem="other", cls="pad")]
+    assert len(cm.truth_sustains(pads, sr=sr)) == 2
+
+
+def test_hold_lane_overlap_counts_the_holds_own_lane():
+    by_id = {f"e{i}": {"beat": [i, 0, 1]} for i in range(4)}
+    hold = {"event": "e0", "type": "hold", "end_beat": [3, 0, 1], "lane": 0}
+    other = [{"event": "e1", "type": "tap", "lane": 2}, {"event": "e2", "type": "tap", "lane": 1}]
+    chart = {"notes": [hold, *other]}
+    assert cm.hold_overlap(chart, by_id) == 1.0 and cm.hold_lane_overlap(chart, by_id) == 0.0
+    chart["notes"].append({"event": "e2", "type": "tap", "lane": 0})
+    assert cm.hold_lane_overlap(chart, by_id) == 1.0
+    whole = {"notes": [{**hold, "lane": None}, {"event": "e1", "type": "tap", "lane": None}]}
+    assert cm.hold_lane_overlap(whole, by_id) == cm.hold_overlap(whole, by_id) == 1.0
