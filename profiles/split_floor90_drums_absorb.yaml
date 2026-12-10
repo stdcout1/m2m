@@ -6,6 +6,10 @@ description: split_drums_absorb with holds_kick808_floor90's settings for the ot
 select:
   backend: split_v1
   params:
+    # split's own split_v1 settings (a profile's select replaces its parent's whole)
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    instruments: [drums, bass, guitar, piano, vocals]
     heuristic:
       hold_mode: replace
       hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}

@@ -742,3 +742,16 @@ def test_drum_holds_continue_through_inner_kicks_on_other_lanes(tmp_path):
         if split.chart_instrument(c) == split.MIX:
             assert c == next(x for x in plain if x["id"] == c["id"])
     assert validate(split_doc(charts, inp), strict=True) == []
+
+
+@pytest.mark.parametrize(
+    "name", ["split_drums_absorb", "split_absorb", "split_floor90_drums_absorb"]
+)
+def test_split_hold_candidates_keep_splits_settings(name):
+    """A profile's `select` replaces its parent's whole: the hold candidates must repeat
+    split's split_v1 settings and change only the hold settings."""
+    base = load_profile("split").resolved()["select"]
+    cand = load_profile(name).resolved()["select"]
+    assert cand["backend"] == base["backend"]
+    rest = {k: v for k, v in cand["params"].items() if k not in ("heuristic", "instrument_holds")}
+    assert rest == base["params"]
