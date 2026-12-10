@@ -55,9 +55,15 @@ the stem itself:
   out), or a sub-octave peak within 10 dB of it.
 - Another detector's note on the stem starting `bass_merge_ms` (from -30 to +80 ms) around
   it is the same sound: the two merge into one event with this time and length, the other
-  note's pitch (Basic Pitch measures pitch, this does not need to), the larger confidence,
-  and a composite source as the lattice's own merge. Basic Pitch starts bladee's 808s a
-  median 26 ms after the kick (docs/tracks/E.md, "Bass-stem 808 events").
+  note's pitch and strength (Basic Pitch measures the note, this does not need to), the
+  larger confidence, and a composite source as the lattice's own merge. Basic Pitch starts
+  bladee's 808s a median 26 ms after the kick (docs/tracks/E.md, "Bass-stem 808 events").
+  Unmerged, the event has the hit's strength.
+- Its timing confidence is the flux peak's prominence (as the lattice's refinement gives a
+  refined time), or 0.3 for an attack start (bp_attack's value for a time from that rule).
+  At 1.0 (0.2.0) the attack starts outranked Basic Pitch's notes (0.3) in the selector's slot
+  scores, and split's easy bass charts on tier_b_slakh_split lost a quarter of their holds
+  to short notes a kick starts.
 """
 
 from __future__ import annotations
@@ -109,7 +115,12 @@ BASS_MODEL_ID = "lattice.bass808"
 # 0.1.0: attack start or flux peak, within 5 ms of the hit; merge -30..+80 ms; the hit's
 #        length (e8d0d66, not merged).
 # 0.2.0: the stem's own length (a next hit ends it only where the stem starts a sound).
-BASS_VERSION = "0.2.0"
+# 0.3.0: timing confidence 0.3 on the attack-start path (was 1.0); a merged event takes the
+#        other note's strength with its pitch (was the hit's).
+BASS_VERSION = "0.3.0"
+# An attack start's timing confidence: the value bp_attack gives a time from the same rule
+# (events_split_notes), which is also the lattice's for a time no envelope peak refined.
+ATTACK_TIMING_CONFIDENCE = 0.3
 BASS_INFO = BackendInfo(
     name="808 notes on the bass stem (m2m.sustain)",
     version=BASS_VERSION,
@@ -296,8 +307,9 @@ def bass_attacks(
     x: np.ndarray, sr: int, hits: list[float], biases: dict
 ) -> list[tuple[float | None, float | None, str | None, float]]:
     """For each hit sample: the attack of the sound it starts on the stem (mono x), as
-    (time with its path's bias removed, raw time, path "attack" | "flux", timing confidence),
-    or (None, None, None, 0.0) where neither path finds one."""
+    (time with its path's bias removed, raw time, path "attack" | "flux", timing confidence:
+    ATTACK_TIMING_CONFIDENCE, or the flux peak's prominence as the lattice's refinement
+    gives), or (None, None, None, 0.0) where neither path finds one."""
     from m2m.backends.events_split_notes import attack_starts
     from m2m.timing_source import EnvelopeBank
 
@@ -308,7 +320,7 @@ def bass_attacks(
     out: list[tuple[float | None, float | None, str | None, float]] = []
     for h, a in zip(hits, starts, strict=True):
         if a is not None:
-            out.append((a - biases["attack"] * ms, a, "attack", 1.0))
+            out.append((a - biases["attack"] * ms, a, "attack", ATTACK_TIMING_CONFIDENCE))
             continue
         peak = dsp.refine_peak(env, float(h), BASS_FLUX["radius_ms"] * ms)
         if peak is None:
@@ -406,6 +418,8 @@ def _bass_events(
             "source": BASS_MODEL_ID,
             "duration_samples": max(1, end - sample),
         }
+        if same:  # the bass sound's strength as the other detector measured it
+            ev["strength"] = max(same, key=lambda e: e["confidence"])["strength"]
         pitched = [e for e in same if e.get("pitch_midi") is not None]
         if pitched:
             ev["pitch_midi"] = int(max(pitched, key=lambda e: e["confidence"])["pitch_midi"])

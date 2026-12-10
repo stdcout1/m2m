@@ -1,6 +1,6 @@
 {
   "model_id": "lattice.bass808",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "bias_ms": -8.8915,
   "bias_samples_at_44100": -392,
   "n": 263,
@@ -157,5 +157,5 @@
     "stems": "stems.bs_roformer_sw (separated)"
   },
   "method": "per 808 of the set: m2m.sustain.bass_attacks with no bias, searching around the true onset, on the separated bass stem; each path's median of (time - truth). bias_ms is the flux path's (the one most 808s take); true_stems: the same on the true stem carrying the 808, for the separator's shift.",
-  "created_utc": "2026-12-10T00:22:41Z"
+  "created_utc": "2026-12-10T00:45:09Z"
 }

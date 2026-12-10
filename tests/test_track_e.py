@@ -197,7 +197,7 @@ def test_bass_events_put_each_808_on_the_bass_stem_at_its_own_attack(tmp_path):
         _kick(starts[3]),
         _kick(starts[1] + round(0.03 * SR), "note", "bass", "events.bp_attack", pitch_midi=41),
     ]
-    events[-1]["confidence"] = 0.3
+    events[-1].update(confidence=0.3, strength=0.4)
     cfg = sustain.settings({"bass_events": True})
     merged: dict = {}
     stats = sustain.apply(events, {"bass": path}, n, SR, cfg, merged)
@@ -212,10 +212,15 @@ def test_bass_events_put_each_808_on_the_bass_stem_at_its_own_attack(tmp_path):
     assert abs(notes[0]["duration_samples"] - (starts[1] - starts[0])) < 0.01 * SR
     assert notes[0]["pitch_midi"] == 29 and notes[2]["pitch_midi"] == 29
     assert notes[0]["source"] == sustain.BASS_MODEL_ID
-    # merged: this time and length, Basic Pitch's pitch and the larger confidence
+    # merged: this time and length, Basic Pitch's pitch and strength, the larger confidence
     m = notes[1]
     assert m["source"] == "events.bp_attack+lattice.bass808" and m["pitch_midi"] == 41
-    assert m["confidence"] == 0.8
+    assert m["confidence"] == 0.8 and m["strength"] == 0.4
+    assert notes[0]["strength"] == 0.8  # unmerged: the hit's
+    # an attack start carries bp_attack's timing confidence for that rule, a flux peak its prominence
+    paths = bs["paths"]
+    tconfs = sorted(e["timing_confidence"] for e in notes)
+    assert tconfs.count(sustain.ATTACK_TIMING_CONFIDENCE) == paths.get("attack", 0), (paths, tconfs)
     assert merged == {m["source"]: ["events.bp_attack", sustain.BASS_MODEL_ID]}
     # off by default: lengths only
     plain = [_kick(s) for s in starts]
