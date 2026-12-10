@@ -1254,6 +1254,73 @@ scored the same way with today's metrics):
 with a peak RSS of 826 MB. The split-only layer, the per-instrument targets and the bench
 change add nothing measurable.
 
+### 6.8 Truth ends at the excerpt (datasets 0.2.0): which hold numbers move
+
+Since 1148ec5, main's lattice cuts every chart length, and its `end_beat`, at the audio's last
+sample (track G found ends past the audio). The truth was not cut: 183 BabySlakh notes ran up
+to 7.2 s past their excerpts (section 2.2). A hold that matched such a note only because both
+ran past the audio missed once the chart was cut. Track E measured piano easy hold precision
+at 50 ms (the bench key) falling from 0.549 to 0.537 on separated stems. At the coordinator's
+request both builders now cut a truth note at the excerpt's last sample, the lattice's rule
+(0.2.0; sections 2.2 and 2.4).
+
+**How it was measured: the same charts on both truths.**
+- `split` at 1447f2b (main fa7a6e2's code) ran on 0.1.0 and on 0.2.0, on true and on
+  separated stems, from the same work directories.
+- The separated run on 0.1.0 equals track E's 1148ec5 run, key for key.
+- The charts of section 6.7 (0c00ab9) were also rescored on 0.2.0.
+- Full tables: the last block of `SPLIT/tables.md`.
+
+**Only hold keys move.**
+- **Unchanged:** every onset key, on every part and tier: F1, precision and recall at 5 to
+  50 ms, timing, bleed, lanes and presence. So no ranking changes, since rule 2 ranks on onset
+  timing and F1.
+- **Moved:** hold precision and recall at every tolerance, the count of sustained notes, and
+  sustain coverage, on every part. They move in the split files and in the bench files'
+  per-chart keys. The whole-song tiers' hold keys move too, because their 808 holds are scored
+  against the bass part's sustained notes.
+- **Up, wherever they move.** A chart hold that ends at the audio's end now meets a truth note
+  that ends there too; before, the note ran on and the end missed. And up to 10 sustained
+  notes per part and tier that started near the end are now shorter than the tier's minimum
+  hold, so they no longer count. That shrinks recall's denominator.
+
+Hold precision at 50 ms, `split` at 1447f2b, 0.1.0 → 0.2.0. "Own part" is the split metrics
+(holds against the part's own sustained notes; drums against the bass part's). "Bench key" is
+`hold_precision_50ms.<part>.<tier>` (against every sustained note of the family, melodic for
+guitar and piano). For drums and bass the two are equal.
+
+| part | tier | true stems: own part | true stems: bench key | separated: own part | separated: bench key |
+|---|---|---|---|---|---|
+| drums | easy | 0.959 → 1.000 | equal | 0.962 → 0.981 | equal |
+| drums | normal | 0.889 → 1.000 | equal | 0.933 → 1.000 | equal |
+| drums | expert | 0.971 → 0.990 | equal | 0.938 → 0.948 | equal |
+| bass | easy | 0.841 → 0.870 | equal | 0.829 → 0.855 | equal |
+| bass | expert | 0.856 → 0.870 | equal | 0.841 → 0.854 | equal |
+| guitar | easy | 0.688 → 0.703 | 0.750 → 0.766 | 0.636 | 0.727 |
+| guitar | expert | 0.540 → 0.545 | 0.619 → 0.624 | 0.650 → 0.659 | 0.707 → 0.715 |
+| piano | easy | 0.608 → 0.614 | 0.739 → 0.745 | 0.430 → 0.446 | 0.537 → 0.554 |
+| piano | expert | 0.417 → 0.429 | 0.533 → 0.545 | 0.302 → 0.319 | 0.450 → 0.466 |
+| whole song | easy | | 0.935 → 0.968 | | 0.971 → 0.985 |
+| whole song | normal | | 0.818 → 1.000 | | 0.900 → 1.000 |
+
+- **Track E's piano easy bench key:** 0.549 at 877f0fc (chart and truth both past the audio),
+  0.537 at 1148ec5 (the chart cut, the truth not), 0.554 with both cut.
+- **The largest moves are in small counts.** Drums normal holds 15 to 18 notes, and the
+  whole-song normal tier 10 or 11. Their one or two misses were holds at the audio's end.
+- **Recall at 50 ms** rises by 0.003 to 0.04, for example bass easy on true stems 0.385 →
+  0.426.
+- **Guitar on separated stems** moves only in expert: no easy-to-hard guitar hold sat on a
+  note that ran past the audio.
+- **The charts of section 6.7** (0c00ab9, from before the lattice cut lengths at the audio)
+  move the same way:
+  - bass expert own part on true stems 0.798 → 0.815;
+  - piano easy separated 0.434 → 0.451;
+  - drums normal on true stems 0.619 → 0.714;
+  - guitar: hold precision at 50 ms does not move, and recall rises by at most 0.001.
+  The tables of sections 6.6 and 6.7 stay as measured on 0.1.0.
+- **RWC-P** (section 2.4) was built at 0.2.0 before its runs, so it has no 0.1.0 numbers to
+  compare.
+
 ## 7. Winner
 
 ### 7.1 The rule, and how it is read here

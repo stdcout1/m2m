@@ -3232,3 +3232,101 @@ Holds, tier expert:
 | variant | notes | holds | sustains | HP 10 | HP 50 | HR 10 | HR 50 | coverage | spill | overlap | held time |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | E-att mixed 0.3.0 | 71 | 13 | 32 | 0.000 | 0.000 | 0.000 | 0.000 | 0.311 | 0.064 | 0.000 | 0.356 |
+
+## Truth ends at the excerpt (`tier_b_slakh_split` 0.1.0 → 0.2.0): which hold numbers move
+
+The same charts scored on both truths (SPLIT.md section 6.8). `split` at 1447f2b (main
+fa7a6e2's code) ran on each truth with the same work directories:
+
+- true stems: `split+oracle_stems+truth010/20261210T084810Z_1447f2b` (0.1.0) →
+  `split+oracle_stems/20261210T083516Z_1447f2b` (0.2.0);
+- separated: `split+sep+truth010/20261210T085539Z_1447f2b` (0.1.0) →
+  `split+sep/20261210T085324Z_1447f2b` (0.2.0).
+
+Every other key of the split files and of the bench files is identical. "Own part" is the split
+metrics: a chart's holds against its own part's sustained notes (drums: the bass part's).
+"Bench key" is the bench file's `hold_precision_50ms.<part>.<tier>` (chartmetrics: against
+every sustained note of the family, melodic for guitar and piano), the key track E reported.
+"Holds" did not change: the charts are the same.
+
+| stems | part | tier | sustained notes | holds | HP 50 (own part) | HR 50 (own part) | HP 50 (bench key) |
+|---|---|---|---|---|---|---|---|
+| true | drums | easy | 69 → 65 | 49 | 0.959 → 1.000 | 0.348 → 0.369 | 0.959 → 1.000 |
+| true | drums | normal | 191 → 187 | 18 | 0.889 → 1.000 | 0.073 → 0.086 | 0.889 → 1.000 |
+| true | drums | hard | 422 → 416 | 125 | 0.984 → 1.000 | 0.137 → 0.144 | 0.984 → 1.000 |
+| true | drums | expert | 422 → 416 | 102 | 0.971 → 0.990 | 0.109 → 0.115 | 0.971 → 0.990 |
+| true | bass | easy | 65 → 61 | 69 | 0.841 → 0.870 | 0.385 → 0.426 | 0.841 → 0.870 |
+| true | bass | normal | 171 → 167 | 113 | 0.867 → 0.885 | 0.357 → 0.377 | 0.867 → 0.885 |
+| true | bass | hard | 361 → 356 | 296 | 0.878 → 0.889 | 0.452 → 0.466 | 0.878 → 0.889 |
+| true | bass | expert | 361 → 356 | 353 | 0.856 → 0.870 | 0.540 → 0.562 | 0.856 → 0.870 |
+| true | guitar | easy | 212 → 211 | 64 | 0.688 → 0.703 | 0.099 → 0.104 | 0.750 → 0.766 |
+| true | guitar | normal | 327 → 326 | 57 | 0.667 → 0.684 | 0.061 → 0.064 | 0.702 → 0.719 |
+| true | guitar | hard | 531 → 527 | 171 | 0.515 → 0.520 | 0.092 → 0.095 | 0.591 → 0.596 |
+| true | guitar | expert | 531 → 527 | 189 | 0.540 → 0.545 | 0.117 → 0.120 | 0.619 → 0.624 |
+| true | piano | easy | 264 → 254 | 153 | 0.608 → 0.614 | 0.254 → 0.268 | 0.739 → 0.745 |
+| true | piano | normal | 398 → 391 | 162 | 0.660 → 0.673 | 0.236 → 0.246 | 0.716 → 0.728 |
+| true | piano | hard | 626 → 621 | 381 | 0.459 → 0.470 | 0.235 → 0.243 | 0.577 → 0.588 |
+| true | piano | expert | 626 → 621 | 415 | 0.417 → 0.429 | 0.254 → 0.264 | 0.533 → 0.545 |
+| true | whole song | easy | | | | | 0.935 → 0.968 |
+| true | whole song | normal | | | | | 0.818 → 1.000 |
+| true | whole song | hard | | | | | 0.970 → 0.990 |
+| true | whole song | expert | | | | | 0.980 → 1.000 |
+| separated | drums | easy | 69 → 65 | 52 | 0.962 → 0.981 | 0.348 → 0.369 | 0.962 → 0.981 |
+| separated | drums | normal | 191 → 187 | 15 | 0.933 → 1.000 | 0.068 → 0.075 | 0.933 → 1.000 |
+| separated | drums | hard | 422 → 416 | 120 | 0.950 → 0.958 | 0.133 → 0.137 | 0.950 → 0.958 |
+| separated | drums | expert | 422 → 416 | 96 | 0.938 → 0.948 | 0.102 → 0.106 | 0.938 → 0.948 |
+| separated | bass | easy | 69 → 65 | 76 | 0.829 → 0.855 | 0.333 → 0.369 | 0.829 → 0.855 |
+| separated | bass | normal | 183 → 179 | 109 | 0.890 → 0.908 | 0.383 → 0.402 | 0.890 → 0.908 |
+| separated | bass | hard | 395 → 389 | 268 | 0.866 → 0.873 | 0.403 → 0.414 | 0.866 → 0.873 |
+| separated | bass | expert | 395 → 389 | 309 | 0.841 → 0.854 | 0.448 → 0.465 | 0.841 → 0.854 |
+| separated | guitar | easy | 167 → 166 | 33 | 0.636 | 0.030 | 0.727 |
+| separated | guitar | normal | 235 | 29 | 0.690 | 0.034 | 0.759 |
+| separated | guitar | hard | 426 → 424 | 116 | 0.621 | 0.073 | 0.716 |
+| separated | guitar | expert | 426 → 424 | 123 | 0.650 → 0.659 | 0.103 → 0.106 | 0.707 → 0.715 |
+| separated | piano | easy | 253 → 243 | 121 | 0.430 → 0.446 | 0.130 → 0.140 | 0.537 → 0.554 |
+| separated | piano | normal | 385 → 378 | 136 | 0.507 → 0.522 | 0.151 → 0.159 | 0.574 → 0.588 |
+| separated | piano | hard | 610 → 605 | 354 | 0.345 → 0.359 | 0.156 → 0.165 | 0.486 → 0.500 |
+| separated | piano | expert | 610 → 605 | 367 | 0.302 → 0.319 | 0.159 → 0.170 | 0.450 → 0.466 |
+| separated | whole song | easy | | | | | 0.971 → 0.985 |
+| separated | whole song | normal | | | | | 0.900 → 1.000 |
+| separated | whole song | hard | | | | | 0.939 → 0.949 |
+| separated | whole song | expert | | | | | 0.937 → 0.947 |
+
+The charts of section 6.7 (0c00ab9, lengths not yet cut at the audio), rescored on 0.2.0. The
+copies are in `shared/cache/split/scratch/holds/`; rescored on 0.1.0 they reproduce the
+published files key for key. Own-part split metrics:
+
+| stems | part | tier | sustains | n_holds | HP 50 | HR 50 |
+|---|---|---|---|---|---|---|
+| true | drums | easy | 69 → 65 | 43 | 0.767 → 0.814 | 0.246 → 0.262 |
+| true | drums | normal | 191 → 187 | 21 | 0.619 → 0.714 | 0.058 → 0.070 |
+| true | drums | hard | 422 → 416 | 160 | 0.762 → 0.775 | 0.140 → 0.147 |
+| true | drums | expert | 422 → 416 | 134 | 0.746 → 0.754 | 0.114 → 0.118 |
+| true | bass | easy | 65 → 61 | 77 | 0.831 → 0.870 | 0.369 → 0.410 |
+| true | bass | normal | 171 → 167 | 122 | 0.852 → 0.877 | 0.357 → 0.377 |
+| true | bass | hard | 361 → 356 | 301 | 0.827 → 0.837 | 0.435 → 0.449 |
+| true | bass | expert | 361 → 356 | 362 | 0.798 → 0.815 | 0.518 → 0.539 |
+| true | guitar | easy | 212 → 211 | 64 | 0.703 | 0.104 |
+| true | guitar | normal | 327 → 326 | 57 | 0.684 | 0.064 |
+| true | guitar | hard | 531 → 527 | 171 | 0.520 | 0.094 → 0.095 |
+| true | guitar | expert | 531 → 527 | 189 | 0.545 | 0.119 → 0.120 |
+| true | piano | easy | 264 → 254 | 154 | 0.604 → 0.617 | 0.254 → 0.268 |
+| true | piano | normal | 398 → 391 | 163 | 0.656 → 0.675 | 0.236 → 0.248 |
+| true | piano | hard | 626 → 621 | 381 | 0.459 → 0.470 | 0.235 → 0.243 |
+| true | piano | expert | 626 → 621 | 415 | 0.417 → 0.429 | 0.254 → 0.264 |
+| separated | drums | easy | 69 → 65 | 44 | 0.818 → 0.841 | 0.246 → 0.262 |
+| separated | drums | normal | 191 → 187 | 20 | 0.600 → 0.650 | 0.052 → 0.059 |
+| separated | drums | hard | 422 → 416 | 159 | 0.717 → 0.723 | 0.135 → 0.139 |
+| separated | drums | expert | 422 → 416 | 132 | 0.697 → 0.705 | 0.107 → 0.111 |
+| separated | bass | easy | 69 → 65 | 84 | 0.810 → 0.833 | 0.348 → 0.385 |
+| separated | bass | normal | 183 → 179 | 122 | 0.869 → 0.885 | 0.410 → 0.430 |
+| separated | bass | hard | 395 → 389 | 273 | 0.842 → 0.853 | 0.408 → 0.419 |
+| separated | bass | expert | 395 → 389 | 314 | 0.809 → 0.825 | 0.443 → 0.460 |
+| separated | guitar | easy | 167 → 166 | 33 | 0.636 | 0.030 |
+| separated | guitar | normal | 235 | 29 | 0.690 | 0.034 |
+| separated | guitar | hard | 426 → 424 | 116 | 0.621 | 0.073 |
+| separated | guitar | expert | 426 → 424 | 123 | 0.659 | 0.106 |
+| separated | piano | easy | 253 → 243 | 122 | 0.434 → 0.451 | 0.134 → 0.140 |
+| separated | piano | normal | 385 → 378 | 137 | 0.511 → 0.526 | 0.153 → 0.161 |
+| separated | piano | hard | 610 → 605 | 354 | 0.347 → 0.359 | 0.157 → 0.165 |
+| separated | piano | expert | 610 → 605 | 367 | 0.305 → 0.319 | 0.161 → 0.170 |
