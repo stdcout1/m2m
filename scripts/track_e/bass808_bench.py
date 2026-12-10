@@ -8,7 +8,8 @@ Unlike `split_bench.py run`, nothing is written under track SPLIT's directories.
 
 Track S's 808 set has no bass part in its truth: its 808s are kicks (the layered case's are
 bass notes). Here each 808 is added to the truth as a bass `note` at its first sample, with
-its pitch from the set's score (synth_808), so the bass chart's onsets are scored against
+its pitch from the set's score (synth_808) and its length to its derived end (the next 808,
+or 20 dB down: chartmetrics.truth_sustains), so the bass chart's onsets are scored against
 the 808s. Holds are scored as splitmetrics does on that set (808 lengths from the case
 spec), so they are unchanged by this.
 
@@ -24,7 +25,7 @@ import copy
 import sys
 from pathlib import Path
 
-from m2m import bench, split, synth_808
+from m2m import bench, chartmetrics, split, synth_808
 from m2m import splitmetrics as sm
 from m2m.jsonio import read_json, sha256_file, write_json
 from m2m.timebase import TempoMap
@@ -40,6 +41,13 @@ def truth_with_808_bass(truth: dict, case: str) -> dict:
         return truth
     hits, _ = synth_808.score(c)
     tm = TempoMap(synth_808.synth.truth_tempo_map(synth_808.spec_of(c))["anchors"])
+    sr, n = truth["audio"]["sample_rate"], truth["audio"]["num_samples"]
+    spec = {"decay_s": c.decay_s, "drive": c.drive, "layered": c.layered}
+    ends = {
+        s: e
+        for s, e, stem, _f in chartmetrics.truth_sustains(truth["events"], spec, sr, n)
+        if stem == "bass"
+    }
     pitch = {
         int(tm.grid_sample(h.beat)): h.pitch
         for h in hits
@@ -56,6 +64,7 @@ def truth_with_808_bass(truth: dict, case: str) -> dict:
                     "stem": "bass",
                     "class": "note",
                     "pitch_midi": pitch[int(e["sample"])],
+                    "duration_samples": ends[int(e["sample"])] - int(e["sample"]),
                     "source": e.get("source"),
                 }
             )

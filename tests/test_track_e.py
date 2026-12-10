@@ -223,6 +223,28 @@ def test_bass_events_put_each_808_on_the_bass_stem_at_its_own_attack(tmp_path):
     assert all(e["stem"] == "drums" for e in plain) and plain[0]["duration_samples"]
 
 
+def test_a_bass_event_runs_through_a_kick_that_starts_no_sound(tmp_path):
+    """struct's trap: a 2-beat bass note with a second kick one beat in. The first kick's own
+    length stops at that kick (a drum hold ends where the player hears a new kick); its bass
+    note is the stem's sound, which goes on: it ends 20 dB down the release."""
+    from m2m import audio as audio_io
+    from m2m import sustain
+
+    beat = round(SR * 60 / 145)
+    n = SR * 4
+    x = _bass_notes([(SR, 2 * beat, 36, 0.9)], n)
+    path = tmp_path / "bass.flac"
+    audio_io.write_flac16(path, np.stack([x, x], axis=1), SR)
+    events = [_kick(SR), _kick(SR + beat)]
+    stats = sustain.apply(events, {"bass": path}, n, SR, sustain.settings({"bass_events": True}))
+    assert stats["bass_events"]["n"] == 1, stats
+    assert events[0]["duration_samples"] == beat
+    (note,) = [e for e in events if e["stem"] == "bass"]
+    assert abs(note["sample"] - SR) <= 0.002 * SR and note["pitch_midi"] == 36
+    end = note["sample"] + note["duration_samples"]
+    assert abs(end - (SR + 2 * beat + 0.036 * SR)) < 0.015 * SR, (end - SR) / beat
+
+
 def test_lattice_sustain_is_off_by_default_and_validated():
     import pytest
 

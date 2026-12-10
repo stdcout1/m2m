@@ -48,7 +48,9 @@ the stem itself:
 - It is made only where that attack lies within `bass_agree_ms` of the hit: then the stem's
   sound starts with the hit (an 808 is the kick's body). Elsewhere the stem's own notes
   stand, as their detectors timed them.
-- Its length runs to the end measured for the hit; its pitch is the stem's strongest peak
+- Its length is the stem's own sound: the rules above with `next_hit_needs_onset`, so a
+  next hit ends it only if the stem starts a sound there (the hit itself keeps its length
+  for the drums chart, which a next kick ends). Its pitch is the stem's strongest peak
   between 25 and 300 Hz over 250 ms from 40 ms after the attack (the 808's pitch sweep left
   out), or a sub-octave peak within 10 dB of it.
 - Another detector's note on the stem starting `bass_merge_ms` (from -30 to +80 ms) around
@@ -104,8 +106,10 @@ DEFAULTS = {
 }
 
 BASS_MODEL_ID = "lattice.bass808"
-# 0.1.0: attack start or flux peak, within 5 ms of the hit; merge -30..+80 ms.
-BASS_VERSION = "0.1.0"
+# 0.1.0: attack start or flux peak, within 5 ms of the hit; merge -30..+80 ms; the hit's
+#        length (e8d0d66, not merged).
+# 0.2.0: the stem's own length (a next hit ends it only where the stem starts a sound).
+BASS_VERSION = "0.2.0"
 BASS_INFO = BackendInfo(
     name="808 notes on the bass stem (m2m.sustain)",
     version=BASS_VERSION,
@@ -357,25 +361,26 @@ def pitch_midi(x: np.ndarray, sr: int, start: float, end: float) -> int | None:
 
 def _bass_events(
     events: list[dict],
-    sounds: list[tuple[dict, int]],
+    sounds: list[tuple[dict, int, int]],
     x: np.ndarray,
     sr: int,
     cfg: dict,
     merged_models: dict | None,
 ) -> dict:
-    """Add a stem note for each (hit, length) in sounds, in place (module docstring)."""
+    """Add a stem note for each (hit, hit's length, stem's length) in sounds, in place
+    (module docstring)."""
     biases = bass_biases()
     ms = sr / 1000.0
     stem = cfg["stem"]
     stats = {"model": BASS_MODEL_ID, "bias_status": biases["status"], "n": 0, "paths": {}}
     stats.update(not_at_hit=0, no_attack=0, merged=0, pitch_measured=0, pitch_none=0)
-    attacks = bass_attacks(x, sr, [h["sample"] for h, _ in sounds], biases)
+    attacks = bass_attacks(x, sr, [h["sample"] for h, _l, _s in sounds], biases)
     others = [e for e in events if e["stem"] == stem and e["class"] not in cfg["classes"]]
     others.sort(key=lambda e: e["sample"])
     taken: set[int] = set()
     lo_ms, hi_ms = cfg["bass_merge_ms"]
     new = []
-    for (hit, length), (t, raw, path, tconf) in zip(sounds, attacks, strict=True):
+    for (hit, _length, stem_length), (t, raw, path, tconf) in zip(sounds, attacks, strict=True):
         if t is None:
             stats["no_attack"] += 1
             continue
@@ -383,7 +388,7 @@ def _bass_events(
             stats["not_at_hit"] += 1
             continue
         sample = int(round(t))
-        end = hit["sample"] + length
+        end = hit["sample"] + stem_length
         same = [
             e
             for e in others
@@ -455,10 +460,16 @@ def apply(
     rules: list = []
     found = lengths([e["sample"] for e in hits], band, num_samples, cfg, rules)
     ends: dict[str, int] = {}
-    sounds: list[tuple[dict, int]] = []
-    for e, length, rule in zip(hits, found, rules, strict=True):
+    # the stem's own lengths (bass events): a next hit ends a sound only where one starts
+    own = found
+    if cfg["bass_events"] and not cfg["next_hit_needs_onset"]:
+        own = lengths(
+            [e["sample"] for e in hits], band, num_samples, {**cfg, "next_hit_needs_onset": True}
+        )
+    sounds: list[tuple[dict, int, int]] = []
+    for e, length, rule, own_length in zip(hits, found, rules, own, strict=True):
         if length is not None:
-            sounds.append((e, length))
+            sounds.append((e, length, own_length or length))
         if length is not None and not e.get("duration_samples"):
             e["duration_samples"] = length
             stats["n_sustained"] += 1
