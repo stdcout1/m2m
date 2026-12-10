@@ -461,13 +461,27 @@ tables in docs/tracks/SPLIT/tables.md, research with sources in docs/tracks/SPLI
   The whole-song gate passes again (p99 2.17 / 2.54 ms). Drums and bass pass the per-instrument
   gate; guitar, piano and vocals ship ungated. The default stays whole-song only: split charts
   are opt-in until the human decides.
+- **Bass 808s: `split` = `split_bass808`** (track E, `lattice.bass808` 0.3.0, 1156186..3b626c7;
+  the Basic Pitch-only bass stays selectable as `split_bp_only`). Each kick that starts a sound
+  in the bass stem within 5 ms gives a split-only bass-stem note at the stem's own attack
+  (flux peak, bias -8.89 ms measured on the 808 set; attack start +1.21 ms, unstable), with the
+  stem's own length and Basic Pitch's pitch where its note merges (-30 to +80 ms), else a
+  measured one. Basis (rule 2, bass): Slakh F1@5 0.360 -> 0.374 and F1@10 0.560 -> 0.566, both
+  beyond the interval, p95 25.8 ms both; Tier A bass p99 11.42 -> 10.07 and 8.05 -> 8.35 ms (pass);
+  the 808 set gets a bass chart (F1@10 0.757, p95 1.1 ms, pitch exact on 219 of 220, every bass
+  hold right); trap's right bass holds 34 -> 52 of 80. Cost: Slakh's long non-808 bass notes
+  are held a little less in easy and normal (right holds 68 -> 62 and 106 -> 96; wrong ones
+  16 -> 13 each), where a kick's bleed into the bass stem cuts a note. Bladee's bass chart: 63 /
+  107 / 160 / 228 notes (19 / 22 / 33 / 51 before), holding 135 of the default's 142 easy 808s in
+  expert. Open: unmerged notes carry the kick's confidence (19 % of the 808 set's fall under the
+  0.5 floor); the 808 set both calibrates and evaluates the two biases; `m2m backends --check`
+  does not yet cover `lattice.bass808`.
 - **Holds in split charts.** Every split profile extends the default (808 lengths, holds
   from 1.5 beats in easy). The drums' easy tier takes the default's easy target (1.5 per
   second), so it holds the default's easy 808s: 142 of 142 on bladee, all of them on Tier A and
   the 808 set, 87 of 91 on Slakh (one separated song keeps 2 of 6). Pinning normal at 3.0 as
   well would keep those 4, but brings normal within 5 % of expert on 9 of 20 songs (2 now);
-  not done. Bass 808s are with track E (bass-stem 808 events, split-only, taken by split_v1 as
-  they are); today the bass chart holds few of them (Basic Pitch starts 808s late).
+  not done. Bass 808s: the next bullet.
 - **Cost.** About 35 s per audio minute after separation; separation stays 95 % of it.
 
 ## Version 2: beat level (2026-12-09)

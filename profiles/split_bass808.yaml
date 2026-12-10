@@ -1,4 +1,5 @@
-# Track E: the shipped split profile with a bass part that plays the 808s. `split` with
+# Track E: the split profile with a bass part that plays the 808s (shipped as `split` since
+# 2026-12-09). `split_bp_only` with
 # m2m.sustain's bass events: each kick that starts an 808 gives a bass-stem note at the stem's
 # own attack, with the 808's measured length and pitch, where that attack lies within 5 ms of
 # the kick; a Basic Pitch note on the stem from -30 to +80 ms around it merges into it (this
@@ -7,7 +8,7 @@
 # docs/tracks/E.md, "Bass-stem 808 events".
 # The full lattice block is repeated because `extends` replaces a key, it does not merge it.
 name: split_bass808
-extends: split
+extends: split_bp_only
 description: split with a bass-stem note for every 808 (m2m.sustain bass events, split-only).
 lattice:
   tau_ms: 12

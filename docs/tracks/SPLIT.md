@@ -24,7 +24,9 @@ associated beatmaps in research papers").
   attack start of the bass stem's power (`bp_attack`) gives the best bass F1 everywhere, and on
   the grid the only pitched bass that passes Tier A per instrument. Drums, the same in every
   variant, are best on the grid.
-- **Shipped: `--profile split`** (split_v1 0.6.1, section 6.7). It is `split_bp_attack_mixed`
+- **Shipped: `--profile split`** (split_v1 0.6.1, section 6.7). Since 3b626c7 `split` is
+  `split_bass808`: this profile (now `split_bp_only`) plus track E's bass-stem 808 notes
+  (docs/tracks/E.md, "Bass-stem 808 events"; DECISIONS). `split_bp_only` is `split_bp_attack_mixed`
   without "other", the winner under the per-instrument gate that the coordinator adopted.
   - It charts drums, bass, guitar, piano and vocals, and skips an instrument whose stems
     were flagged empty.

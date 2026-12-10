@@ -1,0 +1,23 @@
+# Split beatmaps with the bass from Basic Pitch alone: the shipped `split` until 2026-12-09, when
+# it gained track E's bass-stem 808 notes (`split_bass808`; DECISIONS, "Version 2: split beatmaps").
+# (docs/DECISIONS.md, "Version 2: split beatmaps";
+# docs/tracks/SPLIT.md): split_bp_attack_mixed, the winner under the per-instrument gate, without
+# "other", which fails its Tier A gate. One chart set per instrument, `<instrument>.<tier>`:
+# - drums: the default's ADTOF hits and 808 holds, kit lanes; easy at the default's easy target
+#   (split_v1's `tier_targets`), so it holds the 808s the default's easy tier holds;
+# - bass: Basic Pitch notes at the bass stem's attack starts, on the grid;
+# - guitar, piano, vocals: Basic Pitch notes timed by the stem's SuperFlux onsets, off the grid
+#   too. Tier A has no truth for them: they ship ungated, and results say so.
+# Every instrument's charts are judged at their events' samples (time_basis measured). An
+# instrument whose stems the separator flagged empty, or with too few notes, gets no charts.
+# Basic Pitch's events are split_only, so the whole-song charts beside them (easy, normal, hard,
+# expert) are the default profile's, byte for byte.
+name: split_bp_only
+extends: split_bp_attack_mixed
+description: per-instrument charts (drums, bass, guitar, piano, vocals) beside the default's whole-song charts.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    instruments: [drums, bass, guitar, piano, vocals]

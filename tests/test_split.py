@@ -404,11 +404,28 @@ def test_instruments_whose_stems_are_empty_get_no_charts(tmp_path):
     assert "stems_with_energy" not in report["instruments"]["drums"]
 
 
-def test_split_profile_is_the_winner_without_other():
-    """`split` (docs/DECISIONS.md, "Version 2: split beatmaps"): split_bp_attack_mixed, the
-    per-instrument winner, charting drums, bass, guitar, piano and vocals; its whole-song
+def test_split_profile_is_bp_only_with_bass_808s():
+    """`split` (docs/DECISIONS.md, "Version 2: split beatmaps") is split_bp_only with track E's
+    bass-stem 808 notes, and nothing else."""
+    split, b808, bp_only = (load_profile(n) for n in ("split", "split_bass808", "split_bp_only"))
+    for k in ("stems", "tempo", "events", "structure", "select", "lattice", "sync_convention"):
+        assert getattr(split, k) == getattr(b808, k), k
+    for k in ("stems", "tempo", "events", "structure", "select", "sync_convention"):
+        assert getattr(b808, k) == getattr(bp_only, k), k
+    lat = dict(b808.lattice)
+    assert lat["sustain"]["bass_events"] is True
+    assert bp_only.lattice["sustain"]["bass_events"] is False
+    lat["sustain"] = {**lat["sustain"], "bass_events": False}
+    assert lat == bp_only.lattice
+
+
+def test_split_bp_only_is_the_winner_without_other():
+    """`split_bp_only` (the shipped `split` until track E's bass 808s): split_bp_attack_mixed,
+    the per-instrument winner, charting drums, bass, guitar, piano and vocals; its whole-song
     charts take everything from the default."""
-    prof, winner, default = (load_profile(n) for n in ("split", "split_bp_attack_mixed", "default"))
+    prof, winner, default = (
+        load_profile(n) for n in ("split_bp_only", "split_bp_attack_mixed", "default")
+    )
     sel = prof.select.params
     assert prof.select.backend == "split_v1" and winner.select.backend == "split_v1"
     assert sel["instruments"] == ["drums", "bass", "guitar", "piano", "vocals"]
