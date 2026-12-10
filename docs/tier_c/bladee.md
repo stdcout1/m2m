@@ -16,6 +16,7 @@ true peak +0.7 dBTP). No human chart, so judge by ear.
 | `bladee_default_detected` | default (`holds_kick808_replace_easy1p5`, `m2m.sustain` 0.2.0) | 08bc155 | detected: the MP3 alone (acceptance 1) |
 | `bladee_default_bpm150` | default (`holds_kick808_replace_easy1p5`, `m2m.sustain` 0.2.0) | 08bc155 | `--bpm 150`, the human's beat level |
 | `bladee_split_bpm150` | `split` (= `split_bass808`: per-instrument charts beside the default's, the bass with its 808s; overlays `audition_<instrument>.<tier>.flac`). Since 9f1d958 the default is `split`, so this is the default's output. | 3b626c7 | `--bpm 150` |
+| `bladee_beatmap_bpm150` | `m2m export` of `bladee_split_bpm150` (m2m-beatmap 1.0.0: 28 maps, `preview.html`, `audition_drums.{kick.easy,snare.hard,hihat.expert}.flac`) | 6a3e7f7 | `--bpm 150` |
 | `bladee_split_bp_only_bpm150` | `split_bp_only` (the bass from Basic Pitch alone) | 56f94de | `--bpm 150` |
 | `bladee_holds_v010_detected` | default at cbbd498 (`m2m.sustain` 0.1.0: the holds the human first heard) | cbbd498 | detected |
 | `bladee_holds_v010_bpm150` | the same | cbbd498 | `--bpm 150` |

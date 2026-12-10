@@ -41,8 +41,9 @@ decisions table and the questions at the end. What was decided since, with the n
     rule).
   - **Track SPLIT** (an Agent-tool subagent): a full-rate Slakh benchmark and the route to
     RWC-P.
-  - **Track G** (`tracks/G-game-export.md`): `m2m export`, the beatmap package for the
-    human's own game, in our own neutral JSON, per instrument and per drum piece.
+- **Game export (track G, done):** `m2m export` / `m2m run --export` write an `m2m-beatmap`
+  package for the human's own game (docs/formats/m2m-beatmap.md, the integration guide beside
+  it), with maps per instrument and tier, and for drums a kit map plus a map per piece.
 - **Contract changes since Phase 0** (on main, by the coordinator):
   - charts gained `instrument` and `lanes`;
   - BENCHMARK.md gained the split metrics and a per-instrument gate.

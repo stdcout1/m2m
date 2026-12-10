@@ -520,3 +520,30 @@ try to double/half it." Beat-level detection is not changed; the user chooses.
   costs one line and a 30 s rerun. A beat-level confidence from the tracker's own
   activations (half-beat strength) would be the next step if the false alarms annoy.
 
+## Version 2: game export, `m2m-beatmap` 1.0.0 (2026-12-10)
+
+The human: "an output that is split by instrument and for drums split by kicks, snares, etc.
+in the beat map form", for their own game, in our own neutral JSON, drums both as a kit map and
+as a map per piece; "make the agent think about all the things we can give to make the future
+integration of this format easier". Track G (workmux, with sub-tracks G-preview and G-ts),
+docs/tracks/G.md; format docs/formats/m2m-beatmap.md, guide docs/formats/m2m-beatmap-integration.md.
+
+- **Shipped:** `m2m export CHART --out PKG [--preview]`, `m2m run ... --export PKG
+  [--export-stems]`, `m2m audition PKG --map ID`, `m2m preview PKG`. A package is a directory:
+  `manifest.json`, `song.json` (tempo, timing points, beats, sections, preview, energy),
+  `maps/<part>[.<piece>].<tier>.json`, the canonical audio (and stems on request).
+- **Times are integer ms, rounded half to even** from the exact sample, with the sample and the
+  rational beat beside each note. This is the only quantisation (invariant 4): over 123,299
+  exported times the largest error is 0.500 ms, 100 % within 5/10/20/50 ms.
+- **Drum-piece maps filter the kit map** (variant A). Against per-piece selection (B): A
+  partitions the kit map and keeps every hold; B lost bladee's snare and kept 49 of its 142 easy
+  808 holds, and 9 to 13 % of its notes were outside the same tier's kit map. B is a selection,
+  so it would need canonical piece charts: G's contract diff
+  (docs/tracks/G/piece-charts-contract.diff) is not applied.
+- **Integration:** semver with unknown fields ignored and `ext` namespaces, published schemas,
+  SHA-256 of every file and the PCM hash, deterministic output, advisory hit windows from each
+  part's measured timing, a Python reader (standard library only) and a TypeScript reader that
+  pass one 13-case conformance suite, and golden packages from Tier A.
+- **Open:** 103 events' `end_beat` lie past the end of the audio (up to 163 ms; Slakh, the 808
+  set), sent to track E; the preview page has not been opened in a browser yet.
+
