@@ -422,9 +422,10 @@ def test_split_profile_is_bp_only_with_bass_808s():
 def test_split_bp_only_is_the_winner_without_other():
     """`split_bp_only` (the shipped `split` until track E's bass 808s): split_bp_attack_mixed,
     the per-instrument winner, charting drums, bass, guitar, piano and vocals; its whole-song
-    charts take everything from the default."""
+    charts take everything from the whole-song profile (the default's whole-song charts)."""
     prof, winner, default = (
-        load_profile(n) for n in ("split_bp_only", "split_bp_attack_mixed", "default")
+        load_profile(n)
+        for n in ("split_bp_only", "split_bp_attack_mixed", "holds_kick808_replace_easy1p5")
     )
     sel = prof.select.params
     assert prof.select.backend == "split_v1" and winner.select.backend == "split_v1"

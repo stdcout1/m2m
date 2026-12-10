@@ -21,6 +21,7 @@ from m2m.audition import render as audition
 from m2m.bench import run_bench
 from m2m.jsonio import read_json, sha256_file
 from m2m.pipeline import Pipeline, load_profile, with_overrides
+from m2m.stages import make_backend
 from m2m.timebase import TempoMap
 from m2m.validate import result_errors, validate
 
@@ -354,9 +355,24 @@ def test_audition_renders_click_overlay(tmp_path, dataset):
 
 
 def test_default_profile_is_the_phase2_decision():
-    # docs/DECISIONS.md, "Phase 2 integration": the default is modular_drums, with track S's
-    # band guard (version 2 task 1) and level gate (task 2): modular_drums_guard_gate
-    r = load_profile("default").resolved()
+    # docs/DECISIONS.md: since 2026-12-10 the default writes split charts (`split`), beside
+    # whole-song charts that are holds_kick808_replace_easy1p5's, the whole-song-only default of
+    # before, which stays selectable under that name.
+    default, whole = load_profile("default"), load_profile("holds_kick808_replace_easy1p5")
+    split = load_profile("split")
+    for k in ("stems", "tempo", "events", "structure", "select", "lattice", "sync_convention"):
+        assert getattr(default, k) == getattr(split, k), k
+    assert default.select.backend == "split_v1"
+    inner = make_backend("select", "split_v1", default.select.params).params["heuristic"]
+    assert inner == whole.select.params
+    assert [e for e in default.events if not e.split_only] == list(whole.events)
+    lat = dict(default.lattice)
+    assert lat["sustain"]["bass_events"] is True  # split-only notes: the second layer
+    lat["sustain"] = {**lat["sustain"], "bass_events": False}
+    assert lat == whole.lattice
+    # Phase 2 integration: the whole-song charts are modular_drums, with track S's band guard
+    # (version 2 task 1) and level gate (task 2): modular_drums_guard_gate
+    r = whole.resolved()
     assert r["lattice"]["timing_band_floor_db"] == -20
     assert r["lattice"]["timing_level_gate_db"] == 15
     # version 2 long notes: 808 lengths on kicks (track E), held from 1.5 beats in easy (track C)
@@ -370,3 +386,31 @@ def test_default_profile_is_the_phase2_decision():
     assert [e["backend"] for e in r["events"]] == ["adtof_mix"]
     assert r["lattice"]["timing_source"] == "stem_band"
     assert r["structure"]["backend"] == "bars_selfsim" and r["select"]["backend"] == "heuristic_v1"
+
+
+def test_run_names_missing_environments_before_it_starts(tmp_path, monkeypatch, dataset):
+    """A fresh checkout without shared/envs/basic_pitch: `m2m run` with the default stops
+    before decoding, names the environment and says how to set it up (handoff.md, "Backend
+    environments", which must carry the same commands)."""
+    from m2m import cli
+
+    for var in ("M2M_BEAT_THIS_PYTHON", "M2M_AUDIO_SEPARATOR_PYTHON"):
+        monkeypatch.delenv(var, raising=False)
+    shared = tmp_path / "shared"
+    for env in ("adtof", "audio-separator", "beat_this"):
+        (shared / "envs" / env / "bin").mkdir(parents=True)
+        (shared / "envs" / env / "bin" / "python").touch()
+    monkeypatch.setenv("M2M_SHARED", str(shared))
+    missing = cli.missing_environments(load_profile("default"))
+    assert missing == [("shared/envs/basic_pitch", "events.bp_attack", True)]
+    assert cli.missing_environments(load_profile(cli.WHOLE_SONG_PROFILE)) == []
+    text = cli.environment_help("default", missing)
+    assert "shared/envs/basic_pitch/bin/python" in text and cli.WHOLE_SONG_PROFILE in text
+    handoff = " ".join((Path(__file__).parents[1] / "handoff.md").read_text().split())
+    handoff = handoff.replace(" \\ ", " ")  # shell line continuations
+    for line in text.splitlines():
+        if line.startswith("  uv "):
+            assert line.strip() in handoff, line
+    song, work = dataset / "click_120" / "mix.320.mp3", tmp_path / "w"
+    argv = ["run", str(song), "--out", str(tmp_path / "o"), "--work", str(work)]
+    assert cli.main(argv) == 2 and not work.exists()

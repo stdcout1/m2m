@@ -13,6 +13,70 @@ def _csv(text: str | None) -> tuple[str, ...]:
     return tuple(x.strip() for x in text.split(",") if x.strip()) if text else ()
 
 
+# The whole-song charts of the default, without its split charts (no Basic Pitch needed).
+WHOLE_SONG_PROFILE = "holds_kick808_replace_easy1p5"
+
+
+def missing_environments(profile) -> list[tuple[str, str, bool]]:
+    """(environment, model id, split only) for each of `profile`'s backends that runs in a
+    shared/envs/<name> environment whose Python is missing. A backend module's own
+    env_python() decides where that Python is when it has one (it honours the module's
+    override variable); otherwise it is shared/envs/<name>/bin/python."""
+    import importlib
+
+    from m2m.paths import shared_dir
+    from m2m.stages import make_backend
+
+    specs = [
+        ("stems", profile.stems),
+        ("tempo", profile.tempo),
+        *(("events", e) for e in profile.events),
+        ("structure", profile.structure),
+        ("select", profile.select),
+    ]
+    out = []
+    for stage, spec in specs:
+        b = make_backend(stage, spec.backend, spec.params, spec.name)
+        env = b.info.environment
+        if not env.startswith("shared/envs/"):
+            continue
+        mod = importlib.import_module(type(b).__module__)
+        if hasattr(mod, "env_python"):
+            py = Path(mod.env_python())
+        else:
+            py = shared_dir() / env.removeprefix("shared/") / "bin" / "python"
+        if not py.exists():
+            out.append((env, b.model_id, bool(getattr(spec, "split_only", False))))
+    return out
+
+
+def environment_help(profile_name: str, missing: list[tuple[str, str, bool]]) -> str:
+    """What `m2m run` prints when backend environments are missing: which, and how to set
+    them up (handoff.md, "Backend environments")."""
+    lines = [f"profile {profile_name}: backend environments missing (nothing was run):"]
+    lines += [f"  {env}/bin/python, for {mid}" for env, mid, _ in missing]
+    lines.append(
+        'Set them up as handoff.md, section "Backend environments", says (once per machine).'
+    )
+    envs = {env for env, _, _ in missing}
+    if "shared/envs/basic_pitch" in envs:
+        lines += [
+            "Basic Pitch:",
+            "  uv venv shared/envs/basic_pitch --python 3.11",
+            "  uv pip install --python shared/envs/basic_pitch/bin/python --no-deps "
+            "basic-pitch==0.4.0",
+            '  uv pip install --python shared/envs/basic_pitch/bin/python "librosa>=0.8.0" '
+            '"mir-eval>=0.6" "pretty-midi>=0.2.9" "resampy>=0.2.2,<0.4.3" scikit-learn scipy '
+            'typing-extensions onnxruntime "setuptools<80"',
+        ]
+    if all(split for _, _, split in missing):
+        lines.append(
+            "Only the split charts need them: --profile "
+            f"{WHOLE_SONG_PROFILE} writes the whole-song charts alone."
+        )
+    return "\n".join(lines)
+
+
 def cmd_run(a) -> int:
     from m2m.paths import default_work_dir
     from m2m.pipeline import Pipeline, load_profile, with_overrides
@@ -27,6 +91,9 @@ def cmd_run(a) -> int:
     )
     if _csv(a.oracle) and not a.truth:
         print("--oracle needs --truth", file=sys.stderr)
+        return 2
+    if missing := missing_environments(profile):  # before minutes of separation, not after
+        print(environment_help(profile.name, missing), file=sys.stderr)
         return 2
     pipe = Pipeline(
         profile,
