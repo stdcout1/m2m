@@ -55,9 +55,10 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
 | `m2m bench --profile P [--oracle tempo] [--track T --variant NAME]` | Benchmark on Tier A; writes `shared/results/<track>/<variant>/<UTC>_<sha>.json` (+ `.items.json` per-item detail). |
 | `m2m leaderboard [--out docs/LEADERBOARD.md]` | Rank result files on identical item lists. |
 | `m2m audition out/chart.json [--tier hard] [--mode split]` | Click overlay of one tier, to judge sync and selection by ear. |
-| `m2m export out/chart.json --out PKG [--audio copy\|wav\|none] [--stems DIR]` | Beatmap package for the human's game (`docs/formats/m2m-beatmap.md`): manifest, a map per part and tier, per drum piece and tier, and the whole song's tiers; `song.json`; the audio. Times in integer ms within 0.5 ms; playability checks reported. |
-| `m2m run ... --export PKG [--export-stems]` | Also write the beatmap package (with the run's separated stems). |
-| `m2m audition PKG --map drums.kick.easy [--mode split] [--audio FILE]` | Click overlay of one map of a beatmap package (any part, tier or drum piece), with the chart audition's sound; refuses audio whose PCM does not match the manifest. |
+| `m2m export out/chart.json --out PKG [--audio copy\|wav\|none] [--stems DIR] [--vocal-stem F] [--pitch auto\|off\|pyin\|crepe]` | Beatmap package for the human's game (`docs/formats/m2m-beatmap.md`, format 1.1): manifest with band slots, a map per part and tier, per drum piece and tier, and the whole song's tiers; `song.json`; the audio; pitch lines of the vocal stem for a microphone (`pitch/vocals.json`). Times in integer ms within 0.5 ms; playability checks reported. |
+| `m2m run ... --export PKG [--export-stems] [--pitch ...]` | Also write the beatmap package (pitch lines from the run's vocal stem; the stems themselves copied only with `--export-stems`). |
+| `m2m audition PKG --map drums.kick.easy [--mode split] [--audio FILE]` | Click overlay of one map of a beatmap package (any part, tier or drum piece), with the chart audition's sound; refuses audio whose PCM does not match the manifest. `--pitch vocals` sings the package's pitch lines back as a tone instead. |
+| `python scripts/g_pitch_eval.py synth\|calibrate\|rwc\|summary [--trackers pyin,crepe]` | Pitch trackers (`m2m.vocal_pitch`): accuracy on synthetic singing with exact F0 and on RWC-P vocal stems against AIST F0; `calibrate` writes `src/m2m/calibration/pitch.<tracker>.json`. CREPE needs `shared/envs/crepe` (`vocal_pitch.ENV_SETUP`). |
 | `m2m preview PKG [--out FILE]` or `m2m export ... --preview` | `preview.html` in the package: one self-contained page (no network) with a map picker, note highway, overview strip, checks and note clicks. Load the audio file into the page for sample-accurate clicks; the page states its sync accuracy. |
 | `m2m backends [--check]` | Registered backends with licence and measured bias; `--check` fails on missing or stale calibration. |
 | `m2m validate FILE` / `python spec/validate_chart.py --strict FILE` | Validate a chart document. |
@@ -83,8 +84,10 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
   reference reader, `conformance.py` the golden packages and reader cases in
   `tests/fixtures/beatmap/` (`python -m m2m.beatmap.conformance --write` after a deliberate
   format change). Schemas in `src/m2m/schemas/beatmap/`, copied to `docs/formats/m2m-beatmap/`.
-  `audition.py` renders a package map as a click overlay; `preview.py` writes `preview.html` from
+  `audition.py` renders a package map as a click overlay (and pitch lines as a tone); `preview.py` writes `preview.html` from
   `preview_template.html` and `preview.js` (driven under node by `tests/beatmap_preview_harness.js`).
+  `src/m2m/vocal_pitch.py`: the F0 trackers behind the pitch lines (pYIN, CREPE tiny), their
+  voicing gate, phrases and calibrated bias; listed by `m2m backends`.
 
 ## Adding a backend
 

@@ -1,0 +1,43 @@
+{
+  "model_id": "pitch.pyin",
+  "version": "0.2.0",
+  "bias_ms": 0.25,
+  "bias_samples_at_44100": 11,
+  "n": 6,
+  "spread_between_cases_ms": 0.75,
+  "stable": true,
+  "method": "lag minimising the clipped squared pitch error of the contour against synthetic singing with an exact F0 (scripts/g_pitch_eval.py, clean cases; frames within 60 ms of a voicing boundary left out); the median over cases",
+  "per_case": {
+    "low_detached": {
+      "lag_ms": -0.25
+    },
+    "low_legato": {
+      "lag_ms": 0.5
+    },
+    "mid_detached": {
+      "lag_ms": 0.0
+    },
+    "mid_legato": {
+      "lag_ms": 0.25
+    },
+    "high_detached": {
+      "lag_ms": 0.25
+    },
+    "high_legato": {
+      "lag_ms": 0.5
+    }
+  },
+  "params": {
+    "target_sr": 22050,
+    "hop": 256,
+    "frame_length": 1024,
+    "fmin": 65.0,
+    "fmax": 1100.0
+  },
+  "gate": {
+    "rms_floor_db": 45.0,
+    "local_s": 5.0,
+    "local_floor_db": 20.0,
+    "min_run_ms": 50.0
+  }
+}

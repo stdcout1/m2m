@@ -225,6 +225,42 @@
               "null"
             ],
             "description": "The part's separated stem in the package, if included."
+          },
+          "release": {
+            "type": "object",
+            "description": "1.1: the suggested release window of this part's holds (advisory): the larger of base_ms and beat_fraction of the beat at the hold's end, plus end_timing_p95_ms when measured. Each hold carries the result as release_window_ms.",
+            "properties": {
+              "base_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "beat_fraction": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[numerator, denominator] of a beat."
+              },
+              "end_timing_p95_ms": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Measured 95th-percentile error of this part's hold ends; null until measured."
+              },
+              "end_timing_measured": {
+                "type": "boolean"
+              },
+              "end_timing_source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
           }
         }
       }
@@ -316,6 +352,102 @@
               "type": "integer"
             },
             "description": "Count per playability check that fired."
+          },
+          "derived_from": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "1.1: the maps this map's notes come from (their `from` links), sorted; empty when none. Links are one way: a whole-song map names instrument maps, a drum kit map its piece maps."
+          }
+        }
+      }
+    },
+    "band": {
+      "type": "object",
+      "description": "1.1: the parts several players can take at once (band play). Each player takes one slot, at most one player per slot, and plays any one of the slot's maps (any tier); slots play together on the one audio clock. Single players may take any map, `full` included.",
+      "properties": {
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "part",
+              "maps"
+            ],
+            "properties": {
+              "part": {
+                "type": "string"
+              },
+              "maps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Every map of the part: kit and piece maps, all tiers."
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "How the part can be played: buttons (lane notes); microphone (pitch lines). Readers accept other values."
+              },
+              "microphone": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The pitch-line document a microphone player is judged against."
+              },
+              "stem": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The part's stem in the package, to mute the part on a miss."
+              }
+            }
+          }
+        },
+        "not_in_band": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Parts for single players only: full (it plays every stem) and lead."
+        }
+      }
+    },
+    "pitch": {
+      "type": "array",
+      "description": "1.1: pitch-line documents (pitch/<part>.json), for a microphone.",
+      "items": {
+        "type": "object",
+        "required": [
+          "part",
+          "file"
+        ],
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "tracker": {
+            "type": "string"
+          },
+          "phrases": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "voiced_ms": {
+            "type": "number",
+            "minimum": 0
           }
         }
       }

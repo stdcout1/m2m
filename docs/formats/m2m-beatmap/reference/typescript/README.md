@@ -81,6 +81,22 @@ function frame(songMs: number) {  // ms since the first frame of pkg.audioFile
 }
 ```
 
+Format 1.1 (all optional; a game that ignores them still plays every map):
+
+```ts
+for (const slot of pkg.bandSlots) {        // one player per part, any map of slot.maps
+  console.log(slot.part, slot.maps, slot.inputs, slot.stem);
+}
+const lines = await pkg.loadPitch("vocals"); // pitch lines for a microphone, or null
+for (const ph of lines?.phrases ?? []) {
+  ph.frames.time_ms;  // integer ms, one frame every hop_samples
+  ph.frames.pitch;    // fractional MIDI note number, null where unvoiced
+}
+await pkg.checkLinks();                     // every `from` link resolves; returns the count
+const hold = map.notes.find((n) => n.type === "hold");
+hold?.detail.release_window_ms;             // [early, late] ms around end_time_ms
+```
+
 Beats, for engines that work in them (`tempo.ts`):
 
 ```ts

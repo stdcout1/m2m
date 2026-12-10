@@ -1,10 +1,317 @@
-# Track G report: game export (m2m-beatmap 1.0.0)
+# Track G report: game export (m2m-beatmap 1.1.0)
 
 The human asked (2026-12-10) for "an output that is split by instrument and for drums split by
 kicks, snares, etc. in the beat map form", in our own neutral JSON, with drums both as one kit
 map and as a map per piece, and a format that makes the future integration easy.
 
-## Recommendation
+## Version 2: the human's game design (format 1.1.0)
+
+The brief (2026-12-10, `docs/DECISIONS.md` "Version 2: the human's game design"): vocals for a
+microphone, band and single player, derived-from links, releases. The human's answers it
+builds on: band and single player are both first-class; keyboard input with 3 to 5 lanes; the
+vocal player picks microphone or buttons; releases are judged loosely (about 100 ms or a
+fraction of a beat); the whole-song chart becomes a one-way derivation of the instrument charts,
+and the drum chart a derivation of the piece charts (track C builds them). Rebased on main
+(1aba759) first.
+
+**Summary.**
+- **Format 1.1.0**, all additive: a 1.0 reader reads 1.1 packages. Golden packages, the
+  conformance suite (17 cases, 3 new rejects and a new `derived` package) and both reference
+  readers follow it.
+- **Pitch lines for a microphone** (`pitch/vocals.json`): the vocal stem's F0 contour, per
+  phrase, one frame every 10 ms, from **CREPE tiny** (torchcrepe 0.0.24, MIT). On RWC-P's 30
+  separated vocal stems against AIST's hand-corrected F0, CREPE tiny beats pYIN (librosa, ISC)
+  on raw pitch accuracy, 0.881 against 0.841 (+0.040 [+0.023, +0.057]), with voicing tied and a
+  similar cost (56 against 48 s per audio minute, under load). Timing bias measured on synthetic
+  singing with an exact F0: -1.6 ms, unstable (it varies with pitch over 3.5 ms; reported, not
+  tuned away). pYIN stays as `--pitch pyin` (bias +0.25 ms, stable).
+- **Voicing gate and phrases** chosen on RWC-P: a second loudness floor, 20 dB under the
+  loudest frame within 5 s, cuts voicing false alarms against AIST's lead from 0.51 to 0.19 at
+  a recall cost of 0.009, and phrases joined across 250 ms come out as many as the lead's sung
+  lines (339 against 362).
+- **Microphone judging** suggested per tier (octave folded, +-250 to +-50 cents, 100 or 50 ms
+  of slack, full marks at 85 % of a phrase's frames), checked with simulated singers.
+- **Band**: `manifest.band.slots[]`, one per part, each listing every map a player of that part
+  may choose (any tier), its inputs (`buttons`, plus `microphone` where pitch lines exist), and
+  its stem. The guide covers muting a missed part (measured below) and keeping parts in sync.
+- **Derived-from links**: `notes[].from: {map, event}`, one way, checked by the exporter and both
+  readers. The canonical shape is a contract diff for the coordinator to agree with track C:
+  `docs/tracks/G/derivation-contract.diff`.
+- **Releases**: every hold carries `release_window_ms: [early, late]`, the larger of 100 ms and
+  a quarter beat, cut at the hold's start and at the next note on the lane. `parts[].release`
+  holds the rule and a `null` end accuracy, until track E reports one.
+
+### Vocals for a microphone
+
+**What a package carries** (`docs/formats/m2m-beatmap.md`, "Pitch lines"): per phrase, columns
+of frames (`sample`, `time_ms`, `pitch` as fractional MIDI or null, `voiced`, `confidence`),
+the tracker with its licence and bias, its measured accuracy, and suggested judging. A frame's
+sample is its analysis window's centre minus the calibrated bias; nothing is smoothed or moved
+frame by frame. `m2m.vocal_pitch` measures it; `m2m export` (and `m2m run --export`) run it on
+the vocal stem (`--stems`, `--vocal-stem`, or the run's own stems) whenever the chart has a
+vocals part. The contour is cached by stem content under `shared/cache/pitch/`.
+
+**Trackers.** Permissive licences only, each in its own environment:
+
+| Tracker | Licence | Environment | Settings |
+|---|---|---|---|
+| pYIN (librosa 0.11) | ISC | `shared/envs/basic_pitch` (exists for Basic Pitch) | stem decimated to about 22 kHz, hop 256 (512 canonical samples), frame 1024 (46 ms: 2048 smoothed vibrato away), 65 to 1100 Hz |
+| CREPE tiny (torchcrepe 0.0.24) | MIT (the weights ship in the package) | `shared/envs/crepe` (CPU torch, 1.4 GB) | 16 kHz, 10 ms hop, Viterbi; voiced where the periodicity (median of 3) is at least 0.21 |
+
+CREPE full was dropped on cost: 446 s for 24 s of audio on this machine under load. Both
+trackers share one gate and one phrase rule, chosen by the sweep below (version 0.2.0: unvoiced
+45 dB under the stem's loudest frame or 20 dB under the loudest within 5 s; runs under 50 ms
+dropped; runs closer than 250 ms joined into a phrase; phrases under 150 ms voiced dropped).
+The tracker comparison ran with version 0.1.0's gate (45 dB only, 350 ms), the same for both.
+
+**Synthetic singing with an exact F0** (`scripts/g_pitch_eval.py synth`): six 24 s cases
+(low, mid and high voices; detached and legato), from `m2m.synth_vocals`'s voice with two
+changes so that its F0 is known at every sample (recorded instantaneous frequency; zero-phase
+formant filters), and a slow gain that brings each note to its intended level. Clean, and with
+backing bleed at -15 dB. Means over cases, version 0.2.0 (the shipped gate):
+
+| | pYIN clean | CREPE tiny clean | pYIN bleed | CREPE tiny bleed |
+|---|---|---|---|---|
+| raw pitch accuracy (within 50 c) | 0.789 | 0.831 | 0.817 | 0.729 |
+| raw chroma accuracy | 0.909 | 0.887 | 0.908 | 0.789 |
+| median abs error (cents) | 5.3 | 10.6 | 5.3 | 11.6 |
+| voicing recall / false alarm | 0.985 / 0.005 | 0.932 / 0.004 | 0.961 / 0.300 | 0.823 / 0.236 |
+| lag (median over cases) | +0.25 ms (spread 0.75) | -1.62 ms (spread 3.50) | +0.25 ms (0.75) | -1.50 ms (3.00) |
+
+- The clean lags are the calibrations (`src/m2m/calibration/pitch.pyin.json`,
+  `pitch.crepe.json`): pYIN +0.25 ms, stable; CREPE tiny -1.625 ms, unstable, from -3.0 ms
+  (low legato) to +0.5 ms (high legato): CREPE's lag depends on the pitch.
+- pYIN's misses on the clean voice are mostly octave errors on the low voices (chroma 0.909
+  against raw 0.789).
+- The bleed variant is a stress test (backing at -15 dB in every frame, which a separated stem
+  does not have): the lines then follow the backing in a quarter of the voice's rests.
+- **The level gain is a fix found on the way.** The first version of the voice let note levels
+  spread over 25 to 32 dB within a case (running the formant resonators forward and backward
+  squares their response, so a note whose harmonics miss the formants came out far quieter).
+  The 0.2.0 gate then unvoiced up to half of the voice, which RWC-P's real stems (compressed
+  studio vocals) did not show (recall -0.009). The voice is now levelled to its intended 4.4 dB
+  spread; the table and calibrations above are with it. The tracker comparison on RWC-P never
+  used the synthetic voice.
+
+**RWC-P vocal stems against AIST's F0** (`scripts/g_pitch_eval.py rwc`; 30 excerpts of 45 s,
+track SPLIT's BS-RoFormer stems; RWC-P and its annotations are CC BY-NC 4.0, so only these
+statistics are committed). Means over songs, the difference with a 95 % bootstrap over songs:
+
+| | pYIN | CREPE tiny | CREPE - pYIN |
+|---|---|---|---|
+| raw pitch accuracy | 0.841 | 0.881 | +0.040 [+0.023, +0.057] |
+| raw chroma accuracy | 0.854 | 0.891 | +0.037 [+0.022, +0.053] |
+| voicing recall | 0.951 | 0.955 | +0.005 [-0.005, +0.014] |
+| voicing false alarm | 0.500 | 0.512 | +0.012 [-0.015, +0.040] |
+| overall accuracy | 0.737 | 0.760 | +0.023 [+0.007, +0.037] |
+| median abs error (cents) | 9.4 | 12.5 | |
+| p95 abs error within a semitone (cents) | 55.8 | 46.3 | |
+| octave errors (of frames voiced in both) | 1.2 % | 1.1 % | |
+| lag against AIST (median, IQR; 0.1.0 calibration) | +8 ms (+7..+9) | 0 ms (-2..+4) | |
+| cost per audio minute (load average 20 to 30) | 48 s | 56 s | |
+
+- **Choice: CREPE tiny**, on pitch accuracy where it matters (real separated singing), with
+  voicing tied and a similar cost. pYIN is more precise when right (median 9 against 12 cents)
+  but wrong more often.
+- **Voicing false alarm is about 0.5 for both** with version 0.1.0's gate: half the frames where AIST marks the *lead*
+  silent are voiced in the lines. AIST annotates the lead melody only; the stem also holds
+  harmonies, backing vocals and reverb tails, which the lines follow. The judging advice
+  accounts for it (below), and it is an open item.
+- **Timing.** The two trackers, calibrated to agree within about 2 ms on synthetic singing,
+  disagree by 8 ms on real singing against AIST, whose own timing is known to about 5 ms
+  (DECISIONS.md). So the lines' absolute timing on real singing is uncertain at that level. A
+  microphone judge uses windows of 50 ms or more, so this does not matter to the game; track
+  V's 3 ms vocal truth would settle it.
+- **Voicing onsets** in the lines match only 31 % (CREPE) to 36 % (pYIN) of AIST's onsets
+  within 100 ms, because the lines bridge breaths; of the matched ones, 89 to 91 % are within
+  50 ms. The lines are not a note-onset detector; the vocal button maps are.
+
+**Lines against the package's own vocal maps** (RWC_P048, exported to
+`shared/cache/track_g/v2/rwc_p048_pkg`): the median of the pitch lines over each
+`vocals.<tier>` note against that note's `pitch` (Basic Pitch), octave folded, with CREPE tiny
+lines (version 0.2.0). Every note of every tier lies under voiced lines. The median difference
+is 8 cents; 87 to 94 % of notes are within 50 cents, and within 100 cents the share barely
+grows (expert 89.4 % to 90.2 %): the rest differ by more than a semitone, a different voice or
+note in one of the two, not intonation. The button maps and the lines tell the same melody.
+The 45 s excerpt gives 10 phrases of 1.4 to 5.8 s (version 0.1.0's gate: 4, up to 20 s).
+
+**Voicing gate and phrases** (`scripts/g_pitch_eval.py gates`, CREPE tiny, the same 30
+excerpts; the raw tracker output is computed once, every gate applied offline). A frame is
+unvoiced under a loudness floor: under the stem's loudest frame (`gN`), or additionally under
+the loudest frame within +-L s (`g45 lLsN`). Phrases are compared with AIST's lead by the same
+rule (join voiced runs closer than the gap; drop phrases under 150 ms voiced): count, and the
+share of phrase starts with a start of the other within 150 ms (R against AIST's, P of ours).
+
+| Gate | Pitch acc. | Voicing recall | False alarm | Overall | Phrases at 250 ms (AIST 362) | Starts R / P |
+|---|---|---|---|---|---|---|
+| g45 (version 0.1.0) | 0.881 | 0.955 | 0.512 | 0.760 | 178 | 0.42 / 0.84 |
+| g30 | 0.879 | 0.953 | 0.374 | 0.802 | 257 | 0.63 / 0.85 |
+| g20 | 0.871 | 0.941 | 0.173 | 0.855 | 346 | 0.84 / 0.87 |
+| g15 | 0.838 | 0.899 | 0.103 | 0.854 | 381 | 0.87 / 0.83 |
+| g45 l2s20 | 0.876 | 0.948 | 0.210 | 0.848 | 330 | 0.79 / 0.86 |
+| **g45 l5s20 (shipped, 0.2.0)** | 0.875 | 0.946 | 0.192 | 0.852 | 339 | 0.82 / 0.87 |
+| g45 l5s15 | 0.852 | 0.917 | 0.119 | 0.859 | 367 | 0.86 / 0.84 |
+
+At a 150 ms gap AIST gives 680 phrases (the shipped gate 542), at 350 ms 287 (265).
+- A stricter floor removes most false alarms (reverb tails and backing vocals far under the
+  lead) at almost no cost in recall down to 20 dB; at 15 dB recall and pitch accuracy fall.
+- **Shipped: 45 dB under the loudest frame and 20 dB under the loudest frame within 5 s**, with
+  **250 ms phrase gaps**. The local floor scores like the global 20 dB floor on these 45 s
+  excerpts, and is chosen because a whole song has dynamics an excerpt lacks: a quiet verse is
+  measured against itself, not against the loudest chorus. At 250 ms the phrases match AIST's
+  in number (339 against 362), about 3.7 s each, a sung line.
+- Two parameters chosen on 30 excerpts of one collection (Japanese pop, studio recordings):
+  not tested on other genres, live recordings or full songs. The tracker comparison above was
+  run with the 0.1.0 gate (45 dB, the same for both trackers); what the false alarm left
+  (0.19) is made of was not examined (backing vocals near the lead's level would explain it).
+
+**Judging a microphone** (`scripts/g_pitch_eval.py judge`; the guide's section 8). A judge
+scores each voiced frame of the lines: the singer's pitches within +-slack of it, octave folded
+to the line (as UltraStar Deluxe does, `src/base/UNote.pas`: its pitch is quantised to
+semitones and a hit is within 2, 1 or 0 semitones on easy, medium, hard), hit within a cents
+tolerance. Simulated singers on the 30 RWC-P songs against CREPE tiny's lines (shipped gate):
+`lead` is AIST's F0 of the lead vocal (a flawless singer), `semitone` that singer a semitone
+sharp, `monotone` the lead's median note held throughout. Share of the lines' voiced frames
+hit, mean over songs [10th percentile]:
+
+| Slack | Singer | 50 c | 75 c | 100 c | 150 c | 250 c |
+|---|---|---|---|---|---|---|
+| 0 ms | lead | 0.86 [0.80] | 0.89 [0.83] | 0.89 [0.84] | 0.90 [0.85] | 0.91 [0.86] |
+| 50 ms | lead | 0.94 [0.90] | 0.95 [0.91] | 0.95 [0.91] | 0.96 [0.92] | 0.96 [0.93] |
+| 50 ms | semitone | 0.38 [0.29] | 0.58 [0.51] | 0.86 [0.83] | 0.95 [0.91] | 0.96 [0.92] |
+| 50 ms | monotone | 0.16 [0.08] | 0.22 [0.12] | 0.26 [0.14] | 0.35 [0.18] | 0.55 [0.35] |
+| 100 ms | lead | 0.95 [0.92] | 0.96 [0.93] | 0.96 [0.93] | 0.97 [0.93] | 0.97 [0.95] |
+
+Per phrase (349 phrases), a flawless lead singer reaches 85 % of the voiced frames on 94 % of
+phrases at +-50 c and 50 ms slack, and on 96 % at +-150 c and 100 ms.
+- **Suggested** (the pitch document's `judging`, the guide's table): easy +-250 c and 100 ms,
+  normal +-150 c and 100 ms, hard +-75 c and 50 ms, expert +-50 c and 50 ms; full marks for a
+  phrase at 85 % of its voiced frames; octave folding; unvoiced frames not judged.
+- A slack is needed: without it even the flawless singer hits only 86 % at +-50 c, because the
+  lines' voicing edges and timing differ from the lead's.
+- Hard and expert separate a semitone error (0.58 and 0.38 against 0.95); easy and normal
+  forgive it, as UltraStar's easy and medium do. The monotone singer stays at 16 to 55 %.
+- Simulated singers only: no player has sung against the lines yet.
+
+**Audition.** `m2m audition PKG --pitch vocals [--mode split]` sings the lines back as a tone
+over the song (two harmonics, silent where unvoiced), to judge them by ear. Rendered for
+RWC_P048 (`shared/cache/track_g/v2/rwc_p048_pkg/audition_vocals.pitch.flac`, music left, tone
+right); not listened to by the human yet.
+
+### Band and single player
+
+- **`band.slots[]`**: one slot per part except `full` (it plays every instrument) and `lead` (it
+  doubles a pitched part): `not_in_band` lists them. A slot holds every map of its part (drum
+  piece maps included: one drummer per band), `inputs` (`buttons`; `microphone` too when the
+  part has pitch lines), `microphone` (the pitch document) and `stem` (when stems were copied).
+  A single player picks any map of the package.
+- **Sync** (guide, section 7): every map is timed against the one audio file, so any
+  combination stays in sync when every player is judged against one song clock; each player's
+  input device has its own latency calibration (a microphone path is usually the slowest).
+- **Muting a missed part** (guide, section 6). Measured on Tier A's `song_34` with
+  BS-RoFormer stems, SDR against the true mix without the part:
+
+  | Muting | Drums | Bass |
+  |---|---|---|
+  | play every other stem (no mix) | 21.9 dB | 11.4 dB |
+  | mix-minus (the mix plus the part's stem inverted) | 22.8 dB | 10.8 dB |
+  | mix-minus with the stem one sample late | 8.3 dB | 10.6 dB |
+
+  The two ways are equally good; mix-minus keeps the mix bit-exact while nobody misses, but
+  needs sample-exact alignment, so the guide recommends playing the stems and allows mix-minus
+  on a sample clock. The stems sum to the mix within 31.5 dB. The part's leftovers are the
+  separator's error either way (the bass stem itself is only 10.5 dB from the true bass).
+- `m2m run --export` now always finds the run's stems (for the vocal stem) but copies them into
+  the package only with `--export-stems`.
+
+### Derived-from links
+
+- **In the package**: a derived note carries `from: {"map": id, "event": id}`, naming the note
+  of that event in another map; `maps[].derived_from` lists the sources per map. One way: the
+  source names nothing back, and the exporter refuses cycles, links to a missing map or to no
+  (or several) notes of the event, and a derived note at another time than its source where the
+  two share a time basis. A derived hold longer than its source is reported (`link_end`).
+- **In the canonical chart** (proposed, `docs/tracks/G/derivation-contract.diff`, which
+  supersedes `piece-charts-contract.diff`): charts get `piece` (a drums chart of one kit piece),
+  notes get `from: {"chart", "event"}`. Validator rule I9 grows: the link names another chart
+  with exactly one note of that event; the event is the note's own (or one it merges): a
+  derived note never moves; a derived hold comes from a hold and does not end later; no cycles.
+  The diff applies to main, and a test applies it to a copy of `spec/`, then validates the
+  `derived` fixture chart (valid under the diff, refused by the current spec) and a cycle.
+  It does not bump `m2m-chart/0.1`: the schema's `format` is a constant, so a bump would refuse
+  every cached chart; the coordinator decides.
+- **Exporter support now**: canonical piece charts are exported as `drums.<piece>.<tier>`
+  (`source.chart`, no filter); without them the 1.0 filter still applies. `from` is translated
+  chart id to map id. Tested on the `derived` golden fixture: song_34's first 6 s with piece
+  charts, kit-to-piece links, a vocals part (bass notes two octaves up) with synthetic pitch
+  lines, and whole-song-to-instrument links (139 links in 27 maps).
+- The patched validator caught a flaw in my own first fixture: piece notes kept the kit note's
+  merged events of other pieces (a kick note merging a hi-hat). A piece chart's notes merge only
+  events of their piece.
+
+### Releases
+
+- Per hold, `release_window_ms: [early, late]`: `w = ceil(max(100 ms, beat/4 at the hold's
+  end) + end p95)`; `early = min(w, hold length)`; `late = min(w, gap to the next note on the
+  lane)`, so 0 where the next press is the release (`hold_release`). At 138 BPM, `w` = 109 ms.
+- `parts[].release`: `base_ms` 100, `beat_fraction` [1, 4], `end_timing_p95_ms` `null`,
+  `end_timing_measured` false. **Track E's end accuracy goes into `END_P95_MS` in
+  `src/m2m/beatmap/export.py`** (ms per part, with `END_P95_SOURCE`): the windows widen by it
+  and the manifest says measured. Nothing else changes.
+- The guide: a release inside the window completes the hold; holding past it completes it too;
+  an early release scores a partial hold, not a miss.
+
+### Files (version 2)
+
+| File | What |
+|---|---|
+| `src/m2m/vocal_pitch.py` | Trackers (`TRACKERS`, `PARAMS`, env setup), the gate, phrases, the calibrated bias, the cache. |
+| `src/m2m/envs/crepe_runner.py` | The CREPE job runner in `shared/envs/crepe` (pYIN reuses track E's `pyin_runner.py`). |
+| `src/m2m/calibration/pitch.{pyin,crepe}.json` | Measured biases; `m2m backends` lists and checks them. |
+| `scripts/g_pitch_eval.py` | `synth`, `calibrate`, `rwc`, `gates`, `judge`, `summary`. |
+| `src/m2m/beatmap/export.py`, `checks.py` | Links (`check_links`, `link_end`), piece charts, release windows, band, pitch document. |
+| `src/m2m/beatmap/loader.py`, `reference/typescript/m2m-beatmap.ts` | `band_slots`/`bandSlots`, `load_pitch`/`loadPitch`, `check_links`/`checkLinks`, link and path checks. |
+| `src/m2m/beatmap/audition.py` | `render_pitch`: the pitch lines as a tone. |
+| `src/m2m/schemas/beatmap/` | manifest and map 1.1 fields; new `pitch.schema.json` (copies in `docs/formats/m2m-beatmap/`). |
+| `src/m2m/beatmap/conformance.py`, `tests/fixtures/beatmap/` | The `derived` golden package; reject cases `dangling_link`, `band_unknown_map`, `pitch_unvoiced_with_pitch`. |
+| `tests/test_beatmap_v11.py` | 18 tests: links, piece charts, release windows, band, pitch lines, phrases, gate, bias, both trackers (skipped without their env), the cache, the audition, the contract diff. |
+| `src/m2m/cli.py` | `--pitch`, `--vocal-stem`; `audition PKG --pitch PART`; trackers in `m2m backends`. |
+
+**Reproduce** (version 2):
+
+```sh
+python scripts/g_pitch_eval.py synth --trackers pyin,crepe
+python scripts/g_pitch_eval.py calibrate --trackers pyin,crepe
+python scripts/g_pitch_eval.py rwc --trackers pyin,crepe
+python scripts/g_pitch_eval.py gates --trackers crepe
+python scripts/g_pitch_eval.py judge --trackers crepe
+python scripts/g_pitch_eval.py summary
+W=shared/cache/split/work_rwc_p/8171c74facf0a382   # RWC_P048 (non-commercial: stays in shared/)
+m2m export $W/chart.json --out shared/cache/track_g/v2/rwc_p048_pkg --stems $W/10_stems/bs_roformer_sw
+m2m audition shared/cache/track_g/v2/rwc_p048_pkg --pitch vocals --mode split
+```
+
+### Open items for the coordinator (version 2)
+
+1. **The derivation contract** (`docs/tracks/G/derivation-contract.diff`), to agree with track
+   C's design: field names (`piece`, `from.chart`, `from.event`), whether a derived note may
+   name a merged event, and whether to bump `m2m-chart/0.1`. The exporter and both readers
+   already handle the shape; if C's differs, only `_note` in the exporter and the fixture
+   change.
+2. **Track E's end accuracy**: one number per part into `END_P95_MS`.
+3. **Lines follow the whole vocal stem**, backing vocals included (voicing false alarm 0.5
+   against AIST's lead). A lead-only line would need a lead/backing split or a lead-melody
+   model; the judging advice tolerates it meanwhile.
+4. **Ear check** of the pitch lines (`m2m audition PKG --pitch vocals`), to schedule with the
+   human.
+5. **Track V**: the lines are not an onset detector (31 % of AIST onsets matched). If phrases
+   should start where the singer starts, V's vocal onset detector could mark them; per the
+   brief, I ask you rather than V.
+6. The preview page (`m2m preview`) does not draw pitch lines or band slots yet.
+
+## Version 1 (format 1.0.0)
+
+#### Recommendation
 
 - **Ship `m2m export CHART --out PKG [--preview]`** and **`m2m run ... --export PKG
   [--export-stems]`**, with `m2m audition PKG --map ID` and `m2m preview PKG` to check a map by
@@ -34,7 +341,7 @@ map and as a map per piece, and a format that makes the future integration easy.
   - `outside_audio` marks 103 canonical events whose `end_beat` lies past the end of the audio,
     up to 163 ms. This is a pipeline issue, listed under open questions below.
 
-## What was built
+### What was built
 
 | File | What |
 |---|---|
@@ -62,7 +369,7 @@ Files changed outside the exporter:
 
 `spec/` and `bench/BENCHMARK.md` are unchanged; the proposed contract change is a diff file only.
 
-## The format, with a Tier A example
+### The format, with a Tier A example
 
 The core, which is all a minimal game needs:
 1. Read `manifest.json` and check `format` and the major version.
@@ -121,7 +428,7 @@ A map's notes, one per line (from `maps/drums.kick.hard.json`):
 "sections": [{"id": "s0", "label": "intro", "start_ms": 601, "end_ms": 3209, ...}, ...]
 ```
 
-### Design decisions, and why
+#### Design decisions, and why
 
 | Question | Decision | Reason (precedents in the spec's table) |
 |---|---|---|
@@ -148,7 +455,7 @@ reader and the visual preview are described under "Sub-tracks". Left as optional
 with the reasons, in the spec: a zip container, per-part energy, keysounds, lane layouts for
 whole-song maps, scroll and visual effects, notes without sound, and lossy audio.
 
-## Ideas tried for the drum-piece maps, with numbers
+### Ideas tried for the drum-piece maps, with numbers
 
 - **A, filter.** `drums.<piece>.<tier>` holds the notes of `drums.<tier>` whose piece is
   `<piece>`.
@@ -229,7 +536,7 @@ three new errors fire on bad input. If the coordinator adopts it, a selector opt
 `drums.<piece>.<tier>` charts. The exporter would then export them as they are, and the filter
 would remain the default.
 
-## Round trip (invariant 4)
+### Round trip (invariant 4)
 
 Exported with defaults from the current `split` charts (flac items) plus bladee at 150 BPM. A
 "time" is every start and end of a note plus every time in `song.json`, compared with the
@@ -246,7 +553,7 @@ exact `sample * 1000 / sample_rate`.
 Every map of all 620 canonical charts has the chart's note count. The exporter drops and adds
 nothing. Each manifest records its own measurement under `timing.measured`.
 
-## Playability
+### Playability
 
 Thresholds:
 - `short_gap` fires under 60 ms after a tap on the same lane. That is a 32nd note at 125 BPM,
@@ -295,7 +602,7 @@ Easy and normal have no gap under 150 ms anywhere.
   on Slakh, 14 of them used as holds), with a median overrun of 36 ms and a maximum of 163 ms.
   The exporter reports it and does not clamp (invariant 2). The guide says to clamp at playback.
 
-## Sub-tracks
+### Sub-tracks
 
 Two workmux sub-agents, briefed with the invariants and the privacy rule, at most two at once:
 
@@ -346,7 +653,7 @@ Two workmux sub-agents, briefed with the invariants and the privacy rule, at mos
   - four new cases: `tap_with_end` (ok), `fractional_time`, `unknown_note_type` and
     `path_escape` (reject).
 
-## Tests (`tests/test_beatmap.py` 27, `tests/test_beatmap_preview.py` 21, `tests/test_beatmap_ts.py` 1)
+### Tests (`tests/test_beatmap.py` 27, `tests/test_beatmap_preview.py` 21, `tests/test_beatmap_ts.py` 1)
 
 - Golden packages are reproduced byte for byte.
 - Round trip within 0.5 ms, and 100 % within 5/10/20/50 ms.
@@ -365,7 +672,7 @@ Two workmux sub-agents, briefed with the invariants and the privacy rule, at mos
 - Refusal of a foreign directory (and removal of the stale preview and auditions on
   re-export), core detail, the CLI, and a single lane for charts without lanes.
 
-## How to reproduce
+### How to reproduce
 
 ```bash
 # A per-track work cache (hard links: the lattice stage overwrites shared caches).
@@ -407,7 +714,7 @@ m2m export shared/cache/track_g/charts/tier_a/song_34/chart.json --out shared/ca
 m2m audition shared/cache/track_g/song_34_pkg --map drums.kick.expert   # writes audition_drums.kick.expert.flac
 ```
 
-## Open questions and notes for the coordinator
+### Open questions and notes for the coordinator
 
 1. **Contract diff for per-piece charts** (`docs/tracks/G/piece-charts-contract.diff`). It is
    only needed if a selector should choose drum pieces by their own density targets. The

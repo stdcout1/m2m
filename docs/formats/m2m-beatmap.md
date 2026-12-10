@@ -1,13 +1,14 @@
-# m2m-beatmap, format 1.0.0
+# m2m-beatmap, format 1.1.0
 
 The beatmap package `m2m export` writes for the human's own rhythm game: one map per
 instrument and tier, one map per drum piece and tier, and the whole song's tiers, with the
-song's audio, tempo and beat grid. It is our own neutral JSON, not osu!, Clone Hero or
+song's audio, tempo and beat grid; for a microphone, the vocal part's pitch lines. It is our own neutral JSON, not osu!, Clone Hero or
 StepMania. The pipeline's contract stays the canonical chart (`spec/FORMAT.md`); a package is
 exported from it and can always be exported again.
 
 - Schemas (JSON Schema 2020-12): [`m2m-beatmap/manifest.schema.json`](m2m-beatmap/manifest.schema.json),
-  [`map.schema.json`](m2m-beatmap/map.schema.json), [`song.schema.json`](m2m-beatmap/song.schema.json).
+  [`map.schema.json`](m2m-beatmap/map.schema.json), [`song.schema.json`](m2m-beatmap/song.schema.json),
+  [`pitch.schema.json`](m2m-beatmap/pitch.schema.json).
   The package copies are in `src/m2m/schemas/beatmap/`; a test keeps them identical.
 - Integration guide (scheduling, judging, holds, choosing a map): [`m2m-beatmap-integration.md`](m2m-beatmap-integration.md).
 - Reference reader: `src/m2m/beatmap/loader.py` (Python, standard library only, one file).
@@ -41,6 +42,7 @@ Everything else is optional: a reader may ignore any field it does not use.
   manifest.json           entry point: song, audio, timing convention, parts, every map, files
   song.json               tempo, timing points, beat and bar lines, sections, preview, energy
   maps/<map id>.json      one document per map
+  pitch/vocals.json       optional (1.1): the vocal part's pitch lines, for a microphone
   audio.flac              the canonical audio (or audio.wav, or absent: see audio)
   stems/<part>.flac       optional: separated stems of the charted parts
 ```
@@ -56,7 +58,7 @@ options give the same bytes. Map files keep one note per line for readable diffs
 not depend on layout.
 
 **Versioning.** Every document carries `format` (`"m2m-beatmap"`), `format_version` (semantic
-version) and `document` (`manifest`, `map` or `song`).
+version) and `document` (`manifest`, `map`, `song` or, from 1.1, `pitch`).
 - A *minor* version adds optional fields or new values of open enumerations (check names, lane
   schemes, parts). A 1.x reader reads every 1.y document.
 - A *major* version changes or removes something a reader relies on. A reader refuses a major
@@ -72,7 +74,7 @@ version) and `document` (`manifest`, `map` or `song`).
   defines keys inside `ext`, so an extension can never collide with a later version.
 
 **Paths.** Every path a manifest names (`audio.file`, `song_file`, `maps[].file`,
-`files[].file`, `stems[].file`) is relative to the manifest, uses `/`, and has no `..`
+`files[].file`, `stems[].file`, `pitch[].file`, `band.slots[].microphone`) is relative to the manifest, uses `/`, and has no `..`
 segment, no leading `/` and no drive letter. A reader refuses any other path, since a package
 may come from elsewhere.
 
@@ -141,8 +143,10 @@ the largest |`time_ms` - exact| (at most 0.5), and the share within 5, 10, 20 an
 | `audio.sha256` | SHA-256 of the file's bytes. |
 | `timing` | The time convention, above. |
 | `song_file` | `song.json`. |
-| `parts[]` | One per part, in package order (`full` first, then drums, bass, guitar, piano, vocals, other, lead): `id`, `tiers`, `pieces` (drum pieces with maps), `stem` (its stem file, if included), and the advisory timing figures below. |
-| `maps[]` | One summary per map, enough for a song-select screen: `id`, `file`, `sha256`, `part`, `piece` (null unless a drum-piece map), `tier`, `level`, `difficulty_index`, `lane_count`, `time_basis`, `notes`, `holds`, `nps`, `peak_nps`, `subset_of`, `same_as`, `checks` (count per check that fired). |
+| `parts[]` | One per part, in package order (`full` first, then drums, bass, guitar, piano, vocals, other, lead): `id`, `tiers`, `pieces` (drum pieces with maps), `stem` (its stem file, if included), the advisory timing figures below, and (1.1) `release`, the release-window rule of its holds (Releases, below). |
+| `maps[]` | One summary per map, enough for a song-select screen: `id`, `file`, `sha256`, `part`, `piece` (null unless a drum-piece map), `tier`, `level`, `difficulty_index`, `lane_count`, `time_basis`, `notes`, `holds`, `nps`, `peak_nps`, `subset_of`, `same_as`, (1.1) `derived_from` (the maps its notes' `from` links name), `checks` (count per check that fired). |
+| `band` | 1.1: which maps can be played together (Band, below): `slots[]` (`part`, `maps`, `inputs`, `microphone`, `stem`) and `not_in_band`. |
+| `pitch[]` | 1.1: one entry per pitch-line document (Pitch lines, below): `part`, `file`, `sha256`, `tracker`, `phrases`, `voiced_ms`. Empty when the export had no vocal stem. |
 | `stems[]` | With `--stems` / `--export-stems`: every separated stem of the canonical length, charted or not (all of them together stand in for the mix, so a game can drop one part on a miss): `part`, `charted` (the package has maps for it), `file`, `sha256`, `pcm_sha256`, `separator`, `energy` (whether the separator's stem carries usable sound). |
 | `files[]` | Every file but the manifest, with `sha256` and `bytes`. |
 | `provenance` | `canonical_chart` (file name, format, sha256), the chart's `pipeline` record (code version, git sha, profile), `models` (every backend that contributed, with its licence), `exporter` (name and version). |
@@ -201,6 +205,8 @@ They are suggestions; the game owns judgement.
 | `confidence`, `timing_confidence` | | 0 to 1: that the sound exists; that its time is right. |
 | `on_grid` | | Whether the sound is on its grid position within the pipeline's snap tolerance (12 ms). |
 | `merged` | | Other event ids this note stands for: sounds at the same position the map does not play separately (a hi-hat under a kick in an easy tier). |
+| `from` | | 1.1: the note this one was derived from, `{"map": id, "event": id}` (Derived-from links, below). |
+| `release_window_ms` | | 1.1, holds: the suggested `[early, late]` window in ms around `end_time_ms` in which a release counts (Releases, below). |
 
 `m2m export --detail core` writes only the four core fields.
 
@@ -211,6 +217,12 @@ Example (`bass.hard` of Tier A's `song_34`, 3/4 at 138 BPM, `time_basis: measure
 ```
 
 ### Drum-piece maps
+
+When the canonical chart has drum-piece charts (charts with `piece`, track C's per-piece
+selection; `docs/tracks/G/derivation-contract.diff` proposes the field), each is exported as
+`drums.<piece>.<tier>` on one lane (`source.chart` names it, no `filter`), and the kit maps'
+notes name their piece notes through `from`. The rest of this section describes the fallback
+for charts without them.
 
 For every drum kit map `drums.<tier>` (`lanes.scheme: drum_kit`), `drums.<piece>.<tier>` holds
 the notes of that map whose piece is `<piece>`, on one lane. It is a filter: the exporter picks
@@ -248,10 +260,109 @@ invariant 2). Measured on exact times. In each map, `checks` lists the checks th
 | `hold_release` | info | a note on a hold's lane, not inside the hold, starts less than 60 ms after the hold ends (or on its end beat but measured a few ms early): release and next press (nearly) coincide. Usual where an 808 rings until the next kick: judge such releases leniently (integration guide). |
 | `degenerate_hold` | warning | a hold does not end after it starts |
 | `outside_audio` | warning | a note starts or ends outside the audio (in practice: a last hold whose `end_beat` lies up to 0.2 s past the audio's end; a game clamps it) |
+| `link_end` | warning | 1.1: a derived hold ends after the note it comes from, or comes from a tap (a derivation should never outlast its source) |
 
 Holds end on the grid (`end_beat`), while with `time_basis: measured` the next note's time is
 its measured sound, which may come up to about 30 ms before its beat; deciding "inside" on beats
 keeps such a note a release, not a note inside the hold.
+
+## Derived-from links (1.1)
+
+The whole-song chart is derived from the instrument charts, and a drum kit chart from its
+piece charts. A derived note says where it came from: `from: {"map": id, "event": id}` names the
+note of that event in another map of the package. Links are **one way**: the source names
+nothing back, and no map reaches itself through links. The manifest's `maps[].derived_from`
+lists the maps a map's links name, so a game can tell derived maps from sources without opening
+them.
+
+- A link resolves to exactly one note: the map named holds one note of `from.event`.
+- A derived note never moves: where both maps share a `time_basis`, the source note has the same
+  `sample` (and `time_ms`). A whole-song map (`grid`) can come from a pitched part's map
+  (`measured`): the same sound, judged on its grid time in one and its measured time in the
+  other.
+- A derived hold does not outlast its source (the check `link_end` reports one that does).
+- The exporter refuses a package whose links do not resolve or form a cycle; the reference
+  readers check links with `check_links()` / `checkLinks()`.
+
+Use: a band game can show which instrument a whole-song note belongs to; a kit note's piece
+note says which piece map a player of `drums.kick.*` would also see. The canonical shape the
+links are exported from (`notes[].from` = `{"chart", "event"}` and charts' `piece`) is proposed
+in `docs/tracks/G/derivation-contract.diff`; until it is in `spec/`, only charts written for
+the conformance fixtures carry links.
+
+## Releases (1.1)
+
+Releases are judged loosely: a hold counts as complete when released within a window around
+`end_time_ms`. Every hold carries the suggested window, `release_window_ms: [early, late]`:
+
+- the window is the larger of `parts[].release.base_ms` (100 ms) and
+  `parts[].release.beat_fraction` (1/4) of the beat at the hold's end, plus the part's measured
+  end-timing error `end_timing_p95_ms` when known, rounded up to whole ms;
+- `early` is at most the hold's length (a release before the hold starts is not a release);
+- `late` stops at the next note on the hold's lane (0 when that note starts at the hold's end:
+  its press is the release, the check `hold_release`).
+
+`end_timing_p95_ms` is `null` and `end_timing_measured` false until track E measures how
+accurately the pipeline places hold ends; the windows then widen by that error per part. A
+game may apply its own release rule from `parts[].release` instead of the per-hold values.
+
+## Band (1.1)
+
+Several players can play one song together, each a different part; a single player plays any
+one map. `band.slots[]` has one slot per part that can be played in a band:
+
+| Field | Meaning |
+|---|---|
+| `part` | The part (`drums`, `bass`, `vocals`, ...). |
+| `maps` | Every map of that part: a player in the slot plays any one of them, at any tier (the drum-piece maps included: one player per part). |
+| `inputs` | How the part can be played: `buttons` always; `microphone` when the package has the part's pitch lines. An open list. |
+| `microphone` | The pitch-line document a microphone player of the part is judged against, or `null`. |
+| `stem` | The part's stem file in the package (`--stems`), to mute on a miss, or `null`. |
+
+`not_in_band` lists parts that are not instruments of the band: `full` (the whole song: every
+instrument at once) and `lead` (a pitched line from any stem, which doubles another part).
+Every map of the package plays against the same audio clock, so any combination of slots stays
+in sync by construction; the integration guide covers muting a missed part.
+
+## Pitch lines (1.1)
+
+For a microphone, the package carries the vocal part's pitch lines: a contour measured on the
+separated vocal stem by an F0 tracker (CREPE tiny by default, or pYIN: `--pitch`), in
+`pitch/vocals.json` (document `pitch`), listed in
+`manifest.pitch[]` and named by the vocals band slot's `microphone`. It is a measurement,
+not a selection: `time_basis` is always `measured`.
+
+| Field | Meaning |
+|---|---|
+| `part` | `vocals`. |
+| `unit` | `midi`: pitch as a fractional MIDI note number (69 = A4 = 440 Hz; one unit = 100 cents). |
+| `sample_rate`, `hop_samples` | Frames are `hop_samples` apart: 441 at 44.1 kHz (10 ms) with the default tracker, CREPE tiny; 512 (11.6 ms) with pYIN. |
+| `tracker` | `model` (`pitch.pyin`, `pitch.crepe`), `name`, `version`, `license`, `bias_ms` (the timing bias measured on synthetic singing and removed), `bias_status`. |
+| `accuracy` | The tracker's measured accuracy (synthetic singing with an exact F0; RWC-P vocal stems against the AIST F0 annotations), for a game to size its tolerances. |
+| `judging` | Suggested judging (integration guide, section 8): octave folding, a cents tolerance and a timing slack per tier, and the share of a phrase's voiced frames that earns full marks. Advisory. |
+| `stats` | `phrases`, `frames`, `voiced_frames`, `voiced_ms`, `pitch_min`, `pitch_max`. |
+| `phrases[]` | `start_ms`, `end_ms` (first and last voiced frame), `start_sample`, `end_sample`, `voiced_ms`, `pitch_min`, `pitch_max`, `frames`. |
+| `phrases[].frames` | Columns of equal length, one entry per frame from the phrase's first to its last voiced frame: `sample` (exact, `hop_samples` apart), `time_ms` (rounded as every time), `pitch` (`null` where unvoiced), `voiced` (1 or 0), `confidence` (0 to 1, the tracker's). |
+
+**Times.** A frame's `sample` is the centre of the tracker's analysis window, less the tracker's
+calibrated bias. So a pitch heard at sample `s` is at `s` in the frames, within the tracker's
+measured timing error. Columns rather than an object per frame keep the document small (a
+three-minute song has about 18,000 frames).
+
+**Voicing.** A frame is voiced when the tracker hears a pitch there and the stem is no quieter
+than 45 dB under its loudest frame and 20 dB under the loudest frame within 5 s (which drops
+reverb tails and backing vocals far under the singing around them); voiced runs shorter than
+50 ms are dropped (consonants, bleed). Phrases join voiced runs closer than 250 ms and keep
+those with at least 150 ms voiced: about one per sung line.
+
+**What the lines follow.** The whole vocal stem: lead, harmonies and backing vocals, and
+whatever the separator left in it. Where a backing vocal sings while the lead rests, the lines
+follow the backing vocal; where two voices sing at once, the louder one, usually the lead.
+The integration guide says how to judge so that this does not punish a singer.
+
+The reference readers refuse a pitch document whose columns differ in length, whose samples
+are not `hop_samples` apart, whose times are not integers, or that has a pitch on an unvoiced
+frame (or none on a voiced one): `load_pitch()` / `loadPitch()`.
 
 ## song.json
 
@@ -286,7 +397,10 @@ Example (`song_34`):
   `tests/fixtures/beatmap/conformance.json`: a reader must load every `ok` case and reproduce
   each map's `core_sha256`, and refuse every `reject` case at its `stage` (`manifest` or
   `map`). Each reject case names its `reason` (`version`, `format`, `checksum`, `hold_end`,
-  `lane`, `integer`, `note_type`, `path`).
+  `lane`, `integer`, `note_type`, `path`, and from 1.1 `band`, `pitch`, `link`). From 1.1 a
+  reject case may name the stage `pitch` (loading a part's pitch lines) or `links` (checking
+  derived-from links), and an `ok` case may give the `links` a reader finds and the `pitch`
+  phrases and frames per part.
 - `audio.pcm_sha256` identifies the timebase independently of the audio encoding.
 - `provenance` leads back to the canonical chart (its SHA-256), the pipeline version and
   profile that wrote it, and every model with its licence (several are non-commercial: the
@@ -294,7 +408,7 @@ Example (`song_34`):
 - Output is deterministic: the golden packages in `tests/fixtures/beatmap/` are reproduced
   byte for byte by the tests. There is no timestamp.
 
-## Optional extensions (not in 1.0.0)
+## Optional extensions (not in 1.1.0)
 
 Weighed and left out for now, cheapest first; each can come as a minor version.
 
@@ -329,4 +443,8 @@ Rock Band Network: `docs/tracks/SPLIT/research.md`.
 
 ## Changelog
 
+- **1.1.0** (2026-12-10): derived-from links (`notes[].from`, `maps[].derived_from`, the check
+  `link_end`); exported canonical drum-piece charts; suggested release windows
+  (`notes[].release_window_ms`, `parts[].release`); band slots (`band`); pitch lines for a
+  microphone (`pitch[]`, the `pitch` document). All optional: a 1.0 reader reads 1.1 packages.
 - **1.0.0** (2026-12-10): first version.

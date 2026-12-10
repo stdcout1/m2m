@@ -10,11 +10,20 @@ Standalone: Python 3.9+ standard library only, no m2m imports, so a game can cop
         n.time_ms, n.lane, n.type, n.end_time_ms   # the core: all a game needs
     pkg.audio_path                                 # play this file; time 0 is its first frame
 
+Format 1.1 adds, all optional to use:
+
+    pkg.band_slots                                 # parts several players can take at once
+    lines = pkg.load_pitch("vocals")               # pitch lines for a microphone, or None
+    for ph in lines.phrases:
+        ph.frames.time_ms, ph.frames.pitch         # pitch None where unvoiced
+    pkg.check_links()                              # every derived-from link resolves
+
 Compatibility (the format's policy): a reader of major version 1 reads every 1.y document
 and ignores fields it does not know; it refuses another major version. It never rounds or
 moves a note: a time that is not an integer, a note type other than tap or hold (closed in
-1.x), a lane outside the map's lanes or a path leaving the package is refused. Every refusal
-is a BeatmapError.
+1.x), a lane outside the map's lanes or a path leaving the package is refused; so is a band
+slot naming no map, a malformed derived-from link or pitch-line frame. Every refusal is a
+BeatmapError.
 """
 
 from __future__ import annotations
@@ -110,10 +119,21 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _check_link(link) -> None:
+    if not (
+        isinstance(link, dict)
+        and isinstance(link.get("map"), str)
+        and isinstance(link.get("event"), str)
+    ):
+        raise BeatmapError(f"link {link!r} is not {{map, event}}")
+
+
 def parse_note(raw: dict) -> Note:
     if not isinstance(raw, dict):
         raise BeatmapError(f"a note must be an object, not {raw!r}")
     try:
+        if "from" in raw:
+            _check_link(raw["from"])
         kind = raw["type"]
         if kind not in NOTE_TYPES:
             raise BeatmapError(f"note type {kind!r} is not tap or hold")
@@ -163,6 +183,76 @@ def parse_map(doc: dict, where: str = "map") -> Beatmap:
         raise BeatmapError(f"{where}: malformed map ({type(e).__name__}: {e})") from e
 
 
+@dataclass
+class Frames:
+    sample: list[int]
+    time_ms: list[int]
+    pitch: list[float | None]  # fractional MIDI; None where unvoiced
+    voiced: list[int]
+    confidence: list[float] | None
+
+
+@dataclass
+class Phrase:
+    start_ms: int
+    end_ms: int
+    frames: Frames
+    doc: dict
+
+
+@dataclass
+class PitchLines:
+    part: str
+    hop_samples: int
+    sample_rate: int
+    phrases: list[Phrase]
+    doc: dict
+
+
+def parse_pitch(doc: dict, where: str = "pitch") -> PitchLines:
+    """A pitch-line document: frame columns of equal length, integer samples hop_samples
+    apart, integer times, voiced 0 or 1, a pitch exactly where voiced."""
+    _check_header(doc, "pitch", where)
+    try:
+        if doc["unit"] != "midi":
+            raise BeatmapError(f"{where}: pitch unit {doc['unit']!r} is not midi")
+        hop = _int(doc["hop_samples"], "hop_samples")
+        sr = _int(doc["sample_rate"], "sample_rate")
+        phrases = []
+        for k, ph in enumerate(doc["phrases"]):
+            f = ph["frames"]
+            cols = [f["sample"], f["time_ms"], f["pitch"], f["voiced"]]
+            conf = f.get("confidence")
+            if conf is not None:
+                cols.append(conf)
+            if any(not isinstance(c, list) for c in cols) or len({len(c) for c in cols}) != 1:
+                raise BeatmapError(f"{where} phrase {k}: pitch frame columns differ in length")
+            samples = [_int(v, "sample") for v in f["sample"]]
+            times = [_int(v, "time_ms") for v in f["time_ms"]]
+            if any(b - a != hop for a, b in zip(samples, samples[1:], strict=False)):
+                raise BeatmapError(f"{where} phrase {k}: pitch frames are not {hop} samples apart")
+            for v, p in zip(f["voiced"], f["pitch"], strict=True):
+                if v not in (0, 1) or isinstance(v, bool):
+                    raise BeatmapError(
+                        f"{where} phrase {k}: pitch frame voiced {v!r} is not 0 or 1"
+                    )
+                if (p is None) != (v == 0) or (
+                    p is not None and (isinstance(p, bool) or not isinstance(p, (int, float)))
+                ):
+                    raise BeatmapError(f"{where} phrase {k}: pitch frame {p!r} with voiced {v}")
+            phrases.append(
+                Phrase(
+                    _int(ph["start_ms"], "start_ms"),
+                    _int(ph["end_ms"], "end_ms"),
+                    Frames(samples, times, list(f["pitch"]), list(f["voiced"]), conf),
+                    ph,
+                )
+            )
+        return PitchLines(doc["part"], hop, sr, phrases, doc)
+    except (KeyError, TypeError) as e:
+        raise BeatmapError(f"{where}: malformed pitch lines ({type(e).__name__}: {e})") from e
+
+
 def _json(path: Path) -> dict:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -185,6 +275,18 @@ class Package:
             self.maps = list(self.manifest["maps"])
             self._by_id = {m["id"]: m for m in self.maps}
             self._sums = {f["file"]: f["sha256"] for f in self.manifest.get("files", [])}
+            self.band_slots = list((self.manifest.get("band") or {}).get("slots", []))
+            for slot in self.band_slots:
+                for mid in slot["maps"]:
+                    if mid not in self._by_id:
+                        raise BeatmapError(
+                            f"{path}: band slot {slot['part']!r} names no map {mid!r}"
+                        )
+                if slot.get("microphone") is not None:
+                    check_relative_path(slot["microphone"])
+            self.pitch = list(self.manifest.get("pitch") or [])
+            for e in self.pitch:
+                check_relative_path(e["file"])
         except (KeyError, TypeError) as e:
             raise BeatmapError(f"{path}: malformed manifest ({type(e).__name__}: {e})") from e
 
@@ -223,6 +325,47 @@ class Package:
         if "file" not in e:
             raise BeatmapError(f"map {map_id!r} has no file")
         return parse_map(self._read(e["file"], e.get("sha256")), e["file"])
+
+    def load_pitch(self, part: str = "vocals") -> PitchLines | None:
+        """The part's pitch lines (format 1.1), or None when the package has none."""
+        e = next((p for p in self.pitch if p.get("part") == part), None)
+        if e is None:
+            return None
+        return parse_pitch(self._read(e["file"], e.get("sha256")), e["file"])
+
+    def check_links(self) -> int:
+        """Load every map and check every derived-from link (format 1.1): it names a map of
+        the package holding exactly one note of that event, at the same time where both maps
+        share a time basis. Returns the number of links."""
+        maps = {mid: self.load_map(mid) for mid in self.map_ids()}
+        by_event = {mid: {n.detail.get("event"): [] for n in bm.notes} for mid, bm in maps.items()}
+        for mid, bm in maps.items():
+            for n in bm.notes:
+                by_event[mid][n.detail.get("event")].append(n)
+        count = 0
+        for mid, bm in maps.items():
+            for n in bm.notes:
+                link = n.detail.get("from")
+                if link is None:
+                    continue
+                target = maps.get(link["map"])
+                if target is None or link["map"] == mid:
+                    raise BeatmapError(
+                        f"{mid}: link to map {link['map']!r}, not another map of the package"
+                    )
+                found = by_event[link["map"]].get(link["event"], [])
+                if len(found) != 1:
+                    raise BeatmapError(
+                        f"{mid}: link to event {link['event']!r} of {link['map']}, which has "
+                        f"{len(found)} notes of it"
+                    )
+                same_basis = bm.doc.get("time_basis") == target.doc.get("time_basis")
+                if same_basis and found[0].time_ms != n.time_ms:
+                    raise BeatmapError(
+                        f"{mid}: link from {n.time_ms} ms to a note at {found[0].time_ms} ms"
+                    )
+                count += 1
+        return count
 
     def song(self) -> dict:
         doc = self._read(self.manifest.get("song_file", "song.json"))

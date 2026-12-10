@@ -366,6 +366,32 @@
           },
           "description": "Other event ids this note stands for (sounds at the same position the map does not play separately)."
         },
+        "from": {
+          "type": "object",
+          "required": [
+            "map",
+            "event"
+          ],
+          "properties": {
+            "map": {
+              "type": "string"
+            },
+            "event": {
+              "type": "string"
+            }
+          },
+          "description": "1.1: the note this note was derived from (one way): the map's note of that event. Same sound; the same time where both maps share a time_basis; a derived hold never ends after its source."
+        },
+        "release_window_ms": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "1.1, holds: suggested [early, late] release window in ms around end_time_ms (advisory)."
+        },
         "ext": {
           "$ref": "#/$defs/ext"
         }

@@ -15,13 +15,24 @@ m2m.chartmetrics, m2m.audition). Each is converted once to integer milliseconds 
 half to even of the exact rational sample * 1000 / sample_rate, so |time_ms - exact| <= 0.5
 ms; the exact `sample` and `beat` are written beside it. Nothing else is rounded.
 
-Maps. Every canonical chart becomes one map; the whole-song charts are part `full`. With
-`pieces`, each drum kit chart also gives one map per piece: the kit map's notes whose piece
-is that piece, on a single lane (a filter: the piece maps of one tier partition its kit map).
-When the kit chart carries the selector's own piece charts (`stats.pieces`, split_v1's
-`piece_charts`: the kit chart is made from them; track C, version 3), a piece map is that
-piece chart instead: every kit note is in its piece's map, which may hold more.
-A piece gets maps when its hardest tier has at least `min_piece_notes` notes.
+Maps. Every canonical chart becomes one map; the whole-song charts are part `full`. Drum-piece
+charts (a drums chart with a `piece`, proposed in docs/tracks/G/derivation-contract.diff) become
+`drums.<piece>.<tier>`. Without them, and with `pieces`, each drum kit chart gives one map per
+piece: the kit map's notes whose piece is that piece, on a single lane (a filter: the piece
+maps of one tier partition its kit map); a piece gets maps when its hardest tier has at least
+`min_piece_notes` notes. When the kit chart carries the selector's own piece charts
+(`stats.pieces`, split_v1's `piece_charts`: the kit chart is made from them; track C, version
+3), a piece map is that piece chart instead (`source.piece_chart`): every kit note is in its
+piece's map, which may hold more.
+
+Format 1.1 (docs/formats/m2m-beatmap.md, changelog):
+- derived-from links: a canonical note's `from` ({chart, event}) becomes the map note's `from`
+  ({map, event}), one way: a whole-song note names the instrument note it came from, a kit
+  note its piece note. The exporter refuses a link it cannot resolve; it never makes one up;
+- a suggested release window per hold (`release_window_ms`) and per part (`release`);
+- pitch lines for a microphone (`pitch/vocals.json`): the vocal stem's F0 contour and phrases
+  (m2m.vocal_pitch), when the package has a vocals part and the vocal stem is given;
+- band slots (`band`): the parts several players can take at once, one map each.
 """
 
 from __future__ import annotations
@@ -37,7 +48,14 @@ import numpy as np
 
 from m2m import split
 from m2m.beatmap import EXPORTER, EXPORTER_VERSION, FORMAT, FORMAT_VERSION
-from m2m.beatmap.checks import DEFAULT_GAP_MS, DEFAULT_JOINT_MS, check_map, map_stats
+from m2m.beatmap.checks import (
+    DEFAULT_GAP_MS,
+    DEFAULT_JOINT_MS,
+    LinkError,
+    check_links,
+    check_map,
+    map_stats,
+)
 from m2m.jsonio import read_json, rounded, sha256_bytes, sha256_file
 from m2m.timebase import BarGrid, TempoMap, beat_to_fraction
 
@@ -64,6 +82,86 @@ TIMING_P95_SOURCE = (
 # Base hit windows (+- ms) for a perfectly timed chart, in the range of common rhythm games;
 # each suggested window is the base plus the part's measured p95 error, rounded up.
 BASE_WINDOWS_MS = {"perfect": 20, "great": 50, "good": 90, "miss": 135}
+# Releases are judged loosely (the human, docs/DECISIONS.md "Version 2: the human's game
+# design": "about 100 ms or a fraction of a beat"): the larger of RELEASE_BASE_MS and
+# RELEASE_BEAT_FRACTION of the beat at the hold's end, plus the part's measured end error.
+RELEASE_BASE_MS = 100
+RELEASE_BEAT_FRACTION = Fraction(1, 4)
+# 95th-percentile error of measured note ends, per part, once track E reports it (empty until
+# then: the windows above stand alone and the manifest says the ends are not measured).
+END_P95_MS: dict[str, float] = {}
+END_P95_SOURCE = None
+# Parts several players cannot take beside the others: the whole song plays every stem's
+# sounds, and `lead` follows the most salient pitched line of any stem.
+NOT_BAND = (FULL, "lead")
+# Pitch lines: the tracker's measured accuracy (scripts/g_pitch_eval.py; docs/tracks/G.md,
+# "Vocals for a microphone") and suggested judging tolerances per tier. Advisory, like the hit
+# windows: the game owns judgement.
+# RWC-P: 30 excerpts, BS-RoFormer vocal stems against AIST's F0 of the lead vocal; voicing and
+# overall accuracy with the shipped gate (vocal_pitch 0.2.0), the rest from the tracker
+# comparison. Synthetic: six cases of singing with an exact F0, clean.
+_RWC_REF = "RWC-P, 30 excerpts: BS-RoFormer vocal stems against AIST's F0 of the lead vocal"
+PITCH_ACCURACY: dict[str, dict] = {
+    "crepe": {
+        "rwc_p": {
+            "reference": _RWC_REF,
+            "raw_pitch_accuracy": 0.875,
+            "voicing_recall": 0.946,
+            "voicing_false_alarm": 0.192,
+            "overall_accuracy": 0.852,
+            "cents_median_abs": 12.5,
+            "cents_p95_abs_within_semitone": 46.3,
+            "octave_errors": 0.011,
+            "lag_vs_reference_ms": 0.0,
+        },
+        "synthetic": {
+            "raw_pitch_accuracy": 0.831,
+            "raw_chroma_accuracy": 0.887,
+            "cents_median_abs": 10.6,
+            "voicing_recall": 0.932,
+            "voicing_false_alarm": 0.004,
+        },
+        "source": "docs/tracks/G.md, Vocals for a microphone",
+    },
+    "pyin": {
+        "rwc_p": {
+            "reference": _RWC_REF,
+            "raw_pitch_accuracy": 0.837,
+            "voicing_recall": 0.942,
+            "voicing_false_alarm": 0.168,
+            "overall_accuracy": 0.834,
+            "cents_median_abs": 9.4,
+            "cents_p95_abs_within_semitone": 55.8,
+            "octave_errors": 0.012,
+            "lag_vs_reference_ms": 8.0,
+        },
+        "synthetic": {
+            "raw_pitch_accuracy": 0.789,
+            "raw_chroma_accuracy": 0.909,
+            "cents_median_abs": 5.3,
+            "voicing_recall": 0.985,
+            "voicing_false_alarm": 0.005,
+        },
+        "source": "docs/tracks/G.md, Vocals for a microphone",
+    },
+}
+# Tolerances follow UltraStar Deluxe's ladder (+-2 semitones, +-1, the same semitone, after
+# folding octaves) on a continuous scale; the slack and the full-marks share come from
+# simulated singers on RWC-P (scripts/g_pitch_eval.py judge): at these settings a flawless lead
+# singer reaches 85 % of a phrase's voiced frames on 94 to 96 % of phrases, while a singer
+# holding one note hits 16 to 55 % of frames.
+PITCH_JUDGING: dict | None = {
+    "octave_folding": True,
+    "unvoiced_frames": "not judged",
+    "tiers": {
+        "easy": {"cents": 250, "slack_ms": 100},
+        "normal": {"cents": 150, "slack_ms": 100},
+        "hard": {"cents": 75, "slack_ms": 50},
+        "expert": {"cents": 50, "slack_ms": 50},
+    },
+    "full_marks_share": 0.85,
+    "source": "docs/formats/m2m-beatmap-integration.md, section 8",
+}
 PREVIEW_MS = 20_000
 ENERGY_HOP_MS = 100
 ENERGY_FLOOR_DB = 60.0
@@ -76,7 +174,12 @@ class ExportError(Exception):
 @dataclass
 class ExportOptions:
     audio: str = "copy"  # copy (the canonical FLAC) | wav (same PCM) | none
-    stems_dir: Path | None = None  # a stems directory (<stem>.flac, stems.json) to include
+    stems_dir: Path | None = None  # a stems directory (<stem>.flac, stems.json)
+    copy_stems: bool = True  # include stems_dir's stems (False: use them only for pitch lines)
+    pitch: str = "auto"  # auto (the default tracker) | off | a tracker key (m2m.vocal_pitch)
+    vocal_stem: Path | None = None  # the vocal stem for pitch lines (default: stems_dir's)
+    pitch_contour: object | None = None  # a measured m2m.vocal_pitch.Contour to write as is
+    pitch_cache: Path | None = None  # contour cache directory (default shared/cache/pitch)
     title: str | None = None
     artist: str | None = None
     pieces: bool = True
@@ -195,8 +298,13 @@ def _piece_of(ev: dict) -> str | None:
     return ev["class"] if ev.get("class") in split.DRUM_LANES else None
 
 
+def map_id(chart: dict) -> str:
+    """`<part>.<tier>`, `full.<tier>`, or `drums.<piece>.<tier>` for a drum-piece chart."""
+    return ".".join(x for x in (_part(chart), chart.get("piece"), chart["tier"]) if x)
+
+
 class _Song:
-    """The canonical chart's timebase and events."""
+    """The canonical chart's timebase and events, and each chart's map id."""
 
     def __init__(self, chart: dict):
         self.chart = chart
@@ -205,6 +313,7 @@ class _Song:
         self.tm = TempoMap(chart["tempo_map"]["anchors"])
         self.bars = BarGrid(chart["tempo_map"]["time_signatures"])
         self.events = {e["id"]: e for e in chart["events"]}
+        self.map_of = {c["id"]: map_id(c) for c in chart["charts"]}
 
     def judged(self, chart: dict, ev: dict) -> int:
         """The sample a consumer judges the note at (spec/FORMAT.md, charts: time_basis)."""
@@ -259,12 +368,20 @@ def _note(song: _Song, chart: dict, note: dict, lane: int, part: str, detail: st
         n["on_grid"] = bool(ev["on_grid"])
         if note.get("merged_events"):
             n["merged"] = list(note["merged_events"])
+        link = note.get("from")
+        if link is not None:
+            target = song.map_of.get(link.get("chart"))
+            if target is None:
+                raise ExportError(
+                    f"{chart['id']}: note {ev['id']} names chart {link.get('chart')!r}, not in the file"
+                )
+            n["from"] = {"map": target, "event": link["event"]}
     return n
 
 
 def _chart_notes(song: _Song, chart: dict, part: str, detail: str) -> tuple[dict, list[dict], int]:
     """(lanes, notes, notes without a lane) of one canonical chart."""
-    lanes, zero = _lanes(chart, part)
+    lanes, zero = _lanes(chart, chart.get("piece") or part)
     unlaned = 0
     notes = []
     for note in chart["notes"]:
@@ -469,6 +586,165 @@ def _hit_windows(part: str) -> dict:
     }
 
 
+def _release(part: str) -> dict:
+    p95 = END_P95_MS.get(part)
+    return {
+        "base_ms": RELEASE_BASE_MS,
+        "beat_fraction": [RELEASE_BEAT_FRACTION.numerator, RELEASE_BEAT_FRACTION.denominator],
+        "end_timing_p95_ms": p95,
+        "end_timing_measured": p95 is not None,
+        "end_timing_source": END_P95_SOURCE if p95 is not None else None,
+    }
+
+
+def _release_windows(m: dict, song: _Song) -> None:
+    """`release_window_ms` [early, late] on every hold of a map: the larger of RELEASE_BASE_MS
+    and RELEASE_BEAT_FRACTION of the beat at the hold's end, plus the part's measured end error
+    (when known), rounded up; early no longer than the hold, late not past the next note's
+    start on its lane (that press is the release)."""
+    p95 = END_P95_MS.get(m["part"], 0.0)
+    starts: dict[int, list[int]] = {}
+    for n in m["notes"]:
+        starts.setdefault(n["lane"], []).append(n["time_ms"])
+    for lane in starts:
+        starts[lane].sort()
+    for n in m["notes"]:
+        if n["type"] != "hold":
+            continue
+        end = song.tm.sample_exact(beat_to_fraction(n["end_beat"]))
+        beat_ms = Fraction(60_000) / song.tm.bpm_at_sample(end, song.sr)
+        w = math.ceil(
+            max(Fraction(RELEASE_BASE_MS), RELEASE_BEAT_FRACTION * beat_ms) + Fraction(p95)
+        )
+        early = min(w, n["end_time_ms"] - n["time_ms"])
+        lane = starts[n["lane"]]
+        k = next((t for t in lane if t > n["time_ms"]), None)
+        late = w if k is None else max(0, min(w, k - n["end_time_ms"]))
+        n["release_window_ms"] = [early, late]
+
+
+def _vocal_contour(chart: dict, opts: ExportOptions, result: ExportResult):
+    """The vocal stem's contour (m2m.vocal_pitch), or None with a warning saying why."""
+    from m2m import audio as audio_io
+    from m2m import vocal_pitch as vp
+
+    stem = Path(opts.vocal_stem) if opts.vocal_stem else None
+    if stem is None and opts.stems_dir:
+        d = Path(opts.stems_dir)
+        meta = read_json(d / "stems.json") if (d / "stems.json").exists() else {}
+        stem = d / ((meta.get("stems") or {}).get("vocals", {}).get("file") or "vocals.flac")
+    if stem is None or not stem.exists():
+        result.warnings.append(
+            "no vocal stem: no pitch lines for a microphone (give the stems, or the vocal stem)"
+        )
+        return None
+    _pcm, sr = audio_io.read_pcm16(stem)
+    if sr != int(chart["audio"]["sample_rate"]) or len(_pcm) != int(chart["audio"]["num_samples"]):
+        result.warnings.append(
+            f"vocal stem {stem.name}: not the canonical audio's rate and length; no pitch lines"
+        )
+        return None
+    tracker = vp.DEFAULT_TRACKER if opts.pitch == "auto" else opts.pitch
+    try:
+        return vp.track_file(stem, tracker, opts.pitch_cache)
+    except (FileNotFoundError, RuntimeError) as e:
+        if opts.pitch != "auto":
+            raise ExportError(f"pitch tracker {tracker}: {e}") from None
+        result.warnings.append(f"pitch tracker {tracker} unavailable ({e}); no pitch lines")
+        return None
+
+
+def _pitch_doc(song: _Song, c) -> dict:
+    """The pitch-line document of a contour: its phrases, each with every frame from its first
+    to its last voiced one (frames outside the audio left out)."""
+    from m2m import vocal_pitch as vp
+
+    if c.sample_rate != song.sr:
+        raise ExportError(f"pitch contour at {c.sample_rate} Hz, audio at {song.sr} Hz")
+    samples = c.samples
+    midi = c.midi
+    frame_ms = Fraction(c.hop * 1000, song.sr)
+    rows = []
+    for p in vp.phrases(c):
+        idx = [i for i in range(p.first, p.last + 1) if 0 <= samples[i] < song.num_samples]
+        voiced = [i for i in idx if c.voiced[i]]
+        if not voiced:
+            continue
+        idx = [i for i in idx if voiced[0] <= i <= voiced[-1]]
+        pitches = [round(float(midi[i]), 2) for i in voiced]
+        s0, s1 = int(samples[voiced[0]]), int(samples[voiced[-1]])
+        rows.append(
+            {
+                "start_ms": ms(s0, song.sr),
+                "end_ms": ms(s1, song.sr),
+                "start_sample": s0,
+                "end_sample": s1,
+                "voiced_ms": round(float(len(voiced) * frame_ms), 1),
+                "pitch_min": min(pitches),
+                "pitch_max": max(pitches),
+                "frames": {
+                    "sample": [int(samples[i]) for i in idx],
+                    "time_ms": [ms(int(samples[i]), song.sr) for i in idx],
+                    "pitch": [round(float(midi[i]), 2) if c.voiced[i] else None for i in idx],
+                    "voiced": [int(c.voiced[i]) for i in idx],
+                    "confidence": [round(float(c.confidence[i]), 3) for i in idx],
+                },
+            }
+        )
+    info = vp.TRACKERS.get(c.tracker)  # None: a contour made by hand (conformance fixtures)
+    all_p = [x for r in rows for x in r["frames"]["pitch"] if x is not None]
+    return {
+        **_header("pitch"),
+        "part": "vocals",
+        "unit": "midi",
+        "time_basis": "measured",
+        "sample_rate": song.sr,
+        "hop_samples": c.hop,
+        "tracker": {
+            "model": vp.model_id(c.tracker) if info else c.tracker,
+            "name": info.name if info else c.tracker,
+            "version": info.version if info else None,
+            "license": info.license if info else None,
+            "bias_ms": c.bias_ms,
+            "bias_status": c.bias_status,
+        },
+        "accuracy": PITCH_ACCURACY.get(c.tracker),
+        "judging": PITCH_JUDGING,
+        "stats": {
+            "phrases": len(rows),
+            "frames": sum(len(r["frames"]["sample"]) for r in rows),
+            "voiced_frames": len(all_p),
+            "voiced_ms": round(float(len(all_p) * frame_ms), 1),
+            "pitch_min": min(all_p) if all_p else None,
+            "pitch_max": max(all_p) if all_p else None,
+        },
+        "phrases": rows,
+    }
+
+
+def _band(parts: list[dict], maps: list[dict], pitch_entries: list[dict]) -> dict:
+    """The parts several players can take at once: one slot per part (the whole song and
+    `lead` excepted), each holding every map of that part."""
+    slots = []
+    for row in parts:
+        if row["id"] in NOT_BAND:
+            continue
+        mic = next((p["file"] for p in pitch_entries if p["part"] == row["id"]), None)
+        slots.append(
+            {
+                "part": row["id"],
+                "maps": [m["id"] for m in maps if m["part"] == row["id"]],
+                "inputs": ["buttons", "microphone"] if mic else ["buttons"],
+                "microphone": mic,
+                "stem": row["stem"],
+            }
+        )
+    return {
+        "slots": slots,
+        "not_in_band": [p["id"] for p in parts if p["id"] in NOT_BAND],
+    }
+
+
 def _prepare_out(out: Path) -> None:
     """Use an empty or missing directory, or replace a previous package in place: its files,
     and the files derived from it (`preview.html`, `audition_*.flac`), which would show or
@@ -476,7 +752,7 @@ def _prepare_out(out: Path) -> None:
     if out.exists() and any(out.iterdir()):
         if not (out / "manifest.json").exists():
             raise ExportError(f"{out} is not empty and holds no manifest.json; use a new directory")
-        for name in ("maps", "stems"):
+        for name in ("maps", "stems", "pitch"):
             if (out / name).is_dir():
                 shutil.rmtree(out / name)
         derived = [out / "preview.html", *sorted(out.glob("audition_*.flac"))]
@@ -493,8 +769,10 @@ def build_maps(chart: dict, opts: ExportOptions) -> tuple[list[dict], list[str]]
     song = _Song(chart)
     notices: list[str] = []
     maps: list[dict] = []
-    for part_key, charts in split.group_by_instrument(chart["charts"]).items():
+    for part_key, group in split.group_by_instrument(chart["charts"]).items():
         part = FULL if part_key == split.MIX else part_key
+        charts = [c for c in group if not c.get("piece")]
+        piece_charts = [c for c in group if c.get("piece")]
         kit: list[tuple[dict, dict, list[dict]]] = []
         for k, c in enumerate(charts):
             lanes, notes, unlaned = _chart_notes(song, c, part, "full")
@@ -504,6 +782,22 @@ def build_maps(chart: dict, opts: ExportOptions) -> tuple[list[dict], list[str]]
             maps.append(doc)
             if part == "drums" and lanes.get("scheme") == "drum_kit":
                 kit.append((c, lanes, notes))
+        if piece_charts:
+            # The canonical chart has drum-piece charts: export them; filter nothing.
+            order = {p: i for i, p in enumerate(PIECES)}
+            names = sorted({c["piece"] for c in piece_charts}, key=lambda p: (order.get(p, 99), p))
+            for piece in names:
+                mine = sorted(
+                    (c for c in piece_charts if c["piece"] == piece), key=lambda c: c["level"]
+                )
+                for k, c in enumerate(mine):
+                    lanes, notes, unlaned = _chart_notes(song, c, part, "full")
+                    if unlaned:
+                        notices.append(
+                            f"{c['id']}: {unlaned} notes without a lane put on lane 'other'"
+                        )
+                    maps.append(_map_doc(c, part, piece, k, lanes, notes, None))
+            continue
         if not (opts.pieces and kit):
             continue
         for piece in PIECES:
@@ -586,22 +880,39 @@ def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = Non
 
     maps, notices = build_maps(chart, opts)
     result = ExportResult(out_dir=out, manifest={}, warnings=list(notices))
+    try:
+        derived_from, link_checks = check_links(maps)
+    except LinkError as e:
+        raise ExportError(f"derived-from links: {e}") from None
+    for m in maps:
+        _release_windows(m, song)
+
+    # Pitch lines for a microphone: the vocal stem's measured contour and phrases.
+    pitch_doc = None
+    if opts.pitch != "off" and any(m["part"] == "vocals" for m in maps):
+        contour = opts.pitch_contour or _vocal_contour(chart, opts, result)
+        if contour is not None:
+            pitch_doc = _pitch_doc(song, contour)
 
     # Timing error of every written time against its exact canonical sample.
     worst = Fraction(0)
     count = 0
     within = dict.fromkeys(TOLERANCES_MS, 0)
+    pairs = []
     for m in maps:
         for n in m["notes"]:
-            pairs = [(n["time_ms"], n["sample"])]
+            pairs.append((n["time_ms"], n["sample"]))
             if "end_sample" in n:
                 pairs.append((n["end_time_ms"], n["end_sample"]))
-            for t, s in pairs:
-                err = ms_error(t, s, sr)
-                worst = max(worst, err)
-                count += 1
-                for tol in TOLERANCES_MS:
-                    within[tol] += err <= tol
+    for p in (pitch_doc or {}).get("phrases", []):
+        pairs += [(p["start_ms"], p["start_sample"]), (p["end_ms"], p["end_sample"])]
+        pairs += zip(p["frames"]["time_ms"], p["frames"]["sample"], strict=True)
+    for t, s in pairs:
+        err = ms_error(t, s, sr)
+        worst = max(worst, err)
+        count += 1
+        for tol in TOLERANCES_MS:
+            within[tol] += err <= tol
     if worst > Fraction(1, 2):  # cannot happen: round half to even
         raise ExportError(f"rounding error {float(worst)} ms exceeds 0.5 ms")
 
@@ -609,6 +920,8 @@ def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = Non
     for m in maps:
         m["stats"] = map_stats(m["notes"], sr, song.num_samples)
         m["checks"] = check_map(m["notes"], sr, song.num_samples, opts.gap_ms, opts.joint_ms)
+        if m["id"] in link_checks:
+            m["checks"].append(link_checks[m["id"]])
     groups: dict[tuple, list[dict]] = {}
     for m in maps:
         groups.setdefault((m["part"], m["piece"]), []).append(m)
@@ -695,14 +1008,32 @@ def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = Non
                 "peak_nps": stats["peak_nps"],
                 "subset_of": subset_of.get(m["id"]),
                 "same_as": same_as.get(m["id"]),
+                "derived_from": derived_from.get(m["id"], []),
                 "checks": {w["check"]: w["count"] for w in m["checks"]},
+            }
+        )
+
+    # Pitch lines.
+    pitch_entries = []
+    if pitch_doc is not None:
+        rel = "pitch/vocals.json"
+        sha, size = _write(out / rel, pitch_doc)
+        files.append({"file": rel, "sha256": sha, "bytes": size})
+        pitch_entries.append(
+            {
+                "part": pitch_doc["part"],
+                "file": rel,
+                "sha256": sha,
+                "tracker": pitch_doc["tracker"]["model"],
+                "phrases": pitch_doc["stats"]["phrases"],
+                "voiced_ms": pitch_doc["stats"]["voiced_ms"],
             }
         )
 
     # Stems.
     stems = (
         _stems(opts.stems_dir, out, chart, {m["part"] for m in maps}, result)
-        if opts.stems_dir
+        if opts.stems_dir and opts.copy_stems
         else []
     )
     for s in stems:
@@ -715,6 +1046,7 @@ def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = Non
         pieces = list(dict.fromkeys(m["piece"] for m in maps if m["part"] == part and m["piece"]))
         tiers = list(dict.fromkeys(m["tier"] for m in maps if m["part"] == part))
         row = {"id": part, "tiers": tiers, "pieces": pieces, **_hit_windows(part)}
+        row["release"] = _release(part)
         stem = next((s["file"] for s in stems if s["part"] == part), None)
         row["stem"] = stem
         parts.append(row)
@@ -748,6 +1080,8 @@ def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = Non
         "song_file": "song.json",
         "parts": parts,
         "maps": entries,
+        "band": _band(parts, maps, pitch_entries),
+        "pitch": pitch_entries,
         "stems": stems,
         "files": files,
         "provenance": {

@@ -51,9 +51,13 @@ interface Case {
   expect: "ok" | "reject";
   why: string;
   reason?: string;
-  stage?: "manifest" | "map";
+  stage?: "manifest" | "map" | "pitch" | "links";
   map?: string;
+  part?: string;
   maps?: Record<string, ExpectedMap>;
+  /** 1.1: derived-from links a reader finds, and pitch lines per part. */
+  links?: number;
+  pitch?: Record<string, { phrases: number; frames: number }>;
 }
 
 const conformance = JSON.parse(readFileSync(join(FIXTURES, "conformance.json"), "utf8")) as {
@@ -73,6 +77,9 @@ const REASONS: Record<string, RegExp> = {
   integer: /is not an integer/,
   note_type: /is not tap or hold/,
   path: /leaves the package/,
+  band: /band slot .* names no map/,
+  pitch: /pitch frame/,
+  link: /link to/,
 };
 
 function rejectsFor(c: Case): RegExp | typeof BeatmapError {
@@ -111,11 +118,26 @@ describe("conformance.json", () => {
         }
         assert.equal((await pkg.song()).format, "m2m-beatmap");
         assert.deepEqual(await pkg.verifyFiles(), []);
+        if (c.links !== undefined) {
+          assert.equal(await pkg.checkLinks(), c.links, "links");
+          for (const [part, want] of Object.entries(c.pitch ?? {})) {
+            const lines = await pkg.loadPitch(part);
+            assert.ok(lines, `pitch lines of ${part}`);
+            assert.equal(lines.phrases.length, want.phrases);
+            assert.equal(lines.phrases.reduce((a, ph) => a + ph.frames.sample.length, 0), want.frames);
+          }
+        }
       } else if (c.stage === "manifest") {
         await assert.rejects(loadPackage(root), rejectsFor(c));
       } else {
-        const pkg = await loadPackage(root); // the manifest is fine; the map is not
-        await assert.rejects(pkg.loadMap(c.map!), rejectsFor(c));
+        const pkg = await loadPackage(root); // the manifest is fine; the rest is not
+        const step =
+          c.stage === "map"
+            ? pkg.loadMap(c.map!)
+            : c.stage === "pitch"
+              ? pkg.loadPitch(c.part!)
+              : pkg.checkLinks();
+        await assert.rejects(step, rejectsFor(c));
       }
     });
   }

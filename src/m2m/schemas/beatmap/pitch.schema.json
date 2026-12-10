@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://m2m.local/schemas/beatmap/1/pitch.schema.json",
+  "title": "m2m-beatmap pitch lines (format 1.1+)",
+  "description": "A sung part's measured F0 contour and its phrases, for a microphone: every frame from a phrase's first to its last voiced frame, with its exact sample, its time in ms, its pitch (fractional MIDI, null when unvoiced), voicing and the tracker's confidence.",
+  "type": "object",
+  "required": [
+    "format",
+    "format_version",
+    "document",
+    "part",
+    "unit",
+    "sample_rate",
+    "hop_samples",
+    "phrases"
+  ],
+  "properties": {
+    "format": {
+      "const": "m2m-beatmap"
+    },
+    "format_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$"
+    },
+    "document": {
+      "const": "pitch"
+    },
+    "ext": {
+      "$ref": "#/$defs/ext"
+    },
+    "part": {
+      "type": "string"
+    },
+    "unit": {
+      "const": "midi",
+      "description": "Pitch is a fractional MIDI note number: 69 is A4 (440 Hz), one unit is a semitone (100 cents)."
+    },
+    "time_basis": {
+      "const": "measured"
+    },
+    "sample_rate": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "hop_samples": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Samples between consecutive frames."
+    },
+    "tracker": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "license": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bias_ms": {
+          "type": "number",
+          "description": "The tracker's measured timing bias, already removed from every frame's sample."
+        },
+        "bias_status": {
+          "type": "string"
+        }
+      }
+    },
+    "accuracy": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The tracker's measured accuracy (advisory)."
+    },
+    "judging": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Suggested pitch and timing tolerances per tier (advisory)."
+    },
+    "stats": {
+      "type": "object"
+    },
+    "phrases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "start_ms",
+          "end_ms",
+          "start_sample",
+          "end_sample",
+          "frames"
+        ],
+        "properties": {
+          "start_ms": {
+            "$ref": "#/$defs/ms",
+            "description": "The first voiced frame."
+          },
+          "end_ms": {
+            "$ref": "#/$defs/ms",
+            "description": "The last voiced frame."
+          },
+          "start_sample": {
+            "$ref": "#/$defs/sample"
+          },
+          "end_sample": {
+            "$ref": "#/$defs/sample"
+          },
+          "voiced_ms": {
+            "type": "number",
+            "minimum": 0
+          },
+          "pitch_min": {
+            "type": "number"
+          },
+          "pitch_max": {
+            "type": "number"
+          },
+          "frames": {
+            "type": "object",
+            "required": [
+              "sample",
+              "time_ms",
+              "pitch",
+              "voiced"
+            ],
+            "description": "Columns of equal length, one entry per frame, hop_samples apart.",
+            "properties": {
+              "sample": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/sample"
+                }
+              },
+              "time_ms": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ms"
+                }
+              },
+              "pitch": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "voiced": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    0,
+                    1
+                  ]
+                }
+              },
+              "confidence": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              }
+            }
+          },
+          "ext": {
+            "$ref": "#/$defs/ext"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ext": {
+      "type": "object",
+      "description": "Extensions by third parties, under namespaced keys (reverse DNS, e.g. 'com.example.lighting'). The format never defines keys here.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+      }
+    },
+    "ms": {
+      "type": "integer",
+      "description": "Milliseconds from the first PCM frame of the audio file: round half to even of sample * 1000 / sample_rate."
+    },
+    "sample": {
+      "type": "integer",
+      "description": "Exact sample index (frame) into the canonical audio."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

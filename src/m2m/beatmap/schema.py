@@ -12,7 +12,7 @@ import json
 from functools import cache
 from importlib import resources
 
-DOCUMENTS = ("manifest", "map", "song")
+DOCUMENTS = ("manifest", "map", "song", "pitch")
 
 
 @cache
