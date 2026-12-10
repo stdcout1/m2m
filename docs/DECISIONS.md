@@ -582,3 +582,37 @@ kicks inside them") and docs/tracks/C.md ("Version 2: taps inside a long note").
   the join (E); 121 of bladee's 202 kick-ended 808s end at a same-pitch kick, which E reads as
   re-struck 808s (the human's ear can confirm).
 
+## Version 2: larger split benchmarks (2026-12-10)
+
+The human: "yes" to full-rate Slakh and RWC-P. Track SPLIT, docs/tracks/SPLIT.md (2.3, 2.4,
+6.8 to 6.10, 7.6); merged as 5959c76 (a merge, so the results' 1447f2b stays in history).
+
+- **`tier_b_slakh_test_split@0.2.0`:** 32 excerpts of 60 s from Slakh2100-redux's test split
+  at 44.1 kHz (Zenodo 4599666, CC BY 4.0; streamed, only `test/` kept: 7.5 GB raw, 362 MB
+  built). Basic Pitch's released code trains on the train split only. Per-stem latencies match
+  BabySlakh's, so its 16 kHz audio did not distort them.
+- **`tier_b_rwc_p_split@0.2.0`:** 30 excerpts of 45 s of RWC-P. Its audio has been open since
+  2026-02-16 as RWC 2.0 (Zenodo 18656623); audio and annotations are CC BY-NC 4.0, so it is
+  non-commercial use only. Nothing derived from it is committed but a manifest of metadata and
+  timing statistics. Vocal notes are timed by AIST's hand-adjusted F0 onsets (about 5 ms); every
+  other part is DTW-aligned MIDI (about 20 ms), reported at 20 and 50 ms only.
+- **Truth ends at the excerpt** (both Slakh sets 0.2.0), as chart lengths do since fa7a6e2.
+  Only hold keys move, all upward; no ranking changes.
+- **The winners hold out of training.** On the test split, true and separated stems, `split`
+  is in the leading group for drums, guitar and piano, and first of the eligible basses. On
+  separated stems its bass beats `split_bp_only` outright: p95 tied, F1@10 on tight truth
+  +0.013 [+0.008, +0.018] (the 808 notes are 13 to 15 % of its bass). Every lead of track E's
+  timing backends that was beyond its interval on BabySlakh (where they were tuned) holds or
+  grows, except the piano's lead over the grid, which becomes a tie. "Other" stays ineligible.
+- **Vocals on RWC-P's F0 truth** would pick a vocal-stem `bp_noteband` (F1@10 +0.020 [+0.005,
+  +0.037] over the shipped vocals, p95 tied), but that truth is known to about 5 ms and rule 2
+  asks for 3 ms. Whether vocals rank on it is the human's call (SPLIT.md decision 8); until then
+  vocals stay unranked and ship as they are.
+- **Recorded music, a caution that cannot rank:** against RWC-P's MIDI at 50 ms, measured
+  (off-grid) drums lead `split`'s grid drums by +0.027 [+0.009, +0.049] and an off-grid bass
+  leads by +0.109 [+0.071, +0.148]: real performances put notes off the grid that the grid
+  charts drop. The benches ran before absorb (C, 084f00d); `split`'s drum and bass numbers are
+  being rerun on main.
+- **Separator note:** on the separated test split the vocal stem has energy on 4 songs with no
+  voice, so every profile charts 325 false vocal notes; the empty-stem flags do not catch it.
+

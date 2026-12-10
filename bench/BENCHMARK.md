@@ -58,9 +58,11 @@ dataset's own page before use, and ask the human before any download over about 
 | Dataset | Use | Notes from the research |
 |---|---|---|
 | E-GMD | Drum onset timing at tight tolerances | 444.5 hours, audio aligned to MIDI within 2 ms, CC BY 4.0. Use a fixed random subset. |
-| Slakh2100 | Events inside mixes, separation effect | Synthesised mixes with MIDI. Licence and size not verified in the research. |
+| Slakh2100 | Events inside mixes, separation effect | Synthesised mixes with MIDI. Slakh2100-redux: Zenodo 4599666, CC BY 4.0, one 104 GB tarball of 44.1 kHz FLAC (1,289 train, 270 validation, 151 test songs; 390 omitted duplicates). Basic Pitch trained on the train split. |
 | MDB Drums, ENST | Drum classes in real mixes | Annotation timing is looser; report at 20 and 50 ms only. |
-| `tier_b_slakh_split` | Split charts: each instrument's notes in a mix | 20 BabySlakh excerpts (CC BY 4.0), 60 s, true parts as stems, per-stem MIDI truth shifted by each stem's measured onset latency (docs/tracks/SPLIT.md). Timing at 5 and 10 ms on aligned stems only. Training split of Slakh: Basic Pitch saw it. |
+| `tier_b_slakh_split` | Split charts: each instrument's notes in a mix | 20 BabySlakh excerpts (CC BY 4.0), 60 s, true parts as stems, per-stem MIDI truth shifted by each stem's measured onset latency (docs/tracks/SPLIT.md). Truth notes end at the excerpt's last sample (0.2.0), as chart lengths do. Timing at 5 and 10 ms on aligned stems only. Training split of Slakh: Basic Pitch saw it. |
+| `tier_b_slakh_test_split` | Split charts on songs Basic Pitch did not train on | 32 excerpts of 60 s from the Slakh2100-redux test split (CC BY 4.0) at 44.1 kHz, chosen by a seeded shuffle; true parts as stems; truth as `tier_b_slakh_split` (ends included), with each stem's latency measured at 44.1 kHz (docs/tracks/SPLIT.md). Timing at 5 and 10 ms on aligned stems only. The separator's training data is not disclosed. |
+| `tier_b_rwc_p_split` | Split charts on recorded pop songs, vocals above all | 30 excerpts of 45 s of RWC-P (RWC 2.0, Zenodo 18656623; annotations rwc-music/rwc-annotations; both CC BY-NC 4.0, non-commercial use only). No stems: separated runs only. Vocal notes paired with a voicing onset of AIST's hand-adjusted F0 are timed by it (5 and 10 ms on these only); every other event is DTW-aligned MIDI, MAD about 20 ms against the F0: report it at 20 and 50 ms only. Truth notes end at the excerpt's last sample. Beat This! trained on RWC pop: the detected tempo is in-sample. |
 
 To test separation, build mixes whose drum part comes from E-GMD and whose backing
 comes from Tier A or Slakh, so the drum ground truth stays exact.
