@@ -1,51 +1,71 @@
 {
   "model_id": "events.vocal_bp_periodic",
   "version": "0.2.0",
-  "bias_ms": 20.69161,
-  "bias_samples_at_44100": 912,
-  "n": 162,
-  "mad_ms": 4.297052,
-  "spread_between_cases_ms": 4.852608,
+  "bias_ms": -2.380952,
+  "bias_samples_at_44100": -105,
+  "n": 398,
+  "mad_ms": 2.063492,
+  "spread_between_cases_ms": 7.312925,
   "stable": false,
   "per_case": {
-    "vox_detached_84/vox": {
-      "n": 25,
-      "median_ms": 20.997732,
-      "mad_ms": 4.331066
+    "Track02056": {
+      "n": 56,
+      "median_ms": -1.609977,
+      "mad_ms": 2.528345
     },
-    "vox_detached_120/vox": {
-      "n": 24,
-      "median_ms": 23.684807,
-      "mad_ms": 3.367347
+    "Track01932": {
+      "n": 23,
+      "median_ms": -4.807256,
+      "mad_ms": 4.30839
     },
-    "vox_detached_150/vox": {
-      "n": 28,
-      "median_ms": 21.360544,
-      "mad_ms": 8.038549
+    "Track01911": {
+      "n": 51,
+      "median_ms": -2.131519,
+      "mad_ms": 1.54195
     },
-    "vox_legato_96/vox": {
-      "n": 28,
-      "median_ms": 18.8322,
-      "mad_ms": 3.922902
+    "Track01995": {
+      "n": 38,
+      "median_ms": -8.446712,
+      "mad_ms": 2.244898
     },
-    "vox_legato_120/vox": {
-      "n": 30,
-      "median_ms": 20.238095,
-      "mad_ms": 3.038549
+    "Track01901": {
+      "n": 43,
+      "median_ms": -3.061224,
+      "mad_ms": 2.60771
     },
-    "vox_legato_132/vox": {
-      "n": 27,
-      "median_ms": 19.410431,
-      "mad_ms": 5.53288
+    "Track01950": {
+      "n": 44,
+      "median_ms": -1.927438,
+      "mad_ms": 2.142857
+    },
+    "Track02042": {
+      "n": 32,
+      "median_ms": -1.927438,
+      "mad_ms": 2.210884
+    },
+    "Track02003": {
+      "n": 56,
+      "median_ms": -2.346939,
+      "mad_ms": 0.918367
+    },
+    "Track01887": {
+      "n": 40,
+      "median_ms": -2.664399,
+      "mad_ms": 1.462585
+    },
+    "Track02062": {
+      "n": 15,
+      "median_ms": -1.133787,
+      "mad_ms": 2.335601
     }
   },
   "params": "defaults",
   "dataset": {
-    "name": "vocal_proxy@0.1.0",
+    "name": "tier_b_vocal_construct@0.1.0 (calibration group, true vocal stem, truth.vocal_ref)",
     "generator_version": "0.1.0",
-    "cases": ["vox_detached_84/vox", "vox_detached_120/vox", "vox_detached_150/vox", "vox_legato_96/vox", "vox_legato_120/vox", "vox_legato_132/vox"],
+    "cases": ["Track02056", "Track01932", "Track01911", "Track01995", "Track01901", "Track01950", "Track02042", "Track02003", "Track01887", "Track02062"],
     "variant": "flac"
   },
   "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
-  "created_utc": "2026-12-10T20:01:15Z"
+  "created_utc": "2026-12-10T20:36:10Z"
 }

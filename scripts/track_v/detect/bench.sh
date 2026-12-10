@@ -10,6 +10,16 @@
 #   proxy_sep  vocal_proxy's mix cases, separated, tempo detected; suffix proxy+sep
 #   tier_a     Tier A (the gate's run: separated stems reused from SPLIT's, tempo detected);
 #              suffix tiera+sep; tier_a_struct likewise, suffix struct+sep
+#   construct          tier_b_vocal_construct, flac items, true stems, tempo detected (--oracle
+#                      stems); suffix construct+oracle_stems
+#   construct_tempo    the same with true tempo too (--oracle tempo,stems);
+#                      suffix construct+oracle_tempo_stems
+#   construct_voice    its voice items (the vocal alone), --oracle tempo,stems (the oracle gives
+#                      the case's stems: the vocal stem is the voice itself);
+#                      suffix construct_voice+oracle_tempo_stems
+#   construct_sep      flac items, separated stems reused from the truth sub-agent's split run
+#                      (a `cp -al` copy of shared/cache/track_v/truth/split_work), tempo
+#                      detected; suffix construct+sep
 #   <path>     any split dataset (Tier A layout); WORK and SUFFIX from the environment
 #
 # Runs scripts/split_bench.py from BENCH_TREE (default: this checkout), so a detached checkout of
@@ -17,6 +27,7 @@
 # a dirty tree marks them). Each dataset has its own work directory under
 # shared/cache/track_v/detect/ (rwc: a `cp -al` copy of shared/cache/split/work_rwc_p, made on
 # first use). Profiles run one after another (split_bench reads each chart right after its run).
+# While shared/cache/track_v/detect/STOP exists, a call exits at once (to drain a queue of calls).
 set -euo pipefail
 
 main() {  # one function, read whole before it runs: editing this file mid-run is then safe
@@ -26,6 +37,10 @@ shared="${M2M_SHARED:-$(cd "$here/shared" && pwd -P)}"
 cache="$shared/cache/track_v/detect"
 ds="$1"
 shift
+if [ -e "$cache/STOP" ]; then
+  echo "bench.sh $ds: skipped ($cache/STOP exists)"
+  return 0
+fi
 oracle=()
 variants=()
 case "$ds" in
@@ -53,6 +68,34 @@ case "$ds" in
     suffix="${SUFFIX:-${ds/tier_a_struct/struct}+sep}"
     suffix="${suffix/tier_a+/tiera+}"
     if [ ! -e "$work" ]; then cp -al "$shared/cache/split/work_a" "$work"; fi
+    ;;
+  construct)
+    data="$shared/datasets/tier_b_vocal_construct"
+    work="${WORK:-$cache/work_construct_stems}"
+    suffix="${SUFFIX:-construct+oracle_stems}"
+    oracle=(--oracle stems)
+    variants=(--variants flac)
+    ;;
+  construct_tempo)
+    data="$shared/datasets/tier_b_vocal_construct"
+    work="${WORK:-$cache/work_construct_tempo_stems}"
+    suffix="${SUFFIX:-construct+oracle_tempo_stems}"
+    oracle=(--oracle tempo,stems)
+    variants=(--variants flac)
+    ;;
+  construct_voice)
+    data="$shared/datasets/tier_b_vocal_construct"
+    work="${WORK:-$cache/work_construct_voice}"
+    suffix="${SUFFIX:-construct_voice+oracle_tempo_stems}"
+    oracle=(--oracle tempo,stems)
+    variants=(--variants voice)
+    ;;
+  construct_sep)
+    data="$shared/datasets/tier_b_vocal_construct"
+    work="${WORK:-$cache/work_construct_sep}"
+    suffix="${SUFFIX:-construct+sep}"
+    variants=(--variants flac)
+    if [ ! -e "$work" ]; then cp -al "$shared/cache/track_v/truth/split_work" "$work"; fi
     ;;
   *)
     data="$ds"

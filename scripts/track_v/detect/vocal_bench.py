@@ -6,13 +6,23 @@ check of docs/tracks/SPLIT.md 6.10, splitmetrics.corrupt_shift), so a variant's 
 offset and its scatter can be judged apart. Writes `<file>.debiased.json` beside the input, in
 the split file's shape (vocals only), which split_bench's ci, compare and rank read.
 
+With `--shift-from GROUP` (a group of the dataset's index.json "groups", e.g. calibration) the
+shift is the pooled tight bias over that group's songs only, applied to every song: a bias
+measured on calibration singers and judged on the others, the same way for every variant.
+Writes `<file>.debiased_<group>.split.json` then.
+
+`subset`: a split file restricted to one group's songs (index.json "groups"), every part's
+summary and presence recomputed over them; writes `<file>.<group>.split.json` (ci, compare and
+rank read it).
+
 `same`: the charts of every instrument but vocals, and the whole-song charts, of two variants
 on the same items: equal note for note (time basis sample, lane, type, hold end)? Event ids
 are not compared (split-only ids continue one numbering in time order, so vocal events renumber
 the others).
 
 Usage:
-  vocal_bench.py debias A.split.json ... --dataset D [--tier expert]
+  vocal_bench.py debias A.split.json ... --dataset D [--tier expert] [--shift-from GROUP]
+  vocal_bench.py subset A.split.json ... --dataset D --group GROUP
   vocal_bench.py same A.split.json B.split.json
 """
 
@@ -38,12 +48,68 @@ def kept(variant: str, item_id: str) -> dict:
         return json.load(fh)
 
 
+def load(path) -> dict:
+    """A split file with integer tolerance keys (as split_bench.load)."""
+    doc = read_json(path)
+    for song in doc["songs"].values():
+        for row in song.values():
+            for r in row["tiers"].values():
+                for key in ("counts", "counts_tight", "counts_pitched"):
+                    if key in r:
+                        r[key] = {int(k): v for k, v in r[key].items()}
+    return doc
+
+
+def group_items(dataset: Path, group: str) -> set[str]:
+    """Item ids of one group of the dataset (index.json "groups": group -> cases)."""
+    index = read_json(dataset / "index.json")
+    cases = set(index["groups"][group]["cases"])
+    return {i["id"] for i in index["items"] if i.get("case", i["id"].split("/")[0]) in cases}
+
+
+def summary(songs: dict) -> dict:
+    """Per part and tier, pooled over the songs (as split_bench.summary)."""
+    by: dict[str, dict[str, list]] = {}
+    for song in songs.values():
+        for inst, row in song.items():
+            for tier, r in row["tiers"].items():
+                by.setdefault(inst, {}).setdefault(tier, []).append(r)
+    return {inst: {t: sm.pooled(rows) for t, rows in tiers.items()} for inst, tiers in by.items()}
+
+
+def cmd_subset(a) -> int:
+    ids = group_items(Path(a.dataset), a.group)
+    for path in a.files:
+        doc = load(path)
+        songs = {k: v for k, v in doc["songs"].items() if k in ids}
+        out = {
+            **{k: v for k, v in doc.items() if k not in ("songs", "summary", "presence")},
+            "subset": {"group": a.group, "from": str(path), "songs": len(songs)},
+            "presence": sm.presence(list(songs.values())),
+            "summary": summary(songs),
+            "songs": songs,
+        }
+        dst = Path(path).with_name(Path(path).name.replace(".split.json", f".{a.group}.split.json"))
+        write_json(dst, out)
+        print(f"{dst}: {len(songs)} songs")
+    return 0
+
+
 def cmd_debias(a) -> int:
     dataset = Path(a.dataset)
     index = {i["id"]: i for i in read_json(dataset / "index.json")["items"]}
     for path in a.files:
-        doc = read_json(path)
-        bias = doc["summary"][VOCALS][a.tier]["timing_bias_ms_tight"]
+        doc = load(path)
+        if a.shift_from:
+            ids = group_items(dataset, a.shift_from)
+            rows = [
+                s[VOCALS]["tiers"][a.tier]
+                for k, s in doc["songs"].items()
+                if k in ids and a.tier in s.get(VOCALS, {}).get("tiers", {})
+            ]
+            bias = sm.pooled(rows)["timing_bias_ms_tight"]
+        else:
+            bias = doc["summary"][VOCALS][a.tier]["timing_bias_ms_tight"]
         songs = {}
         for item_id in doc["songs"]:
             truth = read_json(dataset / index[item_id]["truth"])
@@ -76,12 +142,18 @@ def cmd_debias(a) -> int:
             },
             "variant": f"{doc['variant']}+debiased",
             "parts": [VOCALS],
-            "debiased": {"from": str(path), "tier": a.tier, "shift_ms": -bias},
+            "debiased": {
+                "from": str(path),
+                "tier": a.tier,
+                "shift_ms": -bias,
+                "shift_from": a.shift_from or "all songs",
+            },
             "presence": sm.presence(list(songs.values())),
             "summary": {VOCALS: {t: sm.pooled(rows) for t, rows in by.items()}},
             "songs": songs,
         }
-        dst = Path(path).with_name(Path(path).name.replace(".split.json", ".debiased.split.json"))
+        tag = f".debiased_{a.shift_from}" if a.shift_from else ".debiased"
+        dst = Path(path).with_name(Path(path).name.replace(".split.json", f"{tag}.split.json"))
         write_json(dst, out)
         p = out["summary"][VOCALS][a.tier]
         print(
@@ -145,7 +217,13 @@ def main(argv=None) -> int:
     d.add_argument("files", nargs="+")
     d.add_argument("--dataset", required=True)
     d.add_argument("--tier", default="expert")
+    d.add_argument("--shift-from", help="a group of the dataset: the bias is measured there")
     d.set_defaults(func=cmd_debias)
+    g = sub.add_parser("subset")
+    g.add_argument("files", nargs="+")
+    g.add_argument("--dataset", required=True)
+    g.add_argument("--group", required=True)
+    g.set_defaults(func=cmd_subset)
     s = sub.add_parser("same")
     s.add_argument("a")
     s.add_argument("b")

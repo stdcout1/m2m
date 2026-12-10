@@ -219,6 +219,43 @@ lead's or SPLIT's call.
 
 ## 5. Calibration and licences
 
+### 5.1 The committed calibration: tier_b_vocal_construct's calibration singers
+
+- **Truth.** The truth sub-agent's constructed set (`tier_b_vocal_construct@0.1.0`, labeller
+  0.1.0), the 10 songs of its calibration group (singers kept apart from the evaluation
+  group's), on the true vocal stem.
+  - Landmark: the tight chart landmark (`truth.vocal_ref`): `vowel_onset`, the first cycle at
+    10 dB below the attack peak (`level10`). Legato notes are timed at `pitch_mid`.
+- **How.** `m2m calibrate` reads `<case>/mix.flac` and every truth event, so
+  `scripts/track_v/detect/calib_view.py` writes a view under
+  `shared/cache/track_v/detect/calib_construct/`:
+  - per case, `mix.flac` is a hard link to `stems/vocals.flac`;
+  - the truth holds only the `truth.vocal_ref` vocal events: 432 notes.
+- **Command:** `m2m calibrate events.<key> --dataset shared/cache/track_v/detect/calib_construct
+  --cases Track02056,Track01932,Track01911,Track01995,Track01901,Track01950,Track02042,Track02003,Track01887,Track02062`.
+
+| backend | bias | n | MAD | spread between songs | stable (≤ 1 ms) | per-song medians |
+|---|---|---|---|---|---|---|
+| `vocal_bp_periodic` 0.2.0 | −2.38 ms | 398 | 2.06 ms | 7.31 ms | no | −1.1 to −4.8 ms; Track01995 −8.4 ms |
+| `vocal_voicing` 0.1.0 | −3.08 ms | 298 | 1.64 ms | 6.12 ms | no | −2.1 to −6.9 ms; Track01995 −8.3 ms |
+| `vocal_bp_vop` 0.1.0 | +1.95 ms | 397 | 2.90 ms | 2.38 ms | no | +1.3 to +3.7 ms |
+
+- **What the biases mean.** Against the chart landmark the periodic-power detectors are about
+  2 to 3 ms early: their level, −13 dB of the peak power, lies below the landmark's −10 dB.
+  Their MAD is 1.6 to 2.1 ms.
+- **Why the spread fails the rule.**
+  - It comes from one song, Track01995 (singer S1; the calibration group's only single-singer
+    song).
+  - Without that song it is 3.7 ms (periodic) and 4.8 ms (voicing).
+  - Reported, not tuned away.
+- **The vocal_proxy calibration** (section 5.2) is kept for the record. Its +20 to +25 ms was
+  the definition mismatch described there, and the constructed set confirms it: the same
+  detectors sit within 3 ms of a level landmark.
+- **Results at 407b487 and before** carry the vocal_proxy calibration. From the commit after
+  407b487 on, the backends carry this one.
+
+### 5.2 First calibration: vocal_proxy (superseded)
+
 All three backends were calibrated (`vocal_bp_periodic` 0.1.0 too: +20.69 ms, n 166, the same
 bias) with `m2m calibrate events.<key> --dataset
 shared/datasets/vocal_proxy --cases <the six vox cases>`, the vocal stem's true audio. Files: `src/m2m/calibration/events.<key>.json`.
@@ -272,10 +309,15 @@ hits. 13.2 % of the audio lies within ±15 ms of a drum hit.
 | Basic Pitch frame | 3580 | 0.126 | 505, 0.374, 31.4 ms | 645, 0.371, 32.9 ms |
 | `bp_fluxpair` (shipped) | 3589 | 0.113 | 505, 0.372, 32.3 ms | 645, 0.366, 34.8 ms |
 | `bp_noteband` | 3575 | 0.123 | 505, 0.420, 34.2 ms | 645, 0.447, 34.8 ms |
-| `vocal_bp_periodic` | 3469 | 0.139 | 505, 0.729, 19.7 ms | 645, 0.674, 22.2 ms |
+| `vocal_bp_periodic` 0.1.0 | 3469 | 0.139 | 505, 0.729, 19.7 ms | 645, 0.674, 22.2 ms |
+| `vocal_bp_periodic` 0.2.0 (orphans dropped) | 2679 | 0.149 | 505, 0.727, 19.7 ms | 645, 0.670, 23.0 ms |
+| `vocal_voicing` | 486 | 0.105 | 505, 0.527, 21.2 ms | 645, 0.499, 20.9 ms |
+| `vocal_bp_vop` | 3594 | 0.104 | 505, 0.408, 31.2 ms | 645, 0.384, 37.1 ms |
 
 - With BS-RoFormer's vocal stem, drum bleed does not measurably move vocal onsets. False
-  onsets lie near drum hits at the chance rate (11 to 14 % against 13.2 %).
+  onsets lie near drum hits at about the chance rate (10 to 15 % against 13.2 %).
+- `vocal_voicing` makes a seventh of `vocal_bp_periodic`'s false onsets (486 against 2679).
+  It matches fewer tight onsets at 10 ms, because it charts fewer notes.
 - Tight onsets near a drum hit are timed as well as the others. They are slightly better,
   probably because on-beat onsets are cleaner attacks.
 - The periodicity weight was meant to guard against bleed. On RWC-P it turned out to guard
