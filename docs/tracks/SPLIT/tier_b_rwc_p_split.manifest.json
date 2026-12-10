@@ -1,0 +1,2263 @@
+{
+  "dataset": "tier_b_rwc_p_split@0.2.0",
+  "builder": "m2m.tier_b_rwc_p_split",
+  "source": "RWC Music Database: Popular Music (RWC-P; Goto et al., ISMIR 2002), RWC 2.0 audio (Zenodo record 18656623, https://zenodo.org/records/18656623, CC BY-NC 4.0) and annotations (https://github.com/rwc-music/rwc-annotations, CC BY-NC 4.0)",
+  "source_url": "https://zenodo.org/records/18656623 (audio); https://github.com/rwc-music/rwc-annotations (annotations)",
+  "source_local": "shared/datasets/rwc_p_raw/RWC-P (RWC-P.zip, md5 960a11a2d7fb603ad0dae8428f53d4f0 checked); shared/datasets/rwc_annotations_raw (GitHub's tarball of the pinned commit)",
+  "license": "CC-BY-NC-4.0",
+  "attribution": "Goto, Hashiguchi, Nishimura, Oka: RWC Music Database: Popular, Classical, and Jazz Music Databases, ISMIR 2002; Goto: AIST Annotation for the RWC Music Database, ISMIR 2006; Balke et al.: RWC Revisited, TISMIR 2026 (annotations)",
+  "rebuild": "python -m m2m.tier_b_rwc_p_split build",
+  "n_items": 30,
+  "items_sha256": "89cf15d62f16adf983504e99d73d1c836561834479a8e4e5aefe5da836abb760",
+  "note": "Recorded pop songs, no stems: separated runs only. Every truth event is truth.rwc_midi (aligned MIDI, loose: no *_tight metrics); case.json f0_check says how far vocal note-ons sit from AIST's F0.",
+  "selection": {
+    "seed": 2002,
+    "n": 30,
+    "order": [
+      "RWC_P037",
+      "RWC_P016",
+      "RWC_P030",
+      "RWC_P084",
+      "RWC_P096",
+      "RWC_P043",
+      "RWC_P074",
+      "RWC_P062",
+      "RWC_P075",
+      "RWC_P041",
+      "RWC_P055",
+      "RWC_P026",
+      "RWC_P070",
+      "RWC_P036",
+      "RWC_P063",
+      "RWC_P056",
+      "RWC_P005",
+      "RWC_P049",
+      "RWC_P090",
+      "RWC_P014",
+      "RWC_P039",
+      "RWC_P020",
+      "RWC_P024",
+      "RWC_P050",
+      "RWC_P011",
+      "RWC_P060",
+      "RWC_P098",
+      "RWC_P048",
+      "RWC_P054",
+      "RWC_P032",
+      "RWC_P053",
+      "RWC_P068",
+      "RWC_P018",
+      "RWC_P022",
+      "RWC_P089",
+      "RWC_P097",
+      "RWC_P085",
+      "RWC_P052",
+      "RWC_P034",
+      "RWC_P080",
+      "RWC_P088",
+      "RWC_P012",
+      "RWC_P013",
+      "RWC_P009",
+      "RWC_P095",
+      "RWC_P071",
+      "RWC_P028",
+      "RWC_P031",
+      "RWC_P027",
+      "RWC_P058",
+      "RWC_P081",
+      "RWC_P019",
+      "RWC_P008",
+      "RWC_P064",
+      "RWC_P086",
+      "RWC_P029",
+      "RWC_P091",
+      "RWC_P025",
+      "RWC_P017",
+      "RWC_P021",
+      "RWC_P092",
+      "RWC_P072",
+      "RWC_P079",
+      "RWC_P003",
+      "RWC_P059",
+      "RWC_P045",
+      "RWC_P093",
+      "RWC_P078",
+      "RWC_P069",
+      "RWC_P057",
+      "RWC_P006",
+      "RWC_P076",
+      "RWC_P067",
+      "RWC_P087",
+      "RWC_P082",
+      "RWC_P051",
+      "RWC_P023",
+      "RWC_P002",
+      "RWC_P061",
+      "RWC_P004",
+      "RWC_P046",
+      "RWC_P047",
+      "RWC_P044",
+      "RWC_P007",
+      "RWC_P010",
+      "RWC_P040",
+      "RWC_P066",
+      "RWC_P035",
+      "RWC_P100",
+      "RWC_P099",
+      "RWC_P077",
+      "RWC_P038",
+      "RWC_P033",
+      "RWC_P015",
+      "RWC_P073",
+      "RWC_P083",
+      "RWC_P042",
+      "RWC_P065",
+      "RWC_P001",
+      "RWC_P094"
+    ],
+    "left_out": {
+      "RWC_P009": "MIDI drums contain transcription errors (Balke et al. 2026)",
+      "RWC_P026": "vocal mapping: in the chorus the mapped track is the back vocals or an instrument, not the main melody"
+    }
+  },
+  "skipped": {
+    "RWC_P026": "vocal mapping: in the chorus the mapped track is the back vocals or an instrument, not the main melody"
+  },
+  "annotations_commit": "0a1a6c31dbe73a7f5d44f7caef8cd0999402a4c2",
+  "cases": {
+    "RWC_P037": {
+      "title": "Replica",
+      "artist": "Yoshinori Hatae",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "Gt, Bs, Dr",
+      "drums": "Live drums",
+      "excerpt": {
+        "start_s_in_song": 172.51,
+        "seconds": 45.0,
+        "beat0_s": 173.51,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 111,
+        "all_onsets": 253
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY 1",
+          "offset": 0,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [0],
+        "voicing_onsets_in_song": 181,
+        "song": {
+          "notes": 357,
+          "n": 158,
+          "median_ms": 6.33,
+          "mad_ms": 14.37,
+          "p95_abs_dev_ms": 81.13,
+          "within_10ms": 0.329,
+          "within_20ms": 0.589,
+          "within_50ms": 0.924
+        },
+        "excerpt": {
+          "notes": 111,
+          "n": 58,
+          "median_ms": 17.57,
+          "mad_ms": 13.36,
+          "p95_abs_dev_ms": 49.29,
+          "within_10ms": 0.276,
+          "within_20ms": 0.466,
+          "within_50ms": 0.966
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 217,
+        "drums:cymbal": 105,
+        "drums:hihat": 12,
+        "drums:kick": 166,
+        "drums:snare": 75,
+        "guitar:note": 972,
+        "other:note": 164,
+        "vocals:note": 111
+      },
+      "lengths_cut_at_end": {
+        "other": 3
+      },
+      "left_out_drum_notes": {
+        "drum key 44": 12
+      },
+      "files_sha256": {
+        "mix.flac": "9a4834e1e01f9a09b2bd7f9ec9a718576232787deddfbb112f0cb1ffe0823a44",
+        "truth.chart.json": "2a95e46bfdb7918fa4ab5e3565d0604a60d4b94199b891b43b0ff01e060969ce"
+      }
+    },
+    "RWC_P016": {
+      "title": "Game of Love",
+      "artist": "Hiromi Yoshii",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "Gt, Bs",
+      "drums": "Drum loops",
+      "excerpt": {
+        "start_s_in_song": 45.85,
+        "seconds": 45.0,
+        "beat0_s": 46.85,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 117,
+        "all_onsets": 426
+      },
+      "vocal_mapping": [
+        {
+          "track": 5,
+          "name": "MELODY",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 174,
+        "song": {
+          "notes": 346,
+          "n": 153,
+          "median_ms": 14.29,
+          "mad_ms": 14.9,
+          "p95_abs_dev_ms": 47.01,
+          "within_10ms": 0.307,
+          "within_20ms": 0.536,
+          "within_50ms": 0.928
+        },
+        "excerpt": {
+          "notes": 117,
+          "n": 53,
+          "median_ms": 13.14,
+          "mad_ms": 16.59,
+          "p95_abs_dev_ms": 57.97,
+          "within_10ms": 0.264,
+          "within_20ms": 0.528,
+          "within_50ms": 0.925
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 173,
+        "drums:cymbal": 7,
+        "drums:hihat": 598,
+        "drums:kick": 253,
+        "drums:snare": 116,
+        "guitar:note": 599,
+        "other:note": 293,
+        "piano:note": 585,
+        "vocals:note": 117
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 4,
+        "piano": 5,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 44": 46,
+        "drum key 54": 105,
+        "drum key 70": 249
+      },
+      "files_sha256": {
+        "mix.flac": "fda753f85ed18d8dcb874b1d9718d437fb3265ba6e4e354a23c567b0e413e9cc",
+        "truth.chart.json": "99e322046988f954ed2189199279514eff185130e9c3d431efc8563e59fefe88"
+      }
+    },
+    "RWC_P030": {
+      "title": "syounen no omoi",
+      "artist": "Mitsuru Tanimoto",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 84.26,
+        "seconds": 45.0,
+        "beat0_s": 85.26,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 234,
+        "all_onsets": 308
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 24,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [24],
+        "voicing_onsets_in_song": 241,
+        "song": {
+          "notes": 676,
+          "n": 177,
+          "median_ms": 31.67,
+          "mad_ms": 18.52,
+          "p95_abs_dev_ms": 90.77,
+          "within_10ms": 0.096,
+          "within_20ms": 0.203,
+          "within_50ms": 0.655
+        },
+        "excerpt": {
+          "notes": 234,
+          "n": 62,
+          "median_ms": 28.54,
+          "mad_ms": 15.69,
+          "p95_abs_dev_ms": 88.15,
+          "within_10ms": 0.065,
+          "within_20ms": 0.194,
+          "within_50ms": 0.661
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 52,
+        "drums:hihat": 140,
+        "drums:kick": 100,
+        "drums:snare": 98,
+        "guitar:note": 159,
+        "other:note": 555,
+        "piano:note": 229,
+        "vocals:note": 234
+      },
+      "lengths_cut_at_end": {
+        "other": 5,
+        "piano": 6,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 44": 20
+      },
+      "files_sha256": {
+        "mix.flac": "ae5c6c5f14f300bf591f5003501e1c33a5b1d2aee63ca94df22f464a88cf6aa6",
+        "truth.chart.json": "2887af2b6173fd091cd14e5cdef5cd9d106af3efa59637601d96262eaea9b7bf"
+      }
+    },
+    "RWC_P084": {
+      "title": "Someday",
+      "artist": "Shinya Iguchi",
+      "singer": "Male",
+      "language": "English",
+      "live_instruments": "Gt, Dr",
+      "drums": "Live drums",
+      "excerpt": {
+        "start_s_in_song": 199.02,
+        "seconds": 45.0,
+        "beat0_s": 200.02,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 101,
+        "all_onsets": 242
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "Melo",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 172,
+        "song": {
+          "notes": 380,
+          "n": 124,
+          "median_ms": -10.03,
+          "mad_ms": 17.01,
+          "p95_abs_dev_ms": 57.8,
+          "within_10ms": 0.306,
+          "within_20ms": 0.46,
+          "within_50ms": 0.879
+        },
+        "excerpt": {
+          "notes": 101,
+          "n": 35,
+          "median_ms": -31.77,
+          "mad_ms": 12.98,
+          "p95_abs_dev_ms": 39.23,
+          "within_10ms": 0.171,
+          "within_20ms": 0.229,
+          "within_50ms": 0.829
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 187,
+        "drums:cymbal": 17,
+        "drums:hihat": 167,
+        "drums:kick": 98,
+        "drums:snare": 62,
+        "guitar:note": 184,
+        "other:note": 120,
+        "piano:note": 53,
+        "vocals:note": 101
+      },
+      "lengths_cut_at_end": {
+        "piano": 6,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {},
+      "files_sha256": {
+        "mix.flac": "4546ed6a5c8f9536f3cbd57b05225056ce4997f88d0398a544f102fa26718de5",
+        "truth.chart.json": "7d402daae67007b31345f43e81349b0c7e855827c27299615407887a3aa7eb1c"
+      }
+    },
+    "RWC_P096": {
+      "title": "Weekend",
+      "artist": "Betty",
+      "singer": "Female",
+      "language": "English",
+      "live_instruments": "",
+      "drums": "Drum loops",
+      "excerpt": {
+        "start_s_in_song": 30.417,
+        "seconds": 45.0,
+        "beat0_s": 31.417,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 171,
+        "all_onsets": 387
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 303,
+        "song": {
+          "notes": 574,
+          "n": 220,
+          "median_ms": 6.76,
+          "mad_ms": 23.39,
+          "p95_abs_dev_ms": 117.19,
+          "within_10ms": 0.223,
+          "within_20ms": 0.423,
+          "within_50ms": 0.768
+        },
+        "excerpt": {
+          "notes": 179,
+          "n": 70,
+          "median_ms": 7.11,
+          "mad_ms": 22.56,
+          "p95_abs_dev_ms": 113.92,
+          "within_10ms": 0.229,
+          "within_20ms": 0.414,
+          "within_50ms": 0.771
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 221,
+        "drums:cymbal": 6,
+        "drums:hihat": 485,
+        "drums:kick": 194,
+        "drums:snare": 199,
+        "other:note": 319,
+        "piano:note": 376,
+        "vocals:note": 179
+      },
+      "lengths_cut_at_end": {
+        "other": 5,
+        "piano": 4,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 54": 388,
+        "drum key 70": 98,
+        "drum key 82": 84
+      },
+      "files_sha256": {
+        "mix.flac": "b36e945fa53e8742f62a5bc5072d888e0f15dec0ccd71ae538419297cb67d91a",
+        "truth.chart.json": "af6161c92c024090faccbc28e1fdda16ba26b9381219fdeea13e5b6e8381be1f"
+      }
+    },
+    "RWC_P043": {
+      "title": "Centimeter no kodoku",
+      "artist": "Kazuo Nishi",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "Gt",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 91.77,
+        "seconds": 45.0,
+        "beat0_s": 92.77,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 108,
+        "all_onsets": 372
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 170,
+        "song": {
+          "notes": 385,
+          "n": 115,
+          "median_ms": 5.42,
+          "mad_ms": 12.92,
+          "p95_abs_dev_ms": 47.77,
+          "within_10ms": 0.374,
+          "within_20ms": 0.678,
+          "within_50ms": 0.957
+        },
+        "excerpt": {
+          "notes": 108,
+          "n": 31,
+          "median_ms": 7.99,
+          "mad_ms": 11.03,
+          "p95_abs_dev_ms": 25.55,
+          "within_10ms": 0.387,
+          "within_20ms": 0.839,
+          "within_50ms": 1.0
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 192,
+        "drums:cymbal": 16,
+        "drums:hihat": 259,
+        "drums:kick": 114,
+        "drums:snare": 211,
+        "drums:tom": 10,
+        "guitar:note": 325,
+        "other:note": 473,
+        "piano:note": 198,
+        "vocals:note": 108
+      },
+      "lengths_cut_at_end": {
+        "guitar": 3,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 70": 20
+      },
+      "files_sha256": {
+        "mix.flac": "f4f45799da3085c3438e6383ace34bf154f764fd0075fded97fdd7994e22dcef",
+        "truth.chart.json": "d75dc8cba29140380955cb9aee9b3dbc9265fb6abbb97f566cce1417cb2ec2e3"
+      }
+    },
+    "RWC_P074": {
+      "title": "Kimi no iro",
+      "artist": "Kousuke Morimoto",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "Gt",
+      "drums": "Without drums",
+      "excerpt": {
+        "start_s_in_song": 124.17,
+        "seconds": 45.0,
+        "beat0_s": 125.17,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 87,
+        "all_onsets": 385
+      },
+      "vocal_mapping": [
+        {
+          "track": 3,
+          "name": "Melo",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 106,
+        "song": {
+          "notes": 291,
+          "n": 64,
+          "median_ms": 48.99,
+          "mad_ms": 17.79,
+          "p95_abs_dev_ms": 99.41,
+          "within_10ms": 0.031,
+          "within_20ms": 0.125,
+          "within_50ms": 0.469
+        },
+        "excerpt": {
+          "notes": 87,
+          "n": 17,
+          "median_ms": 52.97,
+          "mad_ms": 13.09,
+          "p95_abs_dev_ms": 56.99,
+          "within_10ms": 0.118,
+          "within_20ms": 0.176,
+          "within_50ms": 0.412
+        }
+      },
+      "events_by_part_class": {
+        "guitar:note": 854,
+        "other:note": 49,
+        "vocals:note": 87
+      },
+      "lengths_cut_at_end": {
+        "guitar": 7,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {},
+      "files_sha256": {
+        "mix.flac": "e74c80b2cf8539c29bfd6954adb3f588f2d02fa3f4f22cfcd61d584755017c03",
+        "truth.chart.json": "14652768d27ae5887ab73f3c145f876925e8856eb0c3c1d19721575ee060286c"
+      }
+    },
+    "RWC_P062": {
+      "title": "Be with me Now",
+      "artist": "Rin",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "Gt",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 53.846,
+        "seconds": 45.0,
+        "beat0_s": 54.846,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 59,
+        "all_onsets": 185
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELO",
+          "offset": 0,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [0],
+        "voicing_onsets_in_song": 126,
+        "song": {
+          "notes": 213,
+          "n": 51,
+          "median_ms": 13.91,
+          "mad_ms": 11.82,
+          "p95_abs_dev_ms": 77.26,
+          "within_10ms": 0.294,
+          "within_20ms": 0.549,
+          "within_50ms": 0.843
+        },
+        "excerpt": {
+          "notes": 59,
+          "n": 14,
+          "median_ms": 19.7,
+          "mad_ms": 11.38,
+          "p95_abs_dev_ms": 46.82,
+          "within_10ms": 0.286,
+          "within_20ms": 0.429,
+          "within_50ms": 0.929
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 110,
+        "drums:cymbal": 1,
+        "drums:hihat": 121,
+        "drums:kick": 90,
+        "drums:snare": 38,
+        "drums:tom": 3,
+        "guitar:note": 33,
+        "other:note": 342,
+        "piano:note": 287,
+        "vocals:note": 59
+      },
+      "lengths_cut_at_end": {
+        "other": 5,
+        "piano": 10,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 28": 45,
+        "drum key 54": 9,
+        "drum key 69": 15,
+        "drum key 82": 15
+      },
+      "files_sha256": {
+        "mix.flac": "c70028aba54b416e2729bcf5a88fcfdb00aa255ff405e1792857ac222791dceb",
+        "truth.chart.json": "7ccea3561f95cecc36f34dce9988ab71240d66ab9bef18756d47a65a58e9ebb4"
+      }
+    },
+    "RWC_P075": {
+      "title": "Toui machi e",
+      "artist": "Hiromi Yoshii",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "Pf",
+      "drums": "Without drums",
+      "excerpt": {
+        "start_s_in_song": 23.41,
+        "seconds": 45.0,
+        "beat0_s": 24.41,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 82,
+        "all_onsets": 166
+      },
+      "vocal_mapping": [
+        {
+          "track": 3,
+          "name": "MELODY",
+          "offset": 0,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [0],
+        "voicing_onsets_in_song": 143,
+        "song": {
+          "notes": 234,
+          "n": 137,
+          "median_ms": 17.11,
+          "mad_ms": 22.57,
+          "p95_abs_dev_ms": 69.7,
+          "within_10ms": 0.168,
+          "within_20ms": 0.358,
+          "within_50ms": 0.832
+        },
+        "excerpt": {
+          "notes": 82,
+          "n": 49,
+          "median_ms": 17.11,
+          "mad_ms": 18.41,
+          "p95_abs_dev_ms": 68.75,
+          "within_10ms": 0.184,
+          "within_20ms": 0.327,
+          "within_50ms": 0.878
+        }
+      },
+      "events_by_part_class": {
+        "other:note": 46,
+        "piano:note": 189,
+        "vocals:note": 82
+      },
+      "lengths_cut_at_end": {
+        "vocals": 1
+      },
+      "left_out_drum_notes": {},
+      "files_sha256": {
+        "mix.flac": "948229b6d205728c009bbea0e4788da9d66776aec894429378832effe3ca7683",
+        "truth.chart.json": "901cdd71e7184fc4d5f1e582210b06b349c63ef5f82848311e10e297c13c9fe0"
+      }
+    },
+    "RWC_P041": {
+      "title": "Non Stop Driving",
+      "artist": "Katsuyuki Ozawa",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "Gt",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 35.068,
+        "seconds": 45.0,
+        "beat0_s": 36.068,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 86,
+        "all_onsets": 299
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELO",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 132,
+        "song": {
+          "notes": 236,
+          "n": 83,
+          "median_ms": -23.13,
+          "mad_ms": 19.38,
+          "p95_abs_dev_ms": 46.06,
+          "within_10ms": 0.253,
+          "within_20ms": 0.434,
+          "within_50ms": 0.843
+        },
+        "excerpt": {
+          "notes": 86,
+          "n": 32,
+          "median_ms": -41.56,
+          "mad_ms": 14.69,
+          "p95_abs_dev_ms": 36.81,
+          "within_10ms": 0.062,
+          "within_20ms": 0.156,
+          "within_50ms": 0.75
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 598,
+        "drums:cymbal": 36,
+        "drums:hihat": 291,
+        "drums:kick": 149,
+        "drums:snare": 79,
+        "guitar:note": 527,
+        "other:note": 125,
+        "vocals:note": 86
+      },
+      "lengths_cut_at_end": {
+        "vocals": 1
+      },
+      "left_out_drum_notes": {},
+      "files_sha256": {
+        "mix.flac": "f36947933ef3fa94832f960f72bbbf1777f9b9ef17be60ee0c26d562082068c9",
+        "truth.chart.json": "ac530ca1bb7dc2224d4386a3a29107f6474137c6f4c54bee0fea2a15627d9b99"
+      }
+    },
+    "RWC_P055": {
+      "title": "First Love",
+      "artist": "Akiko Kaburagi",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "Gt, Gt, Bs, Dr",
+      "drums": "Live drums",
+      "excerpt": {
+        "start_s_in_song": 115.79,
+        "seconds": 45.0,
+        "beat0_s": 116.79,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 74,
+        "all_onsets": 180
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 117,
+        "song": {
+          "notes": 264,
+          "n": 93,
+          "median_ms": -2.97,
+          "mad_ms": 18.51,
+          "p95_abs_dev_ms": 52.07,
+          "within_10ms": 0.247,
+          "within_20ms": 0.505,
+          "within_50ms": 0.925
+        },
+        "excerpt": {
+          "notes": 74,
+          "n": 25,
+          "median_ms": -6.55,
+          "mad_ms": 21.94,
+          "p95_abs_dev_ms": 51.13,
+          "within_10ms": 0.16,
+          "within_20ms": 0.48,
+          "within_50ms": 0.88
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 89,
+        "drums:cymbal": 40,
+        "drums:hihat": 75,
+        "drums:kick": 48,
+        "drums:snare": 30,
+        "drums:tom": 9,
+        "guitar:note": 638,
+        "other:note": 303,
+        "piano:note": 334,
+        "vocals:note": 74
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 3,
+        "piano": 5
+      },
+      "left_out_drum_notes": {},
+      "files_sha256": {
+        "mix.flac": "036f2a1d4163f55b4c714fb00f8b249931e42a179ad63d2765ecefa50e81c646",
+        "truth.chart.json": "657e9ea92ff0865febe0b0212c42cf2e3760a439e2171be7f662dc6de5fcdd90"
+      }
+    },
+    "RWC_P070": {
+      "title": "Miageta sora wa",
+      "artist": "Tamako Matsuzaka",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "Gt, Bs, Dr, Pf",
+      "drums": "Live drums",
+      "excerpt": {
+        "start_s_in_song": 171.94,
+        "seconds": 45.0,
+        "beat0_s": 172.94,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 107,
+        "all_onsets": 232
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 183,
+        "song": {
+          "notes": 409,
+          "n": 137,
+          "median_ms": 7.17,
+          "mad_ms": 15.47,
+          "p95_abs_dev_ms": 46.42,
+          "within_10ms": 0.292,
+          "within_20ms": 0.584,
+          "within_50ms": 0.971
+        },
+        "excerpt": {
+          "notes": 108,
+          "n": 24,
+          "median_ms": 11.36,
+          "mad_ms": 12.46,
+          "p95_abs_dev_ms": 27.4,
+          "within_10ms": 0.375,
+          "within_20ms": 0.708,
+          "within_50ms": 1.0
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 167,
+        "drums:cymbal": 61,
+        "drums:hihat": 84,
+        "drums:kick": 74,
+        "drums:snare": 51,
+        "drums:tom": 15,
+        "guitar:note": 526,
+        "other:note": 206,
+        "piano:note": 300,
+        "vocals:note": 108
+      },
+      "lengths_cut_at_end": {
+        "other": 5,
+        "piano": 3,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {},
+      "files_sha256": {
+        "mix.flac": "9fcb062cae74fab33bf8cb7fe161555e95aab6fa54dfdcfce73f5ba914d61e04",
+        "truth.chart.json": "c0d2469582faa2713c8469d42057ebf28c2a3397abf8cc4a232acfcd7eac0dea"
+      }
+    },
+    "RWC_P036": {
+      "title": "over and over",
+      "artist": "Kazuo Nishi",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "Gt, Bs, Dr",
+      "drums": "Live drums",
+      "excerpt": {
+        "start_s_in_song": 228.524,
+        "seconds": 45.0,
+        "beat0_s": 229.524,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 83,
+        "all_onsets": 306
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY 1",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 133,
+        "song": {
+          "notes": 380,
+          "n": 90,
+          "median_ms": 17.11,
+          "mad_ms": 16.4,
+          "p95_abs_dev_ms": 47.38,
+          "within_10ms": 0.189,
+          "within_20ms": 0.511,
+          "within_50ms": 0.9
+        },
+        "excerpt": {
+          "notes": 83,
+          "n": 19,
+          "median_ms": 16.43,
+          "mad_ms": 16.4,
+          "p95_abs_dev_ms": 43.48,
+          "within_10ms": 0.211,
+          "within_20ms": 0.526,
+          "within_50ms": 0.895
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 136,
+        "drums:cymbal": 14,
+        "drums:hihat": 66,
+        "drums:kick": 80,
+        "drums:snare": 38,
+        "drums:tom": 8,
+        "guitar:note": 1384,
+        "other:note": 358,
+        "vocals:note": 83
+      },
+      "lengths_cut_at_end": {
+        "guitar": 1,
+        "other": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 44": 7
+      },
+      "files_sha256": {
+        "mix.flac": "50f128be485281170a99a9b534c2ced293a29d83266583680c3f1a1dfd943aef",
+        "truth.chart.json": "5bf01b71002af7e3e48716794b8a2023f677092130af1a66c393a7ceebb29e65"
+      }
+    },
+    "RWC_P063": {
+      "title": "Power of mind",
+      "artist": "Reiko Sato",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "Gt, Bs, Dr",
+      "drums": "Live drums",
+      "excerpt": {
+        "start_s_in_song": 167.243,
+        "seconds": 45.0,
+        "beat0_s": 168.243,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 100,
+        "all_onsets": 210
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "VOCAL",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 204,
+        "song": {
+          "notes": 320,
+          "n": 113,
+          "median_ms": -5.47,
+          "mad_ms": 17.32,
+          "p95_abs_dev_ms": 52.0,
+          "within_10ms": 0.319,
+          "within_20ms": 0.619,
+          "within_50ms": 0.956
+        },
+        "excerpt": {
+          "notes": 100,
+          "n": 39,
+          "median_ms": -6.94,
+          "mad_ms": 18.57,
+          "p95_abs_dev_ms": 60.52,
+          "within_10ms": 0.256,
+          "within_20ms": 0.564,
+          "within_50ms": 0.949
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 177,
+        "drums:cymbal": 7,
+        "drums:hihat": 150,
+        "drums:kick": 92,
+        "drums:snare": 45,
+        "drums:tom": 30,
+        "guitar:note": 191,
+        "other:note": 366,
+        "vocals:note": 100
+      },
+      "lengths_cut_at_end": {
+        "other": 5,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {},
+      "files_sha256": {
+        "mix.flac": "5dacd40a1e80ceb7f03732829bbdc49406c151b883847571eb22d9307d41255b",
+        "truth.chart.json": "cf37d35001784273ff69194d680dd9974d7f83b060ad8610a8cbd280820bcb35"
+      }
+    },
+    "RWC_P056": {
+      "title": "I've got a mail",
+      "artist": "Masashi Hashimoto",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "Gt, Bs",
+      "drums": "Drum loops",
+      "excerpt": {
+        "start_s_in_song": 187.19,
+        "seconds": 45.0,
+        "beat0_s": 188.19,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 71,
+        "all_onsets": 439
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "Melo",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 191,
+        "song": {
+          "notes": 339,
+          "n": 113,
+          "median_ms": 13.42,
+          "mad_ms": 19.77,
+          "p95_abs_dev_ms": 103.46,
+          "within_10ms": 0.265,
+          "within_20ms": 0.451,
+          "within_50ms": 0.779
+        },
+        "excerpt": {
+          "notes": 71,
+          "n": 24,
+          "median_ms": 20.98,
+          "mad_ms": 12.29,
+          "p95_abs_dev_ms": 44.3,
+          "within_10ms": 0.292,
+          "within_20ms": 0.417,
+          "within_50ms": 0.875
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 98,
+        "drums:hihat": 111,
+        "drums:kick": 48,
+        "drums:snare": 28,
+        "guitar:note": 1752,
+        "other:note": 15,
+        "vocals:note": 71
+      },
+      "lengths_cut_at_end": {
+        "guitar": 9
+      },
+      "left_out_drum_notes": {
+        "drum key 62": 28,
+        "drum key 64": 96,
+        "drum key 70": 222,
+        "drum key 82": 222
+      },
+      "files_sha256": {
+        "mix.flac": "aca582d3e014d2146be515527dd4b421221e2cd8b280fb3c9d4192479fc06a6d",
+        "truth.chart.json": "c7343d9b580e8dac20b8f9acc8215873ceb5d40a8097b5f13dae812f2228d8e4"
+      }
+    },
+    "RWC_P005": {
+      "title": "Koino Ver.2.4",
+      "artist": "Eves",
+      "singer": "Vocal group (4 female)",
+      "language": "Japanese",
+      "live_instruments": "Gt",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 169.823,
+        "seconds": 45.0,
+        "beat0_s": 170.823,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 136,
+        "all_onsets": 300
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 187,
+        "song": {
+          "notes": 637,
+          "n": 158,
+          "median_ms": -9.12,
+          "mad_ms": 13.24,
+          "p95_abs_dev_ms": 50.36,
+          "within_10ms": 0.342,
+          "within_20ms": 0.614,
+          "within_50ms": 0.911
+        },
+        "excerpt": {
+          "notes": 196,
+          "n": 39,
+          "median_ms": -16.47,
+          "mad_ms": 15.55,
+          "p95_abs_dev_ms": 45.99,
+          "within_10ms": 0.256,
+          "within_20ms": 0.487,
+          "within_50ms": 0.897
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 369,
+        "drums:cymbal": 4,
+        "drums:hihat": 108,
+        "drums:kick": 70,
+        "drums:snare": 54,
+        "drums:tom": 6,
+        "guitar:note": 202,
+        "other:note": 374,
+        "piano:note": 103,
+        "vocals:note": 196
+      },
+      "lengths_cut_at_end": {
+        "guitar": 1,
+        "piano": 1,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 61": 42,
+        "drum key 62": 40,
+        "drum key 63": 82,
+        "drum key 64": 81,
+        "drum key 70": 40,
+        "drum key 82": 40
+      },
+      "files_sha256": {
+        "mix.flac": "1e1eb17870d5e00e8fdb893e948493117ad64ca845c415c5297afcd134edabad",
+        "truth.chart.json": "a6ceae9763c874262651f8824275df996d223590ea7e29d94260b6fb270d6609"
+      }
+    },
+    "RWC_P049": {
+      "title": "Sekai no mikata",
+      "artist": "Hiroshi Sekiya",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "Gt",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 57.6,
+        "seconds": 45.0,
+        "beat0_s": 58.6,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 126,
+        "all_onsets": 302
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "Melody",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 266,
+        "song": {
+          "notes": 493,
+          "n": 250,
+          "median_ms": 16.25,
+          "mad_ms": 12.5,
+          "p95_abs_dev_ms": 38.75,
+          "within_10ms": 0.284,
+          "within_20ms": 0.548,
+          "within_50ms": 0.964
+        },
+        "excerpt": {
+          "notes": 126,
+          "n": 68,
+          "median_ms": 16.88,
+          "mad_ms": 12.5,
+          "p95_abs_dev_ms": 33.12,
+          "within_10ms": 0.265,
+          "within_20ms": 0.559,
+          "within_50ms": 0.971
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 132,
+        "drums:cymbal": 10,
+        "drums:hihat": 143,
+        "drums:kick": 65,
+        "drums:snare": 153,
+        "guitar:note": 581,
+        "other:note": 232,
+        "piano:note": 326,
+        "vocals:note": 126
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 3,
+        "piano": 4,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 28": 93,
+        "drum key 56": 261,
+        "drum key 67": 94,
+        "drum key 68": 94,
+        "drum key 69": 359,
+        "drum key 70": 235,
+        "drum key 78": 8
+      },
+      "files_sha256": {
+        "mix.flac": "dd109359a06f819886926edd14761e485706220e660d0591b1a2fab2b3114c11",
+        "truth.chart.json": "baf3edfc7d96d7e54a3582ab782cbfa5b3ecbe51ffe20db5b5803868d86f4dfa"
+      }
+    },
+    "RWC_P090": {
+      "title": "Don't Say Good bye",
+      "artist": "Shinya Iguchi",
+      "singer": "Male",
+      "language": "English",
+      "live_instruments": "Gt, Dr",
+      "drums": "Live drums",
+      "excerpt": {
+        "start_s_in_song": 207.64,
+        "seconds": 45.0,
+        "beat0_s": 208.64,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 109,
+        "all_onsets": 467
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "Melody",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 239,
+        "song": {
+          "notes": 470,
+          "n": 154,
+          "median_ms": 12.88,
+          "mad_ms": 11.84,
+          "p95_abs_dev_ms": 47.32,
+          "within_10ms": 0.273,
+          "within_20ms": 0.591,
+          "within_50ms": 0.955
+        },
+        "excerpt": {
+          "notes": 109,
+          "n": 37,
+          "median_ms": 13.14,
+          "mad_ms": 10.24,
+          "p95_abs_dev_ms": 48.32,
+          "within_10ms": 0.297,
+          "within_20ms": 0.568,
+          "within_50ms": 0.919
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 198,
+        "drums:cymbal": 6,
+        "drums:hihat": 162,
+        "drums:kick": 63,
+        "drums:snare": 45,
+        "drums:tom": 12,
+        "guitar:note": 970,
+        "other:note": 179,
+        "piano:note": 298,
+        "vocals:note": 108
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 6,
+        "other": 4,
+        "piano": 6
+      },
+      "left_out_drum_notes": {},
+      "files_sha256": {
+        "mix.flac": "21a691dda869b05592a02d362583dc133b82fbd52db6c8be282ce883697359df",
+        "truth.chart.json": "693ddafa8cafbedfd3bfc7bad639e53542ef20707c09190d76f5a7eb0a085f87"
+      }
+    },
+    "RWC_P014": {
+      "title": "Karehairo no Twilight",
+      "artist": "Rin",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "Gt, Bs",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 20.856,
+        "seconds": 45.0,
+        "beat0_s": 21.856,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 129,
+        "all_onsets": 243
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 0,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [0],
+        "voicing_onsets_in_song": 240,
+        "song": {
+          "notes": 396,
+          "n": 166,
+          "median_ms": 29.86,
+          "mad_ms": 13.41,
+          "p95_abs_dev_ms": 43.52,
+          "within_10ms": 0.139,
+          "within_20ms": 0.283,
+          "within_50ms": 0.801
+        },
+        "excerpt": {
+          "notes": 129,
+          "n": 54,
+          "median_ms": 24.78,
+          "mad_ms": 16.36,
+          "p95_abs_dev_ms": 40.45,
+          "within_10ms": 0.204,
+          "within_20ms": 0.389,
+          "within_50ms": 0.852
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 166,
+        "drums:cymbal": 4,
+        "drums:hihat": 162,
+        "drums:kick": 57,
+        "drums:snare": 68,
+        "drums:tom": 14,
+        "guitar:note": 164,
+        "other:note": 108,
+        "piano:note": 214,
+        "vocals:note": 129
+      },
+      "lengths_cut_at_end": {
+        "other": 3
+      },
+      "left_out_drum_notes": {
+        "drum key 60": 32,
+        "drum key 61": 22,
+        "drum key 62": 56,
+        "drum key 63": 9,
+        "drum key 64": 66
+      },
+      "files_sha256": {
+        "mix.flac": "45fe3c57c84cafe3ef3b92c5043a8dd5653997ebc7cef0800f2d15ee1f8f8d9c",
+        "truth.chart.json": "c254a96aa7624724092a19b1f236377782d9f79a28c7c2ece3d5f79439e55446"
+      }
+    },
+    "RWC_P039": {
+      "title": "SPUL",
+      "artist": "Kousuke Morimoto",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "Gt, Bs, HH",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 232.471,
+        "seconds": 45.0,
+        "beat0_s": 233.471,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 84,
+        "all_onsets": 246
+      },
+      "vocal_mapping": [
+        {
+          "track": 5,
+          "name": "MELODY",
+          "offset": 0,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [0],
+        "voicing_onsets_in_song": 241,
+        "song": {
+          "notes": 404,
+          "n": 153,
+          "median_ms": 10.82,
+          "mad_ms": 21.31,
+          "p95_abs_dev_ms": 85.75,
+          "within_10ms": 0.209,
+          "within_20ms": 0.503,
+          "within_50ms": 0.863
+        },
+        "excerpt": {
+          "notes": 84,
+          "n": 34,
+          "median_ms": 31.43,
+          "mad_ms": 15.46,
+          "p95_abs_dev_ms": 53.43,
+          "within_10ms": 0.118,
+          "within_20ms": 0.206,
+          "within_50ms": 0.735
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 110,
+        "drums:cymbal": 135,
+        "drums:kick": 37,
+        "drums:snare": 27,
+        "guitar:note": 1003,
+        "other:note": 387,
+        "piano:note": 170,
+        "vocals:note": 84
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 11,
+        "other": 6,
+        "piano": 4,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 54": 22,
+        "drum key 80": 25,
+        "drum key 81": 17
+      },
+      "files_sha256": {
+        "mix.flac": "fe4d531d0b28862bef91c9f48d91d7ac6c1f97c5ae527979d2984b305e32f28d",
+        "truth.chart.json": "752e36a9e9c75a6bc538e6096ddd2c339aed786d9a8fe12b2efb13f654ec61a1"
+      }
+    },
+    "RWC_P020": {
+      "title": "Tokimeki no syunkan",
+      "artist": "Eri Ichikawa",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 48.269,
+        "seconds": 45.0,
+        "beat0_s": 49.269,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 91,
+        "all_onsets": 221
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 124,
+        "song": {
+          "notes": 309,
+          "n": 90,
+          "median_ms": 32.25,
+          "mad_ms": 11.15,
+          "p95_abs_dev_ms": 48.72,
+          "within_10ms": 0.033,
+          "within_20ms": 0.222,
+          "within_50ms": 0.822
+        },
+        "excerpt": {
+          "notes": 91,
+          "n": 30,
+          "median_ms": 29.8,
+          "mad_ms": 10.69,
+          "p95_abs_dev_ms": 33.5,
+          "within_10ms": 0.033,
+          "within_20ms": 0.3,
+          "within_50ms": 0.9
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 88,
+        "drums:cymbal": 67,
+        "drums:hihat": 95,
+        "drums:kick": 69,
+        "drums:snare": 49,
+        "drums:tom": 15,
+        "guitar:note": 189,
+        "other:note": 315,
+        "piano:note": 142,
+        "vocals:note": 91
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 7,
+        "piano": 1,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 69": 213
+      },
+      "files_sha256": {
+        "mix.flac": "61ab983fedd06786297f55ca39c42f6de63a7ef7362bb8d81e3a331bc96f3857",
+        "truth.chart.json": "ff5beea0964be0a91086bba6f1ba4238c338e1de79ee12aea009e5e96105bbea"
+      }
+    },
+    "RWC_P024": {
+      "title": "it's all right",
+      "artist": "Hisayoshi Kazato",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 25.693,
+        "seconds": 45.0,
+        "beat0_s": 26.693,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 130,
+        "all_onsets": 307
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELO",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 237,
+        "song": {
+          "notes": 505,
+          "n": 161,
+          "median_ms": 36.96,
+          "mad_ms": 14.77,
+          "p95_abs_dev_ms": 43.3,
+          "within_10ms": 0.137,
+          "within_20ms": 0.248,
+          "within_50ms": 0.745
+        },
+        "excerpt": {
+          "notes": 130,
+          "n": 33,
+          "median_ms": 14.9,
+          "mad_ms": 9.51,
+          "p95_abs_dev_ms": 34.07,
+          "within_10ms": 0.333,
+          "within_20ms": 0.606,
+          "within_50ms": 0.939
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 175,
+        "drums:cymbal": 9,
+        "drums:hihat": 194,
+        "drums:kick": 108,
+        "drums:snare": 67,
+        "other:note": 242,
+        "piano:note": 375,
+        "vocals:note": 130
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 6,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {},
+      "files_sha256": {
+        "mix.flac": "81e210b83e12a7b6938997d2e5adad90c98c992236c53ee987e1d86fc49c3c7c",
+        "truth.chart.json": "2dbb059bdbac003f3e3841439104c10c49cc4e8d0d0f6b5933d8ef216ff28a5b"
+      }
+    },
+    "RWC_P050": {
+      "title": "Mrs. Maril",
+      "artist": "Rin",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "Gt, Bs",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 15.347,
+        "seconds": 45.0,
+        "beat0_s": 16.347,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 96,
+        "all_onsets": 361
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 0,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [0],
+        "voicing_onsets_in_song": 169,
+        "song": {
+          "notes": 245,
+          "n": 122,
+          "median_ms": 18.63,
+          "mad_ms": 14.78,
+          "p95_abs_dev_ms": 65.8,
+          "within_10ms": 0.197,
+          "within_20ms": 0.41,
+          "within_50ms": 0.902
+        },
+        "excerpt": {
+          "notes": 96,
+          "n": 50,
+          "median_ms": 24.39,
+          "mad_ms": 16.84,
+          "p95_abs_dev_ms": 72.75,
+          "within_10ms": 0.12,
+          "within_20ms": 0.32,
+          "within_50ms": 0.82
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 140,
+        "drums:cymbal": 10,
+        "drums:hihat": 141,
+        "drums:kick": 46,
+        "drums:snare": 82,
+        "drums:tom": 28,
+        "guitar:note": 583,
+        "other:note": 401,
+        "piano:note": 159,
+        "vocals:note": 96
+      },
+      "lengths_cut_at_end": {},
+      "left_out_drum_notes": {
+        "drum key 54": 31,
+        "drum key 67": 1,
+        "drum key 71": 2,
+        "drum key 72": 24,
+        "drum key 74": 9,
+        "drum key 76": 12,
+        "drum key 77": 7,
+        "drum key 79": 21,
+        "drum key 81": 7,
+        "drum key 82": 120,
+        "drum key 83": 7
+      },
+      "files_sha256": {
+        "mix.flac": "5eb1d2436857d0eba045f62df93d6d6f0a9641d2d3d6adfa83212b21480759ca",
+        "truth.chart.json": "0d412b09b4f03c5531efccac8015131fa5b2104a254f8c9d8f2b549e6f2b6d2e"
+      }
+    },
+    "RWC_P011": {
+      "title": "Ienai",
+      "artist": "Hisayoshi Kazato",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "Gt",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 79.04,
+        "seconds": 45.0,
+        "beat0_s": 80.04,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 80,
+        "all_onsets": 263
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 141,
+        "song": {
+          "notes": 293,
+          "n": 87,
+          "median_ms": 31.45,
+          "mad_ms": 10.3,
+          "p95_abs_dev_ms": 37.9,
+          "within_10ms": 0.092,
+          "within_20ms": 0.195,
+          "within_50ms": 0.793
+        },
+        "excerpt": {
+          "notes": 80,
+          "n": 27,
+          "median_ms": 31.51,
+          "mad_ms": 9.1,
+          "p95_abs_dev_ms": 35.85,
+          "within_10ms": 0.074,
+          "within_20ms": 0.148,
+          "within_50ms": 0.778
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 69,
+        "drums:hihat": 76,
+        "drums:kick": 51,
+        "drums:snare": 32,
+        "guitar:note": 359,
+        "other:note": 58,
+        "piano:note": 157,
+        "vocals:note": 80
+      },
+      "lengths_cut_at_end": {
+        "guitar": 3,
+        "piano": 4,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {},
+      "files_sha256": {
+        "mix.flac": "5d41fe1aed2260b87f8285b8e4b64b63d1802d0272cb47a4eae598a6ea25f307",
+        "truth.chart.json": "f7d4f7fd79d4826ce30d6f66d8e34877f1b1474b7ce134c26f95d68aa4f5e0fb"
+      }
+    },
+    "RWC_P060": {
+      "title": "Kumorizora",
+      "artist": "Yuzu Iijima",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "Gt, Gt, Bs",
+      "drums": "Drum loops",
+      "excerpt": {
+        "start_s_in_song": 68.752,
+        "seconds": 45.0,
+        "beat0_s": 69.752,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 79,
+        "all_onsets": 240
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "Melo",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 177,
+        "song": {
+          "notes": 337,
+          "n": 139,
+          "median_ms": -3.93,
+          "mad_ms": 15.58,
+          "p95_abs_dev_ms": 44.63,
+          "within_10ms": 0.338,
+          "within_20ms": 0.626,
+          "within_50ms": 0.964
+        },
+        "excerpt": {
+          "notes": 79,
+          "n": 29,
+          "median_ms": 0.97,
+          "mad_ms": 15.86,
+          "p95_abs_dev_ms": 49.41,
+          "within_10ms": 0.345,
+          "within_20ms": 0.69,
+          "within_50ms": 0.931
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 110,
+        "drums:hihat": 221,
+        "drums:kick": 111,
+        "guitar:note": 618,
+        "other:note": 48,
+        "vocals:note": 79
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 1,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 60": 69,
+        "drum key 62": 152,
+        "drum key 70": 221,
+        "drum key 75": 83,
+        "drum key 82": 221
+      },
+      "files_sha256": {
+        "mix.flac": "c550bb89b0a2faac61e23132d27004ee0fcf2815f65008ab7cf0d5d415eb29a3",
+        "truth.chart.json": "b1036f7be8744a218b2efe9e86483a4232349e3020e636fc708fd2220affb6cf"
+      }
+    },
+    "RWC_P098": {
+      "title": "31 BLUES",
+      "artist": "Jeff Manning",
+      "singer": "Male",
+      "language": "English",
+      "live_instruments": "Gt, Bs, Dr",
+      "drums": "Live drums",
+      "excerpt": {
+        "start_s_in_song": 21.792,
+        "seconds": 45.0,
+        "beat0_s": 22.792,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 96,
+        "all_onsets": 404
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "Melody",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 128,
+        "song": {
+          "notes": 240,
+          "n": 79,
+          "median_ms": -6.63,
+          "mad_ms": 22.62,
+          "p95_abs_dev_ms": 97.02,
+          "within_10ms": 0.19,
+          "within_20ms": 0.342,
+          "within_50ms": 0.886
+        },
+        "excerpt": {
+          "notes": 96,
+          "n": 32,
+          "median_ms": -2.55,
+          "mad_ms": 25.5,
+          "p95_abs_dev_ms": 79.03,
+          "within_10ms": 0.219,
+          "within_20ms": 0.25,
+          "within_50ms": 0.938
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 173,
+        "drums:cymbal": 3,
+        "drums:hihat": 138,
+        "drums:kick": 77,
+        "drums:snare": 45,
+        "guitar:note": 660,
+        "other:note": 224,
+        "vocals:note": 96
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {},
+      "files_sha256": {
+        "mix.flac": "efb0e2589cadf81ad51e71309b9c455a9baf0cdf9812edd05b9b45fa108e7321",
+        "truth.chart.json": "c4b66e394fed1cfddb33edd7d32e6ea9c77d6ae90c48340b91dc04d775d0414c"
+      }
+    },
+    "RWC_P048": {
+      "title": "Syodoubutsu",
+      "artist": "Hiroshi Sekiya",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "Gt",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 114.71,
+        "seconds": 45.0,
+        "beat0_s": 115.71,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 90,
+        "all_onsets": 277
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELO",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 192,
+        "song": {
+          "notes": 338,
+          "n": 190,
+          "median_ms": 29.03,
+          "mad_ms": 14.91,
+          "p95_abs_dev_ms": 44.06,
+          "within_10ms": 0.158,
+          "within_20ms": 0.342,
+          "within_50ms": 0.821
+        },
+        "excerpt": {
+          "notes": 90,
+          "n": 45,
+          "median_ms": 28.56,
+          "mad_ms": 13.28,
+          "p95_abs_dev_ms": 46.01,
+          "within_10ms": 0.2,
+          "within_20ms": 0.422,
+          "within_50ms": 0.889
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 93,
+        "drums:cymbal": 35,
+        "drums:hihat": 129,
+        "drums:kick": 75,
+        "drums:snare": 101,
+        "drums:tom": 7,
+        "guitar:note": 945,
+        "other:note": 310,
+        "piano:note": 223,
+        "vocals:note": 90
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 4,
+        "other": 5,
+        "piano": 6,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 62": 26,
+        "drum key 63": 41,
+        "drum key 64": 26,
+        "drum key 70": 253,
+        "drum key 82": 132
+      },
+      "files_sha256": {
+        "mix.flac": "8171c74facf0a38286f49f2fadb42b61a11b29611b224cec10687eecf982baa3",
+        "truth.chart.json": "539fe9ce08299d0f1b22b1311a169f49d48f89b8cefc2b7a3b6394682490a7de"
+      }
+    },
+    "RWC_P054": {
+      "title": "Harukana omoi",
+      "artist": "Rin",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "Gt, Bs",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 24.152,
+        "seconds": 45.0,
+        "beat0_s": 25.152,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 99,
+        "all_onsets": 226
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 0,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [0],
+        "voicing_onsets_in_song": 210,
+        "song": {
+          "notes": 346,
+          "n": 143,
+          "median_ms": 15.0,
+          "mad_ms": 13.0,
+          "p95_abs_dev_ms": 38.0,
+          "within_10ms": 0.294,
+          "within_20ms": 0.545,
+          "within_50ms": 0.958
+        },
+        "excerpt": {
+          "notes": 99,
+          "n": 44,
+          "median_ms": 22.5,
+          "mad_ms": 9.5,
+          "p95_abs_dev_ms": 31.35,
+          "within_10ms": 0.205,
+          "within_20ms": 0.432,
+          "within_50ms": 0.955
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 173,
+        "drums:cymbal": 5,
+        "drums:hihat": 196,
+        "drums:kick": 65,
+        "drums:snare": 46,
+        "drums:tom": 6,
+        "guitar:note": 641,
+        "other:note": 143,
+        "piano:note": 240,
+        "vocals:note": 99
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 3,
+        "other": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 54": 8,
+        "drum key 70": 8,
+        "drum key 82": 4,
+        "drum key 85": 8
+      },
+      "files_sha256": {
+        "mix.flac": "7dd99f951b1fdfb057f51f307278d0e7b3c66dcc971eb9549987923bdd6ae3d2",
+        "truth.chart.json": "67f34f86661dff76c129a534adb50f20048a9fcfda845a1dcf6802c1cd69d60b"
+      }
+    },
+    "RWC_P032": {
+      "title": "what could I do for you",
+      "artist": "Masaki Kuehara",
+      "singer": "Male",
+      "language": "Japanese",
+      "live_instruments": "Gt",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 22.073,
+        "seconds": 45.0,
+        "beat0_s": 23.073,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 110,
+        "all_onsets": 255
+      },
+      "vocal_mapping": [
+        {
+          "track": 5,
+          "name": "MELODY",
+          "offset": 12,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [12],
+        "voicing_onsets_in_song": 227,
+        "song": {
+          "notes": 413,
+          "n": 183,
+          "median_ms": 24.0,
+          "mad_ms": 11.0,
+          "p95_abs_dev_ms": 43.7,
+          "within_10ms": 0.148,
+          "within_20ms": 0.306,
+          "within_50ms": 0.847
+        },
+        "excerpt": {
+          "notes": 110,
+          "n": 49,
+          "median_ms": 25.0,
+          "mad_ms": 10.0,
+          "p95_abs_dev_ms": 36.4,
+          "within_10ms": 0.184,
+          "within_20ms": 0.367,
+          "within_50ms": 0.857
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 168,
+        "drums:cymbal": 7,
+        "drums:hihat": 188,
+        "drums:kick": 93,
+        "drums:snare": 116,
+        "drums:tom": 1,
+        "guitar:note": 726,
+        "other:note": 11,
+        "vocals:note": 110
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 5,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 32": 1,
+        "drum key 44": 3
+      },
+      "files_sha256": {
+        "mix.flac": "e19fda8660818c77c7fe834b70e7aed8118c8e1d110efee3a4c7ab1ffa797e3b",
+        "truth.chart.json": "cb231981459d23c01a741dcae0e89d9723dff25398055b12feedb1f14e493399"
+      }
+    },
+    "RWC_P053": {
+      "title": "Ashita wa",
+      "artist": "Rin",
+      "singer": "Female",
+      "language": "Japanese",
+      "live_instruments": "Gt, Bs",
+      "drums": "Drum sequences",
+      "excerpt": {
+        "start_s_in_song": 162.765,
+        "seconds": 45.0,
+        "beat0_s": 163.765,
+        "lead_in_s": 1.0,
+        "vocal_onsets": 86,
+        "all_onsets": 232
+      },
+      "vocal_mapping": [
+        {
+          "track": 4,
+          "name": "MELODY",
+          "offset": 0,
+          "comment": ""
+        }
+      ],
+      "f0_check": {
+        "mapping_offsets": [0],
+        "voicing_onsets_in_song": 174,
+        "song": {
+          "notes": 286,
+          "n": 119,
+          "median_ms": 27.33,
+          "mad_ms": 11.93,
+          "p95_abs_dev_ms": 54.58,
+          "within_10ms": 0.109,
+          "within_20ms": 0.294,
+          "within_50ms": 0.866
+        },
+        "excerpt": {
+          "notes": 86,
+          "n": 35,
+          "median_ms": 28.85,
+          "mad_ms": 11.62,
+          "p95_abs_dev_ms": 79.34,
+          "within_10ms": 0.086,
+          "within_20ms": 0.257,
+          "within_50ms": 0.857
+        }
+      },
+      "events_by_part_class": {
+        "bass:note": 116,
+        "drums:cymbal": 42,
+        "drums:hihat": 115,
+        "drums:kick": 124,
+        "drums:snare": 62,
+        "drums:tom": 7,
+        "guitar:note": 801,
+        "other:note": 211,
+        "piano:note": 417,
+        "vocals:note": 86
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 1,
+        "piano": 1,
+        "vocals": 1
+      },
+      "left_out_drum_notes": {
+        "drum key 28": 120,
+        "drum key 54": 98
+      },
+      "files_sha256": {
+        "mix.flac": "9206578bc4a6dfd89085134f42ec9a1cf534fc45ed3a9db1daff7dac241bb7d2",
+        "truth.chart.json": "f7bf57061112da358eabe7dc469900fd84f2b13ccd879ac742d9b3fa9e370668"
+      }
+    }
+  }
+}

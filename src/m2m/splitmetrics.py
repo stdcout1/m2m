@@ -15,7 +15,8 @@ note's `time_basis` (grid or measured sample).
 Tight truth. Timing statistics at 5 and 10 ms mean something only where the truth is timed
 that well: an onset is tight unless one of its events comes from a stem whose audio start
 is only approximately known (tier_b_slakh_split's truth.slakh_loose and
-truth.slakh_unaligned) or is a soft attack (metrics.SOFT_CLASSES). `*_tight` metrics drop
+truth.slakh_unaligned; tier_b_rwc_p_split's truth.rwc_midi, MIDI warped onto a recording by
+DTW) or is a soft attack (metrics.SOFT_CLASSES). `*_tight` metrics drop
 loose truth onsets and the chart onsets matched to them at 50 ms (ignored regions).
 
 Per (song, instrument, tier), from `score_chart`:
@@ -58,7 +59,7 @@ from m2m.timebase import TempoMap, beat_to_fraction
 
 TOLERANCES_MS = metrics.TOLERANCES_MS
 MERGE_MS = 20.0
-LOOSE_SOURCES = frozenset({"truth.slakh_loose", "truth.slakh_unaligned"})
+LOOSE_SOURCES = frozenset({"truth.slakh_loose", "truth.slakh_unaligned", "truth.rwc_midi"})
 PRESENT_MIN_ONSETS = 16  # a part with fewer truth onsets in a song is "absent"
 
 

@@ -25,6 +25,15 @@ rest) wins if its lead over every other exceeds the paired bootstrap 95% interva
 the variants it does not clear go on to the next key with it; what is still tied after the
 last key goes to cost, then licence, then the simpler variant (printed, not decided here).
 
+`ci`: per instrument, one row per split file: pooled values (default F1 at 5, 10, 20 and 50
+ms and timing p95) with percentile bootstrap 95% intervals over songs, on the songs every
+file has.
+
+A file pools, per instrument, the songs it charts that instrument in: a song where a part plays
+but the file has no chart of it is a presence miss, not a recall miss. So two files can pool
+different songs. `--charted-by-all` (compare, rank, ci) keeps, per instrument, only the songs
+that every file charting the instrument charts.
+
 `gate`: the Tier A timing gate per instrument. bench/BENCHMARK.md gates a profile on the
 p99 of its events' timing on clean cases; a split chart is judged at its notes' times, so
 here each instrument's chart is gated on its own: p99 of |error - bias| of its notes matched
@@ -38,6 +47,8 @@ Usage:
   split_bench.py pivot A.split.json B.split.json ... [--tier expert] [--names a,b,...]
   split_bench.py gate A.split.json ... --dataset D [--tier expert] [--names a,b,...]
   split_bench.py rank A.split.json B.split.json ... [--keys timing_p95_ms,f1_10ms] [--names ...]
+  split_bench.py ci A.split.json B.split.json ... [--keys f1_5ms,...] [--tier expert]
+  (compare, rank and ci take --charted-by-all)
 """
 
 from __future__ import annotations
@@ -196,6 +207,19 @@ def _rows(doc: dict, inst: str, tier: str, cases: list[str]) -> list[dict]:
     return out
 
 
+def _charted_by_all(docs: list[dict], inst: str, tier: str, cases: list[str]) -> list[str]:
+    """`--charted-by-all`: the cases where every file that charts `inst` anywhere charts it
+    at `tier`. By default a song that a file does not chart is skipped for that file alone
+    (presence counts it), so two files can pool different songs for one instrument."""
+    have = [d for d in docs if any(_rows(d, inst, tier, [c]) for c in cases)]
+    return [c for c in cases if all(_rows(d, inst, tier, [c]) for d in have)]
+
+
+def _draws(seed: int, boot: int, n: int) -> list[np.ndarray]:
+    rng = np.random.default_rng(seed)
+    return [rng.integers(0, n, size=n) for _ in range(boot)]
+
+
 def _fix_counts(r: dict) -> dict:
     """JSON turns tolerance keys into strings; splitmetrics wants ints."""
     for key in ("counts", "counts_tight", "counts_pitched"):
@@ -226,17 +250,21 @@ def cmd_compare(a) -> int:
     print(f"A = {A['variant']}  B = {B['variant']}  ({len(cases)} songs, tier {a.tier})")
     for inst in insts:
         tier = a.tier
-        ra = {c: _rows(A, inst, tier, [c]) for c in cases}
-        rb = {c: _rows(B, inst, tier, [c]) for c in cases}
+        ic, dr = cases, draws
+        if a.charted_by_all:
+            ic = _charted_by_all([A, B], inst, tier, cases)
+            dr = _draws(a.seed, a.boot, len(ic))
+        ra = {c: _rows(A, inst, tier, [c]) for c in ic}
+        rb = {c: _rows(B, inst, tier, [c]) for c in ic}
         if not any(ra.values()) or not any(rb.values()):
             continue
-        pa = sm.pooled([r for c in cases for r in ra[c]])
-        pb = sm.pooled([r for c in cases for r in rb[c]])
-        print(f"== {inst}")
+        pa = sm.pooled([r for c in ic for r in ra[c]])
+        pb = sm.pooled([r for c in ic for r in rb[c]])
+        print(f"== {inst}" + (f" ({len(ic)} songs charted by both)" if a.charted_by_all else ""))
         boot: dict[str, list[float]] = {k: [] for k in keys}
-        for pick in draws:
-            xa = sm.pooled([r for k in pick for r in ra[cases[k]]])
-            xb = sm.pooled([r for k in pick for r in rb[cases[k]]])
+        for pick in dr:
+            xa = sm.pooled([r for k in pick for r in ra[ic[k]]])
+            xb = sm.pooled([r for k in pick for r in rb[ic[k]]])
             for k in keys:
                 if xa.get(k) is not None and xb.get(k) is not None:
                     boot[k].append(xa[k] - xb[k])
@@ -383,6 +411,10 @@ def cmd_rescore(a) -> int:
 
 
 LOWER_IS_BETTER = ("timing_", "bleed_rate", "lane_reversal_rate")
+CHARTED_HELP = (
+    "per instrument, only the songs that every file charting it charts (identical items per "
+    "instrument); default: each file pools the songs it charts"
+)
 
 
 def cmd_rank(a) -> int:
@@ -399,19 +431,22 @@ def cmd_rank(a) -> int:
     insts = [i for i in (*split.INSTRUMENTS, split.LEAD) if any(i in d["summary"] for d in docs)]
     print(f"{len(cases)} songs, tier {a.tier}, keys {', '.join(keys)}, {a.boot} draws\n")
     for inst in insts:
+        ic, dr = cases, draws
+        if a.charted_by_all:
+            ic = _charted_by_all(docs, inst, a.tier, cases)
+            dr = _draws(a.seed, a.boot, len(ic))
         rows = {
-            n: {c: _rows(d, inst, a.tier, [c]) for c in cases}
+            n: {c: _rows(d, inst, a.tier, [c]) for c in ic}
             for n, d in zip(names, docs, strict=True)
         }
         cand = [n for n in names if any(rows[n].values())]
         if not cand:
             continue
-        point = {n: sm.pooled([r for c in cases for r in rows[n][c]]) for n in cand}
+        point = {n: sm.pooled([r for c in ic for r in rows[n][c]]) for n in cand}
         boot = {
-            n: [sm.pooled([r for k in pick for r in rows[n][cases[k]]]) for pick in draws]
-            for n in cand
+            n: [sm.pooled([r for k in pick for r in rows[n][ic[k]]]) for pick in dr] for n in cand
         }
-        print(f"== {inst}")
+        print(f"== {inst}" + (f" ({len(ic)} songs charted by all)" if a.charted_by_all else ""))
         for key in keys:
             have = [n for n in cand if point[n].get(key) is not None]
             if not have:
@@ -444,6 +479,59 @@ def cmd_rank(a) -> int:
             print(
                 f"   -> tied after {', '.join(keys)}: {', '.join(cand)} (then cost, licence, simpler)"
             )
+    return 0
+
+
+def cmd_ci(a) -> int:
+    """Per instrument, each split file's pooled values with 95% bootstrap intervals (`ci`)."""
+    docs = [load(p) for p in a.files]
+    names = a.names.split(",") if a.names else [d["variant"] for d in docs]
+    cases = sorted(set.intersection(*(set(d["songs"]) for d in docs)))
+    rng = np.random.default_rng(a.seed)
+    draws = [rng.integers(0, len(cases), size=len(cases)) for _ in range(a.boot)]
+    keys = a.keys.split(",")
+    insts = [i for i in (*split.INSTRUMENTS, split.LEAD) if any(i in d["summary"] for d in docs)]
+    print(
+        f"{len(cases)} songs common to all files; tier {a.tier}; pooled over songs, 95% "
+        f"percentile intervals from {a.boot} bootstrap draws of songs\n"
+    )
+    for inst in insts:
+        lines = []
+        ic, dr = cases, draws
+        if a.charted_by_all:
+            ic = _charted_by_all(docs, inst, a.tier, cases)
+            dr = _draws(a.seed, a.boot, len(ic))
+        for name, d in zip(names, docs, strict=True):
+            per = {c: _rows(d, inst, a.tier, [c]) for c in ic}
+            if not any(per.values()):
+                continue
+            point = sm.pooled([r for c in ic for r in per[c]])
+            boots = [sm.pooled([r for k in pick for r in per[ic[k]]]) for pick in dr]
+            cells = []
+            for key in keys:
+                v = point.get(key)
+                fmt = "{:.1f}" if key.startswith("timing_") else "{:.3f}"
+                if v is None:
+                    cells.append("-")
+                    continue
+                b = [x[key] for x in boots if x.get(key) is not None]
+                cell = fmt.format(v)
+                if len(b) >= a.boot // 2:
+                    lo, hi = np.percentile(b, 2.5), np.percentile(b, 97.5)
+                    cell += f" [{fmt.format(lo)}, {fmt.format(hi)}]"
+                cells.append(cell)
+            songs = sum(1 for c in ic if per[c])
+            lines.append(
+                f"| {name} | {songs} | {point['n_truth']} | {point['n_chart']} | "
+                + " | ".join(cells)
+                + " |"
+            )
+        if not lines:
+            continue
+        print(f"**{inst}**\n")
+        print("| variant | songs | truth | notes | " + " | ".join(keys) + " |")
+        print("|---|---|---|---|" + "---|" * len(keys))
+        print("\n".join(lines) + "\n")
     return 0
 
 
@@ -494,6 +582,7 @@ def main(argv=None) -> int:
     c.add_argument("--boot", type=int, default=1000)
     c.add_argument("--seed", type=int, default=0)
     c.add_argument("--keys", help="comma-separated metric keys (default: all)")
+    c.add_argument("--charted-by-all", action="store_true", help=CHARTED_HELP)
     t = sub.add_parser("table")
     t.add_argument("files", nargs="+")
     t.add_argument("--tier")
@@ -509,6 +598,15 @@ def main(argv=None) -> int:
     rk.add_argument("--tier", default="expert")
     rk.add_argument("--boot", type=int, default=1000)
     rk.add_argument("--seed", type=int, default=0)
+    rk.add_argument("--charted-by-all", action="store_true", help=CHARTED_HELP)
+    ci = sub.add_parser("ci")
+    ci.add_argument("files", nargs="+")
+    ci.add_argument("--names", help="comma-separated row names (default: variants)")
+    ci.add_argument("--keys", default="f1_5ms,f1_10ms,f1_20ms,f1_50ms,timing_p95_ms")
+    ci.add_argument("--tier", default="expert")
+    ci.add_argument("--boot", type=int, default=1000)
+    ci.add_argument("--seed", type=int, default=0)
+    ci.add_argument("--charted-by-all", action="store_true", help=CHARTED_HELP)
     g = sub.add_parser("gate")
     g.add_argument("files", nargs="+")
     g.add_argument("--dataset", required=True)
@@ -526,6 +624,7 @@ def main(argv=None) -> int:
         "rescore": cmd_rescore,
         "gate": cmd_gate,
         "rank": cmd_rank,
+        "ci": cmd_ci,
     }
     return cmds[a.cmd](a)
 

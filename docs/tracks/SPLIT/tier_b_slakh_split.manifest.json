@@ -1,5 +1,5 @@
 {
-  "dataset": "tier_b_slakh_split@0.1.0",
+  "dataset": "tier_b_slakh_split@0.2.0",
   "builder": "m2m.tier_b_slakh_split",
   "source": "BabySlakh (Zenodo record 4603870, https://zenodo.org/records/4603870), the first 20 songs of Slakh2100 (Manilow et al., WASPAA 2019), CC BY 4.0",
   "source_url": "https://zenodo.org/records/4603870",
@@ -10,6 +10,7 @@
   "n_items": 20,
   "items_sha256": "dba3cab3bf2c66787411bd9c07464c7eb6650129a9a64c007a16d5c901054f2d",
   "note": "Audio upsampled from 16 kHz: no content above 8 kHz. Event source says how well its stem's audio start is known: truth.slakh (aligned, MAD <= 3 ms), truth.slakh_loose, truth.slakh_unaligned (case.json, stems).",
+  "skipped": {},
   "cases": {
     "Track00001": {
       "uuid": "1a81ae092884234f3264e2f45927f00a",
@@ -38,6 +39,12 @@
         "guitar:note": 150,
         "other:note": 292,
         "piano:note": 89
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 1,
+        "other": 4,
+        "piano": 3
       },
       "left_out_drum_notes": {
         "44: pedal hi-hat (a quiet chick, not a chartable hit)": 31,
@@ -320,7 +327,7 @@
         "stems/guitar.flac": "f679ecdea2985a2559948d400ead37a980f1ca91684d855ab2e480ebc6eba0e1",
         "stems/other.flac": "6385a05cecf13389be3d70c43a8198dd5cab8bf410daf45f1b0f4e65abd5c37e",
         "stems/piano.flac": "6fb838b49eee7955b51d914e8d4ce3b568b8d605a7e6bc8cecacb0a064fe0d0b",
-        "truth.chart.json": "b381982728840edfda3a5b350573f10b191fba816e016bda92d9fac9fc071e93"
+        "truth.chart.json": "3baf10ab8c9bd314127a610227f901be008e11e73e663526726c04eca023d669"
       }
     },
     "Track00002": {
@@ -349,6 +356,11 @@
         "guitar:note": 297,
         "other:note": 349,
         "piano:note": 193
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 5,
+        "piano": 4
       },
       "left_out_drum_notes": {
         "54: hand percussion or effect": 20,
@@ -638,7 +650,7 @@
         "stems/guitar.flac": "6e658bcd54dbfd1be61aaba278a2ef9875f13ef7b19da8870bca9c21bc79c58a",
         "stems/other.flac": "67c9ddb1d8fbe4158beb5cb4fd9aa2504f95ecb138b61112be6d2b3783966317",
         "stems/piano.flac": "407f2308e9b56c5260d439bfa2c2ed3964a51d3982b5298225990432d653d63b",
-        "truth.chart.json": "c643364991e544d70afb80d6d18eb5a7336640697fc12402ee28d4a742934749"
+        "truth.chart.json": "dcb74f2a4d51ceb9e79759d12f5bc8c39b310bea3ec2f1287aa9029ade89db9d"
       }
     },
     "Track00003": {
@@ -667,6 +679,11 @@
         "drums:tom": 35,
         "guitar:note": 1111,
         "piano:note": 618
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 5,
+        "piano": 6
       },
       "left_out_drum_notes": {
         "54: hand percussion or effect": 30
@@ -894,7 +911,7 @@
         "stems/drums.flac": "da6741626a889713bfc98ded5f1a8e5cc061264886ffdfc915c77a181be947a2",
         "stems/guitar.flac": "2bbe17a0a77fa714aa3f84cf9a0b43dcd079d1a08870592a8a4e169dd23c7b70",
         "stems/piano.flac": "e3ee2a61c154dd1d360cd25f293ee7b3247530973e1d34b73e30d9c05475f938",
-        "truth.chart.json": "99c980d08d3b0de5f520977e53840502e2c70a3bd44d874b1390eda7dc8d4d2c"
+        "truth.chart.json": "9e59f2a13d1b067ed396c664ca47fd5e3cddb34f57c5b8fda7bf9fae53cab133"
       }
     },
     "Track00004": {
@@ -923,6 +940,11 @@
         "guitar:note": 106,
         "other:note": 401,
         "piano:note": 168
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 4,
+        "piano": 2
       },
       "left_out_drum_notes": {
         "69: hand percussion or effect": 227
@@ -1169,7 +1191,7 @@
         "stems/guitar.flac": "f8695d7848cdb2a7f69bfd0f89b3960d4c66bd9a049f0055f308962be923c859",
         "stems/other.flac": "1fde77b7d18c4a035b190706bb008f2e4910432597c854dddaacd418b4a65873",
         "stems/piano.flac": "2cf236e98eea49574428bbf92c254598f48834ac42cd1934abdd79196d9edb7d",
-        "truth.chart.json": "c1c22e6fdd8ab198bad98fbe321d3314548c2f8e6b3a7b5f102a0538952b8122"
+        "truth.chart.json": "16d0d0782de847a8b2dfe34d94d6a94100305a21255caf4d0f284a8ed69256a5"
       }
     },
     "Track00005": {
@@ -1199,6 +1221,12 @@
         "guitar:note": 816,
         "other:note": 387,
         "piano:note": 610
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 2,
+        "other": 2,
+        "piano": 5
       },
       "left_out_drum_notes": {
         "69: hand percussion or effect": 329
@@ -1537,7 +1565,7 @@
         "stems/guitar.flac": "07ef373604260ba689ee7aef61becba4a8e43cdef4ce527ec530f221483227d7",
         "stems/other.flac": "71b6267e6538b01a53328d69375400a2bfb872b22914df5a0de5f623f24d5f6d",
         "stems/piano.flac": "0b93b5ce6f1c44235b3eeca2b7fc7de3211f0d448005fd10123bcb27a918d3f8",
-        "truth.chart.json": "a9686dc4d3f948740e0f5bcf9c92263cd1a48aa1a055df2c8a38348e4802c472"
+        "truth.chart.json": "aee84f21371a25bbeeb75c2cd7c991818f62b25c10576c328907c02c5e132160"
       }
     },
     "Track00006": {
@@ -1567,6 +1595,11 @@
         "guitar:note": 129,
         "other:note": 249,
         "piano:note": 135
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 8,
+        "piano": 4
       },
       "left_out_drum_notes": {},
       "clock_check": {
@@ -1956,7 +1989,7 @@
         "stems/guitar.flac": "8e7bf538c95877629ee33e6ca280f60cf6d2c1bde612f4057484eed5dac72d53",
         "stems/other.flac": "06ee2a4a0588b56eb2dd0d60a6b3fb45543d33cf247d1b0af4bea854137d89f4",
         "stems/piano.flac": "f2c6cfeaa1271270366c7221a9fd5acf7df69520429c15a4148ae0ffb09107bc",
-        "truth.chart.json": "70da07229c7e7ce8ded57f3f5b70a94fead7d7ad30d66ad4d1e2155658d71470"
+        "truth.chart.json": "c1b2e9864e27d627cefc75e8d42d21a7b0dba47b2046287ace17ba0f1e33c711"
       }
     },
     "Track00007": {
@@ -1986,6 +2019,11 @@
         "guitar:note": 340,
         "other:note": 53,
         "piano:note": 548
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 2,
+        "piano": 6
       },
       "left_out_drum_notes": {
         "44: pedal hi-hat (a quiet chick, not a chartable hit)": 50,
@@ -2267,7 +2305,7 @@
         "stems/guitar.flac": "384e49d66fa9c3f1bedbc5ed40bb6100e56d27662efe6167758fab451215ee25",
         "stems/other.flac": "a3232d7ef1b16b88676780838c125638e95bd8573338ac25b5ec600a57ffc660",
         "stems/piano.flac": "57177570a01cbcd597862f4c022df8c145bf62280646a00bf15ec30101b051d0",
-        "truth.chart.json": "4493881e592108e7efd60995de1ab17df446e34a027fb60543a07916abd09f58"
+        "truth.chart.json": "fc748c09a87a4433094032f4df23a2933be174b9d6e6e18c99ce397dd11ecb41"
       }
     },
     "Track00008": {
@@ -2296,6 +2334,12 @@
         "guitar:note": 176,
         "other:note": 222,
         "piano:note": 654
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 4,
+        "other": 6,
+        "piano": 6
       },
       "left_out_drum_notes": {
         "44: pedal hi-hat (a quiet chick, not a chartable hit)": 130,
@@ -2491,7 +2535,7 @@
         "stems/guitar.flac": "f59159ceae4a45f4cbfbaf73366cf46d52f24109ca934a53fee6c683635c760a",
         "stems/other.flac": "8f3b485280da173d54350bc3ba0c9fca7f08f5df0a1a7756d4983354ade8fb5f",
         "stems/piano.flac": "caaaee88547068e70e5b2eb6d2194db04adf573876ca7e2e7fa6460a7d539923",
-        "truth.chart.json": "2303b4f5d868fe1a60aeb47bb9e10fe38387979652b9058a277112a7766d62e5"
+        "truth.chart.json": "ce7169f7b053b1a2108d6df0d464bd318de4755f77c293d073ec2a7ef9b9f49a"
       }
     },
     "Track00009": {
@@ -2520,6 +2564,9 @@
         "guitar:note": 195,
         "other:note": 420,
         "piano:note": 376
+      },
+      "lengths_cut_at_end": {
+        "other": 2
       },
       "left_out_drum_notes": {
         "82: hand percussion or effect": 24
@@ -2830,7 +2877,7 @@
         "stems/guitar.flac": "c46cd1c45b5ca4a1d14e68d061bb05e3275ac0d03aa4c77444dde76f3dc12d21",
         "stems/other.flac": "587cf3ce14ea09189136065fbc43ff1150470e73c66f3fe5b6d4c30c98e227bd",
         "stems/piano.flac": "b331b68b1f76dca13e6254fe1f471d57012b2e75321540f0717b35a30979fc3e",
-        "truth.chart.json": "ac0d43d7041ead6d85756742b7da8f14d7854a552ca65c73405f5a878644367c"
+        "truth.chart.json": "ad971dcb847ef1fb9a5cbf5be19b883e071383192bc49377d5b8092c9b67aef5"
       }
     },
     "Track00010": {
@@ -2860,6 +2907,12 @@
         "guitar:note": 449,
         "other:note": 84,
         "piano:note": 238
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 2,
+        "other": 2,
+        "piano": 4
       },
       "left_out_drum_notes": {},
       "clock_check": {
@@ -3056,7 +3109,7 @@
         "stems/guitar.flac": "8f136ad4251c47d361a6bf88775de186659f48cc597e8302114b833634108047",
         "stems/other.flac": "abe288733e2cde66c68de94196de9deef3c7aa21fb767331df5964687dc06b20",
         "stems/piano.flac": "8072d0d0d3cdf312d6cbf4198fc14678ffb5fa100ce16a40b9ab9b13b3732c4b",
-        "truth.chart.json": "f4367cd4b6ab05ccdc80e8a065fffa0b7e430586f6f562a093b1fd2a3a3355d7"
+        "truth.chart.json": "dd982708272c6c0ccdefe68a6dcee5d5486455c47e95d4bf7c405f6d49d0e45d"
       }
     },
     "Track00011": {
@@ -3085,6 +3138,12 @@
         "guitar:note": 1663,
         "other:note": 119,
         "piano:note": 224
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 4,
+        "other": 1,
+        "piano": 3
       },
       "left_out_drum_notes": {
         "69: hand percussion or effect": 30,
@@ -3333,7 +3392,7 @@
         "stems/guitar.flac": "c6cd9000755103114a9cabb2d4dd1493cb5d748530754c1a6bc90d1b58ab1f7e",
         "stems/other.flac": "e0b5a2faf01519fae5d9b1617e18b4cd675c6184df0a7ebabb39c05ec511e35f",
         "stems/piano.flac": "499dcf6b98e469bfdb64678f440e1ec81c7ffa6f8c7e8b27e32bc5f3c2da532f",
-        "truth.chart.json": "b84ce1514e4090bf4b700c987480ad16af410eb5465749703bc14c45a78bf431"
+        "truth.chart.json": "34136bae941031b02f6d94b8caccf52f292bfc001657366de6c0231388f9a1ab"
       }
     },
     "Track00012": {
@@ -3363,6 +3422,10 @@
         "guitar:note": 407,
         "other:note": 224,
         "piano:note": 1101
+      },
+      "lengths_cut_at_end": {
+        "bass": 3,
+        "other": 4
       },
       "left_out_drum_notes": {
         "54: hand percussion or effect": 92,
@@ -3656,7 +3719,7 @@
         "stems/guitar.flac": "8e0ee35fb90f15cf092eb43f61ea6889e7348375d1a4693846669f4efe09b3db",
         "stems/other.flac": "7c04086683f35b75fd0b1cb50c76e40c7726e6eeb333728858769a7d3b65a571",
         "stems/piano.flac": "450970b3c4161e0eefb367591d035e37d1af60dd98a0af9ea53d8e357da34f76",
-        "truth.chart.json": "344d1f3cbf04a0f10cd2975d616f3b314ee53ac4a072075cef314e748c468140"
+        "truth.chart.json": "cd3c081b5dc2d8247d72cefd33dd02f154106c22fa52e44d5512e0ce17ee4298"
       }
     },
     "Track00013": {
@@ -3685,6 +3748,11 @@
         "guitar:note": 606,
         "other:note": 375,
         "piano:note": 510
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 5,
+        "piano": 3
       },
       "left_out_drum_notes": {
         "56: hand percussion or effect": 106
@@ -3902,7 +3970,7 @@
         "stems/guitar.flac": "915df52dacb85dfcda3649b61243d628be2330d631875d339f03a6ddb4fe00e5",
         "stems/other.flac": "12481fb16960187c9292b2812523235e4c484929c8411ca5b314a542f011f8b9",
         "stems/piano.flac": "cdc8b98e34ca93b6ffa1f99fea596833f0b6278ee32500d62f4978ea5d830fcc",
-        "truth.chart.json": "132bc73c23ce69ee0b2b77a4a55d5250e0015310eb0be9ade8be5140b5805681"
+        "truth.chart.json": "aa1975a98a5f61b7a8d49d9c4cff8ecc2479d4b27d3a6e4208970925f217a3d3"
       }
     },
     "Track00014": {
@@ -3932,6 +4000,12 @@
         "guitar:note": 770,
         "other:note": 272,
         "piano:note": 252
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 3,
+        "other": 3,
+        "piano": 3
       },
       "left_out_drum_notes": {
         "44: pedal hi-hat (a quiet chick, not a chartable hit)": 2,
@@ -4214,7 +4288,7 @@
         "stems/guitar.flac": "09fb57694819727eb4bf13c6fb9c56a90ee8090ce7e31812be56f741b9e7907e",
         "stems/other.flac": "6ce4a10cf668ee48ce2a92ee9de5e236be47816829fb8725cca87f909334834a",
         "stems/piano.flac": "6099467e13bc1f626050daba4ed186ae4d47041a79d01392cd5564b3dc884196",
-        "truth.chart.json": "69e35e4c779ab8a94aa087e5158805e23c9f48eda5e4da8bf6a23d0756c5ab4d"
+        "truth.chart.json": "87e7a0d2768591e699509da95045dd5a24e938352e9ced20d25d0b0455f82994"
       }
     },
     "Track00015": {
@@ -4244,6 +4318,11 @@
         "guitar:note": 50,
         "other:note": 241,
         "piano:note": 238
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 7,
+        "piano": 1
       },
       "left_out_drum_notes": {
         "44: pedal hi-hat (a quiet chick, not a chartable hit)": 26,
@@ -4417,7 +4496,7 @@
         "stems/guitar.flac": "a5020c83bacd8e0c825e3b03bd9c7a8b9ef19f1c3c0ec106cd21bc941e10d488",
         "stems/other.flac": "0d404ab00287546bb47314182895fc8e0d25d3e2e55ae70be3eda6263fac9aed",
         "stems/piano.flac": "88e59e233cbb40c75f54d7707cd5802bd805599db4b76258d0a1fde4821df8c1",
-        "truth.chart.json": "e882acde2ec4dcc0e3e1885c19f2f481b108e9bb6f86600ea35e3d60f52c726d"
+        "truth.chart.json": "b3006e7296096370b512071c3f9cdcab2bf2e41feae50e617b5fc3ea9dae00b1"
       }
     },
     "Track00016": {
@@ -4447,6 +4526,7 @@
         "other:note": 401,
         "piano:note": 260
       },
+      "lengths_cut_at_end": {},
       "left_out_drum_notes": {
         "44: pedal hi-hat (a quiet chick, not a chartable hit)": 26,
         "54: hand percussion or effect": 341,
@@ -4784,7 +4864,7 @@
         "stems/guitar.flac": "9585119bd1826f3648ddfe7c42558b6cad1bbc414056e32e67c3c344c2dd5bb3",
         "stems/other.flac": "dfc6088c6123f5d0de6b3987746804bf465fe982bd82c78e652ae53133e29ae3",
         "stems/piano.flac": "5d710f3b8ec7471e09c6d568541a6d7cf98546eca1334f9990038304fa0afb17",
-        "truth.chart.json": "b2bdaf70e9f62f6072482cca73e03598ea19514554a3aa0c685d79277c30c67b"
+        "truth.chart.json": "188c360d99c0ccfcda1210fc965e48b2af49a56c0b3a198e87ef7071e9d70916"
       }
     },
     "Track00017": {
@@ -4812,6 +4892,9 @@
         "guitar:note": 373,
         "other:note": 373,
         "piano:note": 41
+      },
+      "lengths_cut_at_end": {
+        "other": 7
       },
       "left_out_drum_notes": {},
       "clock_check": {
@@ -5070,7 +5153,7 @@
         "stems/guitar.flac": "7be7c8960301f1f55b966a2ac3e000974539b73e22f5edddf8ac230d165bfbe5",
         "stems/other.flac": "ea151d3c4d1de67b286ea1f48131757f887535d5ecc62579339474266667ff80",
         "stems/piano.flac": "39864f9d8882d223299c84125de875b928b0ecd99bbd4a94d6dfe4feb48ca26f",
-        "truth.chart.json": "0aefe22a70b1c78f10bd2ee1d8d6ae6f7c01181fc3f195ad170b4c08e4a806d8"
+        "truth.chart.json": "40d936f6ddbf23eece50f6455207e38f7b9c1860dadcc578488ecb3da9876621"
       }
     },
     "Track00018": {
@@ -5098,6 +5181,10 @@
         "guitar:note": 279,
         "other:note": 270,
         "piano:note": 99
+      },
+      "lengths_cut_at_end": {
+        "other": 9,
+        "piano": 6
       },
       "left_out_drum_notes": {},
       "clock_check": {
@@ -5430,7 +5517,7 @@
         "stems/guitar.flac": "9698f7eb6acf0cf5bb846864e6f131048b2f695e0158da43faf1bf4daeed96eb",
         "stems/other.flac": "3d5d21bd098f96a251d129e4d71529595273a3bb9fb0588968fb30b40c087bcf",
         "stems/piano.flac": "ea21184327a9cee0646351244af0255926f06f9efc5b4867cd62b1efe7af1531",
-        "truth.chart.json": "fcba3a3d6ecbca8edc92a02369931a1da979647b492390808850415931ee95d5"
+        "truth.chart.json": "528968b435767fbb372fe28e7aa014c590dca02be158b72a6897ec41d9268c9e"
       }
     },
     "Track00019": {
@@ -5459,6 +5546,11 @@
         "guitar:note": 83,
         "other:note": 1150,
         "piano:note": 196
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "guitar": 3,
+        "other": 7
       },
       "left_out_drum_notes": {
         "54: hand percussion or effect": 497
@@ -5809,7 +5901,7 @@
         "stems/guitar.flac": "6597a30edeac5c206aa6103437d0e225eb2b7ee10fcab7f699f79f50cdaf445f",
         "stems/other.flac": "8f22d740c3cd64c81c838bb1e913e5db0338dda3694fa6f26712c315943698d9",
         "stems/piano.flac": "070b3b73a79cfda3f1c648d76f4e4940928457c956db84181ca7b74be0310575",
-        "truth.chart.json": "e61e14b4cc96449f0b3aca876cb58b8239eefbf5c06f39749b3685f54cecc2ec"
+        "truth.chart.json": "9197f7abd6eee32de48d8e08b08be11cb4c9ea8ebdcb180f2891db4802fbb69a"
       }
     },
     "Track00020": {
@@ -5839,6 +5931,11 @@
         "guitar:note": 94,
         "other:note": 161,
         "piano:note": 453
+      },
+      "lengths_cut_at_end": {
+        "bass": 1,
+        "other": 5,
+        "piano": 2
       },
       "left_out_drum_notes": {
         "44: pedal hi-hat (a quiet chick, not a chartable hit)": 100
@@ -6117,7 +6214,7 @@
         "stems/guitar.flac": "c4234225a46b278db5612e92f8d15b9ee6df8f6c88ebe5ca3b1e576aa9e196eb",
         "stems/other.flac": "916fef6ca16259d8a0925c56037d87b5905d772f0b8efbd13863f4d72432e4a7",
         "stems/piano.flac": "6ec18228b1c3ede1740e4e4d1efa007296367ae3ea2b1bbfc5cb4e64f75261b9",
-        "truth.chart.json": "a1789a808341c69166d85e4c672529e88d8986a4605a2a20b6f64161af616faf"
+        "truth.chart.json": "79bb220cadf3b8952bacf18a6ee036d2740cb03eb095671fcfbb98ffd345bb3c"
       }
     }
   }
