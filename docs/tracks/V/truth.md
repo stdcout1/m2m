@@ -322,11 +322,72 @@ in ms:
 
 For a chart, "the onset" of such a note is not defined to 3 ms by the audio alone.
 
-### 4.5 to 4.7
+### 4.5 Independent methods
 
-*In progress:* independent methods (REAPER, Praat, pYIN), recording conditions (noise,
-room, polarity) and parameter sensitivity on vocadito, and the VocalSet segmentation. The
-runs at labeller 0.2.0 are under way.
+Source: `methods/methods.summary.json` (`scripts/track_v/truth/methods_eval.py`, vocal_ref
+env). Each method's voicing start minus the labeller's, on notes after a break:
+
+| method | notes | median ms | MAD | ≤3 % | ≤10 % |
+|---|---:|---:|---:|---:|---:|
+| REAPER (robust notes) | 384 | +1.66 | 3.15 | 41.2 | 85.7 |
+| Praat periodicity (robust notes) | 522 | −2.48 | 3.52 | 43.1 | 87.6 |
+
+The methods agree within about 3 ms (MAD) but not to it, and they disagree with each other
+in sign. "First glottal cycle" is not a sharper landmark than the level criterion on real
+voices. REAPER also reports the polarity it found, per track (`methods/run.log`).
+
+### 4.6 Recording conditions
+
+Chart time under each condition minus the clean recording's, on notes robust when clean
+(`vocadito/<condition>.summary.json`, A1 hints). Noise is white, at the SNR named, re the
+track's loudest half; the room is synthetic, RT60 0.6 s, DRR 8 dB, on top of the
+recording's own room.
+
+| condition | n | ≤1 % | ≤3 % | ≤5 % | \|·\| p95 ms | still robust % |
+|---|---:|---:|---:|---:|---:|---:|
+| inverted polarity | 729 | 94.4 | 96.8 | 98.2 | 1.22 | 97.3 |
+| noise 30 dB | 730 | 87.7 | 93.0 | 96.3 | 3.79 | 94.0 |
+| noise 20 dB | 730 | 80.0 | 88.5 | 94.2 | 6.08 | 91.0 |
+| room | 725 | 63.2 | 78.2 | 85.7 | 33.02 | 72.7 |
+
+At labeller 0.1.0, inverting the polarity kept only 80 % within 3 ms
+(`v0.1.0/vocadito/invert.*`). That is why 0.2.0 has the period envelope and the "later"
+rule. The constructed set also requires a tight note to agree within 1 ms at both
+polarities. Reverberation is the labeller's weak point: a recording with a strong room
+gives few tight notes.
+
+### 4.7 Parameter sensitivity on real singing
+
+Chart time with one parameter changed minus the default's, robust notes
+(`vocadito/p_<setting>.summary.json`):
+
+| setting | ≤1 % | ≤3 % | \|·\| p95 ms | still robust % |
+|---|---:|---:|---:|---:|
+| band 300–3000 Hz | 85.1 | 95.3 | 2.82 | 86.6 |
+| band 500–2500 Hz | 87.0 | 96.6 | 2.45 | 88.9 |
+| band 200–4000 Hz | 66.0 | 84.5 | 12.46 | 76.0 |
+| per-cycle curve (0.1.0) | 86.7 | 99.0 | 1.82 | 90.3 |
+| rising crossings only (no polarity rule) | 86.9 | 94.7 | 3.08 | 98.1 |
+| peak: window maximum | 98.2 | 99.6 | 0.23 | 99.0 |
+
+The level's effect (6 and 15 dB against 10) is in 4.4 (`criteria`).
+
+### 4.8 Notes without annotations (VocalSet)
+
+Source: `segment/vocadito.summary.json`. Notes are segmented from pYIN F0 and band power
+(`m2m.tier_b_vocal_segment`) and checked on vocadito against its annotators:
+
+- onset F at 50 ms: 0.75 against A1 and 0.71 against A2 (A1 against A2: 0.81);
+- robust share: 34 %, as with annotation hints;
+- 97.3 % of robust segmented notes have an annotation within 50 ms of their chart time;
+- the same note from a segmented and from an annotated hint, both robust (606 notes):
+  98.8 % within 3 ms;
+- 80 notes whose chart time repeated the previous note's were dropped.
+
+On VocalSet's first 15 straight excerpts (scratch run), 42 % of segmented notes are robust,
+and legato is 43 % of notes. So VocalSet is usable. The batch is built by
+`tier_b_vocal_construct plan-vocalset` and is on hold (lead, 2026-12-10) until the
+evaluation group is separated.
 
 ## 5. The constructed benchmark `tier_b_vocal_construct`
 
