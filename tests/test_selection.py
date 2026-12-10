@@ -633,3 +633,18 @@ def test_a_kick_hold_matches_its_808_never_the_pad_on_its_downbeat():
     assert cm.hold_match(on_pad, [pad], sr, 10, [kick_family]) == 0
     assert cm.hold_match(on_pad, [pad], sr, 10) == 1  # what a scorer without families says
     assert cm.hold_match([(0.0, 1500.0)], sorted([pad, b808]), sr, 10, [kick_family]) == 1
+
+
+def test_pooled_chart_keys_are_the_whole_song_charts():
+    """A split profile's pooled keys (note precision, pacing) are its whole-song charts', so the
+    default, which writes split charts, keeps the whole-song-only profile's; split charts keep
+    their per-chart keys."""
+    sr = 1000
+    hit = cm.onset_match(np.array([100.0, 200.0]), np.array([100.0, 200.0]), sr)
+    miss = cm.onset_match(np.array([500.0, 700.0]), np.array([100.0, 200.0]), sr)
+    whole = {"easy": [{"notes": 2, "pacing_corr": 1.0, "_onset_match": hit}]}
+    both = {**whole, "drums.easy": [{"notes": 2, "pacing_corr": -1.0, "_onset_match": miss}]}
+    a, b = cm.aggregate_bench(whole), cm.aggregate_bench(both)
+    for k in ("pacing_corr", "note_precision_10ms", "note_precision_50ms", "notes.easy"):
+        assert a[k] == b[k], k
+    assert b["notes.drums.easy"] == 2 and b["note_precision_10ms.drums.easy"] == 0.0
