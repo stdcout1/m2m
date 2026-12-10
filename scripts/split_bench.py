@@ -25,6 +25,10 @@ rest) wins if its lead over every other exceeds the paired bootstrap 95% interva
 the variants it does not clear go on to the next key with it; what is still tied after the
 last key goes to cost, then licence, then the simpler variant (printed, not decided here).
 
+`ci`: per instrument, one row per split file: pooled values (default F1 at 5, 10, 20 and 50
+ms and timing p95) with percentile bootstrap 95% intervals over songs, on the songs every
+file has.
+
 `gate`: the Tier A timing gate per instrument. bench/BENCHMARK.md gates a profile on the
 p99 of its events' timing on clean cases; a split chart is judged at its notes' times, so
 here each instrument's chart is gated on its own: p99 of |error - bias| of its notes matched
@@ -38,6 +42,7 @@ Usage:
   split_bench.py pivot A.split.json B.split.json ... [--tier expert] [--names a,b,...]
   split_bench.py gate A.split.json ... --dataset D [--tier expert] [--names a,b,...]
   split_bench.py rank A.split.json B.split.json ... [--keys timing_p95_ms,f1_10ms] [--names ...]
+  split_bench.py ci A.split.json B.split.json ... [--keys f1_5ms,...] [--tier expert]
 """
 
 from __future__ import annotations
@@ -447,6 +452,55 @@ def cmd_rank(a) -> int:
     return 0
 
 
+def cmd_ci(a) -> int:
+    """Per instrument, each split file's pooled values with 95% bootstrap intervals (`ci`)."""
+    docs = [load(p) for p in a.files]
+    names = a.names.split(",") if a.names else [d["variant"] for d in docs]
+    cases = sorted(set.intersection(*(set(d["songs"]) for d in docs)))
+    rng = np.random.default_rng(a.seed)
+    draws = [rng.integers(0, len(cases), size=len(cases)) for _ in range(a.boot)]
+    keys = a.keys.split(",")
+    insts = [i for i in (*split.INSTRUMENTS, split.LEAD) if any(i in d["summary"] for d in docs)]
+    print(
+        f"{len(cases)} songs common to all files; tier {a.tier}; pooled over songs, 95% "
+        f"percentile intervals from {a.boot} bootstrap draws of songs\n"
+    )
+    for inst in insts:
+        lines = []
+        for name, d in zip(names, docs, strict=True):
+            per = {c: _rows(d, inst, a.tier, [c]) for c in cases}
+            if not any(per.values()):
+                continue
+            point = sm.pooled([r for c in cases for r in per[c]])
+            boots = [sm.pooled([r for k in pick for r in per[cases[k]]]) for pick in draws]
+            cells = []
+            for key in keys:
+                v = point.get(key)
+                fmt = "{:.1f}" if key.startswith("timing_") else "{:.3f}"
+                if v is None:
+                    cells.append("-")
+                    continue
+                b = [x[key] for x in boots if x.get(key) is not None]
+                cell = fmt.format(v)
+                if len(b) >= a.boot // 2:
+                    lo, hi = np.percentile(b, 2.5), np.percentile(b, 97.5)
+                    cell += f" [{fmt.format(lo)}, {fmt.format(hi)}]"
+                cells.append(cell)
+            songs = sum(1 for c in cases if per[c])
+            lines.append(
+                f"| {name} | {songs} | {point['n_truth']} | {point['n_chart']} | "
+                + " | ".join(cells)
+                + " |"
+            )
+        if not lines:
+            continue
+        print(f"**{inst}**\n")
+        print("| variant | songs | truth | notes | " + " | ".join(keys) + " |")
+        print("|---|---|---|---|" + "---|" * len(keys))
+        print("\n".join(lines) + "\n")
+    return 0
+
+
 def cmd_gate(a) -> int:
     """Per-instrument Tier A timing gate (module docstring, `gate`)."""
     docs = [load(p) for p in a.files]
@@ -509,6 +563,13 @@ def main(argv=None) -> int:
     rk.add_argument("--tier", default="expert")
     rk.add_argument("--boot", type=int, default=1000)
     rk.add_argument("--seed", type=int, default=0)
+    ci = sub.add_parser("ci")
+    ci.add_argument("files", nargs="+")
+    ci.add_argument("--names", help="comma-separated row names (default: variants)")
+    ci.add_argument("--keys", default="f1_5ms,f1_10ms,f1_20ms,f1_50ms,timing_p95_ms")
+    ci.add_argument("--tier", default="expert")
+    ci.add_argument("--boot", type=int, default=1000)
+    ci.add_argument("--seed", type=int, default=0)
     g = sub.add_parser("gate")
     g.add_argument("files", nargs="+")
     g.add_argument("--dataset", required=True)
@@ -526,6 +587,7 @@ def main(argv=None) -> int:
         "rescore": cmd_rescore,
         "gate": cmd_gate,
         "rank": cmd_rank,
+        "ci": cmd_ci,
     }
     return cmds[a.cmd](a)
 

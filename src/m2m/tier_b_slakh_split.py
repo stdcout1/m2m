@@ -599,6 +599,15 @@ def tempo_map_doc(clock: TickClock, entries, b0_tick: int, start_s: Fraction, n:
     }
 
 
+def missing_groups(part_onsets: dict[str, int], required) -> list[str]:
+    """The required part groups with no part reaching MIN_PART_NOTES onsets ("guitar or piano")."""
+    return [
+        " or ".join(group)
+        for group in required
+        if max(part_onsets.get(p, 0) for p in group) < MIN_PART_NOTES
+    ]
+
+
 def build_case(track_dir: Path, out_root: Path, flav: Flavour = BABYSLAKH) -> dict:
     meta, stems, clock, div, clock_check = load_song(track_dir, flav.ext)
     info = sf.info(str(track_dir / f"mix.{flav.ext}"))
@@ -607,9 +616,9 @@ def build_case(track_dir: Path, out_root: Path, flav: Flavour = BABYSLAKH) -> di
     entries = bar_entries(allsrc["sigs"], div)
     lines = bar_lines(entries, div, allsrc["last_tick"])
     b0_tick, window = choose_window(stems, clock, lines, src_sr, n_src)
-    for group in flav.required:
-        if max(window["part_onsets"][p] for p in group) < MIN_PART_NOTES:
-            raise ValueError(f"excerpt lacks {' or '.join(group)} ({window['part_onsets']})")
+    lacking = missing_groups(window["part_onsets"], flav.required)
+    if lacking:
+        raise ValueError(f"excerpt lacks {', '.join(lacking)} ({window['part_onsets']})")
     start_s = clock.seconds(b0_tick) - Fraction(LEAD_IN_S)
     src_a = int(round(start_s * src_sr))
     src_n = int(round(Fraction(SECONDS) * src_sr))
@@ -922,15 +931,15 @@ def build(
     return index
 
 
-def test_split_order(src: Path, seed: int) -> list[str]:
-    """The test split's songs (track directories under SRC), shuffled with `seed`."""
+def seeded_order(src: Path, seed: int) -> list[str]:
+    """The songs (track directories under SRC), sorted by name, then shuffled with `seed`."""
     names = sorted(p.name for p in Path(src).iterdir() if (p / "all_src.mid").exists())
     random.Random(seed).shuffle(names)
     return names
 
 
 def build_test(src: Path, out_root: Path, n: int = 32, seed: int = 2100, log=print) -> dict:
-    order = test_split_order(src, seed)
+    order = seeded_order(src, seed)
     selection = {
         "split": "Slakh2100-redux test",
         "songs_in_split": len(order),

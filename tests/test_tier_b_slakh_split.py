@@ -68,3 +68,22 @@ def test_attack_start_alignment_finds_a_constant_latency():
     assert al["method"] == "attack_start"
     assert abs(al["shift_ms"] - 4.0) < 0.3
     assert al["mad_ms"] < 0.3
+
+
+def test_test_split_selection_is_a_seeded_shuffle(tmp_path):
+    for k in (1876, 1877, 1878, 1879, 1880):
+        (tmp_path / f"Track{k:05d}").mkdir()
+        (tmp_path / f"Track{k:05d}" / "all_src.mid").write_bytes(b"")
+    (tmp_path / "Track01881").mkdir()  # no all_src.mid: not a song
+    order = tb.seeded_order(tmp_path, 2100)
+    assert sorted(order) == [f"Track{k:05d}" for k in range(1876, 1881)]
+    assert order == tb.seeded_order(tmp_path, 2100)
+    assert any(tb.seeded_order(tmp_path, s) != order for s in range(5))
+
+
+def test_test_split_excerpts_need_drums_bass_and_guitar_or_piano():
+    full = {"drums": 40, "bass": 20, "guitar": 0, "piano": 16, "other": 0}
+    assert tb.missing_groups(full, tb.REQUIRED_PARTS) == []
+    assert tb.missing_groups({**full, "bass": 15}, tb.REQUIRED_PARTS) == ["bass"]
+    assert tb.missing_groups({**full, "piano": 3}, tb.REQUIRED_PARTS) == ["guitar or piano"]
+    assert tb.missing_groups({"drums": 0}, tb.BABYSLAKH.required) == []
