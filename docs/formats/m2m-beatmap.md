@@ -222,11 +222,15 @@ invariant 2). Measured on exact times. In each map, `checks` lists the checks th
 |---|---|---|
 | `empty` | warning | the map has no notes |
 | `lane_overlap` | warning | two notes on one lane start at the same time |
-| `note_in_hold` | warning | a note starts on a lane while a hold on that lane is held, more than 10 ms before the hold ends |
+| `note_in_hold` | warning | a note starts on a lane while a hold on that lane is held: its `beat` is before the hold's `end_beat` (maps without beats, `--detail core`: it starts more than 10 ms before the hold ends) |
 | `short_gap` | warning | a note starts less than 60 ms (`--gap-ms`) after the previous tap on its lane |
-| `hold_release` | info | a note starts on a hold's lane from 10 ms before to 60 ms after the hold ends: release and next press (nearly) coincide. Usual where an 808 rings until the next kick: judge such releases leniently (integration guide). |
+| `hold_release` | info | a note on a hold's lane, not inside the hold, starts less than 60 ms after the hold ends (or on its end beat but measured a few ms early): release and next press (nearly) coincide. Usual where an 808 rings until the next kick: judge such releases leniently (integration guide). |
 | `degenerate_hold` | warning | a hold does not end after it starts |
-| `outside_audio` | warning | a note starts or ends outside the audio |
+| `outside_audio` | warning | a note starts or ends outside the audio (in practice: a last hold whose `end_beat` lies up to 0.2 s past the audio's end; a game clamps it) |
+
+Holds end on the grid (`end_beat`), while with `time_basis: measured` the next note's time is
+its measured sound, which may come up to about 30 ms before its beat; deciding "inside" on beats
+keeps such a note a release, not a note inside the hold.
 
 ## song.json
 
