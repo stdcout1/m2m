@@ -625,3 +625,50 @@ The human: "yes" to full-rate Slakh and RWC-P. Track SPLIT, docs/tracks/SPLIT.md
 - **Separator note:** on the separated test split the vocal stem has energy on 4 songs with no
   voice, so every profile charts 325 false vocal notes; the empty-stem flags do not catch it.
 
+## Version 2: the human's game design (2026-12-10)
+
+Answers to the coordinator's questions, with listening clips in
+`shared/cache/ear_check/2026-12-10/` (bladee's bass stem; RWC_P037, a live band, drums expert).
+
+- **Play: band and single player are both first-class** ("band but also singles as well. they
+  are both first class"). Several players each take a part at once, each at their own tier, so
+  every part's maps must line up (they share the canonical FLAC's samples already).
+- **Controls: keyboard.** Lanes stay 3 to 5 per part.
+- **Vocals: the player picks the input**, a microphone (pitch and timing judged, so the vocal
+  map needs pitch lines and phrases) or buttons (lane notes, as now). Both are needed.
+- **Tiers: four, a wider spread, the same steps for every part.** Easy about 1 note per second,
+  expert every note one can hear, hard clearly between. (On bladee today whole-song hard and
+  expert differ by 4 notes.)
+- **Long notes: the release is judged loosely** (about 100 ms or a fraction of a beat). Ends
+  need a benchmark at loose tolerances beside the 5/10/20/50 ms report.
+- **808 re-strikes confirmed by ear:** three same-pitch 808s, each with a kick, are three hits
+  ("Three separate hits"). Track E's start test (`m2m.sustain` 0.3.0) stands.
+- **A drum long note sits on the drum that rings.** Crash, ride and open hi-hat ring-outs hold
+  on their own lanes, and an 808 holds on the kick lane. A kick under a bass guitar's note stays
+  a tap. On RWC_P037 at 7.51 s the drums chart holds the kick for 2.26 s because the bass guitar
+  sustains, while the crash hit with it is a tap: "the crash should be a long note, with
+  separate lanes where the kicks etc are mapped". Cymbal lengths are not measured yet.
+- **One way, two levels:** the drum-piece maps make the drum chart, and the instrument charts
+  make the whole-song chart, which "holds the most significant/changing notes". In the
+  whole-song (single-lane) chart a long note stops at the next note ("on the full it should
+  get cut ... same logic to 808s on the full, it should stop"). In lane charts it continues
+  through notes on other lanes ("on the lane splitting, there is value of it"). This
+  supersedes absorb for whole-song charts (`holds_kick808_absorb`, the easy tier); absorb with
+  lanes stays for split drum charts. Several rules for "significant" are to be built,
+  benchmarked and rendered, and the human picks by ear.
+- **Genres:** trap and rap, electronic, pop, rock and band, all supported, rock and band
+  first-class. "all of them can be supported with equal benchmarks its possible. if not prove
+  it." RWC-P already shows rock's risk: on live recordings, off-grid notes that grid charts
+  drop.
+- **Vocal timing to 3 ms** (track V, 0372508): "think we can get 3 or lower ... if its not
+  possible prove it."
+- **Rock data: GigaMIDI** (Metacreation/GigaMIDI @5de331c, CC BY-NC 4.0, gated: non-commercial
+  research and private study). The human gave it and chose the filter: the human-curated
+  style `rock` (1,956 files), a scraped title and artist, and the whole song. With drums, bass
+  and guitar and a MIDI that covers a whole song (2 to 10 min, notes in 90 % and drums in 70 %
+  of every 10 s), 313 unique songs by 13 artists remain (classic rock; The Beatles 119). A
+  35-song shortlist over 10 artists (`shared/datasets/gigamidi/rock_shortlist.json`; MIDIs
+  whose length is far from the record's left out) goes to the human, who will supply the
+  recordings. Metadata CSV and the `all-instruments-with-drums` parquet (v1.0) are in
+  `shared/datasets/gigamidi/`. `hf` and `duckdb` (for `hf datasets sql`) are in the dev group.
+

@@ -431,8 +431,12 @@ None of these block Phase 0. Defaults are in the decisions table.
 2. What hardware runs this (GPU model and memory, or CPU only)? *Answered: CPU only.*
 3. Can you put 10 to 20 of your own MP3s in `shared/datasets/user_songs/`, ideally
    with human charts (`.osu`, `.sm`) for some? They become the real test set. *One song
-   so far (`bladee.mp3`).*
+   so far (`bladee.mp3`); 2026-12-10: GigaMIDI (rock MIDI, CC BY-NC); the human will supply
+   recordings of a 35-song rock shortlist (`shared/datasets/gigamidi/rock_shortlist.json`).*
 4. Which genres matter most? Structure labels trained on pop fail on electronic music.
-   *Open.*
-5. How many tiers, and roughly how dense, once you know the game? *Open; the game's format
-   is being designed by track G.*
+   *Answered 2026-12-10: all of trap and rap, electronic, pop, rock and band; rock and band
+   first-class; equal benchmarks across genres, or a proof that they cannot be. DECISIONS,
+   "the human's game design".*
+5. How many tiers, and roughly how dense, once you know the game? *Answered 2026-12-10: four, a
+   wider spread (easy about 1 note/s, expert every note heard), the same steps for every part;
+   band and single player first-class; keyboard; vocals by microphone or buttons.*
