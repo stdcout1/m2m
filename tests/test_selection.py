@@ -455,7 +455,7 @@ HOLD_MODES = {
         "hold_min_beats": HOLD_MIN,
         "hold_replace_tiers": ["easy"],
         "hold_overlap": LANES,
-        "hold_absorb": {"normal": True, "hard": True, "expert": True},
+        "hold_absorb": {"easy": True, "normal": True, "hard": True, "expert": True},
     },
 }
 
@@ -722,6 +722,36 @@ def test_absorb_drops_the_inner_kick_and_keeps_the_other_pieces(tmp_path):
     )
     ex = next(c for c in lanes if c["id"] == "expert")
     assert len(ex["notes"]) > len(expert["notes"])
+
+
+def test_absorb_in_one_lane_lets_the_808_continue_through_its_kicks(tmp_path):
+    """A single-lane replace tier (easy) with hold_absorb: the kick inside a kick's 808 (it
+    starts no bass sound) costs nothing in the score test, so the 808 holds through it, as the
+    human asked ("it should continue"); every note inside the hold still goes (one lane)."""
+    events = kick_808_events()
+    by_id = {e["id"]: e for e in events}
+    base, inp, _ = run_selector(tmp_path / "a", events=events, params=KICK_HOLDS)
+    absorb, _, _ = run_selector(
+        tmp_path / "b", events=events, params={**KICK_HOLDS, "hold_absorb": {"easy": True}}
+    )
+    easy = {
+        name: next(c for c in x if c["id"] == "easy")
+        for name, x in (("base", base), ("absorb", absorb))
+    }
+    kick_holds = {
+        name: [(b, e) for b, e, n in holds_of(c, by_id) if by_id[n["event"]]["class"] == "kick"]
+        for name, c in easy.items()
+    }
+    assert not kick_holds["base"] and kick_holds["absorb"]
+    kicks = {beat_to_fraction(e["beat"]) for e in events if e["class"] == "kick"}
+    beats = note_beats(easy["absorb"], events)
+    for b, end in kick_holds["absorb"]:
+        assert end - b == 3 and b + 2 in kicks  # through the kick at beat 2
+        assert not [x for x in beats if b < x < end]  # one lane
+    # Other tiers are untouched (no absorb there; normal, hard and expert do not replace).
+    for tier in ("normal", "hard", "expert"):
+        a, b_ = (next(c for c in x if c["id"] == tier) for x in (base, absorb))
+        assert a == b_
 
 
 def test_density_floor_bounds_what_holds_replace(tmp_path):

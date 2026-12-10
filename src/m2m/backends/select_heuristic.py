@@ -52,10 +52,12 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    - `hold_density_floor` (a share, or null): the tier replaces the taps inside its holds as
      a `hold_replace_tiers` tier does, without the score test: holds go in score order while
      the tier keeps at least that share of the notes it had before holds;
-   - `hold_absorb` (with `lanes`): an inner note's events of the held event's class (a kick
-     inside a kick's 808: the hold's own lane) are dropped, the rest stay (other lanes); a
-     note left without events goes. Easier tiers drop them too, so each tier's events stay a
-     subset of the next's, and a dropped event never holds;
+   - `hold_absorb`: the hold continues through inner hits of the held event's class (a kick
+     inside a kick's 808, the hold's own lane). With `lanes`, those events are dropped and the
+     rest stay (other lanes); a note left without events goes. Easier tiers drop them too, so
+     each tier's events stay a subset of the next's, and a dropped event never holds. In a
+     single-lane replace tier, an inner note with such an event costs nothing in the score
+     test (it still goes: one lane);
    - `hold_refill`: after its holds, the tier takes back as many taps per phrase as they
      displaced, from the positions it could choose (its pool, the tier above's), outside every
      hold and under the tier's spacing rules, best score first; the pacing and the density
@@ -232,7 +234,7 @@ class HeuristicSelector(SelectorBackend):
         "hold_truncate": False,
         "hold_budget": False,  # replace tiers: a hold displaces at least the notes it counts for
         "hold_density_floor": None,  # per tier: replace inner taps down to this share of notes
-        "hold_absorb": False,  # per tier, with lanes: drop inner hits of the held class
+        "hold_absorb": False,  # per tier: holds continue through inner hits of their class
         "hold_refill": False,  # per tier: take back the displaced taps' count per phrase
         "sustain_only": [],
     }
@@ -810,7 +812,7 @@ class HeuristicSelector(SelectorBackend):
         lanes = self._per_tier("hold_overlap", name, "none") == "lanes"
         floor = self._per_tier("hold_density_floor", name, None)
         replace = name in p["hold_replace_tiers"] or floor is not None
-        absorb = lanes and bool(self._per_tier("hold_absorb", name, False))
+        absorb = bool(self._per_tier("hold_absorb", name, False))
         budget = bool(self._per_tier("hold_budget", name, False))
         notes = {s.beat: s for s in base}
         gone: dict[Fraction, set[str]] = {b: set(ids) for b, ids in (inherited or {}).items()}
@@ -849,7 +851,7 @@ class HeuristicSelector(SelectorBackend):
                     break
                 inside = sorted(b for b in notes if s.beat < b < end)
                 new = s.beat not in notes
-                if inside and absorb:
+                if inside and absorb and lanes:
                     for b in inside:
                         soaked[b] |= {
                             e["id"] for e in notes[b].events if e["class"] == s.hold["class"]
@@ -858,7 +860,11 @@ class HeuristicSelector(SelectorBackend):
                     if replace:
                         removed |= set(inside)
                         n_out += len(inside)
-                        displaced += math.fsum(notes[b].score for b in inside)
+                        displaced += math.fsum(
+                            notes[b].score
+                            for b in inside
+                            if not (absorb and self._has_class(notes[b], s.hold["class"]))
+                        )
                     elif p["hold_truncate"] and inside[0] - s.beat >= min_len:
                         end = inside[0]
                     else:
@@ -895,6 +901,10 @@ class HeuristicSelector(SelectorBackend):
                 spans.append((s.beat, end))
         gone = {b: ids for b, ids in gone.items() if b in notes and ids}
         return sorted(notes.values(), key=lambda s: s.beat), held, gone
+
+    @staticmethod
+    def _has_class(slot: Slot, cls: str) -> bool:
+        return any(e["class"] == cls for e in slot.events)
 
     def _planned_notes(self, slots, held, pinned, gone=None) -> list[dict]:
         notes = []

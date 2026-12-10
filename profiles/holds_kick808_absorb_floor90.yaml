@@ -1,0 +1,14 @@
+# holds_kick808_absorb, where normal, hard and expert also replace the taps inside their holds
+# (single lane) while each keeps at least 90% of its notes (holds_kick808_floor90).
+name: holds_kick808_absorb_floor90
+extends: holds_kick808_absorb
+description: holds_kick808_absorb with holds_kick808_floor90's harder tiers.
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_drum_classes: [kick]
+    hold_absorb: {easy: true}
+    hold_density_floor: {normal: 0.9, hard: 0.9, expert: 0.9}

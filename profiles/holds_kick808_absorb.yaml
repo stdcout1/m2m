@@ -1,0 +1,16 @@
+# Track C, version 2 (2026-12-10; docs/tracks/C.md, "Taps inside a long note"): the human's "it
+# should continue": a long note continues through a kick inside it that starts no new bass sound
+# (m2m.sustain 0.3.0 gives that kick no length). holds_kick808_replace_easy1p5, where easy's
+# replace test counts such a kick as part of the hold (hold_absorb: it costs nothing); the
+# other taps inside still count, and every note inside the hold goes (single lane).
+name: holds_kick808_absorb
+extends: holds_kick808_replace_easy1p5
+description: the default's whole-song holds; easy's 808s hold through the kicks inside them.
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_drum_classes: [kick]
+    hold_absorb: {easy: true}
