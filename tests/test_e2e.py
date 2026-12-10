@@ -10,6 +10,7 @@ import json
 import subprocess
 import sys
 from fractions import Fraction
+from pathlib import Path
 
 import pytest
 import yaml
@@ -195,12 +196,12 @@ def test_oracle_profile_reproduces_truth(tmp_path, dataset):
     ]
 
 
-def test_split_only_events_leave_the_whole_song_charts_alone(tmp_path, dataset):
-    """Track SPLIT: a profile with a split_only event backend writes, beside its parts' charts,
-    the whole-song charts and sections the profile without it writes, byte for byte. The
-    split-only backend here is a second, more sensitive flux: in one lattice layer its onsets
-    would merge with the first's or shift their ids, and every tier would change (checked
-    when this test was written; m2m.lattice, step 4)."""
+def _whole_and_parts(tmp_path) -> tuple[Path, Path]:
+    """Two profiles (track SPLIT): `whole`, the fast DSP profile with the default's selector
+    settings, and `parts`, the same with a split_only event backend and split_v1. The
+    split-only backend is a second, more sensitive flux: in one lattice layer its onsets would
+    merge with the first's or shift their ids, and every tier would change (checked when the
+    tests were written; m2m.lattice, step 4)."""
     from m2m.backends.select_split import DEFAULT_HOLDS
 
     whole = tmp_path / "whole.yaml"
@@ -232,11 +233,23 @@ def test_split_only_events_leave_the_whole_song_charts_alone(tmp_path, dataset):
             }
         )
     )
+    return whole, parts
+
+
+def test_split_only_events_leave_the_whole_song_charts_alone(tmp_path, dataset):
+    """Track SPLIT: a profile with a split_only event backend writes, beside its parts' charts,
+    the whole-song charts and sections the profile without it writes, byte for byte."""
+    whole, parts = _whole_and_parts(tmp_path)
     song = dataset / "song_short" / "mix.128.mp3"
-    a = Pipeline(load_profile(str(whole)), tmp_path / "wa").run(song).chart
+    a_res = Pipeline(load_profile(str(whole)), tmp_path / "wa").run(song)
+    a = a_res.chart
     b_res = Pipeline(load_profile(str(parts)), tmp_path / "wb").run(song)
     assert b_res.valid, b_res.errors
     b = b_res.chart
+    assert a_res.split_event_ids == frozenset()
+    assert b_res.split_event_ids == {
+        e["id"] for e in b["events"] if e["source"] == "events.flux_parts"
+    }
     assert [c for c in b["charts"] if "instrument" not in c] == a["charts"]
     assert b["sections"] == a["sections"]
     assert [e for e in b["events"] if e["source"] == "events.flux"] == a["events"]
@@ -244,6 +257,36 @@ def test_split_only_events_leave_the_whole_song_charts_alone(tmp_path, dataset):
     models = b["provenance"]["models"]
     assert models["select.heuristic_v1"] == a["provenance"]["models"]["select.heuristic_v1"]
     assert "select.split_v1" in models and "events.flux_parts" in models
+
+
+def test_bench_scores_a_split_profile_on_its_whole_song_events(tmp_path, dataset):
+    """bench/BENCHMARK.md, decision rule 1: split charts take the event gate per instrument,
+    so a result file's event metrics and gate are the whole-song charts'. The split-only
+    events are in the file (the split charts use them) and stay out of both."""
+    whole, parts = _whole_and_parts(tmp_path)
+    runs = {}
+    for name, profile in (("whole", whole), ("parts", parts)):
+        path, result = run_bench(
+            str(profile),
+            dataset=dataset,
+            variants=("mp3_128",),
+            out_root=tmp_path / f"results_{name}",
+            log=lambda m: None,
+        )
+        assert result_errors(json.loads(path.read_text())) == []
+        items = json.loads(path.with_name(path.stem + ".items.json").read_text())["items"]
+        runs[name] = result, items
+    (a, a_items), (b, b_items) = runs["whole"], runs["parts"]
+    event_keys = [
+        k
+        for k in a["metrics"]
+        if k.startswith(("precision_", "recall_", "f1_", "timing_", "raw_", "gate_"))
+    ]
+    assert "gate_timing_p99_ms" in event_keys and "f1_10ms" in event_keys
+    assert {k: b["metrics"][k] for k in event_keys} == {k: a["metrics"][k] for k in event_keys}
+    assert b.get("gates_passed") == a.get("gates_passed")
+    assert [i["n_events"] for i in b_items] == [i["n_events"] for i in a_items]
+    assert all(i["n_split_only_events"] > 0 for i in b_items)
 
 
 def test_bench_writes_a_valid_result_and_leaderboard(tmp_path, dataset):

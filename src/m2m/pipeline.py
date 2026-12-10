@@ -275,6 +275,9 @@ class RunResult:
     errors: list[str]
     stage_seconds: dict[str, float]
     out_dir: Path | None = None
+    # Ids of the events that only split charts use (the profile's split_only event backends,
+    # in the file's events array beside the others; empty for any other profile).
+    split_event_ids: frozenset[str] = frozenset()
 
 
 def _instance(spec: BackendSpec, stage: str) -> Backend:
@@ -659,6 +662,7 @@ class Pipeline:
             detail["valid"],
             detail["errors"],
             dict(self.timings),
+            split_event_ids=frozenset(e["id"] for e in inp.split_events or []),
         )
         if out_dir is not None:
             out_dir = Path(out_dir)

@@ -3,6 +3,11 @@
 Results go to shared/results/<track>/<variant>/<UTC timestamp>_<git short sha>.json and
 must match bench/result.schema.json. Every run starts from an empty work directory, so
 timings are honest and nothing is served from cache.
+
+Event metrics and the event timing gate are the whole-song charts': a profile with split-only
+event backends (track SPLIT) writes their events into the file for its per-instrument charts,
+and they are left out here. Split charts take the event gate per instrument instead
+(BENCHMARK.md, decision rule 1; `scripts/split_bench.py gate`).
 """
 
 from __future__ import annotations
@@ -115,9 +120,12 @@ def run_bench(
             if not res.valid:
                 raise RuntimeError(f"{item['id']}: chart does not validate: {res.errors[:3]}")
 
+            # The whole-song charts' events: split-only events serve per-instrument charts
+            # only (module docstring).
+            events = [ev for ev in chart["events"] if ev["id"] not in res.split_event_ids]
             t = metrics.tempo_song(chart["tempo_map"], truth["tempo_map"], sr, n)
-            e = metrics.events_song(truth["events"], chart["events"], sr, "sample")
-            r = metrics.events_song(truth["events"], chart["events"], sr, "raw_sample")
+            e = metrics.events_song(truth["events"], events, sr, "sample")
+            r = metrics.events_song(truth["events"], events, sr, "raw_sample")
             tempo_songs.append(t)
             ev_songs.append(e)
             raw_songs.append(r)
@@ -128,7 +136,7 @@ def run_bench(
             if not soft:
                 c = metrics.events_song(
                     truth["events"],
-                    chart["events"],
+                    events,
                     sr,
                     "sample",
                     exclude_classes=metrics.SOFT_CLASSES,
@@ -173,7 +181,12 @@ def run_bench(
                         k: song_events[k]
                         for k in ("f1_10ms", "f1_50ms", "timing_bias_ms", "timing_p95_ms")
                     },
-                    "n_events": len(chart["events"]),
+                    "n_events": len(events),
+                    **(
+                        {"n_split_only_events": len(res.split_event_ids)}
+                        if res.split_event_ids
+                        else {}
+                    ),
                     "warnings": chart["validation"].get("warnings", []),
                 }
             )
