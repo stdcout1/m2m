@@ -974,14 +974,15 @@ the default's 6 easy holds. No 808 set and no Tier A item misses.
 - **The cause.** In easy, the default's `replace` planner may start a hold on a slot of the
   tier above and drop the taps under it. The default's normal (3 notes per second) has almost
   every drum position. The split's normal is sparser, relative to the part. On Track00013,
-  separated, it targets 1.92 per second and has 113 of 184 positions. It lacks the four slots
-  where the default's easy starts a hold (beats 26, 42, 74 and 106), so drums.easy plays the
-  next beat as a tap instead.
+  separated, it targets 1.92 per second and has 113 of the part's 185 positions. It lacks
+  the four slots where the default's easy starts a hold (beats 26, 42, 74 and 106), so
+  drums.easy plays the next beat as a tap instead.
 - **Sparse drum parts (0.6.1).** 6 of the 19 Slakh drum parts play at most 1.5 positions per
   second.
-  - In 0.6.0 every tier took 1.5 there, and the four tiers came out nearly the same. Easy
-    then lacked the denser tier above it: on Track00014, separated, it missed 2 of the
-    default's 6 easy holds. Slakh kept 41 of 43 on true stems and 42 of 48 separated.
+  - In 0.6.0 every tier took 1.5 there, and the four tiers came out nearly the same. So
+    easy had no denser tier above it to start holds on: on Track00014, separated, it missed
+    2 of the default's 6 easy holds. Slakh kept 41 of 43 on true stems and 42 of 48
+    separated.
   - In 0.6.1 the harder tiers take their caps. On all six songs, on both stem sources, the
     four drum tiers then hold the default's tiers' positions exactly (Track00014: 39 / 52 /
     55 / 55 starts on true stems). Slakh keeps 43 of 43 and 44 of 48.
@@ -989,8 +990,8 @@ the default's 6 easy holds. No 808 set and no Tier A item misses.
     tiers (Track00015, whose easy already plays all 48 positions), the split's does too.
 - **Just above 1.5.** A drum part slightly denser than easy's target leaves the spread little
   room, so its harder tiers sit close to easy. On Slakh no part plays between 1.40 and 1.95
-  positions per second. Track00017 (2.09) shows it: its normal (target 1.66) has
-  the same 88 positions as easy, against the default's 89 easy starts. It is the one song where
+  positions per second. Track00017 (2.09) shows it: its normal (target 1.66) has the same 88
+  positions as easy, against the default's 89 easy starts. It is the one song where
   drums.easy is not the default's on both stem sources; it has no easy holds to miss.
 - **The alternative: pin normal too.** With normal pinned to the default's 3 notes per
   second as well (`tier_targets: {drums: {easy: 1.5, normal: 3.0}}`, a profile setting),
