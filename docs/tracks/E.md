@@ -1409,3 +1409,309 @@ The result files are:
 - the 0.1.0 charts rescored: `long_notes/long_kick808__*__146bbc4_rescored_de67e18.json`;
 - at 7a8c620: the same profiles with `next_hit_needs_onset` on, scored against the 4 decay
   times truth.
+
+## Bass-stem 808 events (`lattice.bass808` 0.3.0, profile `split_bass808`)
+
+Request (coordinator, after the split track merged). The split bass chart misses most 808s:
+- Basic Pitch's 808 onsets are late: `bp_attack` a median +28 ms after the kick,
+  `bp_fluxpair` +62 ms.
+- Its confidence on the 808 set's clean 808s has a median of 0.18 to 0.40, so few notes
+  pass the selector's 0.5 floor.
+- On bladee the bass chart had 19 to 51 notes per tier and held 23 of the default's easy
+  808s.
+
+Spec I9 keeps the kick out of the bass chart: a stem chart's events must be on that stem.
+The ask:
+- a bass-stem `note` for each measured 808, at the bass stem's own measured attack
+  (calibrated, invariant 5), with the 808's measured length and its pitch where measurable;
+- no double events where Basic Pitch also found the 808.
+
+A second message (after main 56f94de) made the notes split-only: they must leave the
+default's whole-song charts and events alone, and the profile extends `split`.
+
+**Answer.** `m2m.sustain`'s `bass_events` makes the notes in the lattice, in its split-only
+layer. A Basic Pitch note on the same 808 **merges** into the note: my time and length,
+Basic Pitch's pitch and strength. Profile `split_bass808` is `split` with
+`lattice.sustain.bass_events: true` and nothing else.
+
+All results below are at d9b7112 on a clean tree. That is the branch rebased onto main
+94fbcdb, with `split` (split_v1 0.6.1) as the before. The work directories are my hard-linked
+`shared/cache/track_e/work_split808`, `work_split_a`, `work_split` and `work_split_bladee`.
+
+### What the bass stem gives
+
+Measured on the 808 set's separated bass stems (`bs_roformer_sw`) against each 808's first
+sample (232 808s that have a kick):
+
+| Rule | finds | median | MAD | p95 \|dev\| | within 5 ms |
+|---|---|---|---|---|---|
+| the kick detector (drum stem; I9 rules it out) | 232 | −1.8 ms | 1.2 ms | 4.5 ms | 0.97 |
+| attack start (`events_split_notes.attack_starts`, `bp_attack`'s settings) | 29 | +1.3 ms | 0.2 ms | 1.0 ms | 1.00 |
+| log-flux peak, n_fft 1024, 1 ms hop, 20–1200 Hz, ±15 ms | 232 | −8.0 ms | 0.9 ms | 10.7 ms | 0.20 (bias not removed) |
+| `m2m.sustain`'s own band envelope | 232 | +0.4 ms | 1.0 ms | 12.6 ms | 0.77 |
+| n_fft 512 peak | 222 | −1.8 ms | 12.6 ms | 29.7 ms | 0.39 |
+
+- **The attack start is the most precise rule, but it rarely fires here.** It needs the
+  stem to be quiet just before the attack. On the 808 set one 808 runs into the next, so
+  only 29 have that. Where a bass part has gaps (Slakh, tier_a, struct) it is the path most
+  notes take.
+- **The flux peak finds every 808.** Its offset is mostly a constant, which the calibration
+  removes. This table was the first look, with a scratch script; the shipped settings'
+  numbers are the calibration's and the bench's below.
+- **Basic Pitch is late on bladee too.** Its bass notes start a median 26.7 ms after mine
+  where the two merge (p10 −1.0 ms, p90 +36.9 ms, 173 notes).
+
+### The rule (`m2m.sustain`, docstring "Bass events")
+
+1. **Which kicks.** Every kick that gets a length from `m2m.sustain` is a candidate.
+2. **Time.** The bass stem's attack near the kick: the attack start where the stem is quiet
+   before it, otherwise the flux peak. Each path's bias is removed.
+3. **Only where the stem starts a sound with the kick.** A note is made only if that attack
+   lies within 5 ms of the kick (`bass_agree_ms`). A kick over a held bass note, or with no
+   bass, makes none; the stem's own notes stand there.
+4. **Length.** The stem's own sound: the 0.2.0 rules with `next_hit_needs_onset`, so a next
+   kick ends the note only where the stem starts a sound. The kick keeps its own length for
+   the drums chart, where a next kick ends it.
+5. **Pitch.** Basic Pitch's where they merge. Otherwise it is measured: the strongest peak
+   between 25 and 300 Hz over 250 ms from 40 ms after the attack (the 808's pitch sweep is
+   left out), or a sub-octave peak within 10 dB of it.
+6. **Merge.** A Basic Pitch note on the stem starting from −30 to +80 ms around the note is
+   the same sound. The two become one event:
+   - my time and length;
+   - Basic Pitch's pitch and strength;
+   - the larger confidence;
+   - source `events.bp_attack+lattice.bass808`. Its provenance role says which part comes
+     from which.
+
+   I chose merge over "prefer mine" so the pitch comes from the detector that measures
+   pitch.
+7. **Timing confidence.**
+   - A flux peak gets its prominence, as the lattice gives a refined time.
+   - An attack start gets 0.3, which is what `bp_attack` gives a time from the same rule.
+     At 1.0 (0.2.0), those notes outranked Basic Pitch's (0.3) in split_v1's slot scores.
+     Slakh's easy bass charts then lost 13 of 87 holds to short notes a kick starts (hold
+     recall at 50 ms fell from 0.391 to 0.290).
+8. **Split-only.** The notes go into the lattice's split-only layer (step 4 of
+   `m2m.lattice`), so its other events are as without them. They merge only with split-only
+   notes, continue the split-only ids, and `split_events.json` is written whenever
+   `bass_events` is on.
+
+**Versions.**
+- 0.1.0 (e8d0d66, never merged) gave the note the kick's length.
+- 0.2.0 gave it the stem's own length.
+- 0.3.0 has the timing confidence and strength above.
+
+The length choice was measured offline on the 0.1.0 lattices: the share of notes, at a
+sustained true bass sound, whose end is right.
+
+| Set | kick's length | stem's own (0.2.0 on) | Basic Pitch's where one merged, else the stem's |
+|---|---|---|---|
+| 808 set (220 notes) | 0.973 | 0.982 | 0.873 |
+| tier_a_struct (191) | 0.791 | 0.812 | 0.681 |
+| tier_a (126) | 0.905 | 0.984 | 0.730 |
+| tier_b_slakh_split (262) | 0.737 | 0.851 | 0.557 |
+| Slakh, sounds of 0.4 s or more (98) | 0.459 | 0.724 | 0.653 |
+
+### Calibration (invariant 5)
+
+`scripts/track_e/calibrate_bass808.py` runs `bass_attacks` with no bias, searching around
+the true onsets of the 808 set's 808s on the separated bass stems. It writes
+`src/m2m/calibration/lattice.bass808.json`. The same measure on the true stems gives the
+separator's shift.
+
+| Path | n | bias | MAD | p95 \|dev\| | spread between cases | stable | on the true stem |
+|---|---|---|---|---|---|---|---|
+| flux peak | 233 | −8.89 ms | 0.18 ms | 0.84 ms | 0.56 ms | yes | −9.40 ms |
+| attack start | 30 | +1.21 ms | 0.27 ms | 0.95 ms | 1.21 ms | no | +1.41 ms |
+
+- The attack path is unstable: its case medians run from +0.27 to +1.49 ms, and three of
+  them rest on a single 808 each (click_160 has 10, layered_130 17). Its bias is removed
+  anyway, and the file says unstable.
+- Provenance records `lattice.bass808` with the flux path's `bias_samples`. The pipeline
+  adds a notice when the calibration is missing or stale.
+- `m2m backends --check` does not list `lattice.bass808`, because it is not a registered
+  backend.
+
+### Results
+
+**Whole-song charts are the default's.** The check is the split agent's:
+- the charts without `instrument`;
+- `sections`;
+- `tempo_map`;
+- the events with the default's ids;
+- the `select.heuristic_v1` provenance entry.
+
+Each is compared with `--profile default` at d9b7112. They are identical, byte for byte, on
+all 44 Tier A items (the 11 `tier_a` cases as FLAC and both MP3s, the 6 `tier_a_struct`
+songs, the 5 cases of the 808 set) and on bladee at 150 BPM. Bladee's file holds the
+default's 955 events plus 2,796 split-only ones, 224 of them `lattice.bass808`. The
+whole-song gate passes on `tier_a` and `tier_a_struct` with the default's numbers (p99 2.17
+and 2.54 ms).
+
+**Bass onsets, expert, `split` → `split_bass808`** (no oracles except where stated):
+
+| Set | notes | F1 5 ms | F1 10 ms | F1 20 ms | F1 50 ms | P 10 ms | R 50 ms | bias | p95 |
+|---|---|---|---|---|---|---|---|---|---|
+| tier_a_808 (5) | – → 165 | – → 0.743 | – → 0.757 | – → 0.757 | – → 0.762 | – → 0.982 | – → 0.620 | +0.2 ms | 1.1 ms |
+| tier_a_808, true tempo | – → 166 | – → 0.741 | – → 0.755 | – → 0.755 | – → 0.760 | – → 0.976 | – → 0.620 | +0.2 ms | 1.1 ms |
+| tier_a_struct (6) | 365 → 365 | 0.529 → 0.547 | 0.625 → 0.625 | 0.629 → 0.629 | 0.629 → 0.629 | 0.942 → 0.942 | 0.470 → 0.470 | −1.8 → −1.2 ms | 6.5 → 6.2 ms |
+| tier_a (33) | 960 → 1010 | 0.546 → 0.609 | 0.799 → 0.835 | 0.856 → 0.881 | 0.859 → 0.883 | 0.930 → 0.945 | 0.753 → 0.791 | −3.5 → −2.5 ms | 9.2 → 8.5 ms |
+| tier_b_slakh_split (20) | 1644 → 1650 | 0.360 → 0.374 | 0.560 → 0.566 | 0.632 → 0.635 | 0.699 → 0.700 | 0.685 → 0.692 | 0.591 → 0.592 | −0.2 → −0.1 ms | 25.8 → 25.8 ms |
+
+- **The 808 set gets a bass chart.** `split` has none, with the tempo detected or true.
+  - The drums chart is unchanged: F1 0.933 at every tolerance, 0.941 with the true tempo.
+  - Pitch is exact on 219 of 220 notes matched to an 808 (one is an octave off, in
+    `layered_130`). The lanes follow the contour (0.86, no reversals).
+  - Recall stops at 0.62:
+    - 42 of the 224 notes carry the kick's confidence, which is below the selector's 0.5
+      floor (no Basic Pitch note merged to raise it);
+    - 19 are left out by the selector's pacing;
+    - 6 kicks sit more than 5 ms off the stem's attack;
+    - the drums chart's recall is 0.875 at 50 ms, so some 808s have no kick to start from.
+- **Slakh: no onset regression.** `split_bench.py compare` puts the gains at 5 and 10 ms
+  outside zero (95 % intervals [+0.0005, +0.031] and [+0.0008, +0.015]). The F1s at 20 and
+  50 ms differ by less than 0.003.
+- **Lanes on struct** take 68 pitch steps instead of 9. They follow the contour on 0.85 of
+  them (0.56 of 9 before); 4 reverse (3 in trap, 1 in waltz).
+
+**Per-instrument Tier A gate** (`split_bench.py gate`, expert bass p99 against 12 ms): tier_a
+11.42 → 10.07 ms, tier_a_struct 8.05 → 8.35 ms. Both pass.
+
+**Bass holds** (`--holds`). HP and HR are hold precision and recall at 50 ms; the 10 ms
+values differ little.
+
+| Set | tier | holds | HP 50 | HR 50 | coverage |
+|---|---|---|---|---|---|
+| tier_a_808 | easy / normal / hard / expert | 11 / 19 / 54 / 71 (none before) | 1.000 throughout | 0.000 / 0.203 / 0.282 / 0.373 | 0.000 / 0.231 / 0.307 / 0.403 |
+| tier_a_808, true tempo | easy / normal / hard / expert | 17 / 25 / 74 / 102 | 1.000 throughout | 0.000 / 0.305 / 0.395 / 0.548 | 0.000 / 0.279 / 0.409 / 0.556 |
+| tier_a_struct | easy | 29 → 28 | 0.414 → 0.821 | 0.000 → 0.000 | 0.001 → 0.077 |
+| | normal | 43 → 43 | 0.442 → 0.860 | 0.170 → 0.319 | 0.310 → 0.382 |
+| | hard | 162 → 144 | 0.753 → 0.889 | 0.362 → 0.575 | 0.682 → 0.678 |
+| | expert | 200 → 186 | 0.765 → 0.903 | 0.425 → 0.650 | 0.891 → 0.754 |
+| tier_a (no sustained truth) | hard / expert | 442 → 437 / 559 → 520 | 0.846 → 0.888 / 0.873 → 0.940 | – | – |
+| tier_b_slakh_split | easy | 84 → 75 | 0.810 → 0.827 | 0.348 → 0.333 | 0.362 → 0.351 |
+| | normal | 122 → 109 | 0.869 → 0.881 | 0.410 → 0.377 | 0.420 → 0.391 |
+| | hard | 273 → 269 | 0.842 → 0.851 | 0.408 → 0.392 | 0.455 → 0.439 |
+| | expert | 314 → 309 | 0.809 → 0.835 | 0.443 → 0.438 | 0.509 → 0.497 |
+
+- **Every bass hold on the 808 set is right.** The easy tier's HR is 0 because only 5 sounds
+  last the easy minimum of 1.5 beats, and the easy tier picks none of them.
+- **Trap (struct's only song with sustained bass truth): right holds 34 → 52 of 80.**
+  - 39 sounds that `split` played as taps are now holds with the right end.
+  - Coverage falls (0.891 → 0.754). `split`'s Basic Pitch holds covered more because they
+    ran 2.25 to 2.5 beats over sounds of 0.83 s: trap's spill goes from 0.185 to 0.085.
+  - Five right holds are gone because the selector left their notes out, which is pacing:
+    a hold counts against a tier's notes by its length. The notes are still in the lattice,
+    unchanged (for example 11.15 s, confidence 0.72, on the grid).
+- **Slakh is a trade.**
+  - Hold precision rises in every tier.
+  - Right holds: easy 68 → 62, normal 106 → 96, hard 230 → 229, expert 254 → 258.
+  - Wrong holds: 16 → 13, 16 → 13, 43 → 40, 60 → 51.
+  - A replay of split_v1 on the same lattices traces this to the length alone. Restoring
+    Basic Pitch's confidence on the merged notes changes nothing. Restoring its length brings
+    normal's HR back to 0.404 and its right holds to 106, but hold precision falls below the
+    as-run values in every tier (normal 0.862).
+  - The stem's own length is right more often (table above). Where it goes wrong, a kick's
+    bleed into the separated bass stem looks like a new sound and cuts a long bass note.
+    Slakh's long bass notes are mostly not 808s, as the request expected.
+
+**End accuracy** (my scorer, as in part A): expert bass notes with a length, matched to a
+true sustained bass sound within 50 ms; the end is right within max(50 ms, 20 % of the
+sound).
+
+| Set | notes | end right | sounds ≥ 0.4 s: end right | signed end error, median / p95 \|err\| |
+|---|---|---|---|---|
+| tier_a_808 | – → 163 | – → 0.98 | – → 0.99 (95) | −1.2 ms / 5.3 ms |
+| tier_a_struct | 346 → 346 | 0.82 → 0.85 | 0.60 → 0.82 (98) | +41 ms / 238 → 253 ms |
+| tier_a | 313 → 325 | 0.62 → 0.69 | 0.94 → 0.94 (145 → 143) | +60 → +62 ms / 259 ms |
+
+**Bladee at 150 BPM** (no truth). The bass chart, easy / normal / hard / expert:
+
+| | notes | holds | default's 142 easy 808 holds also held in the bass tier |
+|---|---|---|---|
+| `split` | 19 / 22 / 33 / 51 | 13 / 14 / 32 / 46 | 10 / 11 / 15 / 14 |
+| `split_bass808` | 63 / 107 / 160 / 228 | 38 / 71 / 133 / 186 | 28 / 59 / 93 / 135 |
+
+- The bass stem's events on the grid go from 111 of 262 to 275 of 298.
+- The lattice made 224 notes:
+  - 196 timed by the flux peak and 28 by an attack start;
+  - 173 merged with Basic Pitch notes (188 notes absorbed);
+  - 51 with a measured pitch;
+  - 218 pass the 0.5 floor.
+- 12 kicks sit more than 5 ms off the stem's attack, and 3 have no attack.
+- Easy's 38 holds are all 1.5 beats long (expert: 165 of 186).
+- Nobody has listened to it yet. To hear it:
+  `m2m audition shared/cache/track_e/b808_bladee_split_bass808_bpm150/chart.json --tier bass.easy --mode split`.
+
+### What is left
+
+- **Notes below the confidence floor.** An unmerged note has the kick's confidence: 19 % of
+  the 808 set's notes (6 of 224 on bladee) fall under the selector's 0.5 floor. A
+  confidence for "a kick and a stem attack agree" would lift them. That needs its own
+  decision and benchmark.
+- **Slakh's easy and normal holds (above).** A bleed-proof "the stem starts a sound" test
+  would serve both length rules.
+- **The 808 set calibrates and evaluates.** The biases (two numbers) and the flux path's
+  settings (n_fft, band, radius) were chosen on it. Tier A, struct and Slakh are the
+  independent checks.
+- **Notes Basic Pitch starts early.** On `sine_150` it starts 3 notes 45 to 75 ms before the
+  808, with confidence around 0.5. They fall outside the −30 ms merge window and stay
+  separate.
+- Pitch on struct and Slakh is Basic Pitch's (2 and 13 notes measured). Slakh's truth often
+  writes bass an octave above what sounds, so pitch is not scored there.
+
+### Changes outside the events stage (bass events)
+
+- `src/m2m/lattice.py`: `sustain.apply` gets the lattice's `merged_models` and the split-only
+  layer. The split-only layer is sorted again after it. Docstring, step 4.
+- `src/m2m/pipeline.py`:
+  - registers `lattice.bass808` (licence, bias) and adds a notice when its calibration is not
+    measured;
+  - the lattice key carries its code, version and biases;
+  - a merged model's role says that time and length come from `lattice.bass808`, pitch and
+    strength from the other;
+  - `split_events.json` is written and read when `bass_events` is on.
+- Nothing in `select_split`, `bench`, `chartmetrics`, `splitmetrics` or `spec/` changed.
+- Mine:
+  - `src/m2m/sustain.py` (`bass_events`, `bass_attacks`, `pitch_midi`) and the calibration
+    file;
+  - `scripts/track_e/calibrate_bass808.py`;
+  - `scripts/track_e/bass808_bench.py`: `bench.run_bench`, then split_bench's scoring. On
+    the 808 set each non-layered 808 also becomes a bass note in the truth, with its pitch
+    and derived end;
+  - `profiles/split_bass808.yaml`;
+  - tests: the notes at the stem's attack, the merge, a note running through a kick that
+    starts no sound, and the lattice's other layer unchanged with `bass_events` on.
+
+### Reproducing (bass events)
+
+```sh
+python scripts/track_e/calibrate_bass808.py --work shared/cache/track_e/work_split808
+# For P in default split split_bass808 (work directories: hard-linked copies of the split
+# track's, with Basic Pitch cached):
+python scripts/track_e/bass808_bench.py --profile P --dataset shared/datasets/tier_a_808 \
+  --variants flac --work shared/cache/track_e/work_split808 --variant P
+#   ... --variant P+oracle_tempo --oracle tempo (808 set, true tempo)
+python scripts/track_e/bass808_bench.py --profile P --dataset shared/datasets/tier_a_struct \
+  --variants flac --work shared/cache/track_e/work_split_a --variant P
+python scripts/track_e/bass808_bench.py --profile P --dataset shared/datasets/tier_a \
+  --work shared/cache/track_e/work_split_a --variant P
+python scripts/track_e/bass808_bench.py --profile P --dataset shared/datasets/tier_b_slakh_split \
+  --variants flac --work shared/cache/track_e/work_split --variant P
+python scripts/split_bench.py pivot A.split.json B.split.json --names split,split_bass808 [--holds --tier T]
+python scripts/split_bench.py gate A.split.json B.split.json --dataset shared/datasets/tier_a
+# bladee, under the heavy lock:
+flock "$M2M_SHARED/cache/heavy.lock" m2m run shared/datasets/user_songs/bladee.mp3 --bpm 150 \
+  --profile P --work shared/cache/track_e/work_split_bladee \
+  --out shared/cache/track_e/b808_bladee_P_bpm150
+```
+
+The result files are at d9b7112, under `shared/results/E/`; each `*.json` has a
+`*.split.json` beside it:
+- `default/`: 20261210T010611Z (the 808 set), T010706Z (struct), T010817Z (tier_a);
+- `split/`: T010840Z, T010947Z, T011109Z, T011712Z (Slakh);
+- `split_bass808/`: T011125Z, T011235Z, T011402Z, T012009Z;
+- `split+oracle_tempo/`: T011441Z;
+- `split_bass808+oracle_tempo/`: T011730Z.
+
+Bladee's charts are in `shared/cache/track_e/b808_bladee_{default,split,split_bass808}_bpm150/`.
