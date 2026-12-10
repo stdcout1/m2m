@@ -82,16 +82,22 @@ def periodic_power(
     return t.astype(np.float64), best_p, best_r, best_l, best_e
 
 
-def band(x: np.ndarray, sr: int, band_hz) -> np.ndarray:
-    """x through a zero-phase 4th-order Butterworth band-pass (forward and backward, so no
-    delay), or x itself when band_hz is None."""
+def band(x: np.ndarray, sr: int, band_hz, how: str = "zerophase") -> np.ndarray:
+    """x through a band-pass, or x itself when band_hz is None. `zerophase`: a 4th-order
+    Butterworth forward and backward (no delay). `causal`: the truth labeller's filters
+    (src/m2m/vocal_ref.py: a causal 2nd-order Butterworth high-pass at 60 Hz, then a causal
+    2nd-order Butterworth band-pass), so the band envelope has the truth's delay."""
     if band_hz is None:
         return x
-    from scipy.signal import butter, sosfiltfilt
+    from scipy.signal import butter, sosfilt, sosfiltfilt
 
     lo, hi = float(band_hz[0]), min(float(band_hz[1]), 0.45 * sr)
-    sos = butter(4, [lo, hi], btype="bandpass", fs=sr, output="sos")
-    return sosfiltfilt(sos, x)
+    if how == "zerophase":
+        return sosfiltfilt(butter(4, [lo, hi], btype="bandpass", fs=sr, output="sos"), x)
+    if how == "causal":
+        y = sosfilt(butter(2, 60.0, btype="highpass", fs=sr, output="sos"), x)
+        return sosfilt(butter(2, [lo, hi], btype="bandpass", fs=sr, output="sos"), y)
+    raise ValueError("band_filter must be 'zerophase' or 'causal'")
 
 
 def note_lags(pitch: float, sr: int, semitones: float) -> np.ndarray:
@@ -125,8 +131,8 @@ def periodic_rise(x: np.ndarray, sr: int, ref: float, pitch: float, p: dict) -> 
     period later). After a loud unvoiced consonant the centred pair still holds noise for one
     period after the vowel starts, which delays the onset by up to a period; the forward pair
     is periodic from the first cycle on, after silence or noise alike."""
-    if p["peak"] not in ("max", "first") or p["gate"] not in ("forward", "centre"):
-        raise ValueError("peak must be 'max' or 'first', gate 'forward' or 'centre'")
+    if p["peak"] not in ("max", "first", "first_max") or p["gate"] not in ("forward", "centre"):
+        raise ValueError("peak must be 'max', 'first' or 'first_max', gate 'forward' or 'centre'")
     ms = sr / 1000.0
     hop = max(1, int(round(p["hop_ms"] * ms)))
     lo = int(np.floor(ref - p["back_ms"] * ms))
@@ -155,14 +161,29 @@ def periodic_rise(x: np.ndarray, sr: int, ref: float, pitch: float, p: dict) -> 
     if p["peak"] == "first":
         k = first_maximum(w, i + qw, k, p["first_peak_min"], max(1, int(round(2.0 * ms / hop))))
         peak = float(w[k])
+    elif p["peak"] == "first_max":
+        look = max(1, int(round(p.get("peak_look_ms", 25.0) * ms / hop)))
+        k = first_held_maximum(w, i + qw, k, 10.0 ** (-p.get("peak_prom_db", 6.0) / 10.0), look)
+        peak = float(w[k])
     thr = max(p["fraction"] * peak, quiet * 10.0 ** (p["quiet_gain_db"] / 10.0))
     hit = np.flatnonzero(w[i + qw : k + 1] >= thr)
     if not len(hit):
         return None, "nohit"
     j = i + qw + int(hit[0])
+    on = float(t[j])
     if j > 0 and w[j] > w[j - 1]:
-        return float(t[j - 1] + (thr - w[j - 1]) / (w[j] - w[j - 1]) * hop), float(rise_db)
-    return float(t[j]), float(rise_db)
+        on = float(t[j - 1] + (thr - w[j - 1]) / (w[j] - w[j - 1]) * hop)
+    return on, float(rise_db)
+
+
+def first_held_maximum(w: np.ndarray, i0: int, k: int, rel: float, look: int) -> int:
+    """The attack peak by the truth labeller's `first_max` rule (src/m2m/vocal_ref.py): the
+    first point from i0 on that reaches rel * w[k] and is not exceeded in the next `look`
+    points; k if there is none before it."""
+    for j in range(max(i0, 0), k):
+        if w[j] >= rel * w[k] and w[j] >= float(np.max(w[j + 1 : j + 1 + look])):
+            return j
+    return k
 
 
 def first_maximum(w: np.ndarray, i0: int, k: int, rel: float, smooth: int) -> int:

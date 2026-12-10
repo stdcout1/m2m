@@ -35,20 +35,29 @@ numbers come from split_bench result files, named beside them.
 
 ## 2. The onset definition used here
 
-The lead's provisional decision (2026-12-10). A sung note's chart time (`vowel_onset`) is a
-relative-level criterion on the vowel's voiced power: the first time the note's periodic power,
-in a vowel band, rises through a fixed level below its attack peak. Side landmarks are
-`voicing_start` (the first glottal or periodic cycle) and the steepest-rise time.
+The lead's decision (2026-12-10), made exact by the truth sub-agent's labeller
+(`src/m2m/vocal_ref.py`, 0.2.0). A sung note's chart time (`vowel_onset`) is a relative-level
+criterion on the vowel's voiced power:
+- the signal goes through a causal 2nd-order Butterworth high-pass at 60 Hz, then a causal
+  2nd-order Butterworth band-pass on 400–3000 Hz (the vowel band);
+- its power, as a centred mean over one local period, minus the noise floor's, from the centre
+  of the first glottal cycle after a break in the voice;
+- the onset is where that power first reaches 10 dB below the attack peak (the first point
+  within 6 dB of the window's maximum not exceeded in the next 25 ms);
+- a legato note (no break in the voice) is at the midpoint of its pitch move.
 
-- `vocal_bp_periodic` measures this kind of quantity: periodic power at the note's period. Its
-  parameters can follow the truth set's when it lands:
-  - level: `fraction`, 0.05 = −13 dB;
-  - attack peak: `peak`, `max` within the window or the `first` local maximum of the rise;
-  - vowel band: `band_hz`, none by default.
-- `vocal_bp_vop` marks the steepest rise.
-- RWC-P's F0 onsets are AIST's first voiced 10 ms frame after at least 30 ms of silence. They
-  sit closer to `voicing_start` than to a level crossing, judged by an F0 tracker and by
-  hand.
+Side landmarks are `voicing_start` (the first glottal cycle), `steepest` (the steepest rise of
+the same curve), the onset at 6 and 15 dB, and `sound_start` (the first sound of the
+syllable).
+
+- `vocal_bp_periodic` 0.3.0 measures this quantity: periodic power at the note's period, in the
+  same band through the same causal filters, onset at −10 dB of the peak (section 3.1). 0.2.0's
+  timing (broadband, −13 dB) is kept as `vocal_bp_periodic_broad`.
+- `vocal_bp_vop` marks the steepest rise of other evidence (section 3.3).
+- **Two truths, two landmarks.** RWC-P's F0 onsets are AIST's first voiced 10 ms frame after at
+  least 30 ms of silence: nearer `voicing_start`, so a nasal or voiced consonant before the
+  vowel counts. The constructed set's chart time is the vowel's. A detector built for one is
+  biased, note by note, on the other (section 4.3).
 
 ## 3. Approaches, and why
 
@@ -85,7 +94,14 @@ Pitch knows the note's pitch, so the period is known.
   periodic power instead of plain power:
   - the note's peak is the maximum within −25/+60 ms of Basic Pitch's (sub-frame) time;
   - its quiet point is the quietest 10 ms in the 100 ms before;
-  - the onset is the first crossing of max(5 % of the peak, quiet + 10 dB), interpolated.
+  - the onset is the first crossing of max(`fraction` × the peak, quiet + 10 dB),
+    interpolated.
+- **The vowel band (0.3.0).** The stem goes first through the truth labeller's filters (a
+  causal 2nd-order high-pass at 60 Hz, a causal 2nd-order band-pass on 400–3000 Hz) and
+  `fraction` is 0.1 (−10 dB): the chart landmark's band, filters and level. A nasal's voiced
+  power lies mostly below 400 Hz, so broadband periodic power (0.2.0, `fraction` 0.05)
+  rises at the nasal, before the vowel. The choice was made on
+  tier_b_vocal_construct@0.2.0's calibration group alone (section 4.3).
 - Legato: a note with no quiet point whose previous note ends within 30 ms, with a pitch 1
   to 7 semitones away. Its time is where the pitch track crosses halfway between the two
   pitches (the definition's legato rule). RWC-P's tight truth holds no legato notes, so this
@@ -217,58 +233,83 @@ This is shared code; I have not changed it. Proposal for the lead, as exact chan
 Both change the shipped split charts slightly, by the size measured above, so they are the
 lead's or SPLIT's call.
 
-### 4.3 Constructed set, true vocal stem: how close, to which landmark, by context
+### 4.3 Choosing the timing on the constructed set's calibration group (vocal_ref 0.2.0)
 
-- **Data.** `scripts/track_v/detect/landmarks.py` on `tier_b_vocal_construct@0.1.0`, `flac`
-  items: the dev harness on the true vocal stem, no pipeline, every note as one chart.
-- **Matching.** Tight notes (`truth.vocal_ref`, 792) are matched one to one within 50 ms. Each
-  matched note's error is taken against every landmark of that note in `landmarks.json`.
-- **Shift and scoring.** The shift is the median error over the calibration group. |error −
-  shift| is reported on the evaluation group (10 songs, other singers).
-- **Columns.** p50 and p95 in ms, then the share of notes within 1, 2, 3, 5 and 10 ms.
+- **Data.** `scripts/track_v/detect/landmarks.py --score-group calibration`, on my build of
+  `tier_b_vocal_construct@0.2.0` (labeller 0.2.0, the truth before 0.2.1's polarity rule):
+  the 10 calibration songs' true vocal stems, dev harness (every note of the detector, no
+  pipeline). Outputs: `/tmp/claude-1000/s/812705251492/scratchpad/lm020_cal_{a,b,d,e,g}.txt`
+  (scratch, not kept).
+- **Scoring.** Each detector's notes are matched one to one to the tight notes (755) within
+  50 ms. The shift is the median error; columns are |error − shift| on the same group, in ms,
+  and the share of notes within 1, 3 and 5 ms.
+- **The choices below were made on 0.2.0's calibration group.** No evaluation-group number
+  under 0.2.0 or later, and no separated run, was looked at for them.
+  - One exception came earlier, on vocal_ref 0.1.0 (since withdrawn by the lead): I checked the
+    band (400–3000 Hz, zero-phase, −10 dB) on that version's evaluation group, where it took
+    `vocal_bp_periodic`'s p95 from 12.4 to 7.4 ms.
+  - The groups' songs are the same in every version, so that one look counts against the
+    evaluation group's independence for the band itself. It does not count for the filters,
+    which were chosen afterwards.
 
-Against the chart landmark (`chart_time` = `vowel_onset` = `level10`; legato notes at
-`pitch_mid`):
+`vocal_bp_periodic`, against the chart time:
 
-| method | matched (of 792) | shift | n eval | p50 | p95 | ≤ 1 | ≤ 2 | ≤ 3 | ≤ 5 | ≤ 10 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `vocal_bp_periodic` 0.2.0 | 728 | −2.4 | 330 | 1.8 | 12.4 | 0.30 | 0.54 | 0.68 | 0.85 | 0.94 |
-| `vocal_voicing` 0.1.0 | 562 | −3.1 | 264 | 2.0 | 15.2 | 0.21 | 0.50 | 0.63 | 0.80 | 0.91 |
-| `vocal_bp_vop` 0.1.0 | 717 | +2.0 | 319 | 2.3 | 15.5 | 0.25 | 0.45 | 0.59 | 0.78 | 0.93 |
-| `bp_attack` (the shipped split's vocals) | 720 | +1.2 | 321 | 6.8 | 37.4 | 0.09 | 0.16 | 0.24 | 0.41 | 0.64 |
-| Basic Pitch's own frame times | 722 | +2.4 | 322 | 7.4 | 36.2 | 0.09 | 0.15 | 0.23 | 0.37 | 0.61 |
+| variant | matched | shift | n | p50 | p95 | ≤ 1 | ≤ 3 | ≤ 5 |
+|---|---|---|---|---|---|---|---|---|
+| 0.2.0: broadband, −13 dB (now `vocal_bp_periodic_broad`) | 692 | −2.7 | 375 | 2.2 | 17.3 | 0.30 | 0.59 | 0.75 |
+| band 400–3000 Hz, zero-phase filter, −13 dB | 714 | +0.3 | 394 | 2.0 | 10.7 | 0.26 | 0.69 | 0.86 |
+| band, zero-phase, −10 dB | 716 | +2.0 | 396 | 2.0 | 9.1 | 0.26 | 0.67 | 0.86 |
+| the same, the truth's peak rule (`first_max`) | 716 | +2.0 | 396 | 2.0 | 9.2 | 0.26 | 0.66 | 0.85 |
+| **band, the truth's causal filters, −10 dB (0.3.0)** | 716 | +1.6 | 394 | **1.7** | **6.2** | 0.30 | **0.78** | **0.93** |
+| the same, centred periodicity gate | 715 | +2.4 | 394 | 2.1 | 8.6 | 0.29 | 0.72 | 0.90 |
+| the same, `r_floor` 0.5 | 717 | +1.3 | 396 | 1.7 | 6.0 | 0.32 | 0.79 | 0.93 |
+| the same, `r_floor` 0.85 | 714 | +2.3 | 394 | 1.9 | 9.8 | 0.28 | 0.73 | 0.87 |
+| the same, no onset before half a period after the rise starts | 716 | +1.9 | 394 | 1.7 | 7.3 | 0.30 | 0.73 | 0.90 |
 
-**Which landmark each detector tracks** (p95 on the evaluation group, each landmark with its
-own shift):
+- **The band** moves the onset from the nasal or voiced consonant to the vowel. Voiced
+  consonants: p95 22.8 → 11.6 ms, 0.54 → 0.75 within 3 ms (zero-phase, −10 dB).
+- **The truth's causal filters** were the largest single step: p95 9.1 → 6.2 ms. The causal
+  band-pass delays the band envelope by a group delay that depends on the vowel's spectrum.
+  Measuring through the same filters removes that note-to-note difference instead of leaving
+  it to the calibration's one constant.
+- **Kept as they were:**
+  - the window's maximum as the peak (the truth's `first_max` rule changes nothing);
+  - the forward gate;
+  - `r_floor` 0.7: 0.5 is within noise overall and worse on legato notes (p95 16.7 ms).
+- **Rejected: a half-period floor.**
+  - The idea: the truth's curve starts at the first cycle's centre after a break, while my
+    lagged power ramps from the first cycle, so after a break mine could be up to 0.4 periods
+    early.
+  - The signed medians agreed: after silence −0.8 ms, after unvoiced consonants −1.1 ms,
+    voiced consonants +0.6 ms, against the shift.
+  - Clamping the onset to half a period after the rise's start made it worse, so the
+    mechanism is wrong: these vowel starts are ramps, not steps.
+- **Remaining context offset** (0.3.0, signed median against the shift): silence −0.8,
+  unvoiced −1.1, voiced consonant +0.6, legato +1.3 ms. Its source is still open.
+- **On RWC-P (dev harness, 30 songs), the band is worse**, as expected from a different
+  landmark (section 2):
 
-| method | voicing_start | level6 | level10 | level15 | steepest | sound_start |
-|---|---|---|---|---|---|---|
-| `vocal_bp_periodic` | 28.3 | 17.1 | **12.4** | 16.9 | 21.0 | 173 |
-| `vocal_voicing` | 20.0 | 18.2 | **15.2** | 15.8 | 19.8 | 176 |
-| `vocal_bp_vop` | 33.6 | 17.0 | **15.5** | 22.9 | 26.8 | 160 |
-| `bp_attack` | 41.6 | 37.1 | 37.4 | 38.7 | **37.0** | 167 |
+  | `vocal_bp_periodic` | F1t 5 / 10 / 20 / 50 ms | p95t | bias |
+  |---|---|---|---|
+  | broadband, −13 dB (0.2.0) | 0.206 / 0.359 / 0.469 / 0.502 | 21.9 ms | +3.7 ms |
+  | band, zero-phase, −10 dB | 0.099 / 0.239 / 0.412 / 0.497 | 27.0 ms | +9.7 ms |
+  | band, zero-phase, −13 dB | 0.128 / 0.278 / 0.427 / 0.497 | 30.7 ms | +7.1 ms |
 
-The periodic-power detectors track the level landmarks, `level10` best. Basic Pitch's times
-track none of them more closely than about 36 ms at p95.
+  Hence both are kept, as two backends: `vocal_bp_periodic` 0.3.0 for the chart landmark and
+  `vocal_bp_periodic_broad` for the voicing start.
 
-**By context** (chart landmark, evaluation group: n, p50, p95, share within 3 ms):
+`vocal_voicing` (same scoring): 0.1.0 (broadband) has the lowest p95, so it stays 0.1.0.
 
-| method | silence | unvoiced consonant | voiced consonant | legato |
-|---|---|---|---|---|
-| `vocal_bp_periodic` | 103, 1.4, 15.8, 0.77 | 93, 1.2, **6.7**, **0.80** | 116, 2.9, 17.1, 0.53 | 18, 2.6, 8.7, 0.56 |
-| `vocal_voicing` | 90, 1.7, 15.3, 0.69 | 89, 1.7, 9.5, 0.72 | 78, 3.3, 18.9, 0.49 | 7, 3.5, 9.0, 0.43 |
-| `vocal_bp_vop` | 95, 1.8, 8.4, 0.63 | 88, 3.0, 28.3, 0.50 | 116, 2.4, 12.4, 0.57 | 20, 1.9, 6.5, 0.85 |
-| `bp_attack` | 97, 6.8, 38.1, 0.29 | 88, 7.3, 35.3, 0.24 | 116, 7.5, 37.8, 0.21 | 20, 4.9, 20.1, 0.25 |
+| variant | matched | shift | n | p50 | p95 | ≤ 1 | ≤ 3 | ≤ 5 |
+|---|---|---|---|---|---|---|---|---|
+| **0.1.0: broadband, −13 dB, refine within 30 ms** | 522 | −3.4 | 277 | 1.9 | **10.7** | 0.26 | 0.64 | 0.78 |
+| band, zero-phase, −10 dB | 515 | +1.4 | 281 | 2.1 | 14.7 | 0.26 | 0.61 | 0.80 |
+| band, causal, −10 dB | 527 | +1.1 | 286 | 1.7 | 12.8 | 0.31 | 0.71 | 0.87 |
+| band, causal, −10 dB, refine within 60 ms | 544 | +1.2 | 296 | 1.8 | 16.4 | 0.30 | 0.68 | 0.85 |
 
-- **Unvoiced consonants.** `vocal_bp_periodic` is within 3 ms of the chart landmark for 80 % of
-  these notes, with a p95 of 6.7 ms. Its periodicity weight ignores the consonant (section
-  3.1).
-- **Voiced consonants** are its weak context: only 53 % within 3 ms.
-  - The landmark is a level of the voiced power in a 400–3000 Hz vowel band (the truth
-    labeller's `level_band`).
-  - A nasal's voiced power lies mostly below 400 Hz, so broadband periodic power rises at the
-    nasal, before the vowel.
-  - Section 4.4 applies the definition's band.
+Its notes start at the broadband voicing track's first voiced frame, and a refined onset must
+lie within the refine window of it. After a long nasal the vowel can lie beyond that window, so
+the band gains less here than in `vocal_bp_periodic`.
 
 ## 5. Calibration and licences
 

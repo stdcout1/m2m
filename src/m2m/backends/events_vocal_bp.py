@@ -11,7 +11,13 @@ pitch change with no break) at the midpoint of its pitch transition (docs/tracks
 1. `periodic_rise`: the rise of the stem's periodic power at the note's own period (lagged
    product over one period, weighted by the normalised correlation of consecutive periods, at
    0.25 ms steps) from a quiet point before the note. Unvoiced consonants and drum bleed are
-   noise there, so the onset is the vowel's, not the consonant's.
+   noise there, so the onset is the vowel's, not the consonant's. Since 0.3.0 the power is
+   that of the vowel band (`band_hz` 400-3000 Hz through the truth labeller's causal filters,
+   `band_filter: causal`) and the onset is where it reaches -10 dB of the note's peak
+   (`fraction` 0.1): the chart landmark's definition (src/m2m/vocal_ref.py). A nasal or other
+   voiced consonant has its power mostly under 400 Hz, so the onset is the vowel's there too.
+   Chosen on tier_b_vocal_construct@0.2.0's calibration group (docs/tracks/V/detect.md,
+   section 4.3); 0.2.0's broadband timing is `vocal_bp_periodic_broad`.
 2. A note with no quiet point whose previous note (ending within `legato_gap_ms` of its start)
    has another pitch: `transition_midpoint`, where the sung pitch crosses halfway between
    the two.
@@ -52,8 +58,13 @@ PERIODIC_DEFAULTS = {
     "quiet_ms": 10.0,
     "min_rise_db": 12.0,
     "peak": "max",  # max (in the window) | first (the first local maximum of the rise)
+    # | first_max (the truth labeller's rule: the first point within peak_prom_db of the max
+    # not exceeded in the next peak_look_ms)
     "first_peak_min": 0.5,  # peak "first": a local maximum counts from this share of the max
-    "band_hz": None,  # [lo, hi]: analyse the stem through a zero-phase band-pass (a vowel band)
+    "peak_prom_db": 6.0,
+    "peak_look_ms": 25.0,
+    "band_hz": None,  # [lo, hi]: analyse the stem through a band-pass (a vowel band)
+    "band_filter": "zerophase",  # zerophase | causal (the truth labeller's filters): vl.band
 }
 LEGATO_DEFAULTS = {
     "legato": "midpoint",  # midpoint | none
@@ -105,7 +116,7 @@ class VocalBpPeriodic(esn._RetimedBasicPitch):
         "sung notes with pitch and length on the vocal stem; start at the vowel onset",
         "Model nmp.onnx bundled with basic-pitch 0.4.0 (Apache-2.0); periodic power, legato "
         "midpoint: own code (MIT).",
-        version="0.2.0",
+        version="0.3.0",
     )
     defaults = {
         **esn.BP_DEFAULTS,
@@ -113,6 +124,9 @@ class VocalBpPeriodic(esn._RetimedBasicPitch):
         "reference": "subframe",  # frame | subframe
         **PERIODIC_DEFAULTS,
         **LEGATO_DEFAULTS,
+        "band_hz": [400.0, 3000.0],  # the chart landmark's vowel band (vocal_ref level_band)
+        "band_filter": "causal",
+        "fraction": 0.1,  # -10 dB (vocal_ref level_db)
         "orphans": "drop",  # drop | shift: a note with neither a rise nor a legato transition
         "anchor_min": 8,
     }
@@ -129,7 +143,7 @@ class VocalBpPeriodic(esn._RetimedBasicPitch):
 
     def retime(self, stem, x, sr, notes, ref):
         p = self.params
-        x = vl.band(x, sr, p["band_hz"])
+        x = vl.band(x, sr, p["band_hz"], p["band_filter"])
         out: list[tuple] = []
         rise_db = []
         for n, r in zip(notes, ref, strict=True):
@@ -159,3 +173,26 @@ class VocalBpPeriodic(esn._RetimedBasicPitch):
             (r + shift, h + "+shift") if t is None else (t, h)
             for (t, h), r in zip(out, ref, strict=True)
         ], info
+
+
+@register
+class VocalBpPeriodicBroad(VocalBpPeriodic):
+    """vocal_bp_periodic 0.2.0's timing, kept as its own backend: periodic power of the whole
+    stem (no vowel band), onset at 0.05 of the peak (-13 dB). It times a note where voicing
+    starts, nasal or voiced consonant included (RWC-P's F0 truth); vocal_bp_periodic times the
+    vowel (the chart landmark of tier_b_vocal_construct). docs/tracks/V/detect.md, section 4."""
+
+    key = "vocal_bp_periodic_broad"
+    info = bp_info(
+        "Basic Pitch 0.4.0 vocal notes, timed at the rise of broadband periodic power",
+        "sung notes with pitch and length on the vocal stem; start where voicing starts",
+        VocalBpPeriodic.info.notes,
+        version="0.1.0",
+    )
+    defaults = {
+        **VocalBpPeriodic.defaults,
+        "band_hz": None,
+        "band_filter": "zerophase",
+        "fraction": 0.05,
+        "peak": "max",
+    }

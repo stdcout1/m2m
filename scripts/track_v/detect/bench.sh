@@ -10,6 +10,8 @@
 #   proxy_sep  vocal_proxy's mix cases, separated, tempo detected; suffix proxy+sep
 #   tier_a     Tier A (the gate's run: separated stems reused from SPLIT's, tempo detected);
 #              suffix tiera+sep; tier_a_struct likewise, suffix struct+sep
+#   The construct cases read $CONSTRUCT, default $cache/tier_b_vocal_construct_020 (my own build
+#   of tier_b_vocal_construct@0.2.0, vocal_ref 0.2.0; the audio is the shared copy's).
 #   construct          tier_b_vocal_construct, flac items, true stems, tempo detected (--oracle
 #                      stems); suffix construct+oracle_stems
 #   construct_tempo    the same with true tempo too (--oracle tempo,stems);
@@ -21,6 +23,7 @@
 #                      (a `cp -al` copy of shared/cache/track_v/truth/split_work), tempo
 #                      detected; suffix construct+sep
 #   <path>     any split dataset (Tier A layout); WORK and SUFFIX from the environment
+# CASES (comma-separated case ids), when set, restricts any dataset to those cases.
 #
 # Runs scripts/split_bench.py from BENCH_TREE (default: this checkout), so a detached checkout of
 # a commit can bench while this worktree keeps changing (results are stamped with the commit;
@@ -70,28 +73,28 @@ case "$ds" in
     if [ ! -e "$work" ]; then cp -al "$shared/cache/split/work_a" "$work"; fi
     ;;
   construct)
-    data="$shared/datasets/tier_b_vocal_construct"
+    data="${CONSTRUCT:-$cache/tier_b_vocal_construct_020}"
     work="${WORK:-$cache/work_construct_stems}"
     suffix="${SUFFIX:-construct+oracle_stems}"
     oracle=(--oracle stems)
     variants=(--variants flac)
     ;;
   construct_tempo)
-    data="$shared/datasets/tier_b_vocal_construct"
+    data="${CONSTRUCT:-$cache/tier_b_vocal_construct_020}"
     work="${WORK:-$cache/work_construct_tempo_stems}"
     suffix="${SUFFIX:-construct+oracle_tempo_stems}"
     oracle=(--oracle tempo,stems)
     variants=(--variants flac)
     ;;
   construct_voice)
-    data="$shared/datasets/tier_b_vocal_construct"
+    data="${CONSTRUCT:-$cache/tier_b_vocal_construct_020}"
     work="${WORK:-$cache/work_construct_voice}"
     suffix="${SUFFIX:-construct_voice+oracle_tempo_stems}"
     oracle=(--oracle tempo,stems)
     variants=(--variants voice)
     ;;
   construct_sep)
-    data="$shared/datasets/tier_b_vocal_construct"
+    data="${CONSTRUCT:-$cache/tier_b_vocal_construct_020}"
     work="${WORK:-$cache/work_construct_sep}"
     suffix="${SUFFIX:-construct+sep}"
     variants=(--variants flac)
@@ -110,7 +113,7 @@ for profile in "$@"; do
   echo "== $profile on $ds as $name ($(date -u +%FT%TZ))"
   "${pre[@]}" env PYTHONPATH="$tree/src" M2M_SHARED="$shared" python \
     "$tree/scripts/split_bench.py" run --profile "$profile" --dataset "$data" --work "$work" \
-    --variant "$name" "${oracle[@]}" "${variants[@]}"
+    --variant "$name" "${oracle[@]}" "${variants[@]}" ${CASES:+--cases "$CASES"}
 done
 }
 

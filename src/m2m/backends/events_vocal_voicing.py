@@ -254,7 +254,7 @@ class VocalVoicing(EventsBackend):
         tr = periodicity_track(x, sr, p)
         notes = segment(tr, p)
         fs = tr["frame_samples"]
-        xb = vl.band(x, sr, p["band_hz"])
+        xb = vl.band(x, sr, p["band_hz"], p["band_filter"])
         rp = {**p, "peak_before_ms": p["refine_window_ms"], "back_ms": p["back_ms"]}
         for nt in notes:
             raw = float(tr["times"][0] + nt["time"] * fs)

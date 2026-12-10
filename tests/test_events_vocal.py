@@ -6,6 +6,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from m2m import vocal_ref
 from m2m.backends import events_split_notes as esn
 from m2m.backends import events_vocal_bp as evb
 from m2m.backends import events_vocal_lib as vl
@@ -86,6 +87,14 @@ def test_first_maximum_takes_the_attack_peak():
     assert vl.first_maximum(w, 0, k, 0.6, 1) == k  # the bump is under 60 % of the maximum
 
 
+def test_first_held_maximum_is_the_truth_labellers_peak_rule():
+    # within 6 dB of the maximum (12) from 3.0 on, and not exceeded in the next 2 points
+    w = np.array([0.0, 1.0, 5.0, 10.0, 9.0, 8.0, 12.0, 11.0])
+    assert vl.first_held_maximum(w, 0, 6, 10 ** (-6 / 10), 2) == 3
+    assert vl.first_held_maximum(w, 0, 6, 10 ** (-6 / 10), 3) == 6  # 12 comes within 3 points
+    assert vl.first_held_maximum(w, 0, 6, 10 ** (-0.5 / 10), 2) == 6  # 10 is 0.8 dB under
+
+
 def test_previous_notes():
     N = esn.Note
     notes = [
@@ -109,8 +118,17 @@ def test_vocal_bp_periodic_retimes_notes():
     assert b.params["stems"] == ["vocals"]
     times, how, info = b.note_times("vocals", x, SR, notes)
     assert how == ["rise"] * 3
-    assert all(abs(t - s) <= 0.003 * SR for t, s in zip(times, starts, strict=True))
+    # the chart landmark is the truth labeller's vowel onset (6 ms into this 5 ms attack)
+    lab = vocal_ref.label_notes(x, SR, [{"onset": s, "pitch_hz": 196.0} for s in starts])
+    assert all(abs(t - n["chart_time"]) <= 0.0015 * SR for t, n in zip(times, lab, strict=True))
     assert info["anchor_samples"] < 0
+    # the broadband variant (0.2.0's timing) is at the start of the voice
+    broad = make_backend(
+        "events", "vocal_bp_periodic_broad", {"reference": "frame", "anchor_min": 2}
+    )
+    times, how, _info = broad.note_times("vocals", x, SR, notes)
+    assert how == ["rise"] * 3
+    assert all(abs(t - s) <= 0.003 * SR for t, s in zip(times, starts, strict=True))
 
 
 def test_orphans_are_dropped_or_shifted(monkeypatch, tmp_path):

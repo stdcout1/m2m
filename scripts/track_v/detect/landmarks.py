@@ -107,10 +107,12 @@ def main(argv=None) -> int:
         shift = float(np.median([x for gg, _c, x in e if gg == "calibration"]))
         print(f"by context (chart_time, {a.score_group} group, same shift):")
         for ctx in sorted({c for _g, c, _x in e}):
-            ev = np.abs(np.array([x for gg, c, x in e if gg == a.score_group and c == ctx]) - shift)
+            sv = np.array([x for gg, c, x in e if gg == a.score_group and c == ctx]) - shift
+            ev = np.abs(sv)
             if len(ev):
                 print(
-                    f"  {ctx:16s} n={len(ev):4d} p50 {np.percentile(ev, 50):5.1f} "
+                    f"  {ctx:16s} n={len(ev):4d} med {np.median(sv):+5.1f} "
+                    f"p50 {np.percentile(ev, 50):5.1f} "
                     f"p95 {np.percentile(ev, 95):5.1f} "
                     + " ".join(f"<={w}:{np.mean(ev <= w):.2f}" for w in WITHIN)
                 )
