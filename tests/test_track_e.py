@@ -144,24 +144,67 @@ def test_sustain_stops_where_a_staccato_bass_note_stops():
     assert first is not None and first > 1.8 * step
 
 
-def test_a_kick_inside_a_held_bass_note_ends_it_unless_asked():
-    """struct's trap: a 2-beat bass note with a second kick one beat in, which starts nothing.
-    By default the second kick ends the first one's sound; next_hit_needs_onset lets it run."""
+def _tier_a_kick(n=int(0.4 * SR)):
+    """Tier A's kick (m2m.synth): a sine sweeping from 155 to 45 Hz, decaying over 180 ms."""
+    t = np.arange(n) / SR
+    phase = 2 * np.pi * np.cumsum(45 + 110 * np.exp(-t / 0.035)) / SR
+    return np.sin(phase - phase[0]) * np.exp(-t / 0.18)
+
+
+def _bleed(x, at, gain=0.1):
+    """A kick's bleed into the separated bass stem: the kick 20 dB down, added at `at`."""
+    k = _tier_a_kick()
+    x[at : at + len(k)] += gain * k[: len(x) - at]
+    return x
+
+
+def test_a_kick_inside_a_held_bass_note_does_not_end_it():
+    """struct's trap: a 2-beat bass note with a second kick one beat in, whose bleed reaches
+    the bass stem but which starts nothing there. The note goes on through it (the human's
+    rule, 2026-12-10), so the first kick's length is the note's and the second gets none."""
     from m2m import sustain
 
     beat = round(SR * 60 / 145)
     n = SR * 4
-    x = _bass_notes([(SR, 2 * beat, 36, 0.9)], n)
-    default = sustain.settings({})
-    assert sustain.lengths([SR, SR + beat], sustain.Band(x, SR, default), n, default)[0] == beat
-    cfg = sustain.settings({"next_hit_needs_onset": True})
-    band = sustain.Band(x, SR, cfg)
+    x = _bleed(_bass_notes([(SR, 2 * beat, 36, 0.9)], n), SR + beat)
+    kicks = [SR, SR + beat]
+    cfg = sustain.settings({})
     rules: list = []
-    got = sustain.lengths([SR, SR + beat], band, n, cfg, rules)
+    got = sustain.lengths(kicks, sustain.Band(x, SR, cfg), n, cfg, rules)
     assert got[1] is None  # no sound starts with the second kick
     # the note ends 20 dB down its 40 ms linear release (90 % of it)
     assert abs(got[0] - (2 * beat + 0.036 * SR)) < 0.015 * SR, (got, 2 * beat)
     assert rules[0] == "drop"
+    # 0.2.0's start rule took the bleed's onset for a new sound, which ended the note there
+    old = sustain.settings({"start_change": None})
+    assert sustain.lengths(kicks, sustain.Band(x, SR, old), n, old)[0] == beat
+    # with next_hit_needs_onset off, every next kick ends it
+    off = sustain.settings({"next_hit_needs_onset": False})
+    assert sustain.lengths(kicks, sustain.Band(x, SR, off), n, off)[0] == beat
+
+
+def test_same_pitch_notes_with_no_gap_are_one_sound():
+    """struct's trap chorus: 1.5 and 2 beats at one pitch with no gap, kicks at 0, 1.5 and
+    2.5 beats. The tone runs on with no new attack (one sound to the ear), so the first kick's
+    length covers both notes and the kicks inside it get none."""
+    from m2m import sustain
+
+    beat = round(SR * 60 / 145)
+    n = SR * 4
+    a, b = round(1.5 * beat), 2 * beat
+    x = _bass_notes([(SR, a, 33, 0.9), (SR + a, b, 33, 0.9)], n)
+    kicks = [SR, SR + a, SR + a + beat]
+    for k in kicks:
+        _bleed(x, k)
+    cfg = sustain.settings({})
+    got = sustain.lengths(kicks, sustain.Band(x, SR, cfg), n, cfg)
+    assert got[1:] == [None, None], got
+    assert abs(got[0] - (a + b + 0.036 * SR)) < 0.015 * SR, [g and g / beat for g in got]
+    # a re-attack at the same pitch (the second note after a 60 ms gap) is a new sound
+    gap = round(0.06 * SR)
+    y = _bass_notes([(SR, a - gap, 33, 0.9), (SR + a, b, 33, 0.9)], n)
+    got = sustain.lengths(kicks[:2], sustain.Band(y, SR, cfg), n, cfg)
+    assert got[0] == a and got[1] is not None, got  # the second kick ends the first sound
 
 
 def _kick(sample, cls="kick", stem="drums", source="events.adtof_mix", **kw):
@@ -285,9 +328,9 @@ def test_the_lattice_puts_bass_events_in_the_split_only_layer(tmp_path):
 
 
 def test_a_bass_event_runs_through_a_kick_that_starts_no_sound(tmp_path):
-    """struct's trap: a 2-beat bass note with a second kick one beat in. The first kick's own
-    length stops at that kick (a drum hold ends where the player hears a new kick); its bass
-    note is the stem's sound, which goes on: it ends 20 dB down the release."""
+    """struct's trap: a 2-beat bass note with a second kick one beat in. The bass note is the
+    stem's sound, which goes on: it ends 20 dB down the release, as the kick's own length does
+    (with next_hit_needs_onset off, the kick's length stops at the next kick)."""
     from m2m import audio as audio_io
     from m2m import sustain
 
@@ -299,11 +342,18 @@ def test_a_bass_event_runs_through_a_kick_that_starts_no_sound(tmp_path):
     events = [_kick(SR), _kick(SR + beat)]
     stats = sustain.apply(events, {"bass": path}, n, SR, sustain.settings({"bass_events": True}))
     assert stats["bass_events"]["n"] == 1, stats
-    assert events[0]["duration_samples"] == beat
     (note,) = [e for e in events if e["stem"] == "bass"]
     assert abs(note["sample"] - SR) <= 0.002 * SR and note["pitch_midi"] == 36
     end = note["sample"] + note["duration_samples"]
     assert abs(end - (SR + 2 * beat + 0.036 * SR)) < 0.015 * SR, (end - SR) / beat
+    assert abs(events[0]["duration_samples"] - (2 * beat + 0.036 * SR)) < 0.015 * SR
+    assert "duration_samples" not in events[1]
+    events = [_kick(SR), _kick(SR + beat)]
+    cfg = sustain.settings({"bass_events": True, "next_hit_needs_onset": False})
+    sustain.apply(events, {"bass": path}, n, SR, cfg)
+    assert events[0]["duration_samples"] == beat
+    (note,) = [e for e in events if e["stem"] == "bass"]
+    assert abs(note["sample"] + note["duration_samples"] - end) < 0.002 * SR
 
 
 def test_lattice_sustain_is_off_by_default_and_validated():
