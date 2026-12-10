@@ -524,3 +524,91 @@ def test_m2m_backends_lists_and_checks_lattice_bass808(tmp_path, monkeypatch, ca
     (cal / "lattice.bass808.json").unlink()
     assert cli.main(["backends", "--check"]) == 1
     assert "lattice.bass808: timing bias missing" in capsys.readouterr().err
+
+
+def _ring_stem(parts, n, seed=0):
+    """A drum stem from (sample, piece, choke sample or None) parts, m2m.synth_ring's sounds;
+    returns (mono signal, {(sample, piece): true end})."""
+    from m2m import synth, synth_ring
+
+    case = synth_ring.CASES[0]
+    rng = np.random.default_rng(seed)
+    x = np.zeros(n)
+    ends = {}
+    for s, piece, choke in parts:
+        if piece == "closed_hh":
+            note = synth.Note(0, "drums", "hihat", 0.5)
+            k = synth.render_sound(note, 0, rng) * 0.5 * synth.GAINS["hihat"]
+            x[s : s + len(k)] += k[: n - s]
+            continue
+        env = synth_ring.envelope(piece, n - s, case)
+        if choke is not None:
+            c = choke - s
+            env[c:] *= np.exp(-np.arange(n - s - c) / SR / synth_ring.CHOKE_TAU_S)
+        ends[(s, piece)] = synth_ring.true_end(env, s, None, n)[0]
+        x[s:] += synth_ring.carrier(piece, n - s, rng) * env * synth_ring.GAIN[piece]
+    return x, ends
+
+
+def test_ring_lengths_end_at_the_fade_a_choke_or_the_next_hit():
+    """m2m.ring: a crash alone ends 20 dB under its peak, a choked one at the choke; an open
+    hi-hat ends at the next hi-hat hit; a closed hi-hat, alone or under the crash, gets no
+    length, and so does a hi-hat struck with a crash (the cymbal's ring is not its own)."""
+    from m2m import ring
+
+    n = SR * 8
+    crash, choked, hat_open, hat_next = SR // 2, 4 * SR, int(6.4 * SR), int(6.8 * SR)
+    parts = [
+        (crash, "crash", None),
+        (crash, "closed_hh", None),  # struck with the crash
+        (crash + SR // 2, "closed_hh", None),  # under its ring
+        (choked, "crash", choked + SR // 2),
+        (hat_open, "open_hh", hat_next),
+        (hat_next, "closed_hh", None),
+    ]
+    x, ends = _ring_stem(parts, n)
+    hits = [(crash, "cymbal"), (crash, "hihat"), (crash + SR // 2, "hihat"), (choked, "cymbal")]
+    hits += [(hat_open, "hihat"), (hat_next, "hihat")]
+    cfg = ring.settings({})
+    got = ring.lengths(hits, x, SR, n, cfg)
+    (l0, r0), (l1, _), (l2, _), (l3, r3), (l4, r4), (l5, _) = got
+    assert r0 == "fade" and abs(crash + l0 - ends[(crash, "crash")]) < 0.06 * SR, (l0, r0)
+    assert r3 in ("fade", "choke") and abs(choked + l3 - ends[(choked, "crash")]) < 0.05 * SR
+    assert r4 == "next_hit" and l4 == hat_next - hat_open
+    assert l1 is None and l2 is None and l5 is None, got
+    # a hi-hat ring shorter than the hi-hat's minimum (300 ms) is a closed hi-hat's
+    short = ring.lengths([(hat_open, "hihat"), (hat_open + SR // 5, "hihat")], x, SR, n, cfg)
+    assert short[0] == (None, None) and ring.min_ms(cfg, "hihat") == 300.0
+    assert ring.settings({})["classes"] == ["cymbal"]  # the hi-hat is opt-in
+    # by pieces (the truth's): the same here; a ride tap does not end a crash's ring
+    tap = crash + SR // 4
+    y, _ = _ring_stem([(crash, "crash", None), (tap, "crash", None)], n)
+    one = ring.lengths([(crash, "cymbal"), (tap, "cymbal")], y, SR, n, cfg)
+    two = ring.lengths([(crash, "cymbal"), (tap, "cymbal")], y, SR, n, cfg, None, ["crash", "ride"])
+    assert one[0] == (tap - crash, "next_hit") and two[0][1] == "fade"
+
+
+def test_lattice_ring_is_off_by_default_and_validated():
+    import pytest
+
+    from m2m import lattice
+
+    assert lattice.settings(None)["ring"] is None
+    s = lattice.settings({"ring": {"classes": ["cymbal"]}})["ring"]
+    assert s["fade_db"] == 20.0 and s["bands_hz"]["cymbal"] == [4000.0, 16000.0]
+    with pytest.raises(ValueError):
+        lattice.settings({"ring": {"no_such_key": 1}})
+    with pytest.raises(ValueError):
+        lattice.settings({"ring": {"classes": ["tom"]}})  # no band for toms
+
+
+def test_synth_ring_true_end_is_the_20_db_point_or_the_next_hit():
+    from m2m import synth_ring
+
+    n = 3 * SR
+    case = synth_ring.CASES[0]
+    env = synth_ring.envelope("crash", n, case)
+    end, rule = synth_ring.true_end(env, 0, None, n)
+    k = int(np.argmax(env))
+    assert rule == "fade" and env[end] <= 0.1 * env[k] < env[end - 1]
+    assert synth_ring.true_end(env, 0, SR // 2, n) == (SR // 2, "next_hit")

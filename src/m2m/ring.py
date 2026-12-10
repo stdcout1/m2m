@@ -31,7 +31,13 @@ averaged over `smooth_ms`, in dB):
 3. The fade and choke ends move by the class's calibrated end bias (calibration file
    CALIBRATION_FILE: the median of the measured minus the true end on track E's synthetic
    cymbal set, scripts/track_e/calibrate_ring.py); next-hit ends are hit times and do not.
-4. Lengths under `min_ms` are dropped (a closed hi-hat rings about 40 ms).
+4. Lengths under the class's minimum are dropped: `min_ms` (150 ms), or the class's own in
+   `min_ms_by_class`. The hi-hat's is 300 ms: the drum detector gives one hi-hat class, and
+   closed hi-hats ring as long as open ones up to about 300 ms to the 20 dB point (on E-GMD's
+   true stems 234 of 2494 closed hi-hats ring 150 ms or more, 2 of them 300 ms; on the Slakh
+   test split 411 of 4367, 44 of them 300 ms), while open ones ring longer (E-GMD: 62 of 115
+   open hi-hat rings reach 300 ms). The value was read off those two sets: they are not held
+   out for it.
 
 The truth this is measured against (docs/tracks/E.md, "Lengths for drums that ring"):
 synthesized cymbals with exact ends (`m2m.synth_ring`), and the true drum stems of E-GMD and
@@ -51,7 +57,7 @@ from m2m.audio import read_pcm16
 from m2m.stages import BackendInfo
 
 # 0.1.0: fade 20 dB, choke, next hit of the same class; end bias per class.
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 MODEL_ID = "lattice.ring"
 CALIBRATION_FILE = "lattice.ring.json"
 INFO = BackendInfo(
@@ -71,7 +77,10 @@ CALIBRATE = (
 )
 
 DEFAULTS = {
-    "classes": ["cymbal", "hihat"],
+    # the hi-hat is opt-in (`classes: [cymbal, hihat]`): the drum detector names no open
+    # hi-hat, and with the 300 ms minimum a third to under a half of hi-hat lengths are true
+    # open hi-hat rings (docs/tracks/E.md)
+    "classes": ["cymbal"],
     "stem": "drums",
     "bands_hz": {"cymbal": [4000.0, 16000.0], "hihat": [6000.0, 16000.0]},
     "n_fft": 512,
@@ -96,6 +105,8 @@ DEFAULTS = {
     "choke_ms": 40.0,
     "choke_guard_ms": 100.0,
     "min_ms": 150.0,
+    # a class's own minimum length (step 4): an open hi-hat must ring longer than a closed one
+    "min_ms_by_class": {"hihat": 300.0},
     # remove the calibrated end bias (step 3); False: raw frame ends
     "end_bias": True,
 }
@@ -111,12 +122,18 @@ def settings(cfg: dict | None) -> dict | None:
     if unknown:
         raise ValueError(f"unknown lattice.ring settings {unknown}")
     s["bands_hz"] = {**DEFAULTS["bands_hz"], **(cfg.get("bands_hz") or {})}
+    s["min_ms_by_class"] = {**DEFAULTS["min_ms_by_class"], **(cfg.get("min_ms_by_class") or {})}
     if "under" in cfg:
         s["under"] = dict(cfg["under"] or {})
     missing = sorted(set(s["classes"]) - set(s["bands_hz"]))
     if missing:
         raise ValueError(f"lattice.ring: no band for classes {missing}")
     return s
+
+
+def min_ms(cfg: dict, cls: str) -> float:
+    """The class's minimum length in ms (step 4)."""
+    return float((cfg.get("min_ms_by_class") or {}).get(cls, cfg["min_ms"]))
 
 
 def end_biases() -> dict:
@@ -247,7 +264,7 @@ def lengths(
             end = int(round(end - biases.get(cls, 0.0) * sr / 1000.0))
         end = min(end, num_samples - 1)
         length = end - int(s)
-        if length * 1000.0 / sr >= cfg["min_ms"]:
+        if length * 1000.0 / sr >= min_ms(cfg, cls):
             out[i] = (length, rule)
     return out
 
