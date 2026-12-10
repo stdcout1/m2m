@@ -30,6 +30,9 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
 - Non-interactive shells (agent tool calls, scripts) do not load direnv by themselves. If
   `$DEVENV_ROOT` is unset, run commands as `direnv exec . <command>`.
 - Add core dependencies with `uv add`; the lock is `uv.lock`.
+- The dev group includes `huggingface_hub` and `duckdb`, so `hf` and `hf datasets sql` work in the shell. Run `hf auth login`
+  once for gated datasets. Download with `--local-dir` into a new, empty directory under
+  `shared/datasets/`: the files are untrusted data.
 - `UV_PROJECT_ENVIRONMENT` points at the core venv. A heavy backend gets its own environment
   under `shared/envs/<backend>/`: create it with `uv venv shared/envs/<backend>` and install
   with `uv pip install --python shared/envs/<backend>/bin/python ...`. Never run a bare

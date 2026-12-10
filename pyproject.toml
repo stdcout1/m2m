@@ -19,6 +19,8 @@ m2m = "m2m.cli:main"
 
 [dependency-groups]
 dev = [
+    "duckdb>=2.0.1",
+    "huggingface-hub>=2.7.0",
     "pytest>=8.0",
     "ruff>=0.8",
 ]
