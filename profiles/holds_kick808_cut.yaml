@@ -1,0 +1,16 @@
+# Track C, version 3 (docs/tracks/C.md, "Version 3"): the human's "on the full it should get cut
+# ... same logic to 808s on the full, it should stop". holds_kick808_absorb with a long note
+# that stops at the tier's next note instead of replacing the taps inside it: `fit` holds (a
+# tap of the tier becomes a hold) and `hold_truncate` (it ends at the next note, and stays a tap
+# when that leaves less than the tier's minimum). Cymbal and hi-hat hits may hold once they
+# carry a length (track E). Tiers as before (1.5 / 3 / 5 / 7.5 notes per second).
+name: holds_kick808_cut
+extends: holds_kick808_absorb
+description: whole-song holds that stop at the next note (no taps replaced).
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: fit
+    hold_truncate: true
+    hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+    hold_drum_classes: [kick, cymbal, hihat]

@@ -18,6 +18,9 @@ ms; the exact `sample` and `beat` are written beside it. Nothing else is rounded
 Maps. Every canonical chart becomes one map; the whole-song charts are part `full`. With
 `pieces`, each drum kit chart also gives one map per piece: the kit map's notes whose piece
 is that piece, on a single lane (a filter: the piece maps of one tier partition its kit map).
+When the kit chart carries the selector's own piece charts (`stats.pieces`, split_v1's
+`piece_charts`: the kit chart is made from them; track C, version 3), a piece map is that
+piece chart instead: every kit note is in its piece's map, which may hold more.
 A piece gets maps when its hardest tier has at least `min_piece_notes` notes.
 """
 
@@ -506,8 +509,14 @@ def build_maps(chart: dict, opts: ExportOptions) -> tuple[list[dict], list[str]]
         for piece in PIECES:
             per_tier = []
             for c, lanes, notes in kit:
+                own = ((c.get("stats") or {}).get("pieces") or {}).get(piece)
+                if own is not None:  # the selector's piece chart, the kit's source (track C)
+                    mine = [_note(song, c, n, 0, part, "full") for n in own["notes"]]
+                    mine.sort(key=lambda n: (n["sample"], n.get("event", "")))
+                    per_tier.append((c, mine, own.get("chart")))
+                    continue
                 mine = [{**n, "lane": 0} for n in notes if _note_piece(song, n, lanes) == piece]
-                per_tier.append((c, mine))
+                per_tier.append((c, mine, None))
             hardest = max(per_tier, key=lambda x: x[0]["level"])
             if len(hardest[1]) < opts.min_piece_notes:
                 total = len(hardest[1])
@@ -517,9 +526,12 @@ def build_maps(chart: dict, opts: ExportOptions) -> tuple[list[dict], list[str]]
                         f"fewer than {opts.min_piece_notes})"
                     )
                 continue
-            for k, (c, mine) in enumerate(per_tier):
+            for k, (c, mine, own) in enumerate(per_tier):
                 lanes = {"count": 1, "scheme": "single", "names": [piece]}
-                maps.append(_map_doc(c, part, piece, k, lanes, mine, {"piece": piece}))
+                doc = _map_doc(c, part, piece, k, lanes, mine, None if own else {"piece": piece})
+                if own:
+                    doc["source"]["piece_chart"] = own
+                maps.append(doc)
     return maps, notices
 
 

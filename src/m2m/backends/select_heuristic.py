@@ -25,11 +25,15 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    within the song (track R: intensity is reliable as an order within a song, and a flat
    master compresses its range, so the rescaling divides by at least
    `intensity_min_range`). A phrase that cannot fill its share hands the rest to the others,
-   each capped at `max_overfill` times its own share.
+   each capped at `max_overfill` times its own share. Each phrase's share rounds to whole
+   notes (`alloc_rounding: phrase`), or the tier's total does and the largest remainders take
+   the rest (`total`, 1.4.0).
 5. Tiers, hardest first: greedy by score within each phrase under its budget, the tier's
    finest subdivision (a slot's grid denominator at most `max_divisor`, and consecutive notes
    at least 1/max_divisor beat apart) and an optional `min_gap_ms`. Each easier tier is chosen
-   the same way from the notes of the tier above, so it is a strict subset of it.
+   the same way from the notes of the tier above, so it is a strict subset of it. A tier with
+   `all` (1.4.0; m2m.backends.derive.ladder_targets' expert) takes every slot of its pool
+   within its `max_divisor`, with no pacing.
 6. Repeats: sections of one `repeat_cluster` with the same bar count and length (track R:
    copy bar k to bar k only then) whose slots line up (Jaccard of (position, stem, class) at
    least `repeat_min_jaccard`) share one layer per phrase and one score per section-relative
@@ -69,8 +73,11 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    is a hold in any tier is represented by its sustained event in every tier, so each tier
    stays a subset of the next, and repeated sections decide their holds together.
    `sustain_only` (event classes or `stem:*`) are hold candidates only, never taps.
+   `hold_require` (1.4.0): drum class -> event fields a hit needs to hold, beside its end (for
+   track E's 808 test: a kick under a bass guitar's note stays a tap).
 
-Lanes stay null. Tiers and densities are the placeholder table of the track brief. The
+Lanes stay null. Tiers and densities are the placeholder table of the track brief, or with
+`ladder` (1.4.0) m2m.ladder's targets over the song's eligible slots per second. The
 selector writes selection.json (layers, budgets, repeat groups) beside charts.json.
 """
 
@@ -83,7 +90,9 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 
+from m2m import ladder
 from m2m.jsonio import write_json
+from m2m.ladder import ladder_targets
 from m2m.stages import BackendInfo, SelectorBackend, StageInputs, register
 from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat
 
@@ -193,10 +202,13 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
+        # 1.4.0: `ladder` (tier targets from the song's activity), a tier with `all` takes
+        #        every eligible position, `alloc_rounding: total`, `hold_require` (the same
+        #        charts without them);
         # 1.3.1: hold_absorb on drum holds only (the same charts without it);
         # 1.3.0: hold_density_floor, hold_absorb, hold_refill, per-tier hold_budget (the same
         # charts without them)
-        version="1.3.1",
+        version="1.4.0",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -220,6 +232,8 @@ class HeuristicSelector(SelectorBackend):
         "intensity_floor": 0.35,
         "intensity_min_range": 0.3,
         "max_overfill": 1.5,
+        "alloc_rounding": "phrase",  # phrase | total (1.4.0): how phrase budgets round
+        "ladder": None,  # 1.4.0: {easy_nps, min_ratio, expert_cap}: m2m.ladder over `tiers`
         "share_repeats": True,
         "repeat_min_jaccard": 0.5,
         "holds": True,
@@ -233,6 +247,8 @@ class HeuristicSelector(SelectorBackend):
         "hold_length_ref_beats": 4,
         "hold_instrument_weights": DEFAULT_HOLD_INSTRUMENT_WEIGHTS,
         "hold_drum_classes": [],  # drum classes that may hold when they carry an end (808s)
+        # drum class -> {event field: value} it needs to hold (1.4.0), e.g. track E's 808 test
+        "hold_require": {},
         "hold_truncate": False,
         "hold_budget": False,  # replace tiers: a hold displaces at least the notes it counts for
         "hold_density_floor": None,  # per tier: replace inner taps down to this share of notes
@@ -242,6 +258,10 @@ class HeuristicSelector(SelectorBackend):
     }
 
     # ---------------------------------------------------------------------------------- #
+
+    def code_files(self) -> list[Path]:
+        """m2m.ladder sets the tiers' targets too (`ladder`): part of the cache key."""
+        return sorted({*super().code_files(), Path(ladder.__file__)})
 
     def select(self, inp: StageInputs, out_dir: Path) -> list[dict]:
         p = self.params
@@ -290,20 +310,28 @@ class HeuristicSelector(SelectorBackend):
 
         span_start, span_end = slots[0].sample, slots[-1].sample
         span_s = max((span_end - span_start) / sr, 1.0)
+        all_tiers = p["tiers"]
+        if p["ladder"] is not None:  # 1.4.0: targets from this song's activity (m2m.ladder)
+            all_tiers = ladder_targets(len(slots) / span_s, p["tiers"], **p["ladder"])
 
         self._score(slots, bars)
         self._adjust(inp, slots)
         phrases = self._phrases(sections, slots, bars, tm, span_start, inp.audio.num_samples, sr)
         groups = self._repeat_groups(sections, slots) if p["share_repeats"] else []
-        hardest = max(p["tiers"], key=lambda t: t["level"])
+        hardest = max(all_tiers, key=lambda t: t["level"])
         self._layers(phrases, sections, groups, hardest, span_s)
         self._share_scores(slots, groups)
 
-        tiers = sorted(p["tiers"], key=lambda t: -t["level"])  # hardest first
+        tiers = sorted(all_tiers, key=lambda t: -t["level"])  # hardest first
         pool = slots
         charts, budgets, chosen_by = {}, {}, {}
         for t in tiers:
-            chosen, budget = self._choose(t, pool, phrases, span_s, tm, sr)
+            if t.get("all"):  # every eligible position (1.4.0: the ladder's expert)
+                limit = t.get("max_divisor")
+                chosen = [s for s in pool if limit is None or s.beat.denominator <= limit]
+                budget = {"target_notes": t["nps"] * span_s, "all": True}
+            else:
+                chosen, budget = self._choose(t, pool, phrases, span_s, tm, sr)
             chosen_by[t["tier"]] = chosen
             budgets[t["tier"]] = budget
             pool = chosen
@@ -326,7 +354,7 @@ class HeuristicSelector(SelectorBackend):
         if hold_plan is not None:
             diag["holds"] = hold_plan
         write_json(out_dir / "selection.json", diag)
-        return [charts[t["tier"]] for t in p["tiers"]]
+        return [charts[t["tier"]] for t in all_tiers]
 
     # -- sections and phrases ----------------------------------------------------------- #
 
@@ -556,16 +584,29 @@ class HeuristicSelector(SelectorBackend):
         beats: list[Fraction] = []
         samples: list[int] = []
         chosen: list[Slot] = []
+        counts = self._counts(alloc)
         for ph in phrases:
             c = per_phrase.get(ph.index, [])
-            n = int(math.floor(alloc.get(ph.index, 0.0) + 0.5))
-            chosen += self._greedy(c, n, step, gap, beats, samples)
+            chosen += self._greedy(c, counts.get(ph.index, 0), step, gap, beats, samples)
         chosen.sort(key=lambda s: s.beat)
         budget = {
             "target_notes": tier["nps"] * span_s,
             "allocated": {str(k): round(v, 3) for k, v in sorted(alloc.items()) if v},
         }
         return chosen, budget
+
+    def _counts(self, alloc: dict[int, float]) -> dict[int, int]:
+        """Whole notes per phrase. `phrase` rounds each phrase's share; `total` (1.4.0) rounds
+        the tier's total and gives the rest to the largest remainders, so a sparse part whose
+        shares are all under half a note still gets its notes."""
+        if self.params["alloc_rounding"] != "total":
+            return {i: int(math.floor(a + 0.5)) for i, a in alloc.items()}
+        out = {i: int(math.floor(a + 1e-9)) for i, a in alloc.items()}
+        left = int(math.floor(math.fsum(alloc.values()) + 0.5)) - sum(out.values())
+        rest = sorted(alloc, key=lambda i: (-(alloc[i] - out[i]), i))
+        for i in rest[: max(0, left)]:
+            out[i] += 1
+        return out
 
     @staticmethod
     def _greedy(cands, n, step, gap, beats, samples) -> list[Slot]:
@@ -623,7 +664,10 @@ class HeuristicSelector(SelectorBackend):
         if "end_beat" not in e:
             return False
         if e["class"] in DRUM_CLASSES:
-            return e["class"] in set(self.params["hold_drum_classes"])
+            if e["class"] not in set(self.params["hold_drum_classes"]):
+                return False
+            need = (self.params["hold_require"] or {}).get(e["class"]) or {}
+            return all(e.get(k) == v for k, v in need.items())
         return _is_holdable(e)
 
     def _hold_weight(self, e: dict) -> float:

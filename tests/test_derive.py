@@ -1,0 +1,361 @@
+"""Track C, version 3: charts made from other charts (m2m.backends.derive), the tier ladder
+(m2m.ladder) and their split_v1 settings (`piece_charts`, `mix_rule`, `ladder`).
+
+The human's design (docs/DECISIONS.md, "Version 2: the human's game design"): the drum-piece
+charts make the drums chart, and the instrument charts make the whole-song chart; every note of
+a derived chart is a note of its sources of the same tier, with the same event and time; in the
+whole-song (single-lane) chart a long note stops at the next note, and in lane charts it goes on.
+Uses test_split's 16-bar lattice with 808s under the section-A kicks and a crash.
+"""
+
+from fractions import Fraction
+
+import pytest
+
+from m2m import split
+from m2m.backends.derive import RULES, Deriver, Source
+from m2m.beatmap.export import ExportOptions, build_maps
+from m2m.ladder import ladder_targets
+from m2m.pipeline import load_profile
+from m2m.stages import make_backend
+from m2m.timebase import beat_to_fraction, fraction_to_beat
+from m2m.validate import validate
+from test_selection import SPB, run_selector
+from test_split import kick_808_events, run_split, split_doc
+
+TIERS = ["easy", "normal", "hard", "expert"]
+V3 = {k: v for k, v in load_profile("v3_layered").select.params.items() if k != "mix_rule"}
+
+
+def v3_params(rule: str) -> dict:
+    return {**V3, "mix_rule": rule}
+
+
+def ids(c: dict) -> set[str]:
+    return {n["event"] for n in c["notes"]}
+
+
+def by_inst(charts: list[dict]) -> dict[str, dict[str, dict]]:
+    out: dict[str, dict[str, dict]] = {}
+    for c in charts:
+        out.setdefault(split.chart_instrument(c), {})[c["tier"]] = c
+    return out
+
+
+# -- the ladder ------------------------------------------------------------------------------- #
+
+TIER_ROWS = [
+    {"tier": "easy", "level": 2, "max_divisor": 2},
+    {"tier": "normal", "level": 4, "max_divisor": 2},
+    {"tier": "hard", "level": 7, "max_divisor": 4},
+    {"tier": "expert", "level": 9, "max_divisor": None},
+]
+
+
+def test_ladder_spreads_four_tiers_in_equal_ratios():
+    t = {r["tier"]: r for r in ladder_targets(6.0, TIER_ROWS)}
+    assert t["easy"]["nps"] == 1.0 and t["expert"]["nps"] == 6.0 and t["expert"]["all"]
+    r = t["normal"]["nps"] / t["easy"]["nps"]
+    assert t["hard"]["nps"] / t["normal"]["nps"] == pytest.approx(r, rel=1e-3)
+    assert t["expert"]["nps"] / t["hard"]["nps"] == pytest.approx(r, rel=1e-3)
+    assert "all" not in t["hard"] and t["hard"]["max_divisor"] == 4
+    sparse = {r["tier"]: r["nps"] for r in ladder_targets(1.5, TIER_ROWS)}
+    assert sparse["easy"] == 0.5 and sparse["expert"] == 1.5  # easy a third of the part
+    capped = {r["tier"]: r for r in ladder_targets(12.0, TIER_ROWS, expert_cap=8)}
+    assert capped["expert"]["nps"] == 8 and "all" not in capped["expert"]
+    assert [r["tier"] for r in ladder_targets(3.0, TIER_ROWS[::-1])] == TIERS[::-1]
+
+
+def test_all_tier_takes_every_eligible_position(tmp_path):
+    """heuristic_v1 1.4.0: a tier with `all` (the ladder's expert) plays every eligible slot."""
+    tiers = ladder_targets(4.0, TIER_ROWS)
+    charts, inp, _ = run_selector(tmp_path / "a", params={"tiers": tiers})
+    expert = next(c for c in charts if c["tier"] == "expert")
+    eligible = {
+        tuple(e["beat"])
+        for e in inp.events
+        if e["on_grid"] and e["timing_confidence"] >= 0.1 and e["confidence"] >= 0.5
+    }
+    played = {tuple(e["beat"]) for e in inp.events if e["id"] in ids(expert)}
+    assert played == eligible
+    plain, _, _ = run_selector(
+        tmp_path / "b", params={"tiers": [{**t, "all": False} for t in tiers]}
+    )
+    assert len(next(c for c in plain if c["tier"] == "expert")["notes"]) <= len(expert["notes"])
+
+
+def test_heuristic_ladder_sets_targets_from_the_songs_activity(tmp_path):
+    charts, _, _ = run_selector(tmp_path, params={"ladder": {"easy_nps": 1.0, "min_ratio": 3.0}})
+    st = {c["tier"]: c["stats"] for c in charts}
+    assert st["easy"]["target_nps"] <= 1.0
+    assert st["easy"]["target_nps"] < st["normal"]["target_nps"] < st["hard"]["target_nps"]
+    assert st["hard"]["target_nps"] < st["expert"]["target_nps"]
+
+
+def test_total_rounding_keeps_a_sparse_tiers_notes(tmp_path):
+    """Phrase shares under half a note round to nothing (`phrase`); `total` (1.4.0) rounds the
+    tier's total and hands the rest to the largest remainders. Here the shares are 0.496 and
+    1.417 notes in two phrases each: 0 + 1 per pair by phrase, 4 of 3.82 by total."""
+    tiers = [{"tier": "expert", "level": 9, "nps": 0.12, "max_divisor": 2}]
+    a, _, _ = run_selector(tmp_path / "a", params={"tiers": tiers})
+    b, _, _ = run_selector(tmp_path / "b", params={"tiers": tiers, "alloc_rounding": "total"})
+    span = b[0]["stats"]["span_s"]
+    assert len(a[0]["notes"]) == 2
+    assert len(b[0]["notes"]) == round(0.12 * span) == 4
+
+
+def test_hold_require_needs_the_event_field(tmp_path):
+    """heuristic_v1 1.4.0: `hold_require` (track E's 808 test): a kick with an end holds only
+    when it carries the required field."""
+    events = [e for e in kick_808_events() if e["stem"] == "drums"]
+    base = {
+        "hold_mode": "replace",
+        "hold_min_beats": 1,
+        "hold_replace_tiers": ["easy"],
+        "hold_drum_classes": ["kick"],
+    }
+
+    def kick_holds(evs, extra):
+        charts, _, _ = run_selector(
+            tmp_path / str(len(extra)), events=evs, params={**base, **extra}
+        )
+        kick = {e["id"] for e in evs if e["class"] == "kick"}
+        return sum(n["type"] == "hold" and n["event"] in kick for c in charts for n in c["notes"])
+
+    assert kick_holds(events, {}) > 0
+    need = {"hold_require": {"kick": {"bass_type": "808"}}}
+    assert kick_holds(events, need) == 0
+    tagged = [{**e, "bass_type": "808"} if "end_beat" in e else e for e in events]
+    assert kick_holds(tagged, need) > 0
+
+
+# -- derived charts --------------------------------------------------------------------------- #
+
+
+@pytest.fixture(scope="module", params=RULES)
+def derived(request, tmp_path_factory):
+    events = kick_808_events()
+    charts, inp, report = run_split(
+        tmp_path_factory.mktemp(request.param), events, v3_params(request.param)
+    )
+    return request.param, charts, inp, report
+
+
+def test_derived_charts_validate(derived):
+    _rule, charts, inp, report = derived
+    assert validate(split_doc(charts, inp), strict=True) == []
+    assert report["mix"]["rule"] == _rule
+    assert {c["id"] for c in charts} >= set(TIERS) | {f"drums.{t}" for t in TIERS}
+
+
+def test_whole_song_notes_are_instrument_chart_notes(derived):
+    """Every whole-song note is a note of an instrument chart of its tier (same event, so the
+    same time); a hold keeps its source's end or stops at the next note."""
+    _rule, charts, inp, _ = derived
+    by_id = {e["id"]: e for e in [*inp.events, *(inp.split_events or [])]}
+    groups = by_inst(charts)
+    min_beats = V3["heuristic"]["hold_min_beats"]
+    for tier, mix in groups[split.MIX].items():
+        assert mix["time_basis"] == V3["time_basis"]
+        src = {
+            n["event"]: n
+            for inst, cs in groups.items()
+            if inst != split.MIX
+            for n in cs[tier]["notes"]
+        }
+        beats = sorted({beat_to_fraction(by_id[n["event"]]["beat"]) for n in mix["notes"]})
+        for n in mix["notes"]:
+            assert n["event"] in src, (tier, n)
+            assert n["lane"] is None
+            if n["type"] != "hold":
+                continue
+            s = src[n["event"]]
+            assert s["type"] == "hold"
+            b = beat_to_fraction(by_id[n["event"]]["beat"])
+            nxt = [x for x in beats if x > b]
+            want = beat_to_fraction(s["end_beat"])
+            if nxt and nxt[0] < want:
+                want = nxt[0]
+            assert beat_to_fraction(n["end_beat"]) == want
+            assert want - b >= Fraction(str(min_beats[tier]))
+
+
+def test_tiers_nest_by_event_everywhere(derived):
+    _rule, charts, _, _ = derived
+    for inst, cs in by_inst(charts).items():
+        for easier, harder in zip(TIERS, TIERS[1:], strict=False):
+            assert ids(cs[easier]) <= ids(cs[harder]), (inst, easier)
+
+
+def test_drums_chart_is_made_from_its_piece_charts(derived):
+    """Every drums-chart note is its piece chart's note at the same tier (event, type, end), on
+    its piece's lane; the piece charts nest; a held kick keeps its whole 808 on its lane."""
+    _rule, charts, inp, report = derived
+    by_id = {e["id"]: e for e in inp.events}
+    drums = by_inst(charts)["drums"]
+    assert report["instruments"]["drums"]["pieces"]["cymbal"]["charted"]  # one crash is enough
+    pieces = drums["expert"]["stats"]["pieces"]
+    assert {"kick", "snare", "hihat", "cymbal"} <= set(pieces)
+    for c in drums.values():
+        assert c["lanes"] == {"count": 5, "scheme": "drum_kit"}
+        own = {
+            n["event"]: (piece, n)
+            for piece, pc in c["stats"]["pieces"].items()
+            for n in pc["notes"]
+        }
+        for n in c["notes"]:
+            piece, pn = own[n["event"]]
+            assert (
+                n["lane"] == split.DRUM_LANES[piece] == split.DRUM_LANES[by_id[n["event"]]["class"]]
+            )
+            assert (n["type"], n.get("end_beat")) == (pn["type"], pn.get("end_beat"))
+    for piece in pieces:
+        for easier, harder in zip(TIERS, TIERS[1:], strict=False):
+            a = {n["event"] for n in drums[easier]["stats"]["pieces"][piece]["notes"]}
+            b = {n["event"] for n in drums[harder]["stats"]["pieces"][piece]["notes"]}
+            assert a <= b, (piece, easier)
+    holds = [n for c in drums.values() for n in c["notes"] if n["type"] == "hold"]
+    assert holds and all(n["lane"] == split.DRUM_LANES["kick"] for n in holds)
+    for n in holds:
+        assert n["end_beat"] == by_id[n["event"]]["end_beat"]  # lanes: the 808 goes on
+
+
+def test_whole_song_holds_stop_where_the_drums_chart_holds_on():
+    """`pulse_changes` puts the 808 kicks first; in the whole song a note inside an 808 cuts
+    it (or leaves a tap), while the drums chart holds it to its end on the kick lane."""
+    import tempfile
+    from pathlib import Path
+
+    events = kick_808_events()
+    with tempfile.TemporaryDirectory() as d:
+        charts, inp, _ = run_split(Path(d), events, v3_params("pulse_changes"))
+    by_id = {e["id"]: e for e in events}
+    groups = by_inst(charts)
+    cut = 0
+    for tier, mix in groups[split.MIX].items():
+        held = {n["event"]: n for n in groups["drums"][tier]["notes"] if n["type"] == "hold"}
+        for n in mix["notes"]:
+            if n["event"] in held and (
+                n["type"] == "tap" or n["end_beat"] != held[n["event"]]["end_beat"]
+            ):
+                cut += 1
+    assert cut > 0
+    assert any(beat_to_fraction(by_id[e]["end_beat"]) for e in by_id if "end_beat" in by_id[e])
+
+
+def test_rules_put_different_notes_first(tmp_path):
+    """The rules differ: `melody` plays the vocals where `pulse_changes` plays the drums."""
+    events = kick_808_events()
+    easy = {}
+    for rule in ("melody", "pulse_changes"):
+        charts, inp, _ = run_split(tmp_path / rule, events, v3_params(rule))
+        mix = by_inst(charts)[split.MIX]["easy"]
+        stem = {e["id"]: e["stem"] for e in inp.events}
+        easy[rule] = [stem[n["event"]] for n in mix["notes"]]
+    assert easy["melody"].count("vocals") > easy["pulse_changes"].count("vocals")
+    assert easy["pulse_changes"].count("drums") > easy["melody"].count("drums")
+
+
+def test_without_the_new_settings_the_charts_are_as_before(tmp_path):
+    """split_v1 0.8.0 and heuristic_v1 1.4.0 change nothing unless asked."""
+    events = kick_808_events()
+    charts, _, report = run_split(tmp_path, events)
+    assert "mix" not in report and "pieces" not in report["instruments"]["drums"]
+    for c in charts:
+        assert "pieces" not in c["stats"] and "rule" not in c["stats"]
+    mix = make_backend("select", "split_v1", {}).inner_backends()
+    assert [b.key for b in mix] == ["heuristic_v1"]
+    assert make_backend("select", "split_v1", v3_params("melody")).inner_backends() == []
+
+
+def test_v3_profiles_repeat_splits_settings():
+    """A profile's `select` replaces its parent's whole: the candidates repeat split's settings
+    and differ from each other only in the rule."""
+    base = load_profile("split").select.params
+    for rule in RULES:
+        cand = load_profile(f"v3_{rule}").select.params
+        assert cand["mix_rule"] == rule
+        for k, v in base.items():
+            assert cand[k] == v, (rule, k)
+        assert {k: v for k, v in cand.items() if k != "mix_rule"} == V3
+    whole = load_profile("v3_whole_cut").select.params
+    assert whole["hold_mode"] == "fit" and whole["hold_truncate"] and whole["ladder"]
+
+
+def test_deriver_single_lane_merges_the_other_sources(tmp_path):
+    """One note per slot; the other source events at the slot are its merged events."""
+    charts, inp, _ = run_split(tmp_path, kick_808_events(), v3_params("layered"))
+    groups = by_inst(charts)
+    for tier, mix in groups[split.MIX].items():
+        src_at: dict = {}
+        by_id = {e["id"]: e for e in inp.events}
+        for inst, cs in groups.items():
+            if inst != split.MIX:
+                for n in cs[tier]["notes"]:
+                    src_at.setdefault(tuple(by_id[n["event"]]["beat"]), set()).add(n["event"])
+        for n in mix["notes"]:
+            here = src_at[tuple(by_id[n["event"]]["beat"])]
+            assert here == {n["event"], *n.get("merged_events", [])} & here
+
+
+def test_nest_chords_merges_what_the_harder_tier_merged():
+    b = make_backend("select", "split_v1", {})
+    events = {
+        "a": {"id": "a", "beat": [4, 0, 1]},
+        "b": {"id": "b", "beat": [4, 0, 1]},
+        "c": {"id": "c", "beat": [5, 0, 1]},
+    }
+    hard = {
+        "level": 9,
+        "notes": [{"event": "a", "lane": 1, "type": "tap", "merged_events": ["b"]}]
+        + [{"event": "c", "lane": 0, "type": "tap"}],
+        "stats": {},
+    }
+    easy = {
+        "level": 7,
+        "notes": [
+            {"event": "a", "lane": 1, "type": "tap"},
+            {"event": "b", "lane": 2, "type": "tap"},
+            {"event": "c", "lane": 0, "type": "tap"},
+        ],
+        "stats": {"chord_notes": 1},
+    }
+    assert b._nest_chords([easy, hard], events) == 1
+    assert [n["event"] for n in easy["notes"]] == ["a", "c"]
+    assert easy["notes"][0]["merged_events"] == ["b"] and easy["stats"]["chord_notes"] == 0
+
+
+def test_export_takes_the_selected_piece_charts(tmp_path):
+    """The beatmap's drum-piece maps are the selector's piece charts: every kit note is in its
+    piece's map at the same tier (same time, type and end), and a piece map may hold more."""
+    charts, inp, _ = run_split(tmp_path, kick_808_events(), v3_params("layered"))
+    doc = split_doc(charts, inp)
+    maps, _ = build_maps(doc, ExportOptions(min_piece_notes=1))
+    by = {m["id"]: m for m in maps}
+    for tier in TIERS:
+        kit = by[f"drums.{tier}"]
+        names = kit["lanes"]["names"]
+        for n in kit["notes"]:
+            pm = by[f"drums.{names[n['lane']]}.{tier}"]
+            assert pm["source"]["piece_chart"] == f"drums.{names[n['lane']]}.{tier}"
+            same = [
+                x for x in pm["notes"] if x["event"] == n["event"] and x["time_ms"] == n["time_ms"]
+            ]
+            assert same and same[0]["type"] == n["type"]
+            assert same[0].get("end_time_ms") == n.get("end_time_ms")
+        pieces = {m["piece"] for m in maps if m["part"] == "drums" and m["piece"]}
+        total = sum(len(by[f"drums.{p}.{tier}"]["notes"]) for p in pieces)
+        assert total >= len(kit["notes"])
+
+
+def test_deriver_rejects_an_unknown_rule(tmp_path):
+    _charts, inp, _ = run_split(tmp_path, kick_808_events())
+    d = Deriver({"rule": "loudest"})
+    ev = inp.events[0]
+    src = {"easy": [Source("drums", "drums.easy", {"event": ev["id"], "type": "tap"}, ev)]}
+    with pytest.raises(ValueError, match="unknown rule"):
+        d.derive(inp, src, [{"tier": "easy", "level": 2, "nps": 1.0}])
+
+
+def test_spb_is_whole_beats():
+    assert SPB == int(SPB) and fraction_to_beat(Fraction(1, 2)) == [0, 1, 2]
