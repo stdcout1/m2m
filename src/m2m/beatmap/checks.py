@@ -13,7 +13,7 @@ on the rounded milliseconds, so a check never depends on the export's own roundi
 | `hold_release` | info | a note on a hold's lane is not inside it but starts less than `gap_ms` after its end (or a little before it, where the note's measured time is early of its beat): the release and the next press (nearly) coincide. Usual where an 808 rings until the next kick. |
 
 A hold ends on the grid (its `end_beat`) while, with `time_basis: measured`, the next note's
-time is its measured sound, which may sit a few ms before its beat. So whether a note is inside
+time is its measured sound, which may sit up to ~30 ms before its beat. So whether a note is inside
 a hold is decided on beats, exactly, when the notes carry them (full detail).
 
 | `degenerate_hold` | warning | a hold does not end after it starts |

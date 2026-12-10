@@ -4,7 +4,9 @@ Exports each chart with `m2m export` defaults (audio left out, to save space) in
 OUT/<name>/, then prints per dataset: the round trip (times written, largest rounding error,
 share within 5/10/20/50 ms), and per kind of map (full, kit/part, drum piece) and tier the
 median and largest notes per second, peak nps, holds, empty maps and the maps where each
-playability check fired.
+playability check fired; then how many same-lane gaps after a tap fall under 40 to 100 ms per
+tier (kit and part maps: piece and whole-song maps repeat their notes), which is what the
+`short_gap` threshold (60 ms) is set against.
 
     python scripts/g_export_stats.py NAME=CHART ... --out DIR
 """
@@ -12,6 +14,7 @@ playability check fired.
 from __future__ import annotations
 
 import argparse
+import json
 import statistics as st
 import sys
 from collections import defaultdict
@@ -36,11 +39,27 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     by_ds: dict[str, list[dict]] = defaultdict(list)
+    gaps: dict[tuple[str, str], list[float]] = defaultdict(list)
     for spec in a.charts:
         name, _, path = spec.rpartition("=")
         name = name or Path(path).parent.name
-        res = export_package(Path(path), Path(a.out) / name, ExportOptions(audio="none"))
+        root = Path(a.out) / name
+        res = export_package(Path(path), root, ExportOptions(audio="none"))
         by_ds[name.split("/")[0]].append(res.manifest)
+        sr = res.manifest["audio"]["sample_rate"]
+        for e in res.manifest["maps"]:
+            if e["piece"] or e["part"] == "full":
+                continue
+            lanes: dict[int, list[dict]] = defaultdict(list)
+            for n in json.loads((root / e["file"]).read_text())["notes"]:
+                lanes[n["lane"]].append(n)
+            for ns in lanes.values():
+                ns.sort(key=lambda n: n["sample"])
+                for x, y in zip(ns, ns[1:], strict=False):
+                    if x["type"] == "tap" and y["sample"] > x["sample"]:
+                        gaps[(name.split("/")[0], e["tier"])].append(
+                            (y["sample"] - x["sample"]) * 1000 / sr
+                        )
     lines = []
     for ds, manifests in by_ds.items():
         times = sum(m["timing"]["measured"]["times"] for m in manifests)
@@ -91,6 +110,15 @@ def main(argv: list[str] | None = None) -> int:
                 f"{checks.get('empty', 0)} | {checks.get('short_gap', 0)} | "
                 f"{checks.get('note_in_hold', 0)} | {checks.get('hold_release', 0)} | {other} |"
             )
+    lines.append("\n#### Same-lane gaps after a tap (kit and part maps)\n")
+    lines.append("| Dataset | Tier | gaps | < 40 ms | < 50 | < 60 | < 80 | < 100 | smallest |")
+    lines.append("|---|---|---|---|---|---|---|---|---|")
+    for ds in by_ds:
+        for t in TIERS:
+            g = gaps.get((ds, t))
+            if g:
+                under = " | ".join(str(sum(x < th for x in g)) for th in (40, 50, 60, 80, 100))
+                lines.append(f"| {ds} | {t} | {len(g)} | {under} | {min(g):.1f} ms |")
     print("\n".join(lines))
     return 0
 
