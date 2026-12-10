@@ -1,0 +1,387 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://m2m.local/schemas/beatmap/1/map.schema.json",
+  "title": "m2m-beatmap map (format 1.x)",
+  "description": "One playable map: one part (or the full song, or one drum piece) at one tier.",
+  "type": "object",
+  "required": [
+    "format",
+    "format_version",
+    "document",
+    "id",
+    "part",
+    "tier",
+    "level",
+    "lanes",
+    "notes"
+  ],
+  "properties": {
+    "format": {
+      "const": "m2m-beatmap",
+      "description": "Identifies an m2m-beatmap document."
+    },
+    "format_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$",
+      "description": "Semantic version of the format. A 1.x reader reads every 1.y document (it ignores fields it does not know); a different major version is not readable."
+    },
+    "document": {
+      "const": "map",
+      "description": "Which document of the package this is."
+    },
+    "ext": {
+      "$ref": "#/$defs/ext"
+    },
+    "id": {
+      "type": "string",
+      "description": "<part>.<tier> or drums.<piece>.<tier>; unique in the package."
+    },
+    "part": {
+      "type": "string",
+      "description": "full (the whole song), drums, bass, guitar, piano, vocals, other, lead."
+    },
+    "piece": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Drum-piece maps: the piece; null otherwise."
+    },
+    "tier": {
+      "type": "string",
+      "description": "Difficulty name: easy, normal, hard, expert."
+    },
+    "level": {
+      "type": "number",
+      "description": "Numeric difficulty (the selector's scale); orders the tiers of one part."
+    },
+    "difficulty_index": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "0 for the easiest tier of this part (and piece), counting up."
+    },
+    "time_basis": {
+      "enum": [
+        "grid",
+        "measured"
+      ],
+      "description": "What the times follow: the beat grid, or each sound's measured time."
+    },
+    "lanes": {
+      "type": "object",
+      "required": [
+        "count",
+        "scheme"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "scheme": {
+          "type": "string",
+          "description": "drum_kit (kick 0, snare 1, hihat 2, tom 3, cymbal 4), pitch_rank (lanes ascend with pitch within a window of bars), single (one lane), unspecified; readers must accept others."
+        },
+        "names": {
+          "type": "array",
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": "A name per lane, where lanes have names."
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "chart": {
+          "type": "string",
+          "description": "Id of the canonical chart this map exports."
+        },
+        "selector": {
+          "type": "string"
+        },
+        "filter": {
+          "type": "object",
+          "description": "Drum-piece maps: {\"piece\": ...}, the filter applied to the chart."
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "properties": {
+        "notes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "taps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "holds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "chords": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Times with more than one note."
+        },
+        "lanes_used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "last_ms": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "nps": {
+          "type": "number",
+          "description": "Notes per second from the first to the last note (at least 1 s)."
+        },
+        "peak_nps": {
+          "type": "number",
+          "description": "Most notes starting in any 1 s window."
+        },
+        "min_lane_gap_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Shortest interval between note starts on one lane."
+        },
+        "hold_ms": {
+          "type": "number",
+          "description": "Total held time."
+        },
+        "density": {
+          "type": "object",
+          "required": [
+            "window_ms",
+            "counts"
+          ],
+          "properties": {
+            "window_ms": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "counts": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "description": "Note starts per window, window k covering [k, k + 1) * window_ms."
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "check",
+          "severity",
+          "count"
+        ],
+        "properties": {
+          "check": {
+            "type": "string",
+            "description": "empty, lane_overlap, note_in_hold, short_gap, hold_release, degenerate_hold, outside_audio; readers must accept others."
+          },
+          "severity": {
+            "enum": [
+              "warning",
+              "info"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "detail": {
+            "type": "string"
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/note"
+      },
+      "description": "In time order (then lane)."
+    }
+  },
+  "$defs": {
+    "ext": {
+      "type": "object",
+      "description": "Extensions by third parties, under namespaced keys (reverse DNS, e.g. 'com.example.lighting'). The format never defines keys here.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+      }
+    },
+    "beat": {
+      "description": "Exact musical position [whole, numerator, denominator] = whole + numerator/denominator, in canonical form (m2m-chart/0.1). Beat 0 is the first downbeat.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        }
+      ],
+      "items": false,
+      "minItems": 3
+    },
+    "ms": {
+      "type": "integer",
+      "description": "Milliseconds from the first PCM frame of the audio file: round half to even of sample * 1000 / sample_rate."
+    },
+    "sample": {
+      "type": "integer",
+      "description": "Exact sample index (frame) into the canonical audio."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "note": {
+      "type": "object",
+      "description": "One note. Core fields: time_ms, lane, type, end_time_ms (holds). Every other field is optional detail.",
+      "required": [
+        "time_ms",
+        "lane",
+        "type"
+      ],
+      "properties": {
+        "time_ms": {
+          "$ref": "#/$defs/ms",
+          "description": "When the note is to be hit."
+        },
+        "lane": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Lane index, below lanes.count."
+        },
+        "type": {
+          "enum": [
+            "tap",
+            "hold"
+          ]
+        },
+        "end_time_ms": {
+          "$ref": "#/$defs/ms",
+          "description": "Holds: when the hold ends."
+        },
+        "sample": {
+          "$ref": "#/$defs/sample",
+          "description": "Exact time of the note: the canonical sample time_ms was rounded from."
+        },
+        "end_sample": {
+          "$ref": "#/$defs/sample",
+          "description": "Holds: exact end."
+        },
+        "beat": {
+          "$ref": "#/$defs/beat",
+          "description": "The note's grid position (with time_basis measured, the nearest one)."
+        },
+        "end_beat": {
+          "$ref": "#/$defs/beat",
+          "description": "Holds: the grid position the hold ends at."
+        },
+        "event": {
+          "type": "string",
+          "description": "Canonical event id: the same sound has the same id in every map and tier of the package."
+        },
+        "part": {
+          "type": "string",
+          "description": "Full-song maps: the stem the note's sound came from."
+        },
+        "piece": {
+          "enum": [
+            "kick",
+            "snare",
+            "hihat",
+            "tom",
+            "cymbal"
+          ],
+          "description": "Drum notes: the kit piece."
+        },
+        "pitch": {
+          "type": "number",
+          "description": "Pitched notes: MIDI note number."
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Loudness or accent, relative within its stem."
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "That the sound exists."
+        },
+        "timing_confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "That its time is right."
+        },
+        "on_grid": {
+          "type": "boolean",
+          "description": "Whether the sound sits on its grid position within the pipeline's snap tolerance."
+        },
+        "merged": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Other event ids this note stands for (sounds at the same position the map does not play separately)."
+        },
+        "ext": {
+          "$ref": "#/$defs/ext"
+        }
+      },
+      "if": {
+        "properties": {
+          "type": {
+            "const": "hold"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "end_time_ms"
+        ]
+      }
+    }
+  }
+}

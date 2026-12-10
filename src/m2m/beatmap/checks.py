@@ -1,0 +1,160 @@
+"""Playability checks and statistics of one exported map (docs/formats/m2m-beatmap.md).
+
+Checks are reported, never fixed: the exporter does not move, drop or add a note to satisfy
+one (invariant 2). Gaps and overlaps are measured on exact times (sample / sample_rate), not
+on the rounded milliseconds, so a check never depends on the export's own rounding.
+
+| Check | Severity | Fires when |
+|---|---|---|
+| `empty` | warning | the map has no notes |
+| `lane_overlap` | warning | two notes on one lane start at the same sample |
+| `note_in_hold` | warning | a note on a lane starts while a hold on that lane is held, more than `joint_ms` before the hold ends |
+| `short_gap` | warning | on one lane, a note starts less than `gap_ms` after the previous tap there |
+| `hold_release` | info | a note starts on a hold's lane within `joint_ms` before to `gap_ms` after the hold ends: the release and the next press (nearly) coincide. Usual where an 808 rings until the next kick. |
+| `degenerate_hold` | warning | a hold does not end after it starts |
+| `outside_audio` | warning | a note starts or ends outside the audio |
+"""
+
+from __future__ import annotations
+
+from bisect import bisect_left
+from collections import defaultdict
+
+CHECKS = (
+    "empty",
+    "lane_overlap",
+    "note_in_hold",
+    "short_gap",
+    "hold_release",
+    "degenerate_hold",
+    "outside_audio",
+)
+SEVERITY = {c: "info" if c == "hold_release" else "warning" for c in CHECKS}
+DEFAULT_GAP_MS = 60.0
+DEFAULT_JOINT_MS = 10.0
+EXAMPLES = 5
+DENSITY_WINDOW_MS = 1000
+
+
+def _ms(sample: int, sr: int) -> float:
+    return sample * 1000.0 / sr
+
+
+def check_map(
+    notes: list[dict],
+    sr: int,
+    num_samples: int,
+    gap_ms: float = DEFAULT_GAP_MS,
+    joint_ms: float = DEFAULT_JOINT_MS,
+) -> list[dict]:
+    """Checks of one map's notes (dicts with sample, lane, type, end_sample for holds).
+
+    One entry per check that fired: {"check", "severity", "count", "detail", "examples"},
+    the examples being the first few occurrences as {"time_ms", "lane", ...}."""
+    found: dict[str, list[dict]] = defaultdict(list)
+    if not notes:
+        found["empty"].append({})
+    by_lane: dict[int, list[dict]] = defaultdict(list)
+    for n in notes:
+        by_lane[n["lane"]].append(n)
+        end = n.get("end_sample", n["sample"])
+        if n["sample"] < 0 or n["sample"] >= num_samples or end > num_samples:
+            found["outside_audio"].append({"time_ms": n["time_ms"], "lane": n["lane"]})
+        if n["type"] == "hold" and n["end_sample"] <= n["sample"]:
+            found["degenerate_hold"].append({"time_ms": n["time_ms"], "lane": n["lane"]})
+    gap = gap_ms * sr / 1000.0  # in samples: exact comparisons below
+    joint = joint_ms * sr / 1000.0
+    for lane in sorted(by_lane):
+        prev = None
+        hold = None  # (start, end) of the latest-ending hold so far on this lane
+        for n in sorted(by_lane[lane], key=lambda n: (n["sample"], n.get("event", ""))):
+            s = n["sample"]
+            ex = {"time_ms": n["time_ms"], "lane": lane}
+            if prev is not None and s == prev["sample"]:
+                found["lane_overlap"].append(ex)
+            elif hold is not None and hold[0] < s and s - hold[1] < gap:
+                d = s - hold[1]
+                row = {
+                    **ex,
+                    "hold_ms": round(_ms(hold[0], sr)),
+                    "from_end_ms": round(_ms(d, sr), 3),
+                }
+                found["note_in_hold" if d < -joint else "hold_release"].append(row)
+            elif prev is not None and prev["type"] == "tap" and s - prev["sample"] < gap:
+                found["short_gap"].append({**ex, "gap_ms": round(_ms(s - prev["sample"], sr), 3)})
+            if n["type"] == "hold" and (hold is None or n["end_sample"] > hold[1]):
+                hold = (s, n["end_sample"])
+            prev = n
+    details = {
+        "empty": "the map has no notes",
+        "lane_overlap": "two notes on one lane start at the same time",
+        "note_in_hold": f"a note starts on a lane while a hold on that lane is held (more than"
+        f" {joint_ms:g} ms before it ends)",
+        "short_gap": f"a note starts less than {gap_ms:g} ms after the previous tap on its lane",
+        "hold_release": f"a note starts on a hold's lane from {joint_ms:g} ms before to"
+        f" {gap_ms:g} ms after the hold ends: release and press (nearly) coincide",
+        "degenerate_hold": "a hold does not end after it starts",
+        "outside_audio": "a note lies outside the audio",
+    }
+    return [
+        {
+            "check": c,
+            "severity": SEVERITY[c],
+            "count": len(found[c]) if c != "empty" else 1,
+            "detail": details[c],
+            "examples": [x for x in found[c][:EXAMPLES] if x],
+        }
+        for c in CHECKS
+        if found.get(c)
+    ]
+
+
+def map_stats(notes: list[dict], sr: int, num_samples: int) -> dict:
+    """Statistics of one map's notes (sorted by sample): counts, density, gaps, holds.
+
+    nps is notes per second over the map's span (first to last note start, at least 1 s);
+    peak_nps the most note starts in any 1 s window starting at a note; min_lane_gap_ms the
+    shortest start-to-start interval between notes on one lane; density the note starts per
+    1 s window from time 0 (window k covers [k, k + 1) s)."""
+    n = len(notes)
+    holds = [x for x in notes if x["type"] == "hold"]
+    starts = sorted(x["sample"] for x in notes)
+    out: dict = {
+        "notes": n,
+        "taps": n - len(holds),
+        "holds": len(holds),
+        "chords": 0,
+        "lanes_used": len({x["lane"] for x in notes}),
+        "first_ms": notes[0]["time_ms"] if notes else None,
+        "last_ms": max(x["time_ms"] for x in notes) if notes else None,
+        "nps": 0.0,
+        "peak_nps": 0.0,
+        "min_lane_gap_ms": None,
+        "hold_ms": round(sum(_ms(x["end_sample"] - x["sample"], sr) for x in holds), 3),
+    }
+    if notes:
+        span = max(1.0, (starts[-1] - starts[0]) / sr)
+        out["nps"] = round(n / span, 4)
+        win = sr  # 1 s
+        out["peak_nps"] = float(max(bisect_left(starts, s + win) - i for i, s in enumerate(starts)))
+        per_pos: dict[int, int] = defaultdict(int)
+        for x in notes:
+            per_pos[x["sample"]] += 1
+        out["chords"] = sum(1 for v in per_pos.values() if v > 1)
+        gaps = []
+        by_lane: dict[int, list[int]] = defaultdict(list)
+        for x in notes:
+            by_lane[x["lane"]].append(x["sample"])
+        for v in by_lane.values():
+            v.sort()
+            gaps += [b - a for a, b in zip(v, v[1:], strict=False)]
+        if gaps:
+            out["min_lane_gap_ms"] = round(_ms(min(gaps), sr), 3)
+    windows = -(-num_samples // sr) if num_samples > 0 else 0
+    counts = [0] * windows
+    for s in starts:
+        k = s // sr
+        if 0 <= k < windows:
+            counts[k] += 1
+    out["density"] = {"window_ms": DENSITY_WINDOW_MS, "counts": counts}
+    return out

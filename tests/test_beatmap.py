@@ -1,0 +1,322 @@
+"""m2m-beatmap export (track G): golden packages, round trip, schema, piece maps, checks,
+reader conformance (docs/formats/m2m-beatmap.md)."""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from fractions import Fraction
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from m2m import audio as audio_io
+from m2m.beatmap import FORMAT_VERSION, schema
+from m2m.beatmap.checks import check_map, map_stats
+from m2m.beatmap.conformance import FIXTURES, GOLDEN, ROOT, core_sha256, export_golden
+from m2m.beatmap.export import ExportOptions, build_maps, export_package, ms
+from m2m.beatmap.loader import BeatmapError, load_package
+from m2m.jsonio import read_json
+from m2m.metrics import note_samples
+from m2m.timebase import TempoMap, beat_to_fraction
+
+TOLERANCES = (5, 10, 20, 50)
+
+
+def _files(root: Path) -> dict[str, bytes]:
+    return {
+        str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()
+    }
+
+
+@pytest.mark.parametrize("name", list(GOLDEN))
+def test_golden_package_is_reproduced_byte_for_byte(name, tmp_path):
+    """Deterministic output; a deliberate change rebuilds the fixtures
+    (python -m m2m.beatmap.conformance --write) and goes in the format's changelog."""
+    export_golden(name, tmp_path / "pkg")
+    assert _files(tmp_path / "pkg") == _files(FIXTURES / name / "package")
+
+
+@pytest.mark.parametrize("name", list(GOLDEN))
+def test_round_trip_within_the_stated_rounding(name):
+    """canonical -> export -> parse: every time is within 0.5 ms of its canonical sample
+    (reported at 5/10/20/50 ms as well: invariant 6)."""
+    chart = read_json(ROOT / GOLDEN[name][0])
+    sr = chart["audio"]["sample_rate"]
+    by_id = {e["id"]: e for e in chart["events"]}
+    tm = TempoMap(chart["tempo_map"]["anchors"])
+    pkg = load_package(FIXTURES / name / "package")
+    charts = {c["id"]: c for c in chart["charts"]}
+    errors = []
+    for entry in pkg.maps:
+        bm = pkg.load_map(entry["id"])
+        c = charts[bm.doc["source"]["chart"]]
+        judged = note_samples(c, by_id, chart["tempo_map"])
+        exact = defaultdict(list)  # event -> [(start, end)]
+        for n, s in zip(c["notes"], judged, strict=True):
+            end = tm.grid_sample(beat_to_fraction(n["end_beat"])) if n["type"] == "hold" else None
+            exact[n["event"]].append((int(s), end))
+        for n in bm.notes:
+            (start, end) = exact[n.detail["event"]][0]
+            errors.append(abs(Fraction(n.time_ms) - Fraction(start * 1000, sr)))
+            if n.is_hold:
+                errors.append(abs(Fraction(n.end_time_ms) - Fraction(end * 1000, sr)))
+            assert n.detail["sample"] == start
+    assert errors
+    assert max(errors) <= Fraction(1, 2)
+    for tol in TOLERANCES:
+        assert sum(e <= tol for e in errors) / len(errors) == 1.0
+    measured = pkg.manifest["timing"]["measured"]
+    assert measured["max_error_ms"] == pytest.approx(float(max(errors)), abs=1e-6)
+
+
+@pytest.mark.parametrize("name", list(GOLDEN))
+def test_every_document_validates_against_the_strict_schema(name):
+    root = FIXTURES / name / "package"
+    docs = [root / "manifest.json", root / "song.json", *sorted((root / "maps").glob("*.json"))]
+    for p in docs:
+        assert schema.errors(read_json(p), strict_mode=True) == [], p
+
+
+def test_published_schemas_match_the_package_copies():
+    for doc in schema.DOCUMENTS:
+        pkg = json.loads((ROOT / f"src/m2m/schemas/beatmap/{doc}.schema.json").read_text())
+        pub = json.loads((ROOT / f"docs/formats/m2m-beatmap/{doc}.schema.json").read_text())
+        assert pkg == pub, doc
+
+
+@pytest.mark.parametrize("name", ["song_34", "song_tempo_change"])
+def test_piece_maps_partition_their_kit_map(name):
+    pkg = load_package(FIXTURES / name / "package")
+    kits = [m for m in pkg.maps if m["part"] == "drums" and m["piece"] is None]
+    assert kits
+    for kit in kits:
+        km = pkg.load_map(kit["id"])
+        pieces = [
+            m for m in pkg.maps if m["part"] == "drums" and m["piece"] and m["tier"] == kit["tier"]
+        ]
+        seen = []
+        for p in pieces:
+            pm = pkg.load_map(p["id"])
+            assert pm.lane_count == 1 and {n.lane for n in pm.notes} <= {0}
+            for n in pm.notes:
+                assert n.detail["piece"] == p["piece"]
+                seen.append((n.detail["event"], n.time_ms, n.type, n.end_time_ms))
+        kit_notes = sorted((n.detail["event"], n.time_ms, n.type, n.end_time_ms) for n in km.notes)
+        assert sorted(seen) == kit_notes  # disjoint, and together the kit map
+
+
+def test_tier_subset_relation_counts_merged_events():
+    pkg = load_package(FIXTURES / "song_34" / "package")
+    for e in pkg.maps:
+        if e["subset_of"]:
+            a = {n.detail["event"] for n in pkg.load_map(e["id"]).notes}
+            b = pkg.load_map(e["subset_of"]).notes
+            plays = {n.detail["event"] for n in b} | {
+                m for n in b for m in n.detail.get("merged", [])
+            }
+            assert a <= plays
+
+
+def test_conformance_cases_with_the_reference_loader():
+    doc = read_json(FIXTURES / "conformance.json")
+    assert doc["format_version"] == FORMAT_VERSION
+    for case in doc["cases"]:
+        root = FIXTURES / case["package"]
+        if case["expect"] == "ok":
+            pkg = load_package(root)
+            assert set(pkg.map_ids()) == set(case["maps"]), case["id"]
+            for mid, want in case["maps"].items():
+                bm = pkg.load_map(mid)
+                raw = [
+                    {
+                        "time_ms": n.time_ms,
+                        "lane": n.lane,
+                        "type": n.type,
+                        "end_time_ms": n.end_time_ms,
+                    }
+                    for n in bm.notes
+                ]
+                assert core_sha256(raw) == want["core_sha256"], (case["id"], mid)
+                assert bm.lane_count == want["lane_count"]
+            assert pkg.song()["format"] == "m2m-beatmap"
+        elif case["stage"] == "manifest":
+            with pytest.raises(BeatmapError):
+                load_package(root)
+        else:
+            pkg = load_package(root)  # the manifest is fine; the map is not
+            with pytest.raises(BeatmapError):
+                pkg.load_map(case["map"])
+
+
+def test_future_minor_documents_validate_against_the_open_schema():
+    root = FIXTURES / "cases" / "future_minor"
+    for p in [root / "manifest.json", root / "song.json", *sorted((root / "maps").glob("*.json"))]:
+        assert schema.errors(read_json(p)) == [], p
+
+
+# -- checks ----------------------------------------------------------------------------- #
+
+
+def _n(t_ms, lane=0, end_ms=None, sr=1000):
+    n = {"time_ms": t_ms, "sample": t_ms * sr // 1000, "lane": lane, "type": "tap"}
+    if end_ms is not None:
+        n.update(type="hold", end_time_ms=end_ms, end_sample=end_ms * sr // 1000)
+    return n
+
+
+def _checks(notes, **kw):
+    return {c["check"]: c["count"] for c in check_map(notes, 1000, 100_000, **kw)}
+
+
+def test_checks_fire_on_their_cases_only():
+    assert _checks([]) == {"empty": 1}
+    assert _checks([_n(1000), _n(1000)]) == {"lane_overlap": 1}
+    assert _checks([_n(1000), _n(1000, lane=1)]) == {}  # a chord is not an overlap
+    assert _checks([_n(1000, end_ms=2000), _n(1500)]) == {"note_in_hold": 1}
+    assert _checks([_n(1000, end_ms=2000), _n(1500, lane=1)]) == {}
+    assert _checks([_n(1000, end_ms=2000), _n(1995)]) == {"hold_release": 1}  # 5 ms early
+    assert _checks([_n(1000, end_ms=2000), _n(2000)]) == {"hold_release": 1}
+    assert _checks([_n(1000, end_ms=2000), _n(2030)]) == {"hold_release": 1}
+    assert _checks([_n(1000, end_ms=2000), _n(2100)]) == {}
+    assert _checks([_n(1000), _n(1050)]) == {"short_gap": 1}
+    assert _checks([_n(1000), _n(1050)], gap_ms=40) == {}
+    assert _checks([_n(1000, end_ms=1000)]) == {"degenerate_hold": 1}
+    assert _checks([_n(99_990, end_ms=100_500)]) == {"outside_audio": 1}
+
+
+def test_stats():
+    notes = [_n(0), _n(100, lane=1), _n(100, lane=0), _n(900, end_ms=1500), _n(2500)]
+    notes.sort(key=lambda n: (n["sample"], n["lane"]))
+    s = map_stats(notes, 1000, 3000)
+    assert (s["notes"], s["holds"], s["chords"], s["lanes_used"]) == (5, 1, 1, 2)
+    assert s["peak_nps"] == 4.0 and s["nps"] == 2.0
+    assert s["min_lane_gap_ms"] == 100.0
+    assert s["density"]["counts"] == [4, 0, 1]
+    assert s["hold_ms"] == 600.0
+
+
+def test_ms_rounds_half_to_even():
+    assert ms(1, 2000) == 0  # 0.5 ms
+    assert ms(3, 2000) == 2  # 1.5 ms
+    assert ms(5, 2000) == 2  # 2.5 ms
+    assert ms(Fraction(-1, 1), 2000) == 0
+
+
+# -- audio, stems, CLI ------------------------------------------------------------------ #
+
+
+@pytest.fixture
+def chart_with_audio(tmp_path):
+    """spec/example.chart.json beside a generated canonical audio file (a few clicks)."""
+    chart = read_json(ROOT / "spec" / "example.chart.json")
+    sr, n, ch = (
+        chart["audio"]["sample_rate"],
+        chart["audio"]["num_samples"],
+        chart["audio"]["channels"],
+    )
+    rng = np.random.default_rng(0)
+    x = np.zeros((n, ch))
+    for e in chart["events"]:
+        k = np.arange(min(2000, n - e["sample"]))
+        x[e["sample"] + k, :] = (0.5 * np.exp(-k / 300) * rng.standard_normal(len(k)))[:, None]
+    pcm = np.round(x * 32767).astype(np.int16)
+    audio_io.write_flac16(tmp_path / "audio.flac", pcm, sr)
+    chart["audio"]["pcm_sha256"] = audio_io.pcm_sha256(
+        audio_io.read_pcm16(tmp_path / "audio.flac")[0]
+    )
+    (tmp_path / "chart.json").write_text(json.dumps(chart))
+    stems = tmp_path / "stems"
+    stems.mkdir()
+    audio_io.write_flac16(stems / "drums.flac", pcm, sr)
+    audio_io.write_flac16(stems / "bass.flac", pcm[:-1], sr)  # wrong length: left out
+    return tmp_path / "chart.json"
+
+
+@pytest.mark.parametrize("mode", ["copy", "wav"])
+def test_audio_is_the_canonical_pcm(chart_with_audio, tmp_path, mode):
+    res = export_package(chart_with_audio, tmp_path / "pkg", ExportOptions(audio=mode))
+    a = res.manifest["audio"]
+    pcm, sr = audio_io.read_pcm16(tmp_path / "pkg" / a["file"])
+    assert audio_io.pcm_sha256(pcm) == a["pcm_sha256"]
+    song = read_json(tmp_path / "pkg" / "song.json")
+    assert len(song["energy"]["values"]) == -(-a["num_samples"] // (sr // 10))
+    assert max(song["energy"]["values"]) == 1.0
+    assert load_package(tmp_path / "pkg").verify_files() == []
+
+
+def test_stems_of_charted_parts_with_the_canonical_length(chart_with_audio, tmp_path):
+    chart = read_json(chart_with_audio)
+    chart["charts"].append(
+        {
+            "id": "drums.easy",
+            "tier": "easy",
+            "level": 2,
+            "time_basis": "measured",
+            "selector": chart["charts"][0]["selector"],
+            "instrument": "drums",
+            "lanes": {"count": 5, "scheme": "drum_kit"},
+            "notes": [{"event": "e0000", "type": "tap", "lane": 0}],
+        }
+    )
+    chart_with_audio.write_text(json.dumps(chart))
+    opts = ExportOptions(stems_dir=chart_with_audio.parent / "stems", min_piece_notes=1)
+    res = export_package(chart_with_audio, tmp_path / "pkg", opts)
+    assert [s["part"] for s in res.manifest["stems"]] == ["drums"]
+    drums = next(p for p in res.manifest["parts"] if p["id"] == "drums")
+    assert drums["stem"] == "stems/drums.flac" and drums["pieces"] == ["kick"]
+    assert {m["id"] for m in res.manifest["maps"]} >= {"drums.easy", "drums.kick.easy"}
+
+
+def test_export_refuses_a_foreign_directory_and_replaces_its_own(chart_with_audio, tmp_path):
+    from m2m.beatmap.export import ExportError
+
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "notes.txt").write_text("mine")
+    with pytest.raises(ExportError):
+        export_package(chart_with_audio, other)
+    out = tmp_path / "pkg"
+    export_package(chart_with_audio, out)
+    (out / "maps" / "stale.json").write_text("{}")
+    export_package(chart_with_audio, out, ExportOptions(audio="wav"))
+    assert not (out / "maps" / "stale.json").exists() and not (out / "audio.flac").exists()
+
+
+def test_core_detail_writes_only_the_core(chart_with_audio, tmp_path):
+    res = export_package(chart_with_audio, tmp_path / "pkg", ExportOptions(detail="core"))
+    for doc in res.maps.values():
+        for n in doc["notes"]:
+            assert set(n) <= {"time_ms", "lane", "type", "end_time_ms"}
+    assert res.manifest["maps"][0]["subset_of"] == "full.hard"
+
+
+def test_cli_export(tmp_path, capsys):
+    from m2m.cli import main
+
+    assert (
+        main(
+            [
+                "export",
+                str(ROOT / "spec/example.chart.json"),
+                "--out",
+                str(tmp_path / "p"),
+                "--audio",
+                "none",
+            ]
+        )
+        == 0
+    )
+    assert "2 maps" in capsys.readouterr().out
+    assert (
+        main(["export", str(ROOT / "spec/example.chart.json"), "--out", str(tmp_path / "q")]) == 1
+    )
+
+
+def test_whole_song_charts_without_lanes_get_one_lane():
+    chart = read_json(ROOT / "spec" / "example.chart.json")
+    maps, _ = build_maps(chart, ExportOptions())
+    for m in maps:
+        assert m["lanes"] == {"count": 1, "scheme": "single", "names": ["full"]}
+        assert {n["lane"] for n in m["notes"]} == {0}

@@ -1,0 +1,321 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://m2m.local/schemas/beatmap/1/song.schema.json",
+  "title": "m2m-beatmap song (format 1.x)",
+  "description": "Song-level timing and musical context shared by every map: tempo, timing points, beat and bar lines, sections, a preview window, a loudness curve.",
+  "type": "object",
+  "required": [
+    "format",
+    "format_version",
+    "document",
+    "tempo",
+    "timing_points",
+    "beats"
+  ],
+  "properties": {
+    "format": {
+      "const": "m2m-beatmap",
+      "description": "Identifies an m2m-beatmap document."
+    },
+    "format_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$",
+      "description": "Semantic version of the format. A 1.x reader reads every 1.y document (it ignores fields it does not know); a different major version is not readable."
+    },
+    "document": {
+      "const": "song",
+      "description": "Which document of the package this is."
+    },
+    "ext": {
+      "$ref": "#/$defs/ext"
+    },
+    "tempo": {
+      "type": "object",
+      "required": [
+        "kind",
+        "anchors",
+        "time_signatures"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "anchors": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "beat",
+              "sample",
+              "time_ms"
+            ],
+            "properties": {
+              "beat": {
+                "$ref": "#/$defs/beat"
+              },
+              "sample": {
+                "$ref": "#/$defs/sample"
+              },
+              "time_ms": {
+                "$ref": "#/$defs/ms"
+              }
+            }
+          },
+          "description": "The exact tempo map: beat and sample are linear between consecutive anchors and extrapolated beyond the ends."
+        },
+        "time_signatures": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "beat",
+              "numerator",
+              "denominator"
+            ],
+            "properties": {
+              "beat": {
+                "$ref": "#/$defs/beat"
+              },
+              "numerator": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "denominator": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "time_ms": {
+                "$ref": "#/$defs/ms"
+              }
+            }
+          }
+        },
+        "confidence": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "timing_points": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Where tempo or metre change, for scroll speed and beat lines. The first one also applies before its time.",
+      "items": {
+        "type": "object",
+        "required": [
+          "time_ms",
+          "bpm",
+          "beat_length_ms",
+          "meter"
+        ],
+        "properties": {
+          "time_ms": {
+            "$ref": "#/$defs/ms"
+          },
+          "sample": {
+            "$ref": "#/$defs/sample"
+          },
+          "beat": {
+            "$ref": "#/$defs/beat"
+          },
+          "bpm": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "beat_length_ms": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "meter": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Beats per bar."
+          },
+          "meter_denominator": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "start_ms",
+          "end_ms"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "intro, verse, pre-chorus, chorus, bridge, inst, build, drop, breakdown, outro, silence, or free text."
+          },
+          "start_ms": {
+            "$ref": "#/$defs/ms"
+          },
+          "end_ms": {
+            "$ref": "#/$defs/ms"
+          },
+          "start_sample": {
+            "$ref": "#/$defs/sample"
+          },
+          "end_sample": {
+            "$ref": "#/$defs/sample"
+          },
+          "start_beat": {
+            "$ref": "#/$defs/beat"
+          },
+          "end_beat": {
+            "$ref": "#/$defs/beat"
+          },
+          "intensity": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "repeat_cluster": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Sections with the same value repeat the same material."
+          }
+        }
+      }
+    },
+    "preview": {
+      "type": "object",
+      "required": [
+        "start_ms",
+        "end_ms"
+      ],
+      "properties": {
+        "start_ms": {
+          "$ref": "#/$defs/ms"
+        },
+        "end_ms": {
+          "$ref": "#/$defs/ms"
+        },
+        "source": {
+          "type": "string"
+        }
+      }
+    },
+    "beats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "time_ms",
+          "beat",
+          "bar",
+          "beat_in_bar"
+        ],
+        "properties": {
+          "time_ms": {
+            "$ref": "#/$defs/ms"
+          },
+          "sample": {
+            "$ref": "#/$defs/sample"
+          },
+          "beat": {
+            "type": "integer"
+          },
+          "bar": {
+            "type": "integer",
+            "description": "Bar number; bar 0 starts at beat 0."
+          },
+          "beat_in_bar": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "0 on the downbeat."
+          }
+        }
+      },
+      "description": "Every whole beat inside the audio, for beat and bar lines."
+    },
+    "energy": {
+      "type": "object",
+      "required": [
+        "hop_ms",
+        "values"
+      ],
+      "properties": {
+        "hop_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "floor_db": {
+          "type": "number"
+        },
+        "reference": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "description": "Loudness per window k covering [k, k + 1) * hop_ms: 0 at floor_db or quieter, 1 at the loudest window."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ext": {
+      "type": "object",
+      "description": "Extensions by third parties, under namespaced keys (reverse DNS, e.g. 'com.example.lighting'). The format never defines keys here.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+      }
+    },
+    "beat": {
+      "description": "Exact musical position [whole, numerator, denominator] = whole + numerator/denominator, in canonical form (m2m-chart/0.1). Beat 0 is the first downbeat.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        }
+      ],
+      "items": false,
+      "minItems": 3
+    },
+    "ms": {
+      "type": "integer",
+      "description": "Milliseconds from the first PCM frame of the audio file: round half to even of sample * 1000 / sample_rate."
+    },
+    "sample": {
+      "type": "integer",
+      "description": "Exact sample index (frame) into the canonical audio."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

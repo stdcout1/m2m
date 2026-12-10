@@ -1,0 +1,440 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://m2m.local/schemas/beatmap/1/manifest.schema.json",
+  "title": "m2m-beatmap manifest (format 1.x)",
+  "description": "The entry point of a beatmap package: the song, its audio, every map, and the package's files.",
+  "type": "object",
+  "required": [
+    "format",
+    "format_version",
+    "document",
+    "song",
+    "audio",
+    "timing",
+    "maps"
+  ],
+  "properties": {
+    "format": {
+      "const": "m2m-beatmap",
+      "description": "Identifies an m2m-beatmap document."
+    },
+    "format_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+\\.[0-9]+$",
+      "description": "Semantic version of the format. A 1.x reader reads every 1.y document (it ignores fields it does not know); a different major version is not readable."
+    },
+    "document": {
+      "const": "manifest",
+      "description": "Which document of the package this is."
+    },
+    "ext": {
+      "$ref": "#/$defs/ext"
+    },
+    "song": {
+      "type": "object",
+      "required": [
+        "title",
+        "duration_ms"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "artist": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "duration_ms": {
+          "$ref": "#/$defs/ms"
+        },
+        "source_file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "required": [
+        "file",
+        "sample_rate",
+        "num_samples",
+        "pcm_sha256"
+      ],
+      "properties": {
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The audio to play, relative to the manifest; null when the package carries none (supply audio that decodes to pcm_sha256)."
+        },
+        "encoding": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "flac or wav: lossless, the canonical samples."
+        },
+        "sample_rate": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "channels": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "num_samples": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Frames per channel."
+        },
+        "duration_ms": {
+          "$ref": "#/$defs/ms"
+        },
+        "pcm_sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "SHA-256 of the decoded PCM as interleaved signed 16-bit little-endian samples."
+        },
+        "sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "SHA-256 of the file's bytes."
+        }
+      }
+    },
+    "timing": {
+      "type": "object",
+      "required": [
+        "unit",
+        "origin",
+        "rounding",
+        "max_rounding_error_ms"
+      ],
+      "properties": {
+        "unit": {
+          "const": "ms"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "rounding": {
+          "type": "string"
+        },
+        "max_rounding_error_ms": {
+          "type": "number"
+        },
+        "measured": {
+          "type": "object",
+          "properties": {
+            "times": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_error_ms": {
+              "type": "number",
+              "minimum": 0
+            },
+            "within_ms": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "sync_reference": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What point of a sound a time marks (m2m-chart sync_convention): attack_start, onset_strength_peak, perceptual_attack."
+        },
+        "sync_bias_ms": {
+          "type": "number"
+        }
+      }
+    },
+    "song_file": {
+      "type": "string",
+      "description": "Path of the song document."
+    },
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pieces": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timing_p95_ms": {
+            "type": "number",
+            "description": "Measured 95th-percentile timing error of this part's notes (the benchmark's, not this song's)."
+          },
+          "timing_measured": {
+            "type": "boolean",
+            "description": "false: no truth exists for this part; the largest measured value stands in."
+          },
+          "hit_windows_ms": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Suggested +- windows per judgement (advisory)."
+          },
+          "stem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The part's separated stem in the package, if included."
+          }
+        }
+      }
+    },
+    "maps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "file",
+          "part",
+          "tier",
+          "level",
+          "lane_count",
+          "notes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string",
+            "description": "Path of the map document, relative to the manifest."
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "part": {
+            "type": "string"
+          },
+          "piece": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tier": {
+            "type": "string"
+          },
+          "level": {
+            "type": "number"
+          },
+          "difficulty_index": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lane_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "time_basis": {
+            "enum": [
+              "grid",
+              "measured"
+            ]
+          },
+          "notes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "holds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nps": {
+            "type": "number"
+          },
+          "peak_nps": {
+            "type": "number"
+          },
+          "subset_of": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The next harder map of the same part (and piece) when every note of this map is a sound that map plays or merges."
+          },
+          "checks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Count per playability check that fired."
+          }
+        }
+      }
+    },
+    "stems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "part",
+          "file"
+        ],
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "pcm_sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "separator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "energy": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the separator's stem carries usable energy."
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "description": "Every file of the package but the manifest, with its checksum.",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "sha256"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "canonical_chart": {
+          "type": "object"
+        },
+        "pipeline": {
+          "type": "object"
+        },
+        "models": {
+          "type": "object"
+        },
+        "exporter": {
+          "type": "object"
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "ext": {
+      "type": "object",
+      "description": "Extensions by third parties, under namespaced keys (reverse DNS, e.g. 'com.example.lighting'). The format never defines keys here.",
+      "propertyNames": {
+        "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+      }
+    },
+    "beat": {
+      "description": "Exact musical position [whole, numerator, denominator] = whole + numerator/denominator, in canonical form (m2m-chart/0.1). Beat 0 is the first downbeat.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        }
+      ],
+      "items": false,
+      "minItems": 3
+    },
+    "ms": {
+      "type": "integer",
+      "description": "Milliseconds from the first PCM frame of the audio file: round half to even of sample * 1000 / sample_rate."
+    },
+    "sample": {
+      "type": "integer",
+      "description": "Exact sample index (frame) into the canonical audio."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
