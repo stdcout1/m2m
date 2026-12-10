@@ -62,6 +62,14 @@ associated beatmaps in research papers").
 - **Truth ends at the excerpt** (datasets 0.2.0, section 6.8), as chart lengths do. Only hold
   keys move, all up: piano easy hold precision at 50 ms, separated, 0.537 → 0.554. Onset
   keys, and so the ranks, do not move.
+- **Absorb changes no rank** (split_v1 0.7.0, main 9009eb7; section 6.11).
+  - Only the drums move. Expert recall falls by up to 0.011 as the kicks inside the 808s go.
+    F1 and p95 tie on Slakh.
+  - Every leading group keeps its members on all five sets. On Tier A, drums p99 stays 2.3 to
+    5.2 ms.
+  - Expert drums hold 3.7 to 7.5 times as many 808s. On Slakh, hold recall at 50 ms goes from
+    0.06–0.12 to 0.64–0.80, with precision 0.94 to 0.98.
+  - On RWC-P hold precision falls, 0.689 → 0.485.
 - **Holds** (split_v1 0.3.0, section 6.6). Every split chart now holds the way the default
   does: the same planner, and the same lattice with 808 lengths on kicks.
   - Onsets do not move. Pitched parts stay within a note; drums take the default's level gate
@@ -1652,6 +1660,98 @@ chart the same vocals (Basic Pitch notes timed by `bp_fluxpair`), so they share 
 - **Tempo.** Beat This! trained on RWC pop, so the grid variants' tempo is in-sample here,
   which flatters the grid if anything.
 
+### 6.11 `split` at split_v1 0.7.0: long notes continue through the kicks inside them (absorb)
+
+Since 9009eb7 (track C, docs/tracks/C.md "Taps inside a long note"), `split` is split_v1 0.7.0.
+In every drums tier an 808 holds through the kicks inside it, and those kicks go. From normal up
+the other pieces stay inside the hold on their own lanes. In easy every part's holds absorb, but
+since heuristic_v1 1.3.1 that touches drum holds only. At the coordinator's request `split`
+alone was rerun at de07f9c on the five sets of 6.9 and 6.10, in the work directories of its
+1447f2b runs: every stage before the lattice was cached, and each run took 4 to 6.5 minutes.
+It is set against its 1447f2b rows (split_v1 0.6.1), and the other profiles keep theirs.
+
+- **Hold numbers are on one metrics code.** At de07f9c, chartmetrics takes the minimum hold
+  per tier (easy 1.5 beats; 2 at 1447f2b) and reports `hold_lane_overlap`. So the 1447f2b
+  charts were rescored at de07f9c (copies; the result files are untouched).
+- Every table: the block "`split` at split_v1 0.7.0" of `SPLIT/tables.md`; raw output:
+  `shared/cache/split/scratch/absorb/`.
+
+**Only the drums change.** Bass, guitar, piano and vocals score the same in every tier and on
+every set, to the last digit. Drums, the 0.6.1 value and the paired difference 0.7.0 − 0.6.1
+with its 95 % interval over songs, expert (RWC-P on its MIDI at 50 ms):
+
+| set | notes | F1t 10 ms | recall t 10 ms | p95t (ms) |
+|---|---|---|---|---|
+| test split, true | 5,084 → 5,065 | 0.795, −0.000 [−0.002, +0.001] | 0.710, −0.001 [−0.003, +0.000] | 5.1, +0.0 [−0.0, +0.0] |
+| test split, separated | 5,073 → 5,053 | 0.790, −0.000 [−0.002, +0.002] | 0.705, −0.001 [−0.003, +0.000] | 5.4, −0.0 [−0.2, +0.0] |
+| BabySlakh, true | 2,673 → 2,585 | 0.708, −0.004 [−0.015, +0.008] | 0.586, −0.011 [−0.021, −0.003] | 8.4, −0.0 [−0.0, +0.4] |
+| BabySlakh, separated | 2,652 → 2,564 | 0.703, −0.004 [−0.014, +0.007] | 0.580, −0.011 [−0.020, −0.004] | 7.9, +0.0 [−0.0, +0.2] |
+| RWC-P (F1 and recall at 50 ms) | 4,572 → 4,526 | 0.841, −0.003 [−0.006, −0.000] | 0.767, −0.006 [−0.011, −0.002] | |
+
+- **Expert: a tie on the ranking keys** on all four Slakh sets. The kicks inside the 808s go,
+  so recall falls where there are many.
+  - On BabySlakh they are 3.3 % of the expert drum notes, and recall falls by 0.011, beyond the
+    interval, as track C measured (its 0.703 → 0.699 is the separated row here).
+  - On the test split they are 0.4 % of the notes, and recall falls by 0.001.
+  - F1t at 10 ms and p95t tie everywhere.
+- **Easy loses beyond the interval on every set.** F1t at 10 ms falls −0.003 and −0.005 on
+  the test split, and −0.013 and −0.011 on BabySlakh (true and separated); F1 at 50 ms falls
+  −0.005 on RWC-P.
+- **Normal and hard lose less.** Normal falls −0.006 and −0.005 on BabySlakh. On RWC-P every
+  tier falls 0.002 to 0.005 at 50 ms. The rules do not rank these tiers.
+
+**The ranks hold** (rule 2, tight keys, expert, 0.7.0 in place of 0.6.1, identical items). On
+all four Slakh sets every leading group has the same members as at 1447f2b, and so does every
+RWC-P rank.
+- `split`'s drums stay in the leading group everywhere. The closest margin is BabySlakh's
+  separated stems, where A leads `split` on F1t at 10 ms by +0.013 [−0.013, +0.044]; it was
+  +0.009 [−0.015, +0.039] at 0.6.1.
+- Bass is untouched: `split` still wins it outright on the test split's separated stems
+  (+0.013 [+0.008, +0.018] over `split_bp_only` on F1t at 10 ms).
+- On RWC-P, the measured drums now lead `split`'s at 50 ms by +0.031 [+0.012, +0.052], up
+  from +0.027.
+- **Rule 1 holds too.** I reran `split` on Tier A (`tier_a` with every variant,
+  `tier_a_struct` and `tier_a_808`, from cached work), against its last Tier A run (0c00ab9,
+  0.6.1 without the 808 layer). Drums p99 on tight truth:
+  - expert 2.34, 2.65 and 3.53 ms, unchanged;
+  - easy 5.22, 4.47 → 4.49 and 3.67 ms.
+- Bass passes as well: expert 10.07, 8.34 and 1.72 ms. Absorb does not touch it (above). Its
+  change since 0c00ab9 came before 1447f2b, with the 808 layer, which also gives the 808 set a
+  bass chart. The whole-song gates are unchanged.
+
+**Drums holds** (holds against the bass part's sustained notes, where the kicks' 808s are; as
+in 6.8, hold precision here equals the bench key), 0.6.1 rescored → 0.7.0, expert:
+
+| set | holds | hold precision 50 ms | hold recall 50 ms | overlap | lane overlap |
+|---|---|---|---|---|---|
+| test split, true | 85 → 637 | 0.976 → 0.976 | 0.057 → 0.799 | 0 → 0.863 | 0 |
+| test split, separated | 91 → 618 | 0.945 → 0.943 | 0.058 → 0.747 | 0 → 0.850 | 0 |
+| BabySlakh, true | 102 → 374 | 0.990 → 0.971 | 0.115 → 0.642 | 0 → 0.647 | 0 |
+| BabySlakh, separated | 96 → 393 | 0.948 → 0.949 | 0.106 → 0.683 | 0 → 0.690 | 0 |
+| RWC-P, separated | 74 → 293 | 0.689 → 0.485 | 0.088 → 0.412 | 0 → 0.720 | 0 |
+
+- **Absorb does what it was made for.**
+  - From normal up the drums chart holds 2.4 to 9.6 times as many 808s (expert: 3.7 to 7.5
+    times).
+  - The 0.6.1 holds stay in expert (all of them on Slakh, 73 of 74 on RWC-P). The new ones are
+    the longer holds that a note inside used to block: median 1.25 to 1.5 beats, against 1.
+  - In expert, hold recall at 50 ms goes from 0.06 to 0.12 up to 0.64 to 0.80 on Slakh. This
+    matches track C's 0.106 → 0.683 on BabySlakh's separated stems.
+  - `hold_lane_overlap` is 0 in every tier and set: no tap ever sits on a hold's own lane.
+  - Most holds from normal up now have another piece starting inside them on its own lane
+    ("overlap" 0.54 to 0.86).
+- **Easy changes less**: 127 → 150 holds on the test split's true stems, recall at 50 ms
+  0.223 → 0.280. Easy already replaced its inner taps before.
+- **Hold precision holds on Slakh**: 0.94 to 0.99 in every tier at 0.7.0. It moves by −0.035
+  to +0.098; the extremes are in normal, where 0.6.1 had 15 to 49 holds.
+- **On RWC-P it falls**: 0.689 → 0.485 in expert, 0.616 → 0.493 in hard and 0.560 → 0.486 in
+  easy. Normal rises, 0.222 → 0.493, but from 9 holds.
+  - So on recorded songs only about half of the expert holds match a sustained bass note of
+    the MIDI at 50 ms. A match needs the start within 50 ms and the end within 100 ms or 20 %.
+  - RWC-P's truth is DTW-aligned MIDI with note-off ends, and it cannot rank. But it is the
+    only recorded set, so the longer holds are the thing to check by ear on recorded songs.
+- Full tables, every tier: the tables.md block.
+
 ## 7. Winner
 
 ### 7.1 The rule, and how it is read here
@@ -1878,6 +1978,8 @@ What moved, and what to watch:
 - **E-att measured's bass** (not eligible) drops out of the leading group on the test split,
   on p95t.
 - **Vocals** now have truth, and it prefers E-band's timing to the shipped one: decision 8.
+- **Absorb** (split_v1 0.7.0, section 6.11) changes only the drums, and no rank. Every
+  leading group keeps its members on every set, and the Tier A gate still passes.
 - **Recorded music.** On RWC-P at 50 ms, `split`'s grid drums and bass lose notes that
   measured time keeps (section 6.10). The MIDI cannot rank, but it is the only signal from
   recorded songs here, and it points away from the grid, for the bass above all.
@@ -1902,6 +2004,7 @@ CPU only (16 threads, torch at 6), from the result files and stage records.
 | six profiles on the Slakh test split (32 songs at 44.1 kHz), true stems | 30.0 to 36.7 | 823 to 865 MB; `split` 1,102 MB | D2 and A cheapest (30.6, 30.0) |
 | the same, separated | 417.6 to 421.6 | 818 to 837 MB; `split`, whose run separated, 2,661 MB | separation's recorded compute added; the separation itself took 3.7 hours for 32 audio minutes |
 | ten profiles on RWC-P (30 songs of 45 s), separated | 473.6 to 479.4 | 664 to 691 MB; `split`, whose run separated, 2,468 MB | separation's recorded compute added |
+| `split` at de07f9c (split_v1 0.7.0) on those five sets, from their cached work (section 6.11) | 30.2 to 692.8, as before | 943 to 1,101 MB | 4 to 6.5 minutes of wall time per run; every stage before the lattice cached |
 | lattice (snapping, merging, per-band drum timing) | 7.1 | | |
 | `heuristic_v1` + `split_v1` | 1.7 | | |
 | A, C, D1, D2 on true stems (Slakh, `--oracle tempo,stems`) | 32 to 35 | 823 to 829 MB | the variants share their detectors; the spread is noise |

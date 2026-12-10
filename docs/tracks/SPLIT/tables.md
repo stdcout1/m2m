@@ -4633,3 +4633,1142 @@ A = split+slakhtest+sep  B = split_bp+slakhtest+sep  (32 songs, tier expert)
 == piano (28 songs charted by both)
    timing_p95_ms_tight        A   11.0927  B   14.2609  A-B -3.1682  95% [-6.7712, +3.0048]
    f1_tight_10ms              A    0.7093  B    0.7010  A-B +0.0083  95% [-0.0825, +0.0972]
+
+## `split` at split_v1 0.7.0 (absorb, de07f9c) against its 1447f2b rows: five sets, and Tier A's per-instrument gate
+
+SPLIT.md section 6.11. `split` alone was rerun at de07f9c (split_v1 0.7.0: long notes continue through the kicks inside them) in the work directories of its 1447f2b runs, so every stage before the lattice was cached; the other profiles are their 1447f2b rows. split_070 is the 0.7.0 run, split_061 the 1447f2b one. Identical items per instrument (`--charted-by-all`). Compare: paired bootstrap over songs (1000 draws), A = 0.7.0 minus B = 0.6.1. Hold numbers: the 1447f2b charts rescored at de07f9c, whose chartmetrics takes the minimum hold per tier (easy 1.5 beats, 2 before), against the 0.7.0 runs; a drum chart's holds are scored against the bass part's sustained notes. Raw output: `shared/cache/split/scratch/absorb/`.
+
+Files, test split, true stems (row name: split file under `shared/results/SPLIT/`):
+
+- split_070: `split+slakhtest+oracle_stems/20261210T151827Z_de07f9c.split.json`
+- split_061: `split+slakhtest+oracle_stems/20261210T105152Z_1447f2b.split.json`
+- bp_only: `split_bp_only+slakhtest+oracle_stems/20261210T105906Z_1447f2b.split.json`
+- Epair_mixed: `split_bp_fluxpair_mixed+slakhtest+oracle_stems/20261210T111200Z_1447f2b.split.json`
+- Eatt_meas: `split_bp_attack_measured+slakhtest+oracle_stems/20261210T111936Z_1447f2b.split.json`
+- D2: `split_bp_measured+slakhtest+oracle_stems/20261210T112941Z_1447f2b.split.json`
+- A: `split_bp+slakhtest+oracle_stems/20261210T113251Z_1447f2b.split.json`
+
+Files, test split, separated stems (row name: split file under `shared/results/SPLIT/`):
+
+- split_070: `split+slakhtest+sep/20261210T152444Z_de07f9c.split.json`
+- split_061: `split+slakhtest+sep/20261210T141430Z_1447f2b.split.json`
+- bp_only: `split_bp_only+slakhtest+sep/20261210T142037Z_1447f2b.split.json`
+- Epair_mixed: `split_bp_fluxpair_mixed+slakhtest+sep/20261210T143117Z_1447f2b.split.json`
+- Eatt_meas: `split_bp_attack_measured+slakhtest+sep/20261210T143745Z_1447f2b.split.json`
+- D2: `split_bp_measured+slakhtest+sep/20261210T144620Z_1447f2b.split.json`
+- A: `split_bp+slakhtest+sep/20261210T144944Z_1447f2b.split.json`
+
+Files, BabySlakh, true stems (row name: split file under `shared/results/SPLIT/`):
+
+- split_070: `split+oracle_stems/20261210T151628Z_de07f9c.split.json`
+- split_061: `split+oracle_stems/20261210T083516Z_1447f2b.split.json`
+- bp_only: `split_bp_only+oracle_stems/20261210T120954Z_1447f2b.split.json`
+- Epair_mixed: `split_bp_fluxpair_mixed+oracle_stems/20261210T121615Z_1447f2b.split.json`
+- Eatt_meas: `split_bp_attack_measured+oracle_stems/20261210T121951Z_1447f2b.split.json`
+- D2: `split_bp_measured+oracle_stems/20261210T122502Z_1447f2b.split.json`
+- A: `split_bp+oracle_stems/20261210T122659Z_1447f2b.split.json`
+
+Files, BabySlakh, separated stems (row name: split file under `shared/results/SPLIT/`):
+
+- split_070: `split+sep/20261210T152027Z_de07f9c.split.json`
+- split_061: `split+sep/20261210T085324Z_1447f2b.split.json`
+- bp_only: `split_bp_only+sep/20261210T123108Z_1447f2b.split.json`
+- Epair_mixed: `split_bp_fluxpair_mixed+sep/20261210T123510Z_1447f2b.split.json`
+- Eatt_meas: `split_bp_attack_measured+sep/20261210T123904Z_1447f2b.split.json`
+- D2: `split_bp_measured+sep/20261210T124341Z_1447f2b.split.json`
+- A: `split_bp+sep/20261210T124538Z_1447f2b.split.json`
+
+Files, RWC-P, separated stems (row name: split file under `shared/results/SPLIT/`):
+
+- split_070: `split+rwcp+sep/20261210T151607Z_de07f9c.split.json`
+- split_061: `split+rwcp+sep/20261210T102158Z_1447f2b.split.json`
+- bp_only: `split_bp_only+rwcp+sep/20261210T102531Z_1447f2b.split.json`
+- Epair_mixed: `split_bp_fluxpair_mixed+rwcp+sep/20261210T103332Z_1447f2b.split.json`
+- D2: `split_bp_measured+rwcp+sep/20261210T104244Z_1447f2b.split.json`
+- A: `split_bp+rwcp+sep/20261210T104606Z_1447f2b.split.json`
+- Epair_timed: `split_bp_fluxpair_timed+rwcp+sep/20261210T105234Z_1447f2b.split.json`
+- D1: `split_bp_timed+rwcp+sep/20261210T105856Z_1447f2b.split.json`
+- Eband: `split_bp_noteband_measured+rwcp+sep/20261210T110849Z_1447f2b.split.json`
+- Esub: `split_bp_subframe_measured+rwcp+sep/20261210T111801Z_1447f2b.split.json`
+- B_meas: `split_flux_measured+rwcp+sep/20261210T112541Z_1447f2b.split.json`
+
+Files, Tier A (`split` at 0c00ab9, before the 808 layer, and at de07f9c) (row name: split file under `shared/results/SPLIT/`):
+
+- tier_a 0c00ab9: `split/20261210T003938Z_0c00ab9.split.json`
+- tier_a 0.7.0: `split/20261210T152921Z_de07f9c.split.json`
+- tier_a_struct 0c00ab9: `split/20261210T004022Z_0c00ab9.split.json`
+- tier_a_struct 0.7.0: `split/20261210T153119Z_de07f9c.split.json`
+- tier_a_808 0c00ab9: `split/20261210T004147Z_0c00ab9.split.json`
+- tier_a_808 0.7.0: `split/20261210T153145Z_de07f9c.split.json`
+
+### Drums, 0.6.1 value and paired difference 0.7.0 − 0.6.1 [95 % interval], per tier (* beyond the interval); bass, guitar, piano and vocals do not change in any tier or set
+
+| set | tier | F1t 10 | Rt 10 | p95t (ms) |
+|---|---|---|---|---|
+| test split, true | easy | 0.546, -0.003 [-0.006, -0.001] * | 0.380, -0.003 [-0.006, -0.001] * | 4.9, +0.0 [-0.1, +0.1] |
+| test split, true | normal | 0.644, -0.001 [-0.003, +0.000] | 0.484, -0.001 [-0.003, +0.000] | 4.3, -0.0 [-0.1, +0.0] |
+| test split, true | hard | 0.731, -0.000 [-0.002, +0.001] | 0.600, -0.001 [-0.003, +0.000] | 5.2, -0.0 [-0.0, +0.0] |
+| test split, true | expert | 0.795, -0.000 [-0.002, +0.001] | 0.710, -0.001 [-0.003, +0.000] | 5.1, +0.0 [-0.0, +0.0] |
+| test split, separated | easy | 0.541, -0.005 [-0.010, -0.001] * | 0.377, -0.005 [-0.010, -0.001] * | 5.3, +0.1 [-0.1, +0.3] |
+| test split, separated | normal | 0.640, -0.001 [-0.002, +0.000] | 0.480, -0.001 [-0.003, +0.000] | 4.8, -0.0 [-0.2, +0.0] |
+| test split, separated | hard | 0.727, -0.000 [-0.002, +0.001] | 0.597, -0.001 [-0.003, +0.000] | 5.3, -0.0 [-0.2, +0.0] |
+| test split, separated | expert | 0.790, -0.000 [-0.002, +0.002] | 0.705, -0.001 [-0.003, +0.000] | 5.4, -0.0 [-0.2, +0.0] |
+| BabySlakh, true | easy | 0.488, -0.013 [-0.026, -0.002] * | 0.327, -0.011 [-0.025, -0.002] * | 7.1, +0.0 [-0.1, +0.5] |
+| BabySlakh, true | normal | 0.562, -0.006 [-0.015, -0.001] * | 0.398, -0.006 [-0.015, -0.001] * | 6.9, +0.1 [-0.0, +0.3] |
+| BabySlakh, true | hard | 0.640, -0.006 [-0.016, +0.003] | 0.490, -0.010 [-0.020, -0.003] * | 7.3, +0.2 [-0.0, +0.3] |
+| BabySlakh, true | expert | 0.708, -0.004 [-0.015, +0.008] | 0.586, -0.011 [-0.021, -0.003] * | 8.4, -0.0 [-0.0, +0.4] |
+| BabySlakh, separated | easy | 0.484, -0.011 [-0.023, -0.003] * | 0.324, -0.010 [-0.021, -0.003] * | 7.4, +0.0 [-0.1, +0.5] |
+| BabySlakh, separated | normal | 0.558, -0.005 [-0.011, -0.001] * | 0.395, -0.005 [-0.012, -0.001] * | 7.4, +0.0 [-0.0, +0.2] |
+| BabySlakh, separated | hard | 0.630, -0.006 [-0.015, +0.004] | 0.481, -0.010 [-0.019, -0.003] * | 7.6, -0.0 [-0.0, +0.3] |
+| BabySlakh, separated | expert | 0.703, -0.004 [-0.014, +0.007] | 0.580, -0.011 [-0.020, -0.004] * | 7.9, +0.0 [-0.0, +0.2] |
+
+| set | tier | F1 50 (MIDI) | R 50 (MIDI) | P 50 (MIDI) |
+|---|---|---|---|---|
+| RWC-P, separated | easy | 0.494, -0.005 [-0.011, -0.001] * | 0.330, -0.005 [-0.010, -0.001] * | 0.986, -0.000 [-0.001, -0.000] |
+| RWC-P, separated | normal | 0.625, -0.002 [-0.003, -0.000] * | 0.458, -0.002 [-0.003, -0.000] * | 0.982, -0.000 [-0.000, -0.000] |
+| RWC-P, separated | hard | 0.746, -0.003 [-0.006, -0.001] * | 0.611, -0.005 [-0.009, -0.002] * | 0.959, +0.002 [-0.000, +0.005] |
+| RWC-P, separated | expert | 0.841, -0.003 [-0.006, -0.000] * | 0.767, -0.006 [-0.011, -0.002] * | 0.930, +0.002 [-0.000, +0.005] |
+
+### Drums holds per tier, 0.6.1 (rescored) → 0.7.0
+
+| set | tier | notes | holds | HP 50 | HR 50 | coverage | overlap | lane overlap |
+|---|---|---|---|---|---|---|---|---|
+| test split, true | easy | 2,562 → 2,536 | 127 → 150 | 0.984 → 0.987 | 0.223 → 0.280 | 0.255 → 0.300 | 0.000 | 0.000 |
+| test split, true | normal | 3,286 → 3,279 | 45 → 305 | 0.978 → 0.990 | 0.071 → 0.666 | 0.071 → 0.666 | 0.000 → 0.846 | 0.000 |
+| test split, true | hard | 4,172 → 4,158 | 142 → 632 | 0.979 → 0.978 | 0.102 → 0.792 | 0.076 → 0.762 | 0.000 → 0.763 | 0.000 |
+| test split, true | expert | 5,084 → 5,065 | 85 → 637 | 0.976 → 0.976 | 0.057 → 0.799 | 0.047 → 0.770 | 0.000 → 0.863 | 0.000 |
+| test split, separated | easy | 2,558 → 2,520 | 136 → 164 | 0.941 → 0.939 | 0.247 → 0.307 | 0.268 → 0.324 | 0.000 | 0.000 |
+| test split, separated | normal | 3,268 → 3,257 | 49 → 308 | 0.857 → 0.955 | 0.064 → 0.639 | 0.065 → 0.638 | 0.000 → 0.821 | 0.000 |
+| test split, separated | hard | 4,169 → 4,154 | 141 → 612 | 0.957 → 0.944 | 0.096 → 0.739 | 0.061 → 0.733 | 0.000 → 0.765 | 0.000 |
+| test split, separated | expert | 5,073 → 5,053 | 91 → 618 | 0.945 → 0.943 | 0.058 → 0.747 | 0.038 → 0.739 | 0.000 → 0.850 | 0.000 |
+| BabySlakh, true | easy | 1,386 → 1,338 | 49 → 83 | 1.000 → 0.988 | 0.230 → 0.364 | 0.243 → 0.353 | 0.000 | 0.000 |
+| BabySlakh, true | normal | 1,693 → 1,668 | 18 → 121 | 1.000 → 0.992 | 0.086 → 0.481 | 0.089 → 0.484 | 0.000 → 0.769 | 0.000 |
+| BabySlakh, true | hard | 2,169 → 2,104 | 125 → 359 | 1.000 → 0.978 | 0.144 → 0.618 | 0.128 → 0.587 | 0.000 → 0.568 | 0.000 |
+| BabySlakh, true | expert | 2,673 → 2,585 | 102 → 374 | 0.990 → 0.971 | 0.115 → 0.642 | 0.101 → 0.613 | 0.000 → 0.647 | 0.000 |
+| BabySlakh, separated | easy | 1,381 → 1,338 | 52 → 83 | 0.981 → 0.952 | 0.225 → 0.332 | 0.242 → 0.334 | 0.000 | 0.000 |
+| BabySlakh, separated | normal | 1,688 → 1,668 | 15 → 144 | 1.000 → 0.965 | 0.075 → 0.567 | 0.081 → 0.555 | 0.000 → 0.854 | 0.000 |
+| BabySlakh, separated | hard | 2,149 → 2,078 | 120 → 370 | 0.958 → 0.954 | 0.137 → 0.642 | 0.127 → 0.629 | 0.000 → 0.600 | 0.000 |
+| BabySlakh, separated | expert | 2,652 → 2,564 | 96 → 393 | 0.948 → 0.949 | 0.106 → 0.683 | 0.100 → 0.671 | 0.000 → 0.690 | 0.000 |
+| RWC-P, separated | easy | 1,857 → 1,830 | 25 → 35 | 0.560 → 0.486 | 0.076 → 0.114 | 0.110 → 0.208 | 0.000 | 0.000 |
+| RWC-P, separated | normal | 2,587 → 2,577 | 9 → 67 | 0.222 → 0.493 | 0.025 → 0.228 | 0.026 → 0.315 | 0.000 → 0.836 | 0.000 |
+| RWC-P, separated | hard | 3,535 → 3,501 | 112 → 272 | 0.616 → 0.493 | 0.126 → 0.385 | 0.107 → 0.484 | 0.000 → 0.544 | 0.000 |
+| RWC-P, separated | expert | 4,572 → 4,526 | 74 → 293 | 0.689 → 0.485 | 0.088 → 0.412 | 0.084 → 0.549 | 0.000 → 0.720 | 0.000 |
+
+### Test split, true stems: compare, expert
+
+A = split+slakhtest+oracle_stems  B = split+slakhtest+oracle_stems  (32 songs, tier expert)
+== drums (31 songs charted by both)
+   f1_tight_5ms               A    0.7651  B    0.7652  A-B -0.0001  95% [-0.0016, +0.0012]
+   f1_tight_10ms              A    0.7951  B    0.7952  A-B -0.0001  95% [-0.0016, +0.0013]
+   f1_tight_20ms              A    0.8065  B    0.8066  A-B -0.0001  95% [-0.0016, +0.0014]
+   f1_tight_50ms              A    0.8069  B    0.8069  A-B -0.0001  95% [-0.0016, +0.0014]
+   timing_p95_ms_tight        A    5.0945  B    5.0883  A-B +0.0062  95% [-0.0173, +0.0445]
+   timing_p99_ms_tight        A   10.5879  B   10.5872  A-B +0.0008  95% [-0.0067, +0.0393]
+   precision_tight_10ms       A    0.9057  B    0.9039  A-B +0.0019  95% [-0.0003, +0.0062]
+   recall_tight_10ms          A    0.7086  B    0.7099  A-B -0.0013  95% [-0.0033, +0.0000]
+== bass (31 songs charted by both)
+   f1_tight_5ms               A    0.7502  B    0.7502  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.8005  B    0.8005  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.8283  B    0.8283  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.8358  B    0.8358  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A    8.1271  B    8.1271  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   15.2305  B   15.2305  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.8456  B    0.8456  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.7600  B    0.7600  A-B +0.0000  95% [+0.0000, +0.0000]
+== guitar (32 songs charted by both)
+   f1_tight_5ms               A    0.4301  B    0.4301  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.6329  B    0.6329  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.6867  B    0.6867  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.7124  B    0.7124  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A   19.4187  B   19.4187  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   29.2160  B   29.2160  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.5434  B    0.5434  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.7577  B    0.7577  A-B +0.0000  95% [+0.0000, +0.0000]
+== piano (32 songs charted by both)
+   f1_tight_5ms               A    0.5010  B    0.5010  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.8205  B    0.8205  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.8749  B    0.8749  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.8783  B    0.8783  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A    8.4007  B    8.4007  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   12.2921  B   12.2921  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.8468  B    0.8468  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.7957  B    0.7957  A-B +0.0000  95% [+0.0000, +0.0000]
+
+### Test split, true stems: rank on the tight keys, 0.7.0 in place of 0.6.1
+
+32 songs, tier expert, keys timing_p95_ms_tight, f1_tight_10ms, 1000 draws
+
+== drums (31 songs charted by all)
+   timing_p95_ms_tight      bp_only 5.0883 vs split 5.0945: -0.0062 [-0.0445, +0.0173]  tied
+   timing_p95_ms_tight      bp_only 5.0883 vs Epair_mixed 5.0883: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      bp_only 5.0883 vs Eatt_meas 5.1719: -0.0836 [-0.4744, +0.2840]  tied
+   timing_p95_ms_tight      bp_only 5.0883 vs D2 5.1719: -0.0836 [-0.4744, +0.2840]  tied
+   timing_p95_ms_tight      bp_only 5.0883 vs A 6.9441: -1.8558 [-4.7781, +0.3450]  tied
+   f1_tight_10ms            Eatt_meas 0.8012 vs bp_only 0.7952: +0.0060 [-0.0008, +0.0155]  tied
+   f1_tight_10ms            Eatt_meas 0.8012 vs split 0.7951: +0.0061 [-0.0011, +0.0163]  tied
+   f1_tight_10ms            Eatt_meas 0.8012 vs Epair_mixed 0.7953: +0.0059 [-0.0009, +0.0154]  tied
+   f1_tight_10ms            Eatt_meas 0.8012 vs D2 0.8012: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            Eatt_meas 0.8012 vs A 0.7891: +0.0121 [-0.0005, +0.0276]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: Eatt_meas, bp_only, split, Epair_mixed, D2, A (then cost, licence, simpler)
+== bass (31 songs charted by all)
+   timing_p95_ms_tight      split 8.1271 vs bp_only 8.6246: -0.4975 [-1.6986, +0.5208]  tied
+   timing_p95_ms_tight      split 8.1271 vs Epair_mixed 14.8681: -6.7410 [-14.5915, +0.5872]  tied
+   timing_p95_ms_tight      split 8.1271 vs Eatt_meas 14.4612: -6.3341 [-10.8558, -0.1818]
+   timing_p95_ms_tight      split 8.1271 vs D2 21.3763: -13.2492 [-17.4632, -7.7549]
+   timing_p95_ms_tight      split 8.1271 vs A 26.5599: -18.4327 [-30.6708, -5.9415]
+   f1_tight_10ms            split 0.8005 vs bp_only 0.7966: +0.0039 [-0.0008, +0.0108]  tied
+   f1_tight_10ms            split 0.8005 vs Epair_mixed 0.7536: +0.0469 [-0.0422, +0.1322]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: split, bp_only, Epair_mixed (then cost, licence, simpler)
+== guitar (32 songs charted by all)
+   timing_p95_ms_tight      D2 19.1076 vs split 19.4187: -0.3110 [-2.3468, +5.6374]  tied
+   timing_p95_ms_tight      D2 19.1076 vs bp_only 19.4187: -0.3110 [-2.3468, +5.6374]  tied
+   timing_p95_ms_tight      D2 19.1076 vs Epair_mixed 19.4187: -0.3110 [-2.3468, +5.6374]  tied
+   timing_p95_ms_tight      D2 19.1076 vs Eatt_meas 19.4187: -0.3110 [-2.3468, +5.6374]  tied
+   timing_p95_ms_tight      D2 19.1076 vs A 34.1239: -15.0162 [-21.6347, -0.3906]
+   f1_tight_10ms            Epair_mixed 0.6330 vs D2 0.5563: +0.0767 [+0.0523, +0.1024]
+   f1_tight_10ms            Epair_mixed 0.6330 vs split 0.6329: +0.0001 [+0.0000, +0.0004]  tied
+   f1_tight_10ms            Epair_mixed 0.6330 vs bp_only 0.6329: +0.0001 [+0.0000, +0.0004]  tied
+   f1_tight_10ms            Epair_mixed 0.6330 vs Eatt_meas 0.6329: +0.0001 [+0.0000, +0.0004]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: Epair_mixed, split, bp_only, Eatt_meas (then cost, licence, simpler)
+== piano (32 songs charted by all)
+   timing_p95_ms_tight      split 8.4007 vs bp_only 8.4158: -0.0151 [-0.1148, +0.0088]  tied
+   timing_p95_ms_tight      split 8.4007 vs Epair_mixed 8.4007: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      split 8.4007 vs Eatt_meas 8.4158: -0.0151 [-0.1148, +0.0088]  tied
+   timing_p95_ms_tight      split 8.4007 vs D2 13.0600: -4.6593 [-5.6720, -2.4123]
+   timing_p95_ms_tight      split 8.4007 vs A 14.7141: -6.3134 [-8.9992, +0.3526]  tied
+   f1_tight_10ms            Epair_mixed 0.8206 vs split 0.8205: +0.0001 [+0.0000, +0.0003]  tied
+   f1_tight_10ms            Epair_mixed 0.8206 vs bp_only 0.8205: +0.0001 [+0.0000, +0.0003]  tied
+   f1_tight_10ms            Epair_mixed 0.8206 vs Eatt_meas 0.8206: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            Epair_mixed 0.8206 vs A 0.7374: +0.0832 [-0.0295, +0.2041]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: Epair_mixed, split, bp_only, Eatt_meas, A (then cost, licence, simpler)
+== other (31 songs charted by all)
+   timing_p95_ms_tight      D2 34.5558 vs Epair_mixed 36.9698: -2.4140 [-4.8125, +1.2759]  tied
+   timing_p95_ms_tight      D2 34.5558 vs Eatt_meas 36.9543: -2.3985 [-4.8125, +1.2348]  tied
+   timing_p95_ms_tight      D2 34.5558 vs A 35.7352: -1.1794 [-7.6281, +6.8242]  tied
+   f1_tight_10ms            A 0.2562 vs D2 0.2252: +0.0310 [-0.0036, +0.0754]  tied
+   f1_tight_10ms            A 0.2562 vs Epair_mixed 0.1953: +0.0609 [-0.0172, +0.1811]  tied
+   f1_tight_10ms            A 0.2562 vs Eatt_meas 0.1951: +0.0612 [-0.0166, +0.1812]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: A, D2, Epair_mixed, Eatt_meas (then cost, licence, simpler)
+
+### Test split, true stems: tight truth, both rows
+
+32 songs common to all files; tier expert; pooled over songs, 95% percentile intervals from 1000 bootstrap draws of songs
+
+**drums**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 31 | 6531 | 5084 | 0.765 [0.701, 0.823] | 0.795 [0.744, 0.842] | 0.807 [0.758, 0.851] | 0.807 [0.758, 0.852] | 5.1 [2.4, 6.5] | 0.6 [0.2, 0.9] |
+| split_070 | 31 | 6531 | 5065 | 0.765 [0.701, 0.823] | 0.795 [0.744, 0.842] | 0.807 [0.757, 0.851] | 0.807 [0.758, 0.852] | 5.1 [2.5, 6.5] | 0.6 [0.2, 0.9] |
+| bp_only | 31 | 6531 | 5084 | 0.765 [0.701, 0.823] | 0.795 [0.744, 0.842] | 0.807 [0.758, 0.851] | 0.807 [0.758, 0.852] | 5.1 [2.4, 6.5] | 0.6 [0.2, 0.9] |
+| Epair_mixed | 31 | 6531 | 5083 | 0.765 [0.701, 0.823] | 0.795 [0.744, 0.842] | 0.807 [0.758, 0.851] | 0.807 [0.758, 0.852] | 5.1 [2.4, 6.5] | 0.6 [0.2, 0.9] |
+| Eatt_meas | 31 | 6531 | 5217 | 0.771 [0.713, 0.825] | 0.801 [0.755, 0.845] | 0.813 [0.767, 0.857] | 0.815 [0.768, 0.858] | 5.2 [2.5, 6.5] | 0.6 [0.2, 1.0] |
+| D2 | 31 | 6531 | 5217 | 0.771 [0.713, 0.825] | 0.801 [0.755, 0.845] | 0.813 [0.767, 0.857] | 0.815 [0.768, 0.858] | 5.2 [2.5, 6.5] | 0.6 [0.2, 1.0] |
+| A | 31 | 6531 | 5084 | 0.713 [0.626, 0.788] | 0.789 [0.736, 0.837] | 0.806 [0.758, 0.851] | 0.807 [0.758, 0.852] | 6.9 [4.3, 9.6] | 1.6 [1.1, 2.0] |
+
+**bass**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 31 | 4151 | 3395 | 0.750 [0.643, 0.834] | 0.801 [0.715, 0.872] | 0.828 [0.758, 0.884] | 0.836 [0.768, 0.891] | 8.1 [4.5, 14.4] | -2.2 [-3.1, -1.3] |
+| split_070 | 31 | 4151 | 3395 | 0.750 [0.643, 0.834] | 0.801 [0.715, 0.872] | 0.828 [0.758, 0.884] | 0.836 [0.768, 0.891] | 8.1 [4.5, 14.4] | -2.2 [-3.1, -1.3] |
+| bp_only | 31 | 4151 | 3396 | 0.746 [0.642, 0.831] | 0.797 [0.710, 0.870] | 0.825 [0.752, 0.882] | 0.834 [0.766, 0.890] | 8.6 [4.7, 14.5] | -2.3 [-3.2, -1.3] |
+| Epair_mixed | 31 | 4151 | 4677 | 0.519 [0.412, 0.600] | 0.754 [0.675, 0.810] | 0.836 [0.778, 0.878] | 0.861 [0.805, 0.900] | 14.9 [11.1, 21.7] | 0.7 [-1.5, 2.7] |
+| Eatt_meas | 31 | 4151 | 4419 | 0.773 [0.692, 0.841] | 0.824 [0.747, 0.880] | 0.888 [0.845, 0.915] | 0.903 [0.867, 0.927] | 14.5 [6.3, 17.5] | -1.6 [-2.8, -0.1] |
+| D2 | 31 | 4151 | 4772 | 0.389 [0.336, 0.441] | 0.609 [0.535, 0.677] | 0.784 [0.713, 0.837] | 0.845 [0.780, 0.888] | 21.4 [18.7, 24.4] | 1.9 [-0.6, 4.1] |
+| A | 31 | 4151 | 3304 | 0.301 [0.149, 0.458] | 0.522 [0.396, 0.643] | 0.683 [0.621, 0.745] | 0.741 [0.683, 0.787] | 26.6 [14.2, 36.7] | -2.3 [-5.1, 0.3] |
+
+**guitar**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 32 | 7351 | 6697 | 0.430 [0.292, 0.552] | 0.633 [0.495, 0.737] | 0.687 [0.567, 0.776] | 0.712 [0.598, 0.797] | 19.4 [7.5, 23.6] | -1.8 [-4.0, 0.7] |
+| split_070 | 32 | 7351 | 6697 | 0.430 [0.292, 0.552] | 0.633 [0.495, 0.737] | 0.687 [0.567, 0.776] | 0.712 [0.598, 0.797] | 19.4 [7.5, 23.6] | -1.8 [-4.0, 0.7] |
+| bp_only | 32 | 7351 | 6697 | 0.430 [0.292, 0.552] | 0.633 [0.495, 0.737] | 0.687 [0.567, 0.776] | 0.712 [0.598, 0.797] | 19.4 [7.5, 23.6] | -1.8 [-4.0, 0.7] |
+| Epair_mixed | 32 | 7351 | 6693 | 0.430 [0.292, 0.552] | 0.633 [0.495, 0.737] | 0.687 [0.567, 0.776] | 0.713 [0.598, 0.797] | 19.4 [7.5, 23.6] | -1.8 [-4.0, 0.7] |
+| Eatt_meas | 32 | 7351 | 6697 | 0.430 [0.292, 0.552] | 0.633 [0.495, 0.737] | 0.687 [0.567, 0.776] | 0.712 [0.598, 0.797] | 19.4 [7.5, 23.6] | -1.8 [-4.0, 0.7] |
+| D2 | 32 | 7351 | 6848 | 0.352 [0.259, 0.428] | 0.556 [0.428, 0.660] | 0.675 [0.547, 0.770] | 0.703 [0.584, 0.789] | 19.1 [12.9, 22.7] | -1.2 [-3.4, 1.3] |
+| A | 32 | 7351 | 4363 | 0.140 [0.034, 0.286] | 0.388 [0.197, 0.575] | 0.545 [0.403, 0.671] | 0.603 [0.488, 0.703] | 34.1 [14.4, 41.6] | -3.1 [-6.8, 1.6] |
+
+**piano**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 32 | 4358 | 4067 | 0.501 [0.395, 0.605] | 0.820 [0.756, 0.880] | 0.875 [0.826, 0.918] | 0.878 [0.829, 0.922] | 8.4 [6.8, 11.4] | -3.8 [-4.9, -2.8] |
+| split_070 | 32 | 4358 | 4067 | 0.501 [0.395, 0.605] | 0.820 [0.756, 0.880] | 0.875 [0.826, 0.918] | 0.878 [0.829, 0.922] | 8.4 [6.8, 11.4] | -3.8 [-4.9, -2.8] |
+| bp_only | 32 | 4358 | 4067 | 0.501 [0.395, 0.605] | 0.820 [0.756, 0.880] | 0.875 [0.826, 0.918] | 0.879 [0.829, 0.922] | 8.4 [6.8, 11.4] | -3.8 [-4.9, -2.8] |
+| Epair_mixed | 32 | 4358 | 4066 | 0.501 [0.395, 0.605] | 0.821 [0.756, 0.880] | 0.875 [0.826, 0.918] | 0.878 [0.829, 0.922] | 8.4 [6.8, 11.4] | -3.8 [-4.9, -2.8] |
+| Eatt_meas | 32 | 4358 | 4066 | 0.501 [0.395, 0.606] | 0.821 [0.756, 0.880] | 0.875 [0.826, 0.918] | 0.879 [0.829, 0.922] | 8.4 [6.8, 11.4] | -3.8 [-4.9, -2.8] |
+| D2 | 32 | 4358 | 4131 | 0.443 [0.382, 0.496] | 0.735 [0.672, 0.794] | 0.866 [0.813, 0.911] | 0.873 [0.822, 0.919] | 13.1 [10.9, 14.7] | -3.3 [-4.4, -2.1] |
+| A | 32 | 4358 | 3543 | 0.468 [0.345, 0.590] | 0.737 [0.621, 0.837] | 0.823 [0.750, 0.881] | 0.830 [0.759, 0.886] | 14.7 [9.1, 16.7] | -2.8 [-4.6, -0.8] |
+
+**other**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| Epair_mixed | 31 | 3848 | 6904 | 0.074 [0.036, 0.118] | 0.195 [0.119, 0.274] | 0.327 [0.213, 0.452] | 0.384 [0.272, 0.500] | 37.0 [26.0, 40.6] | -0.6 [-5.4, 6.0] |
+| Eatt_meas | 31 | 3848 | 6904 | 0.074 [0.036, 0.118] | 0.195 [0.119, 0.274] | 0.327 [0.213, 0.452] | 0.384 [0.272, 0.500] | 37.0 [26.0, 40.6] | -0.7 [-5.4, 5.9] |
+| D2 | 31 | 3848 | 6875 | 0.106 [0.065, 0.151] | 0.225 [0.142, 0.307] | 0.324 [0.210, 0.447] | 0.382 [0.271, 0.497] | 34.6 [24.9, 37.6] | 1.4 [-3.1, 7.7] |
+| A | 31 | 3848 | 5311 | 0.221 [0.118, 0.334] | 0.256 [0.147, 0.374] | 0.291 [0.180, 0.411] | 0.365 [0.255, 0.479] | 35.7 [25.9, 42.0] | 5.1 [1.0, 11.2] |
+
+### Test split, separated stems: compare, expert
+
+A = split+slakhtest+sep  B = split+slakhtest+sep  (32 songs, tier expert)
+== drums (31 songs charted by both)
+   f1_tight_5ms               A    0.7524  B    0.7522  A-B +0.0003  95% [-0.0015, +0.0020]
+   f1_tight_10ms              A    0.7905  B    0.7905  A-B -0.0000  95% [-0.0016, +0.0015]
+   f1_tight_20ms              A    0.8050  B    0.8050  A-B +0.0000  95% [-0.0016, +0.0016]
+   f1_tight_50ms              A    0.8056  B    0.8056  A-B +0.0000  95% [-0.0016, +0.0016]
+   timing_p95_ms_tight        A    5.3670  B    5.4151  A-B -0.0481  95% [-0.1630, +0.0154]
+   timing_p99_ms_tight        A   10.6822  B   10.6745  A-B +0.0077  95% [-0.0148, +0.0271]
+   precision_tight_10ms       A    0.9016  B    0.8996  A-B +0.0020  95% [-0.0003, +0.0067]
+   recall_tight_10ms          A    0.7037  B    0.7050  A-B -0.0013  95% [-0.0033, +0.0000]
+== bass (31 songs charted by both)
+   f1_tight_5ms               A    0.5447  B    0.5447  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.7280  B    0.7280  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.8029  B    0.8029  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.8127  B    0.8127  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A   10.6858  B   10.6858  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   24.3967  B   24.3967  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.7426  B    0.7426  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.7140  B    0.7140  A-B +0.0000  95% [+0.0000, +0.0000]
+== guitar (30 songs charted by both)
+   f1_tight_5ms               A    0.3282  B    0.3282  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.5381  B    0.5381  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.6360  B    0.6360  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.6700  B    0.6700  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A   21.4667  B   21.4667  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   34.0028  B   34.0028  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.4672  B    0.4672  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.6342  B    0.6342  A-B +0.0000  95% [+0.0000, +0.0000]
+== piano (28 songs charted by both)
+   f1_tight_5ms               A    0.3710  B    0.3710  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.7093  B    0.7093  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.8066  B    0.8066  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.8159  B    0.8159  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A   11.0927  B   11.0927  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   19.6868  B   19.6868  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.7420  B    0.7420  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.6794  B    0.6794  A-B +0.0000  95% [+0.0000, +0.0000]
+
+### Test split, separated stems: rank on the tight keys
+
+32 songs, tier expert, keys timing_p95_ms_tight, f1_tight_10ms, 1000 draws
+
+== drums (31 songs charted by all)
+   timing_p95_ms_tight      split 5.3670 vs bp_only 5.4151: -0.0481 [-0.1630, +0.0154]  tied
+   timing_p95_ms_tight      split 5.3670 vs Epair_mixed 5.4151: -0.0481 [-0.1630, +0.0154]  tied
+   timing_p95_ms_tight      split 5.3670 vs Eatt_meas 5.6481: -0.2811 [-0.7055, +0.0502]  tied
+   timing_p95_ms_tight      split 5.3670 vs D2 5.6481: -0.2811 [-0.7055, +0.0502]  tied
+   timing_p95_ms_tight      split 5.3670 vs A 6.9577: -1.5907 [-4.3773, +0.5432]  tied
+   f1_tight_10ms            Eatt_meas 0.7936 vs split 0.7905: +0.0032 [-0.0043, +0.0127]  tied
+   f1_tight_10ms            Eatt_meas 0.7936 vs bp_only 0.7905: +0.0031 [-0.0042, +0.0121]  tied
+   f1_tight_10ms            Eatt_meas 0.7936 vs Epair_mixed 0.7905: +0.0031 [-0.0042, +0.0121]  tied
+   f1_tight_10ms            Eatt_meas 0.7936 vs D2 0.7936: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            Eatt_meas 0.7936 vs A 0.7867: +0.0069 [-0.0072, +0.0245]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: Eatt_meas, split, bp_only, Epair_mixed, D2, A (then cost, licence, simpler)
+== bass (31 songs charted by all)
+   timing_p95_ms_tight      split 10.6858 vs bp_only 10.8830: -0.1972 [-0.3883, +0.2529]  tied
+   timing_p95_ms_tight      split 10.6858 vs Epair_mixed 21.8534: -11.1676 [-15.1714, -7.2318]
+   timing_p95_ms_tight      split 10.6858 vs Eatt_meas 13.1719: -2.4860 [-3.7100, -0.3949]
+   timing_p95_ms_tight      split 10.6858 vs D2 25.2062: -14.5204 [-17.1594, -10.9023]
+   timing_p95_ms_tight      split 10.6858 vs A 34.5147: -23.8289 [-27.8111, -14.8824]
+   f1_tight_10ms            split 0.7280 vs bp_only 0.7151: +0.0129 [+0.0077, +0.0183]
+   -> split wins on f1_tight_10ms
+== guitar (29 songs charted by all)
+   timing_p95_ms_tight      split 21.4869 vs bp_only 21.4869: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      split 21.4869 vs Epair_mixed 21.4869: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      split 21.4869 vs Eatt_meas 21.4869: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      split 21.4869 vs D2 21.8404: -0.3535 [-3.1936, +2.4306]  tied
+   timing_p95_ms_tight      split 21.4869 vs A 36.9778: -15.4909 [-21.7552, -2.2177]
+   f1_tight_10ms            Epair_mixed 0.5395 vs split 0.5394: +0.0001 [+0.0000, +0.0003]  tied
+   f1_tight_10ms            Epair_mixed 0.5395 vs bp_only 0.5394: +0.0001 [+0.0000, +0.0003]  tied
+   f1_tight_10ms            Epair_mixed 0.5395 vs Eatt_meas 0.5394: +0.0001 [+0.0000, +0.0003]  tied
+   f1_tight_10ms            Epair_mixed 0.5395 vs D2 0.4951: +0.0444 [+0.0152, +0.0752]
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: Epair_mixed, split, bp_only, Eatt_meas (then cost, licence, simpler)
+== piano (28 songs charted by all)
+   timing_p95_ms_tight      split 11.0927 vs bp_only 11.0927: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      split 11.0927 vs Epair_mixed 11.0927: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      split 11.0927 vs Eatt_meas 11.0927: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      split 11.0927 vs D2 13.0125: -1.9198 [-3.4860, -0.5797]
+   timing_p95_ms_tight      split 11.0927 vs A 14.2609: -3.1682 [-6.7712, +3.0048]  tied
+   f1_tight_10ms            split 0.7093 vs bp_only 0.7093: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.7093 vs Epair_mixed 0.7093: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.7093 vs Eatt_meas 0.7093: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.7093 vs A 0.7010: +0.0083 [-0.0825, +0.0972]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: split, bp_only, Epair_mixed, Eatt_meas, A (then cost, licence, simpler)
+== vocals (4 songs charted by all)
+   f1_tight_10ms            split 0.0000 vs bp_only 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Epair_mixed 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Eatt_meas 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs D2 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs A 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: split, bp_only, Epair_mixed, Eatt_meas, D2, A (then cost, licence, simpler)
+== other (30 songs charted by all)
+   timing_p95_ms_tight      D2 37.5909 vs Epair_mixed 38.8416: -1.2507 [-3.3591, +1.2597]  tied
+   timing_p95_ms_tight      D2 37.5909 vs Eatt_meas 38.8416: -1.2507 [-3.3591, +1.2597]  tied
+   timing_p95_ms_tight      D2 37.5909 vs A 38.2251: -0.6342 [-7.9877, +11.0443]  tied
+   f1_tight_10ms            A 0.2442 vs D2 0.2203: +0.0239 [-0.0120, +0.0656]  tied
+   f1_tight_10ms            A 0.2442 vs Epair_mixed 0.2072: +0.0370 [-0.0155, +0.1016]  tied
+   f1_tight_10ms            A 0.2442 vs Eatt_meas 0.2071: +0.0371 [-0.0154, +0.1017]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: A, D2, Epair_mixed, Eatt_meas (then cost, licence, simpler)
+
+### Test split, separated stems: tight truth, both rows
+
+32 songs common to all files; tier expert; pooled over songs, 95% percentile intervals from 1000 bootstrap draws of songs
+
+**drums**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 31 | 6531 | 5073 | 0.752 [0.688, 0.811] | 0.790 [0.739, 0.837] | 0.805 [0.757, 0.849] | 0.806 [0.757, 0.850] | 5.4 [3.2, 7.3] | 1.0 [0.7, 1.4] |
+| split_070 | 31 | 6531 | 5053 | 0.752 [0.688, 0.812] | 0.790 [0.739, 0.836] | 0.805 [0.757, 0.849] | 0.806 [0.757, 0.850] | 5.4 [3.1, 7.3] | 1.0 [0.7, 1.4] |
+| bp_only | 31 | 6531 | 5073 | 0.752 [0.688, 0.811] | 0.790 [0.739, 0.837] | 0.805 [0.757, 0.849] | 0.806 [0.757, 0.850] | 5.4 [3.2, 7.3] | 1.0 [0.7, 1.4] |
+| Epair_mixed | 31 | 6531 | 5073 | 0.752 [0.688, 0.811] | 0.790 [0.739, 0.837] | 0.805 [0.757, 0.849] | 0.806 [0.757, 0.850] | 5.4 [3.2, 7.3] | 1.0 [0.7, 1.4] |
+| Eatt_meas | 31 | 6531 | 5222 | 0.755 [0.694, 0.812] | 0.794 [0.744, 0.838] | 0.809 [0.760, 0.853] | 0.811 [0.763, 0.855] | 5.6 [3.4, 7.5] | 1.1 [0.7, 1.4] |
+| D2 | 31 | 6531 | 5222 | 0.755 [0.694, 0.812] | 0.794 [0.744, 0.838] | 0.809 [0.760, 0.853] | 0.811 [0.763, 0.855] | 5.6 [3.4, 7.5] | 1.1 [0.7, 1.4] |
+| A | 31 | 6531 | 5079 | 0.711 [0.625, 0.787] | 0.787 [0.734, 0.835] | 0.806 [0.757, 0.850] | 0.806 [0.758, 0.850] | 7.0 [4.3, 9.8] | 1.6 [1.1, 2.1] |
+
+**bass**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 31 | 4151 | 3527 | 0.545 [0.463, 0.616] | 0.728 [0.652, 0.787] | 0.803 [0.747, 0.847] | 0.813 [0.757, 0.858] | 10.7 [8.3, 13.1] | -3.9 [-4.8, -2.9] |
+| split_070 | 31 | 4151 | 3527 | 0.545 [0.463, 0.616] | 0.728 [0.652, 0.787] | 0.803 [0.747, 0.847] | 0.813 [0.757, 0.858] | 10.7 [8.3, 13.1] | -3.9 [-4.8, -2.9] |
+| bp_only | 31 | 4151 | 3508 | 0.531 [0.453, 0.600] | 0.715 [0.639, 0.774] | 0.796 [0.741, 0.840] | 0.807 [0.752, 0.853] | 10.9 [8.5, 13.0] | -4.1 [-5.0, -3.1] |
+| Epair_mixed | 31 | 4151 | 4731 | 0.262 [0.199, 0.332] | 0.620 [0.547, 0.683] | 0.772 [0.713, 0.814] | 0.823 [0.770, 0.859] | 21.9 [19.0, 24.8] | -3.3 [-5.4, -1.2] |
+| Eatt_meas | 31 | 4151 | 4465 | 0.560 [0.488, 0.629] | 0.750 [0.689, 0.796] | 0.839 [0.792, 0.872] | 0.858 [0.814, 0.887] | 13.2 [10.6, 14.3] | -3.9 [-4.6, -3.0] |
+| D2 | 31 | 4151 | 4800 | 0.270 [0.235, 0.302] | 0.504 [0.448, 0.555] | 0.732 [0.673, 0.777] | 0.814 [0.757, 0.852] | 25.2 [22.4, 27.0] | -1.4 [-3.7, 1.0] |
+| A | 31 | 4151 | 3361 | 0.278 [0.144, 0.411] | 0.487 [0.362, 0.597] | 0.651 [0.597, 0.696] | 0.717 [0.667, 0.756] | 34.5 [26.5, 37.3] | -3.0 [-5.4, -0.6] |
+
+**guitar**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 29 | 7122 | 5906 | 0.329 [0.217, 0.442] | 0.539 [0.412, 0.655] | 0.637 [0.506, 0.739] | 0.671 [0.547, 0.769] | 21.5 [13.1, 25.6] | -2.3 [-4.4, 0.2] |
+| split_070 | 29 | 7122 | 5906 | 0.329 [0.217, 0.442] | 0.539 [0.412, 0.655] | 0.637 [0.506, 0.739] | 0.671 [0.547, 0.769] | 21.5 [13.1, 25.6] | -2.3 [-4.4, 0.2] |
+| bp_only | 29 | 7122 | 5906 | 0.329 [0.217, 0.442] | 0.539 [0.412, 0.655] | 0.637 [0.506, 0.739] | 0.671 [0.547, 0.769] | 21.5 [13.1, 25.6] | -2.3 [-4.4, 0.2] |
+| Epair_mixed | 29 | 7122 | 5905 | 0.330 [0.217, 0.442] | 0.539 [0.412, 0.655] | 0.637 [0.506, 0.739] | 0.672 [0.547, 0.769] | 21.5 [13.1, 25.6] | -2.3 [-4.4, 0.2] |
+| Eatt_meas | 29 | 7122 | 5906 | 0.329 [0.217, 0.442] | 0.539 [0.412, 0.655] | 0.637 [0.506, 0.739] | 0.671 [0.547, 0.769] | 21.5 [13.1, 25.6] | -2.3 [-4.4, 0.2] |
+| D2 | 29 | 7122 | 6003 | 0.314 [0.224, 0.390] | 0.495 [0.370, 0.603] | 0.627 [0.490, 0.735] | 0.665 [0.539, 0.764] | 21.8 [16.0, 25.1] | -1.2 [-3.1, 1.3] |
+| A | 29 | 7122 | 3912 | 0.119 [0.027, 0.245] | 0.348 [0.165, 0.542] | 0.493 [0.357, 0.631] | 0.567 [0.445, 0.675] | 37.0 [19.8, 41.9] | -3.3 [-6.4, 0.6] |
+
+**piano**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 28 | 3791 | 3444 | 0.371 [0.270, 0.480] | 0.709 [0.616, 0.795] | 0.807 [0.731, 0.868] | 0.816 [0.738, 0.876] | 11.1 [9.2, 12.6] | -4.4 [-6.0, -3.1] |
+| split_070 | 28 | 3791 | 3444 | 0.371 [0.270, 0.480] | 0.709 [0.616, 0.795] | 0.807 [0.731, 0.868] | 0.816 [0.738, 0.876] | 11.1 [9.2, 12.6] | -4.4 [-6.0, -3.1] |
+| bp_only | 28 | 3791 | 3444 | 0.371 [0.270, 0.480] | 0.709 [0.616, 0.795] | 0.807 [0.731, 0.868] | 0.816 [0.738, 0.876] | 11.1 [9.2, 12.6] | -4.4 [-6.0, -3.1] |
+| Epair_mixed | 28 | 3791 | 3444 | 0.371 [0.270, 0.480] | 0.709 [0.616, 0.795] | 0.807 [0.731, 0.868] | 0.816 [0.738, 0.876] | 11.1 [9.2, 12.6] | -4.4 [-6.0, -3.1] |
+| Eatt_meas | 28 | 3791 | 3444 | 0.371 [0.270, 0.480] | 0.709 [0.616, 0.795] | 0.807 [0.731, 0.868] | 0.816 [0.738, 0.876] | 11.1 [9.2, 12.6] | -4.4 [-6.0, -3.1] |
+| D2 | 28 | 3791 | 3503 | 0.392 [0.333, 0.456] | 0.664 [0.596, 0.732] | 0.801 [0.725, 0.861] | 0.811 [0.734, 0.871] | 13.0 [11.9, 13.7] | -3.7 [-5.0, -2.4] |
+| A | 28 | 3791 | 2827 | 0.464 [0.328, 0.595] | 0.701 [0.580, 0.816] | 0.757 [0.670, 0.842] | 0.773 [0.693, 0.847] | 14.3 [8.1, 17.8] | -3.3 [-4.6, -1.9] |
+
+**vocals**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 4 | 0 | 325 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| split_070 | 4 | 0 | 325 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| bp_only | 4 | 0 | 325 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| Epair_mixed | 4 | 0 | 325 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| Eatt_meas | 4 | 0 | 325 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| D2 | 4 | 0 | 335 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| A | 4 | 0 | 222 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+
+**other**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| Epair_mixed | 30 | 3785 | 6432 | 0.083 [0.046, 0.124] | 0.207 [0.132, 0.278] | 0.312 [0.215, 0.413] | 0.372 [0.275, 0.469] | 38.8 [29.5, 42.0] | -1.3 [-4.8, 2.9] |
+| Eatt_meas | 30 | 3785 | 6434 | 0.083 [0.046, 0.124] | 0.207 [0.132, 0.278] | 0.311 [0.215, 0.413] | 0.372 [0.275, 0.468] | 38.8 [29.5, 42.0] | -1.3 [-4.8, 2.9] |
+| D2 | 30 | 3785 | 6402 | 0.107 [0.065, 0.152] | 0.220 [0.144, 0.301] | 0.315 [0.216, 0.415] | 0.371 [0.274, 0.470] | 37.6 [28.3, 41.1] | 0.4 [-2.7, 4.4] |
+| A | 30 | 3785 | 4888 | 0.215 [0.125, 0.313] | 0.244 [0.150, 0.347] | 0.293 [0.195, 0.387] | 0.352 [0.256, 0.446] | 38.2 [26.7, 42.7] | 3.6 [0.7, 7.6] |
+
+### BabySlakh, true stems: compare, expert
+
+A = split+oracle_stems  B = split+oracle_stems  (20 songs, tier expert)
+== drums (19 songs charted by both)
+   f1_tight_5ms               A    0.6370  B    0.6417  A-B -0.0047  95% [-0.0153, +0.0069]
+   f1_tight_10ms              A    0.7036  B    0.7077  A-B -0.0042  95% [-0.0149, +0.0082]
+   f1_tight_20ms              A    0.7330  B    0.7367  A-B -0.0038  95% [-0.0145, +0.0087]
+   f1_tight_50ms              A    0.7339  B    0.7376  A-B -0.0038  95% [-0.0145, +0.0087]
+   timing_p95_ms_tight        A    8.3855  B    8.3869  A-B -0.0014  95% [-0.0222, +0.3707]
+   timing_p99_ms_tight        A   16.2086  B   15.5638  A-B +0.6448  95% [-0.0330, +0.7547]
+   precision_tight_10ms       A    0.9072  B    0.8941  A-B +0.0130  95% [-0.0028, +0.0407]
+   recall_tight_10ms          A    0.5746  B    0.5856  A-B -0.0110  95% [-0.0214, -0.0034]
+== bass (17 songs charted by both)
+   f1_tight_5ms               A    0.7621  B    0.7621  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.8107  B    0.8107  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.8216  B    0.8216  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.8388  B    0.8388  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A    8.5299  B    8.5299  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   25.1975  B   25.1975  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.8712  B    0.8712  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.7580  B    0.7580  A-B +0.0000  95% [+0.0000, +0.0000]
+== guitar (20 songs charted by both)
+   f1_tight_5ms               A    0.4879  B    0.4879  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.5892  B    0.5892  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.6310  B    0.6310  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.6561  B    0.6561  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A   16.2640  B   16.2640  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   28.8083  B   28.8083  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.4767  B    0.4767  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.7713  B    0.7713  A-B +0.0000  95% [+0.0000, +0.0000]
+== piano (20 songs charted by both)
+   f1_tight_5ms               A    0.6192  B    0.6192  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.9108  B    0.9108  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.9243  B    0.9243  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.9265  B    0.9265  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A    6.3615  B    6.3615  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   12.2009  B   12.2009  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.9388  B    0.9388  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.8843  B    0.8843  A-B +0.0000  95% [+0.0000, +0.0000]
+
+### BabySlakh, true stems: rank on the tight keys
+
+20 songs, tier expert, keys timing_p95_ms_tight, f1_tight_10ms, 1000 draws
+
+== drums (19 songs charted by all)
+   timing_p95_ms_tight      split 8.3855 vs bp_only 8.3869: -0.0014 [-0.0222, +0.3707]  tied
+   timing_p95_ms_tight      split 8.3855 vs Epair_mixed 8.3869: -0.0014 [-0.0222, +0.3707]  tied
+   timing_p95_ms_tight      split 8.3855 vs Eatt_meas 9.1263: -0.7408 [-2.6521, -0.0417]
+   timing_p95_ms_tight      split 8.3855 vs D2 9.1263: -0.7408 [-2.6521, -0.0417]
+   timing_p95_ms_tight      split 8.3855 vs A 8.7075: -0.3220 [-4.1419, +2.8495]  tied
+   f1_tight_10ms            A 0.7151 vs split 0.7036: +0.0116 [-0.0166, +0.0485]  tied
+   f1_tight_10ms            A 0.7151 vs bp_only 0.7077: +0.0074 [-0.0184, +0.0424]  tied
+   f1_tight_10ms            A 0.7151 vs Epair_mixed 0.7077: +0.0074 [-0.0184, +0.0424]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: A, split, bp_only, Epair_mixed (then cost, licence, simpler)
+== bass (17 songs charted by all)
+   timing_p95_ms_tight      split 8.5299 vs bp_only 8.6054: -0.0754 [-1.0432, +0.6114]  tied
+   timing_p95_ms_tight      split 8.5299 vs Epair_mixed 16.3087: -7.7787 [-12.6602, +1.9383]  tied
+   timing_p95_ms_tight      split 8.5299 vs Eatt_meas 16.2213: -7.6914 [-9.8729, +1.4573]  tied
+   timing_p95_ms_tight      split 8.5299 vs D2 19.4346: -10.9046 [-15.2249, -4.0827]
+   timing_p95_ms_tight      split 8.5299 vs A 27.3073: -18.7774 [-24.3546, -7.2449]
+   f1_tight_10ms            Eatt_meas 0.8479 vs split 0.8107: +0.0372 [-0.0183, +0.0923]  tied
+   f1_tight_10ms            Eatt_meas 0.8479 vs bp_only 0.8085: +0.0394 [-0.0182, +0.0965]  tied
+   f1_tight_10ms            Eatt_meas 0.8479 vs Epair_mixed 0.7798: +0.0681 [+0.0141, +0.1609]
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: Eatt_meas, split, bp_only (then cost, licence, simpler)
+== guitar (20 songs charted by all)
+   timing_p95_ms_tight      Epair_mixed 16.2560 vs split 16.2640: -0.0080 [-0.0737, +0.0078]  tied
+   timing_p95_ms_tight      Epair_mixed 16.2560 vs bp_only 16.2640: -0.0080 [-0.0737, +0.0078]  tied
+   timing_p95_ms_tight      Epair_mixed 16.2560 vs Eatt_meas 16.2640: -0.0080 [-0.0737, +0.0078]  tied
+   timing_p95_ms_tight      Epair_mixed 16.2560 vs D2 17.3371: -1.0811 [-6.6086, +3.4207]  tied
+   timing_p95_ms_tight      Epair_mixed 16.2560 vs A 24.2096: -7.9536 [-16.1717, -2.8565]
+   f1_tight_10ms            Epair_mixed 0.5899 vs split 0.5892: +0.0007 [+0.0000, +0.0015]  tied
+   f1_tight_10ms            Epair_mixed 0.5899 vs bp_only 0.5892: +0.0007 [+0.0000, +0.0015]  tied
+   f1_tight_10ms            Epair_mixed 0.5899 vs Eatt_meas 0.5892: +0.0007 [+0.0000, +0.0015]  tied
+   f1_tight_10ms            Epair_mixed 0.5899 vs D2 0.5223: +0.0676 [+0.0274, +0.0954]
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: Epair_mixed, split, bp_only, Eatt_meas (then cost, licence, simpler)
+== piano (20 songs charted by all)
+   timing_p95_ms_tight      split 6.3615 vs bp_only 6.3615: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      split 6.3615 vs Epair_mixed 6.3666: -0.0051 [-0.0231, +0.0033]  tied
+   timing_p95_ms_tight      split 6.3615 vs Eatt_meas 6.3666: -0.0051 [-0.0231, +0.0033]  tied
+   timing_p95_ms_tight      split 6.3615 vs D2 10.3072: -3.9457 [-4.9166, -2.5109]
+   timing_p95_ms_tight      split 6.3615 vs A 15.0203: -8.6589 [-11.3884, -5.0036]
+   f1_tight_10ms            split 0.9108 vs bp_only 0.9108: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.9108 vs Epair_mixed 0.9104: +0.0004 [+0.0000, +0.0014]  tied
+   f1_tight_10ms            split 0.9108 vs Eatt_meas 0.9104: +0.0004 [+0.0000, +0.0014]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: split, bp_only, Epair_mixed, Eatt_meas (then cost, licence, simpler)
+== other (19 songs charted by all)
+   timing_p95_ms_tight      D2 30.4487 vs Epair_mixed 31.4413: -0.9925 [-5.3873, +6.8630]  tied
+   timing_p95_ms_tight      D2 30.4487 vs Eatt_meas 31.4413: -0.9925 [-5.3873, +6.8630]  tied
+   timing_p95_ms_tight      D2 30.4487 vs A 32.9720: -2.5233 [-14.5187, +3.9203]  tied
+   f1_tight_10ms            A 0.1563 vs D2 0.1373: +0.0190 [-0.0100, +0.0470]  tied
+   f1_tight_10ms            A 0.1563 vs Epair_mixed 0.1436: +0.0127 [-0.0179, +0.0350]  tied
+   f1_tight_10ms            A 0.1563 vs Eatt_meas 0.1436: +0.0127 [-0.0179, +0.0350]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: A, D2, Epair_mixed, Eatt_meas (then cost, licence, simpler)
+
+### BabySlakh, true stems: tight truth, both rows
+
+20 songs common to all files; tier expert; pooled over songs, 95% percentile intervals from 1000 bootstrap draws of songs
+
+**drums**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 19 | 4081 | 2673 | 0.642 [0.566, 0.717] | 0.708 [0.635, 0.766] | 0.737 [0.669, 0.795] | 0.738 [0.670, 0.795] | 8.4 [4.8, 10.9] | 1.2 [0.2, 2.2] |
+| split_070 | 19 | 4081 | 2585 | 0.637 [0.562, 0.713] | 0.704 [0.632, 0.763] | 0.733 [0.664, 0.793] | 0.734 [0.664, 0.794] | 8.4 [4.9, 10.9] | 1.2 [0.2, 2.3] |
+| bp_only | 19 | 4081 | 2673 | 0.642 [0.566, 0.717] | 0.708 [0.635, 0.766] | 0.737 [0.669, 0.795] | 0.738 [0.670, 0.795] | 8.4 [4.8, 10.9] | 1.2 [0.2, 2.2] |
+| Epair_mixed | 19 | 4081 | 2673 | 0.642 [0.566, 0.717] | 0.708 [0.635, 0.766] | 0.737 [0.669, 0.795] | 0.738 [0.670, 0.795] | 8.4 [4.8, 10.9] | 1.2 [0.2, 2.2] |
+| Eatt_meas | 19 | 4081 | 2851 | 0.656 [0.580, 0.733] | 0.724 [0.657, 0.783] | 0.757 [0.694, 0.814] | 0.763 [0.698, 0.820] | 9.1 [5.4, 12.7] | 1.3 [0.3, 2.3] |
+| D2 | 19 | 4081 | 2851 | 0.656 [0.580, 0.733] | 0.724 [0.657, 0.783] | 0.757 [0.694, 0.814] | 0.763 [0.698, 0.820] | 9.1 [5.4, 12.7] | 1.3 [0.3, 2.3] |
+| A | 19 | 4081 | 2673 | 0.585 [0.501, 0.674] | 0.715 [0.634, 0.783] | 0.736 [0.669, 0.795] | 0.738 [0.670, 0.795] | 8.7 [6.6, 12.6] | 1.7 [0.3, 3.0] |
+
+**bass**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 17 | 2324 | 1866 | 0.762 [0.607, 0.869] | 0.811 [0.699, 0.891] | 0.822 [0.725, 0.895] | 0.839 [0.748, 0.903] | 8.5 [3.8, 20.8] | -0.9 [-2.0, 0.4] |
+| split_070 | 17 | 2324 | 1866 | 0.762 [0.607, 0.869] | 0.811 [0.699, 0.891] | 0.822 [0.725, 0.895] | 0.839 [0.748, 0.903] | 8.5 [3.8, 20.8] | -0.9 [-2.0, 0.4] |
+| bp_only | 17 | 2324 | 1860 | 0.760 [0.606, 0.868] | 0.808 [0.699, 0.889] | 0.819 [0.725, 0.894] | 0.837 [0.747, 0.902] | 8.6 [3.8, 21.1] | -1.0 [-2.2, 0.2] |
+| Epair_mixed | 17 | 2324 | 2524 | 0.600 [0.353, 0.775] | 0.780 [0.606, 0.886] | 0.865 [0.774, 0.918] | 0.895 [0.828, 0.929] | 16.3 [7.6, 22.3] | 0.6 [-1.8, 3.7] |
+| Eatt_meas | 17 | 2324 | 2409 | 0.783 [0.600, 0.906] | 0.848 [0.714, 0.932] | 0.908 [0.849, 0.944] | 0.930 [0.881, 0.954] | 16.2 [4.2, 19.8] | -0.1 [-1.8, 2.3] |
+| D2 | 17 | 2324 | 2574 | 0.455 [0.323, 0.550] | 0.705 [0.541, 0.815] | 0.836 [0.729, 0.900] | 0.883 [0.811, 0.922] | 19.4 [13.3, 26.2] | 1.7 [-1.0, 5.1] |
+| A | 17 | 2324 | 1842 | 0.418 [0.183, 0.644] | 0.582 [0.368, 0.753] | 0.739 [0.569, 0.851] | 0.817 [0.724, 0.881] | 27.3 [14.2, 35.5] | 0.8 [-2.5, 5.5] |
+
+**guitar**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 20 | 4294 | 3766 | 0.488 [0.135, 0.677] | 0.589 [0.235, 0.757] | 0.631 [0.298, 0.784] | 0.656 [0.335, 0.800] | 16.3 [6.0, 25.4] | -0.8 [-3.9, 1.0] |
+| split_070 | 20 | 4294 | 3766 | 0.488 [0.135, 0.677] | 0.589 [0.235, 0.757] | 0.631 [0.298, 0.784] | 0.656 [0.335, 0.800] | 16.3 [6.0, 25.4] | -0.8 [-3.9, 1.0] |
+| bp_only | 20 | 4294 | 3766 | 0.488 [0.135, 0.677] | 0.589 [0.235, 0.757] | 0.631 [0.298, 0.784] | 0.656 [0.335, 0.800] | 16.3 [6.0, 25.4] | -0.8 [-3.9, 1.0] |
+| Epair_mixed | 20 | 4294 | 3768 | 0.488 [0.135, 0.677] | 0.590 [0.235, 0.757] | 0.632 [0.298, 0.784] | 0.657 [0.335, 0.801] | 16.3 [6.0, 25.4] | -0.8 [-3.9, 1.0] |
+| Eatt_meas | 20 | 4294 | 3764 | 0.488 [0.135, 0.677] | 0.589 [0.235, 0.757] | 0.631 [0.298, 0.784] | 0.656 [0.335, 0.800] | 16.3 [6.0, 25.4] | -0.8 [-3.9, 1.0] |
+| D2 | 20 | 4294 | 3858 | 0.334 [0.107, 0.459] | 0.522 [0.199, 0.687] | 0.611 [0.291, 0.764] | 0.633 [0.311, 0.782] | 17.3 [11.7, 24.0] | -0.4 [-3.2, 2.5] |
+| A | 20 | 4294 | 2452 | 0.181 [0.054, 0.273] | 0.470 [0.157, 0.615] | 0.577 [0.228, 0.719] | 0.620 [0.276, 0.755] | 24.2 [12.9, 32.0] | -2.7 [-5.2, 1.3] |
+
+**piano**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 20 | 2741 | 2582 | 0.619 [0.423, 0.800] | 0.911 [0.872, 0.943] | 0.924 [0.889, 0.952] | 0.927 [0.891, 0.954] | 6.4 [5.3, 8.4] | -3.1 [-4.3, -1.8] |
+| split_070 | 20 | 2741 | 2582 | 0.619 [0.423, 0.800] | 0.911 [0.872, 0.943] | 0.924 [0.889, 0.952] | 0.927 [0.891, 0.954] | 6.4 [5.3, 8.4] | -3.1 [-4.3, -1.8] |
+| bp_only | 20 | 2741 | 2582 | 0.619 [0.423, 0.800] | 0.911 [0.872, 0.943] | 0.924 [0.889, 0.952] | 0.927 [0.891, 0.954] | 6.4 [5.3, 8.4] | -3.1 [-4.3, -1.8] |
+| Epair_mixed | 20 | 2741 | 2580 | 0.619 [0.423, 0.799] | 0.910 [0.871, 0.943] | 0.924 [0.888, 0.952] | 0.926 [0.891, 0.954] | 6.4 [5.3, 8.4] | -3.1 [-4.3, -1.8] |
+| Eatt_meas | 20 | 2741 | 2580 | 0.619 [0.423, 0.799] | 0.910 [0.871, 0.943] | 0.924 [0.888, 0.952] | 0.926 [0.891, 0.954] | 6.4 [5.3, 8.4] | -3.1 [-4.3, -1.8] |
+| D2 | 20 | 2741 | 2623 | 0.553 [0.516, 0.594] | 0.842 [0.807, 0.879] | 0.919 [0.883, 0.949] | 0.922 [0.887, 0.951] | 10.3 [9.1, 11.1] | -2.6 [-3.6, -1.5] |
+| A | 20 | 2741 | 2204 | 0.332 [0.196, 0.508] | 0.737 [0.619, 0.830] | 0.850 [0.786, 0.901] | 0.859 [0.797, 0.908] | 15.0 [11.3, 17.6] | 1.5 [-0.6, 3.7] |
+
+**other**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| Epair_mixed | 19 | 3201 | 4781 | 0.050 [0.017, 0.092] | 0.144 [0.050, 0.260] | 0.167 [0.071, 0.289] | 0.182 [0.081, 0.305] | 31.4 [8.7, 39.5] | -3.4 [-6.1, 1.9] |
+| Eatt_meas | 19 | 3201 | 4781 | 0.050 [0.017, 0.092] | 0.144 [0.050, 0.260] | 0.167 [0.071, 0.289] | 0.182 [0.081, 0.305] | 31.4 [8.7, 39.5] | -3.4 [-6.1, 1.9] |
+| D2 | 19 | 3201 | 4797 | 0.074 [0.027, 0.135] | 0.137 [0.052, 0.245] | 0.166 [0.068, 0.290] | 0.183 [0.082, 0.307] | 30.4 [13.2, 40.7] | -1.2 [-3.6, 3.5] |
+| A | 19 | 3201 | 3453 | 0.115 [0.029, 0.222] | 0.156 [0.062, 0.280] | 0.181 [0.076, 0.306] | 0.206 [0.095, 0.328] | 33.0 [15.3, 43.7] | 2.5 [0.1, 6.4] |
+
+### BabySlakh, separated stems: compare, expert
+
+A = split+sep  B = split+sep  (20 songs, tier expert)
+== drums (19 songs charted by both)
+   f1_tight_5ms               A    0.6266  B    0.6315  A-B -0.0049  95% [-0.0144, +0.0064]
+   f1_tight_10ms              A    0.6992  B    0.7034  A-B -0.0042  95% [-0.0142, +0.0072]
+   f1_tight_20ms              A    0.7293  B    0.7331  A-B -0.0038  95% [-0.0138, +0.0080]
+   f1_tight_50ms              A    0.7299  B    0.7337  A-B -0.0038  95% [-0.0138, +0.0080]
+   timing_p95_ms_tight        A    7.9558  B    7.9141  A-B +0.0417  95% [-0.0314, +0.1902]
+   timing_p99_ms_tight        A   16.1953  B   16.1093  A-B +0.0860  95% [-0.0457, +0.3737]
+   precision_tight_10ms       A    0.9060  B    0.8929  A-B +0.0131  95% [-0.0023, +0.0396]
+   recall_tight_10ms          A    0.5692  B    0.5802  A-B -0.0110  95% [-0.0204, -0.0040]
+== bass (18 songs charted by both)
+   f1_tight_5ms               A    0.4359  B    0.4359  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.6290  B    0.6290  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.6781  B    0.6781  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.6985  B    0.6985  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A   12.1833  B   12.1833  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   43.6019  B   43.6019  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.7279  B    0.7279  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.5538  B    0.5538  A-B +0.0000  95% [+0.0000, +0.0000]
+== guitar (16 songs charted by both)
+   f1_tight_5ms               A    0.3413  B    0.3413  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.5284  B    0.5284  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.5999  B    0.5999  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.6375  B    0.6375  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A   21.0870  B   21.0870  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   37.0715  B   37.0715  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.4307  B    0.4307  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.6837  B    0.6837  A-B +0.0000  95% [+0.0000, +0.0000]
+== piano (19 songs charted by both)
+   f1_tight_5ms               A    0.4477  B    0.4477  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.7806  B    0.7806  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_20ms              A    0.8551  B    0.8551  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_50ms              A    0.8651  B    0.8651  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A   11.0872  B   11.0872  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p99_ms_tight        A   20.7495  B   20.7495  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_tight_10ms       A    0.7987  B    0.7987  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_tight_10ms          A    0.7632  B    0.7632  A-B +0.0000  95% [+0.0000, +0.0000]
+
+### BabySlakh, separated stems: rank on the tight keys
+
+20 songs, tier expert, keys timing_p95_ms_tight, f1_tight_10ms, 1000 draws
+
+== drums (19 songs charted by all)
+   timing_p95_ms_tight      bp_only 7.9141 vs split 7.9558: -0.0417 [-0.1902, +0.0314]  tied
+   timing_p95_ms_tight      bp_only 7.9141 vs Epair_mixed 7.9141: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      bp_only 7.9141 vs Eatt_meas 8.7980: -0.8840 [-7.2984, -0.1444]
+   timing_p95_ms_tight      bp_only 7.9141 vs D2 8.7980: -0.8840 [-7.2984, -0.1444]
+   timing_p95_ms_tight      bp_only 7.9141 vs A 8.6054: -0.6913 [-4.0600, +1.3450]  tied
+   f1_tight_10ms            A 0.7122 vs bp_only 0.7034: +0.0088 [-0.0150, +0.0388]  tied
+   f1_tight_10ms            A 0.7122 vs split 0.6992: +0.0130 [-0.0132, +0.0441]  tied
+   f1_tight_10ms            A 0.7122 vs Epair_mixed 0.7034: +0.0088 [-0.0150, +0.0388]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: A, bp_only, split, Epair_mixed (then cost, licence, simpler)
+== bass (18 songs charted by all)
+   timing_p95_ms_tight      split 12.1833 vs bp_only 12.2993: -0.1161 [-0.7246, +0.2216]  tied
+   timing_p95_ms_tight      split 12.1833 vs Epair_mixed 23.6118: -11.4285 [-12.7541, -5.6592]
+   timing_p95_ms_tight      split 12.1833 vs Eatt_meas 22.6790: -10.4957 [-17.3642, +0.1751]  tied
+   timing_p95_ms_tight      split 12.1833 vs D2 24.4001: -12.2168 [-13.3998, -7.2234]
+   timing_p95_ms_tight      split 12.1833 vs A 27.9836: -15.8003 [-22.6819, -5.2133]
+   f1_tight_10ms            Eatt_meas 0.6665 vs split 0.6290: +0.0375 [-0.0303, +0.1209]  tied
+   f1_tight_10ms            Eatt_meas 0.6665 vs bp_only 0.6248: +0.0417 [-0.0273, +0.1256]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: Eatt_meas, split, bp_only (then cost, licence, simpler)
+== guitar (15 songs charted by all)
+   timing_p95_ms_tight      D2 19.1068 vs split 21.0870: -1.9802 [-5.6753, +1.6263]  tied
+   timing_p95_ms_tight      D2 19.1068 vs bp_only 21.0870: -1.9802 [-5.6753, +1.6263]  tied
+   timing_p95_ms_tight      D2 19.1068 vs Epair_mixed 21.0870: -1.9802 [-5.6753, +1.6263]  tied
+   timing_p95_ms_tight      D2 19.1068 vs Eatt_meas 21.0870: -1.9802 [-5.6753, +1.6263]  tied
+   timing_p95_ms_tight      D2 19.1068 vs A 22.0531: -2.9463 [-11.3602, +3.3665]  tied
+   f1_tight_10ms            split 0.5292 vs D2 0.4911: +0.0381 [+0.0161, +0.0690]
+   f1_tight_10ms            split 0.5292 vs bp_only 0.5292: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.5292 vs Epair_mixed 0.5284: +0.0007 [+0.0000, +0.0021]  tied
+   f1_tight_10ms            split 0.5292 vs Eatt_meas 0.5292: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.5292 vs A 0.4624: +0.0668 [-0.0170, +0.1718]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: split, bp_only, Epair_mixed, Eatt_meas, A (then cost, licence, simpler)
+== piano (19 songs charted by all)
+   timing_p95_ms_tight      split 11.0872 vs bp_only 11.0872: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      split 11.0872 vs Epair_mixed 11.0872: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      split 11.0872 vs Eatt_meas 11.0872: +0.0000 [+0.0000, +0.0000]  tied
+   timing_p95_ms_tight      split 11.0872 vs D2 11.9718: -0.8847 [-2.8187, +0.9107]  tied
+   timing_p95_ms_tight      split 11.0872 vs A 15.1816: -4.0944 [-7.6976, +0.7492]  tied
+   f1_tight_10ms            Epair_mixed 0.7807 vs split 0.7806: +0.0002 [+0.0000, +0.0005]  tied
+   f1_tight_10ms            Epair_mixed 0.7807 vs bp_only 0.7806: +0.0002 [+0.0000, +0.0005]  tied
+   f1_tight_10ms            Epair_mixed 0.7807 vs Eatt_meas 0.7807: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            Epair_mixed 0.7807 vs D2 0.7241: +0.0567 [+0.0258, +0.1002]
+   f1_tight_10ms            Epair_mixed 0.7807 vs A 0.6730: +0.1077 [+0.0052, +0.2253]
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: Epair_mixed, split, bp_only, Eatt_meas (then cost, licence, simpler)
+== vocals (4 songs charted by all)
+   f1_tight_10ms            split 0.0000 vs bp_only 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Epair_mixed 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Eatt_meas 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs D2 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs A 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: split, bp_only, Epair_mixed, Eatt_meas, D2, A (then cost, licence, simpler)
+== other (20 songs charted by all)
+   timing_p95_ms_tight      D2 24.8730 vs Epair_mixed 29.0305: -4.1575 [-6.5510, +1.7406]  tied
+   timing_p95_ms_tight      D2 24.8730 vs Eatt_meas 29.0305: -4.1575 [-6.5510, +1.7406]  tied
+   timing_p95_ms_tight      D2 24.8730 vs A 34.8859: -10.0128 [-13.7625, -0.1533]
+   f1_tight_10ms            Epair_mixed 0.1115 vs D2 0.1084: +0.0031 [-0.0151, +0.0219]  tied
+   f1_tight_10ms            Epair_mixed 0.1115 vs Eatt_meas 0.1115: +0.0000 [+0.0000, +0.0002]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: Epair_mixed, D2, Eatt_meas (then cost, licence, simpler)
+
+### BabySlakh, separated stems: tight truth, both rows
+
+20 songs common to all files; tier expert; pooled over songs, 95% percentile intervals from 1000 bootstrap draws of songs
+
+**drums**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 19 | 4081 | 2652 | 0.632 [0.557, 0.709] | 0.703 [0.632, 0.760] | 0.733 [0.667, 0.792] | 0.734 [0.667, 0.793] | 7.9 [4.9, 10.2] | 1.7 [0.7, 2.7] |
+| split_070 | 19 | 4081 | 2564 | 0.627 [0.551, 0.706] | 0.699 [0.628, 0.759] | 0.729 [0.662, 0.789] | 0.730 [0.662, 0.790] | 8.0 [4.9, 10.2] | 1.7 [0.7, 2.7] |
+| bp_only | 19 | 4081 | 2652 | 0.632 [0.557, 0.709] | 0.703 [0.632, 0.760] | 0.733 [0.667, 0.792] | 0.734 [0.667, 0.793] | 7.9 [4.9, 10.2] | 1.7 [0.7, 2.7] |
+| Epair_mixed | 19 | 4081 | 2652 | 0.632 [0.557, 0.709] | 0.703 [0.632, 0.760] | 0.733 [0.667, 0.792] | 0.734 [0.667, 0.793] | 7.9 [4.9, 10.2] | 1.7 [0.7, 2.7] |
+| Eatt_meas | 19 | 4081 | 2846 | 0.644 [0.568, 0.723] | 0.717 [0.652, 0.777] | 0.754 [0.687, 0.810] | 0.764 [0.698, 0.820] | 8.8 [5.7, 15.5] | 1.8 [0.9, 2.7] |
+| D2 | 19 | 4081 | 2846 | 0.644 [0.568, 0.723] | 0.717 [0.652, 0.777] | 0.754 [0.687, 0.810] | 0.764 [0.698, 0.820] | 8.8 [5.7, 15.5] | 1.8 [0.9, 2.7] |
+| A | 19 | 4081 | 2653 | 0.583 [0.498, 0.669] | 0.712 [0.631, 0.778] | 0.733 [0.666, 0.792] | 0.734 [0.668, 0.793] | 8.6 [6.6, 11.2] | 1.7 [0.3, 3.0] |
+
+**bass**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 18 | 2380 | 1645 | 0.436 [0.315, 0.574] | 0.629 [0.531, 0.716] | 0.678 [0.597, 0.750] | 0.698 [0.620, 0.762] | 12.2 [9.9, 20.2] | -1.1 [-3.3, 1.8] |
+| split_070 | 18 | 2380 | 1645 | 0.436 [0.315, 0.574] | 0.629 [0.531, 0.716] | 0.678 [0.597, 0.750] | 0.698 [0.620, 0.762] | 12.2 [9.9, 20.2] | -1.1 [-3.3, 1.8] |
+| bp_only | 18 | 2380 | 1644 | 0.417 [0.299, 0.559] | 0.625 [0.526, 0.713] | 0.676 [0.592, 0.748] | 0.697 [0.619, 0.760] | 12.3 [10.1, 20.6] | -1.3 [-3.5, 1.7] |
+| Epair_mixed | 18 | 2380 | 2641 | 0.242 [0.171, 0.289] | 0.572 [0.462, 0.641] | 0.773 [0.712, 0.814] | 0.828 [0.768, 0.858] | 23.6 [16.6, 28.8] | -2.3 [-6.1, 1.2] |
+| Eatt_meas | 18 | 2380 | 2563 | 0.440 [0.312, 0.588] | 0.666 [0.558, 0.779] | 0.783 [0.721, 0.839] | 0.843 [0.793, 0.870] | 22.7 [11.8, 29.1] | 1.4 [-2.8, 6.0] |
+| D2 | 18 | 2380 | 2698 | 0.280 [0.226, 0.313] | 0.527 [0.441, 0.575] | 0.742 [0.672, 0.784] | 0.816 [0.751, 0.848] | 24.4 [18.3, 30.7] | -0.6 [-4.5, 3.3] |
+| A | 18 | 2380 | 1774 | 0.321 [0.144, 0.486] | 0.466 [0.297, 0.599] | 0.656 [0.535, 0.721] | 0.724 [0.663, 0.761] | 28.0 [17.0, 39.5] | -2.3 [-5.6, 1.4] |
+
+**guitar**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 15 | 3688 | 3040 | 0.342 [0.109, 0.536] | 0.529 [0.248, 0.701] | 0.601 [0.290, 0.762] | 0.638 [0.326, 0.793] | 21.1 [12.8, 30.3] | -2.3 [-4.8, 1.3] |
+| split_070 | 15 | 3688 | 3040 | 0.342 [0.109, 0.536] | 0.529 [0.248, 0.701] | 0.601 [0.290, 0.762] | 0.638 [0.326, 0.793] | 21.1 [12.8, 30.3] | -2.3 [-4.8, 1.3] |
+| bp_only | 15 | 3688 | 3040 | 0.342 [0.109, 0.536] | 0.529 [0.248, 0.701] | 0.601 [0.290, 0.762] | 0.638 [0.326, 0.793] | 21.1 [12.8, 30.3] | -2.3 [-4.8, 1.3] |
+| Epair_mixed | 15 | 3688 | 3045 | 0.341 [0.109, 0.536] | 0.528 [0.247, 0.701] | 0.600 [0.288, 0.761] | 0.638 [0.324, 0.792] | 21.1 [12.8, 30.3] | -2.3 [-4.8, 1.3] |
+| Eatt_meas | 15 | 3688 | 3039 | 0.342 [0.109, 0.536] | 0.529 [0.248, 0.701] | 0.601 [0.290, 0.762] | 0.638 [0.326, 0.793] | 21.1 [12.8, 30.3] | -2.3 [-4.8, 1.3] |
+| D2 | 15 | 3688 | 3145 | 0.304 [0.125, 0.431] | 0.491 [0.205, 0.662] | 0.592 [0.282, 0.763] | 0.621 [0.313, 0.785] | 19.1 [13.2, 24.8] | -1.1 [-3.3, 2.5] |
+| A | 15 | 3688 | 2232 | 0.180 [0.056, 0.274] | 0.462 [0.212, 0.629] | 0.578 [0.280, 0.730] | 0.609 [0.321, 0.753] | 22.1 [11.4, 33.2] | -2.7 [-5.7, 3.4] |
+
+**piano**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 19 | 2661 | 2543 | 0.448 [0.282, 0.596] | 0.781 [0.726, 0.839] | 0.855 [0.792, 0.910] | 0.865 [0.803, 0.917] | 11.1 [8.4, 14.0] | -3.7 [-5.7, -1.7] |
+| split_070 | 19 | 2661 | 2543 | 0.448 [0.282, 0.596] | 0.781 [0.726, 0.839] | 0.855 [0.792, 0.910] | 0.865 [0.803, 0.917] | 11.1 [8.4, 14.0] | -3.7 [-5.7, -1.7] |
+| bp_only | 19 | 2661 | 2543 | 0.448 [0.282, 0.596] | 0.781 [0.726, 0.839] | 0.855 [0.792, 0.910] | 0.865 [0.803, 0.917] | 11.1 [8.4, 14.0] | -3.7 [-5.7, -1.7] |
+| Epair_mixed | 19 | 2661 | 2542 | 0.448 [0.282, 0.596] | 0.781 [0.726, 0.839] | 0.855 [0.792, 0.910] | 0.865 [0.804, 0.917] | 11.1 [8.4, 14.0] | -3.7 [-5.7, -1.7] |
+| Eatt_meas | 19 | 2661 | 2542 | 0.448 [0.282, 0.596] | 0.781 [0.726, 0.839] | 0.855 [0.792, 0.910] | 0.865 [0.804, 0.917] | 11.1 [8.4, 14.0] | -3.7 [-5.7, -1.7] |
+| D2 | 19 | 2661 | 2590 | 0.447 [0.379, 0.507] | 0.724 [0.678, 0.774] | 0.857 [0.797, 0.908] | 0.865 [0.807, 0.916] | 12.0 [10.9, 13.6] | -3.2 [-4.9, -1.4] |
+| A | 19 | 2661 | 1939 | 0.303 [0.183, 0.462] | 0.673 [0.565, 0.757] | 0.779 [0.718, 0.831] | 0.789 [0.732, 0.839] | 15.2 [11.5, 17.6] | 1.7 [-0.7, 3.7] |
+
+**vocals**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| split_061 | 4 | 0 | 210 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| split_070 | 4 | 0 | 210 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| bp_only | 4 | 0 | 210 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| Epair_mixed | 4 | 0 | 210 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| Eatt_meas | 4 | 0 | 210 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| D2 | 4 | 0 | 215 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+| A | 4 | 0 | 135 | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | 0.000 [0.000, 0.000] | - | - |
+
+**other**
+
+| variant | songs | truth | notes | f1_tight_5ms | f1_tight_10ms | f1_tight_20ms | f1_tight_50ms | timing_p95_ms_tight | timing_bias_ms_tight |
+|---|---|---|---|---|---|---|---|---|---|
+| Epair_mixed | 20 | 3201 | 5186 | 0.028 [0.006, 0.060] | 0.111 [0.033, 0.213] | 0.152 [0.064, 0.255] | 0.167 [0.075, 0.271] | 29.0 [16.8, 39.7] | -3.4 [-6.2, 2.0] |
+| Eatt_meas | 20 | 3201 | 5189 | 0.028 [0.006, 0.060] | 0.111 [0.033, 0.213] | 0.152 [0.064, 0.255] | 0.167 [0.075, 0.271] | 29.0 [16.8, 39.7] | -3.4 [-6.2, 2.0] |
+| D2 | 20 | 3201 | 5132 | 0.056 [0.017, 0.106] | 0.108 [0.037, 0.198] | 0.151 [0.061, 0.256] | 0.166 [0.074, 0.273] | 24.9 [15.6, 35.6] | -1.8 [-4.5, 3.8] |
+| A | 20 | 3201 | 3766 | 0.100 [0.025, 0.196] | 0.131 [0.045, 0.237] | 0.154 [0.058, 0.263] | 0.177 [0.075, 0.291] | 34.9 [21.6, 42.8] | 2.6 [0.2, 5.5] |
+
+### RWC-P, separated stems: compare, expert (vocals on F0 truth, other parts on MIDI)
+
+A = split+rwcp+sep  B = split+rwcp+sep  (30 songs, tier expert)
+== drums (28 songs charted by both)
+   f1_tight_5ms               A    0.0000  B    0.0000  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.0000  B    0.0000  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_20ms                    A    0.5649  B    0.5677  A-B -0.0028  95% [-0.0064, +0.0003]
+   f1_50ms                    A    0.8378  B    0.8409  A-B -0.0031  95% [-0.0064, -0.0003]
+   precision_50ms             A    0.9322  B    0.9304  A-B +0.0017  95% [-0.0002, +0.0048]
+   recall_50ms                A    0.7607  B    0.7670  A-B -0.0063  95% [-0.0115, -0.0023]
+   timing_p95_ms              A   43.3602  B   43.2773  A-B +0.0829  95% [-0.3911, +0.2051]
+== bass (28 songs charted by both)
+   f1_tight_5ms               A    0.0000  B    0.0000  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.0000  B    0.0000  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_20ms                    A    0.2781  B    0.2781  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_50ms                    A    0.5887  B    0.5887  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_50ms             A    0.7115  B    0.7115  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_50ms                A    0.5020  B    0.5020  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms              A   44.1400  B   44.1400  A-B +0.0000  95% [+0.0000, +0.0000]
+== guitar (27 songs charted by both)
+   f1_tight_5ms               A    0.0000  B    0.0000  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.0000  B    0.0000  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_20ms                    A    0.3064  B    0.3064  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_50ms                    A    0.5701  B    0.5701  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_50ms             A    0.5220  B    0.5220  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_50ms                A    0.6280  B    0.6280  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms              A   38.3931  B   38.3931  A-B +0.0000  95% [+0.0000, +0.0000]
+== piano (20 songs charted by both)
+   f1_tight_5ms               A    0.0000  B    0.0000  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.0000  B    0.0000  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_20ms                    A    0.4731  B    0.4731  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_50ms                    A    0.7675  B    0.7675  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_50ms             A    0.7447  B    0.7447  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_50ms                A    0.7917  B    0.7917  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms              A   30.6874  B   30.6874  A-B +0.0000  95% [+0.0000, +0.0000]
+== vocals (30 songs charted by both)
+   f1_tight_5ms               A    0.1100  B    0.1100  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_tight_10ms              A    0.1949  B    0.1949  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms_tight        A   34.1783  B   34.1783  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_20ms                    A    0.3408  B    0.3408  A-B +0.0000  95% [+0.0000, +0.0000]
+   f1_50ms                    A    0.5868  B    0.5868  A-B +0.0000  95% [+0.0000, +0.0000]
+   precision_50ms             A    0.4900  B    0.4900  A-B +0.0000  95% [+0.0000, +0.0000]
+   recall_50ms                A    0.7313  B    0.7313  A-B +0.0000  95% [+0.0000, +0.0000]
+   timing_p95_ms              A   39.3693  B   39.3693  A-B +0.0000  95% [+0.0000, +0.0000]
+
+### RWC-P: rank on the tight keys (vocals)
+
+30 songs, tier expert, keys timing_p95_ms_tight, f1_tight_10ms, 1000 draws
+
+== drums (28 songs charted by all)
+   f1_tight_10ms            split 0.0000 vs bp_only 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Epair_mixed 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs D2 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs A 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Epair_timed 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs D1 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Eband 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Esub 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs B_meas 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: split, bp_only, Epair_mixed, D2, A, Epair_timed, D1, Eband, Esub, B_meas (then cost, licence, simpler)
+== bass (28 songs charted by all)
+   f1_tight_10ms            split 0.0000 vs bp_only 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Epair_mixed 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs D2 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs A 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Epair_timed 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs D1 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Eband 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Esub 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs B_meas 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: split, bp_only, Epair_mixed, D2, A, Epair_timed, D1, Eband, Esub, B_meas (then cost, licence, simpler)
+== guitar (27 songs charted by all)
+   f1_tight_10ms            split 0.0000 vs bp_only 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Epair_mixed 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs D2 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs A 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Epair_timed 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs D1 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Eband 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Esub 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs B_meas 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: split, bp_only, Epair_mixed, D2, A, Epair_timed, D1, Eband, Esub, B_meas (then cost, licence, simpler)
+== piano (19 songs charted by all)
+   f1_tight_10ms            split 0.0000 vs bp_only 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Epair_mixed 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs D2 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs A 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Epair_timed 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs D1 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Eband 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs Esub 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            split 0.0000 vs B_meas 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: split, bp_only, Epair_mixed, D2, A, Epair_timed, D1, Eband, Esub, B_meas (then cost, licence, simpler)
+== vocals (30 songs charted by all)
+   timing_p95_ms_tight      D1 30.8957 vs split 34.1783: -3.2826 [-5.4406, -0.5950]
+   timing_p95_ms_tight      D1 30.8957 vs bp_only 34.1911: -3.2955 [-5.4406, -0.5950]
+   timing_p95_ms_tight      D1 30.8957 vs Epair_mixed 34.1911: -3.2955 [-5.4406, -0.5950]
+   timing_p95_ms_tight      D1 30.8957 vs D2 30.9123: -0.0166 [-1.2699, +2.5549]  tied
+   timing_p95_ms_tight      D1 30.8957 vs A 33.0419: -2.1462 [-4.0984, +0.9862]  tied
+   timing_p95_ms_tight      D1 30.8957 vs Epair_timed 36.5583: -5.6626 [-8.1820, -2.7901]
+   timing_p95_ms_tight      D1 30.8957 vs Eband 33.1652: -2.2695 [-4.4798, +0.2904]  tied
+   timing_p95_ms_tight      D1 30.8957 vs Esub 32.7314: -1.8357 [-3.5152, +1.1215]  tied
+   timing_p95_ms_tight      D1 30.8957 vs B_meas 35.7768: -4.8811 [-8.2814, -0.5083]
+   f1_tight_10ms            Eband 0.2147 vs D1 0.1317: +0.0830 [+0.0597, +0.1084]
+   f1_tight_10ms            Eband 0.2147 vs D2 0.1710: +0.0437 [+0.0278, +0.0590]
+   f1_tight_10ms            Eband 0.2147 vs A 0.1266: +0.0881 [+0.0684, +0.1085]
+   f1_tight_10ms            Eband 0.2147 vs Esub 0.1932: +0.0215 [+0.0082, +0.0345]
+   -> Eband wins on f1_tight_10ms
+== other (25 songs charted by all)
+   f1_tight_10ms            Epair_mixed 0.0000 vs D2 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            Epair_mixed 0.0000 vs A 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            Epair_mixed 0.0000 vs Epair_timed 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            Epair_mixed 0.0000 vs D1 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            Epair_mixed 0.0000 vs Eband 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            Epair_mixed 0.0000 vs Esub 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   f1_tight_10ms            Epair_mixed 0.0000 vs B_meas 0.0000: +0.0000 [+0.0000, +0.0000]  tied
+   -> tied after timing_p95_ms_tight, f1_tight_10ms: Epair_mixed, D2, A, Epair_timed, D1, Eband, Esub, B_meas (then cost, licence, simpler)
+
+### RWC-P: rank at 50 and 20 ms on all truth (MIDI; cannot rank under rule 2)
+
+30 songs, tier expert, keys f1_50ms, f1_20ms, 1000 draws
+
+== drums (28 songs charted by all)
+   f1_50ms                  B_meas 0.8683 vs split 0.8378: +0.0305 [+0.0122, +0.0520]
+   f1_50ms                  B_meas 0.8683 vs bp_only 0.8409: +0.0274 [+0.0094, +0.0482]
+   f1_50ms                  B_meas 0.8683 vs Epair_mixed 0.8406: +0.0277 [+0.0095, +0.0486]
+   f1_50ms                  B_meas 0.8683 vs D2 0.8682: +0.0001 [-0.0003, +0.0006]  tied
+   f1_50ms                  B_meas 0.8683 vs A 0.8412: +0.0272 [+0.0077, +0.0488]
+   f1_50ms                  B_meas 0.8683 vs Epair_timed 0.8409: +0.0274 [+0.0094, +0.0482]
+   f1_50ms                  B_meas 0.8683 vs D1 0.8409: +0.0274 [+0.0094, +0.0482]
+   f1_50ms                  B_meas 0.8683 vs Eband 0.8682: +0.0001 [-0.0003, +0.0006]  tied
+   f1_50ms                  B_meas 0.8683 vs Esub 0.8682: +0.0001 [-0.0003, +0.0006]  tied
+   f1_20ms                  B_meas 0.5819 vs D2 0.5816: +0.0003 [+0.0000, +0.0009]  tied
+   f1_20ms                  B_meas 0.5819 vs Eband 0.5816: +0.0003 [+0.0000, +0.0009]  tied
+   f1_20ms                  B_meas 0.5819 vs Esub 0.5816: +0.0003 [+0.0000, +0.0009]  tied
+   -> tied after f1_50ms, f1_20ms: B_meas, D2, Eband, Esub (then cost, licence, simpler)
+== bass (28 songs charted by all)
+   f1_50ms                  Epair_mixed 0.6972 vs split 0.5887: +0.1085 [+0.0700, +0.1474]
+   f1_50ms                  Epair_mixed 0.6972 vs bp_only 0.5803: +0.1169 [+0.0804, +0.1537]
+   f1_50ms                  Epair_mixed 0.6972 vs D2 0.6811: +0.0160 [+0.0088, +0.0247]
+   f1_50ms                  Epair_mixed 0.6972 vs A 0.5722: +0.1250 [+0.0869, +0.1613]
+   f1_50ms                  Epair_mixed 0.6972 vs Epair_timed 0.5811: +0.1160 [+0.0773, +0.1541]
+   f1_50ms                  Epair_mixed 0.6972 vs D1 0.5734: +0.1238 [+0.0974, +0.1514]
+   f1_50ms                  Epair_mixed 0.6972 vs Eband 0.6922: +0.0049 [-0.0027, +0.0130]  tied
+   f1_50ms                  Epair_mixed 0.6972 vs Esub 0.6949: +0.0022 [-0.0058, +0.0126]  tied
+   f1_50ms                  Epair_mixed 0.6972 vs B_meas 0.4379: +0.2593 [+0.1604, +0.3370]
+   f1_20ms                  Epair_mixed 0.3378 vs Eband 0.3259: +0.0119 [-0.0056, +0.0286]  tied
+   f1_20ms                  Epair_mixed 0.3378 vs Esub 0.3299: +0.0078 [-0.0142, +0.0291]  tied
+   -> tied after f1_50ms, f1_20ms: Epair_mixed, Eband, Esub (then cost, licence, simpler)
+== guitar (27 songs charted by all)
+   f1_50ms                  Epair_mixed 0.5704 vs split 0.5701: +0.0003 [+0.0000, +0.0007]  tied
+   f1_50ms                  Epair_mixed 0.5704 vs bp_only 0.5701: +0.0003 [+0.0000, +0.0007]  tied
+   f1_50ms                  Epair_mixed 0.5704 vs D2 0.5581: +0.0123 [+0.0051, +0.0200]
+   f1_50ms                  Epair_mixed 0.5704 vs A 0.4927: +0.0777 [+0.0541, +0.1043]
+   f1_50ms                  Epair_mixed 0.5704 vs Epair_timed 0.4769: +0.0935 [+0.0712, +0.1187]
+   f1_50ms                  Epair_mixed 0.5704 vs D1 0.4907: +0.0797 [+0.0596, +0.1009]
+   f1_50ms                  Epair_mixed 0.5704 vs Eband 0.5642: +0.0062 [-0.0005, +0.0139]  tied
+   f1_50ms                  Epair_mixed 0.5704 vs Esub 0.5657: +0.0047 [-0.0025, +0.0121]  tied
+   f1_50ms                  Epair_mixed 0.5704 vs B_meas 0.4086: +0.1618 [+0.0926, +0.2194]
+   f1_20ms                  Epair_mixed 0.3067 vs split 0.3064: +0.0002 [+0.0000, +0.0006]  tied
+   f1_20ms                  Epair_mixed 0.3067 vs bp_only 0.3064: +0.0002 [+0.0000, +0.0006]  tied
+   f1_20ms                  Epair_mixed 0.3067 vs Eband 0.2937: +0.0129 [+0.0045, +0.0218]
+   f1_20ms                  Epair_mixed 0.3067 vs Esub 0.2995: +0.0072 [-0.0010, +0.0158]  tied
+   -> tied after f1_50ms, f1_20ms: Epair_mixed, split, bp_only, Esub (then cost, licence, simpler)
+== piano (19 songs charted by all)
+   f1_50ms                  Esub 0.7782 vs split 0.7699: +0.0084 [-0.0005, +0.0194]  tied
+   f1_50ms                  Esub 0.7782 vs bp_only 0.7699: +0.0084 [-0.0005, +0.0194]  tied
+   f1_50ms                  Esub 0.7782 vs Epair_mixed 0.7700: +0.0082 [-0.0006, +0.0194]  tied
+   f1_50ms                  Esub 0.7782 vs D2 0.7660: +0.0122 [+0.0058, +0.0180]
+   f1_50ms                  Esub 0.7782 vs A 0.6899: +0.0884 [+0.0526, +0.1252]
+   f1_50ms                  Esub 0.7782 vs Epair_timed 0.6754: +0.1028 [+0.0433, +0.1677]
+   f1_50ms                  Esub 0.7782 vs D1 0.6935: +0.0848 [+0.0497, +0.1209]
+   f1_50ms                  Esub 0.7782 vs Eband 0.7748: +0.0035 [-0.0023, +0.0093]  tied
+   f1_50ms                  Esub 0.7782 vs B_meas 0.5788: +0.1995 [+0.1254, +0.2702]
+   f1_20ms                  Esub 0.4842 vs split 0.4744: +0.0098 [-0.0093, +0.0273]  tied
+   f1_20ms                  Esub 0.4842 vs bp_only 0.4744: +0.0098 [-0.0093, +0.0273]  tied
+   f1_20ms                  Esub 0.4842 vs Epair_mixed 0.4741: +0.0100 [-0.0086, +0.0270]  tied
+   f1_20ms                  Esub 0.4842 vs Eband 0.4727: +0.0115 [-0.0051, +0.0296]  tied
+   -> tied after f1_50ms, f1_20ms: Esub, split, bp_only, Epair_mixed, Eband (then cost, licence, simpler)
+== vocals (30 songs charted by all)
+   f1_50ms                  Esub 0.5892 vs split 0.5868: +0.0024 [-0.0025, +0.0082]  tied
+   f1_50ms                  Esub 0.5892 vs bp_only 0.5870: +0.0022 [-0.0027, +0.0080]  tied
+   f1_50ms                  Esub 0.5892 vs Epair_mixed 0.5870: +0.0022 [-0.0029, +0.0081]  tied
+   f1_50ms                  Esub 0.5892 vs D2 0.5808: +0.0084 [+0.0060, +0.0109]
+   f1_50ms                  Esub 0.5892 vs A 0.4587: +0.1305 [+0.1060, +0.1568]
+   f1_50ms                  Esub 0.5892 vs Epair_timed 0.4466: +0.1426 [+0.1218, +0.1631]
+   f1_50ms                  Esub 0.5892 vs D1 0.4662: +0.1230 [+0.0997, +0.1473]
+   f1_50ms                  Esub 0.5892 vs Eband 0.5855: +0.0037 [-0.0008, +0.0082]  tied
+   f1_50ms                  Esub 0.5892 vs B_meas 0.4349: +0.1543 [+0.1063, +0.1978]
+   f1_20ms                  Eband 0.3470 vs Esub 0.3396: +0.0074 [-0.0021, +0.0169]  tied
+   f1_20ms                  Eband 0.3470 vs split 0.3408: +0.0062 [-0.0043, +0.0175]  tied
+   f1_20ms                  Eband 0.3470 vs bp_only 0.3410: +0.0060 [-0.0047, +0.0173]  tied
+   f1_20ms                  Eband 0.3470 vs Epair_mixed 0.3408: +0.0062 [-0.0045, +0.0174]  tied
+   -> tied after f1_50ms, f1_20ms: Eband, Esub, split, bp_only, Epair_mixed (then cost, licence, simpler)
+== other (25 songs charted by all)
+   f1_50ms                  Epair_mixed 0.5292 vs D2 0.5144: +0.0148 [+0.0021, +0.0283]
+   f1_50ms                  Epair_mixed 0.5292 vs A 0.4413: +0.0879 [+0.0565, +0.1233]
+   f1_50ms                  Epair_mixed 0.5292 vs Epair_timed 0.4437: +0.0855 [+0.0633, +0.1126]
+   f1_50ms                  Epair_mixed 0.5292 vs D1 0.4402: +0.0890 [+0.0664, +0.1138]
+   f1_50ms                  Epair_mixed 0.5292 vs Eband 0.5235: +0.0057 [-0.0033, +0.0153]  tied
+   f1_50ms                  Epair_mixed 0.5292 vs Esub 0.5227: +0.0065 [-0.0060, +0.0200]  tied
+   f1_50ms                  Epair_mixed 0.5292 vs B_meas 0.3046: +0.2246 [+0.1352, +0.3032]
+   f1_20ms                  Epair_mixed 0.2942 vs Eband 0.2876: +0.0066 [-0.0028, +0.0157]  tied
+   f1_20ms                  Epair_mixed 0.2942 vs Esub 0.2917: +0.0026 [-0.0061, +0.0110]  tied
+   -> tied after f1_50ms, f1_20ms: Epair_mixed, Eband, Esub (then cost, licence, simpler)
+
+### RWC-P: all truth, F1 at 5, 10, 20, 50 ms and timing p95, both rows
+
+30 songs common to all files; tier expert; pooled over songs, 95% percentile intervals from 1000 bootstrap draws of songs
+
+**drums**
+
+| variant | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | timing_p95_ms |
+|---|---|---|---|---|---|---|---|---|
+| split_061 | 28 | 5546 | 4572 | 0.184 [0.087, 0.307] | 0.280 [0.163, 0.417] | 0.568 [0.424, 0.696] | 0.841 [0.795, 0.877] | 43.3 [23.5, 48.6] |
+| split_070 | 28 | 5546 | 4526 | 0.182 [0.087, 0.304] | 0.277 [0.161, 0.413] | 0.565 [0.420, 0.693] | 0.838 [0.790, 0.874] | 43.4 [23.4, 48.7] |
+| bp_only | 28 | 5546 | 4572 | 0.184 [0.087, 0.307] | 0.280 [0.163, 0.417] | 0.568 [0.424, 0.696] | 0.841 [0.795, 0.877] | 43.3 [23.5, 48.6] |
+| Epair_mixed | 28 | 5546 | 4570 | 0.183 [0.087, 0.307] | 0.280 [0.163, 0.417] | 0.567 [0.423, 0.696] | 0.841 [0.795, 0.877] | 43.3 [23.5, 48.6] |
+| D2 | 28 | 5546 | 5122 | 0.178 [0.087, 0.295] | 0.287 [0.169, 0.423] | 0.582 [0.436, 0.714] | 0.868 [0.827, 0.900] | 42.4 [25.9, 48.4] |
+| A | 28 | 5546 | 4571 | 0.154 [0.056, 0.286] | 0.307 [0.181, 0.450] | 0.567 [0.420, 0.699] | 0.841 [0.796, 0.876] | 43.7 [22.5, 49.1] |
+| Epair_timed | 28 | 5546 | 4572 | 0.184 [0.087, 0.307] | 0.280 [0.163, 0.417] | 0.568 [0.424, 0.696] | 0.841 [0.795, 0.877] | 43.3 [23.5, 48.6] |
+| D1 | 28 | 5546 | 4572 | 0.184 [0.087, 0.307] | 0.280 [0.163, 0.417] | 0.568 [0.424, 0.696] | 0.841 [0.795, 0.877] | 43.3 [23.5, 48.6] |
+| Eband | 28 | 5546 | 5122 | 0.178 [0.087, 0.295] | 0.287 [0.169, 0.423] | 0.582 [0.436, 0.714] | 0.868 [0.827, 0.900] | 42.4 [25.9, 48.4] |
+| Esub | 28 | 5546 | 5122 | 0.178 [0.087, 0.295] | 0.287 [0.169, 0.423] | 0.582 [0.436, 0.714] | 0.868 [0.827, 0.900] | 42.4 [25.9, 48.4] |
+| B_meas | 28 | 5546 | 5123 | 0.178 [0.088, 0.295] | 0.287 [0.170, 0.423] | 0.582 [0.436, 0.714] | 0.868 [0.827, 0.900] | 42.4 [25.9, 48.4] |
+
+**bass**
+
+| variant | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | timing_p95_ms |
+|---|---|---|---|---|---|---|---|---|
+| split_061 | 28 | 4161 | 2936 | 0.072 [0.043, 0.115] | 0.143 [0.088, 0.221] | 0.278 [0.207, 0.362] | 0.589 [0.526, 0.647] | 44.1 [38.5, 46.6] |
+| split_070 | 28 | 4161 | 2936 | 0.072 [0.043, 0.115] | 0.143 [0.088, 0.221] | 0.278 [0.207, 0.362] | 0.589 [0.526, 0.647] | 44.1 [38.5, 46.6] |
+| bp_only | 28 | 4161 | 2929 | 0.071 [0.043, 0.111] | 0.143 [0.089, 0.219] | 0.277 [0.207, 0.359] | 0.580 [0.517, 0.639] | 44.4 [38.6, 46.5] |
+| Epair_mixed | 28 | 4161 | 4620 | 0.076 [0.054, 0.101] | 0.153 [0.113, 0.199] | 0.338 [0.273, 0.410] | 0.697 [0.646, 0.745] | 46.9 [36.4, 49.4] |
+| D2 | 28 | 4161 | 4680 | 0.074 [0.057, 0.092] | 0.153 [0.120, 0.189] | 0.327 [0.271, 0.387] | 0.681 [0.631, 0.726] | 46.4 [36.1, 49.1] |
+| A | 28 | 4161 | 3246 | 0.066 [0.032, 0.115] | 0.152 [0.094, 0.223] | 0.266 [0.206, 0.328] | 0.572 [0.500, 0.645] | 47.8 [41.2, 50.9] |
+| Epair_timed | 28 | 4161 | 3190 | 0.064 [0.040, 0.093] | 0.124 [0.086, 0.171] | 0.267 [0.210, 0.333] | 0.581 [0.515, 0.649] | 47.4 [39.7, 49.8] |
+| D1 | 28 | 4161 | 3258 | 0.061 [0.042, 0.081] | 0.129 [0.093, 0.172] | 0.262 [0.204, 0.325] | 0.573 [0.507, 0.633] | 48.9 [39.2, 51.0] |
+| Eband | 28 | 4161 | 4573 | 0.074 [0.057, 0.096] | 0.158 [0.123, 0.198] | 0.326 [0.266, 0.388] | 0.692 [0.641, 0.738] | 47.3 [36.1, 49.4] |
+| Esub | 28 | 4161 | 4562 | 0.076 [0.058, 0.096] | 0.152 [0.117, 0.192] | 0.330 [0.271, 0.393] | 0.695 [0.643, 0.738] | 46.8 [36.3, 49.1] |
+| B_meas | 28 | 4161 | 1571 | 0.049 [0.022, 0.095] | 0.088 [0.052, 0.135] | 0.172 [0.127, 0.224] | 0.438 [0.369, 0.513] | 42.4 [33.8, 44.9] |
+
+**guitar**
+
+| variant | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | timing_p95_ms |
+|---|---|---|---|---|---|---|---|---|
+| split_061 | 27 | 5371 | 6462 | 0.088 [0.068, 0.105] | 0.169 [0.133, 0.202] | 0.306 [0.254, 0.353] | 0.570 [0.529, 0.607] | 38.4 [34.1, 42.8] |
+| split_070 | 27 | 5371 | 6462 | 0.088 [0.068, 0.105] | 0.169 [0.133, 0.202] | 0.306 [0.254, 0.353] | 0.570 [0.529, 0.607] | 38.4 [34.1, 42.8] |
+| bp_only | 27 | 5371 | 6462 | 0.088 [0.068, 0.105] | 0.169 [0.133, 0.202] | 0.306 [0.254, 0.353] | 0.570 [0.529, 0.607] | 38.4 [34.1, 42.8] |
+| Epair_mixed | 27 | 5371 | 6459 | 0.088 [0.068, 0.105] | 0.169 [0.133, 0.202] | 0.307 [0.254, 0.353] | 0.570 [0.530, 0.607] | 38.4 [34.1, 42.8] |
+| D2 | 27 | 5371 | 6490 | 0.077 [0.059, 0.093] | 0.159 [0.123, 0.194] | 0.295 [0.239, 0.343] | 0.558 [0.516, 0.596] | 38.1 [33.4, 42.8] |
+| A | 27 | 5371 | 4623 | 0.080 [0.035, 0.130] | 0.147 [0.086, 0.209] | 0.243 [0.181, 0.300] | 0.493 [0.445, 0.539] | 46.2 [36.2, 49.8] |
+| Epair_timed | 27 | 5371 | 4308 | 0.067 [0.045, 0.089] | 0.132 [0.095, 0.171] | 0.240 [0.192, 0.285] | 0.477 [0.433, 0.521] | 44.0 [37.8, 48.0] |
+| D1 | 27 | 5371 | 4720 | 0.067 [0.044, 0.090] | 0.137 [0.095, 0.182] | 0.249 [0.192, 0.300] | 0.491 [0.442, 0.536] | 43.1 [36.0, 49.0] |
+| Eband | 27 | 5371 | 6299 | 0.075 [0.059, 0.089] | 0.154 [0.120, 0.186] | 0.294 [0.240, 0.339] | 0.564 [0.519, 0.603] | 39.3 [33.8, 43.3] |
+| Esub | 27 | 5371 | 6274 | 0.077 [0.058, 0.095] | 0.159 [0.123, 0.193] | 0.300 [0.242, 0.346] | 0.566 [0.522, 0.604] | 37.9 [33.3, 41.9] |
+| B_meas | 27 | 5371 | 1864 | 0.066 [0.045, 0.084] | 0.129 [0.097, 0.162] | 0.253 [0.196, 0.311] | 0.409 [0.352, 0.468] | 34.0 [30.0, 36.7] |
+
+**piano**
+
+| variant | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | timing_p95_ms |
+|---|---|---|---|---|---|---|---|---|
+| split_061 | 19 | 1796 | 1893 | 0.087 [0.044, 0.144] | 0.231 [0.130, 0.348] | 0.474 [0.342, 0.593] | 0.770 [0.697, 0.826] | 30.6 [24.7, 35.2] |
+| split_070 | 19 | 1796 | 1893 | 0.087 [0.044, 0.144] | 0.231 [0.130, 0.348] | 0.474 [0.342, 0.593] | 0.770 [0.697, 0.826] | 30.6 [24.7, 35.2] |
+| bp_only | 19 | 1796 | 1893 | 0.087 [0.044, 0.144] | 0.231 [0.130, 0.348] | 0.474 [0.342, 0.593] | 0.770 [0.697, 0.826] | 30.6 [24.7, 35.2] |
+| Epair_mixed | 19 | 1796 | 1895 | 0.088 [0.044, 0.145] | 0.231 [0.130, 0.347] | 0.474 [0.341, 0.592] | 0.770 [0.697, 0.826] | 30.6 [24.6, 35.2] |
+| D2 | 19 | 1796 | 1961 | 0.105 [0.058, 0.159] | 0.228 [0.139, 0.323] | 0.471 [0.345, 0.575] | 0.766 [0.700, 0.818] | 31.6 [25.8, 35.2] |
+| A | 19 | 1796 | 1480 | 0.134 [0.057, 0.247] | 0.236 [0.112, 0.381] | 0.479 [0.333, 0.623] | 0.690 [0.604, 0.760] | 24.9 [19.8, 31.8] |
+| Epair_timed | 19 | 1796 | 1399 | 0.081 [0.034, 0.145] | 0.223 [0.111, 0.355] | 0.421 [0.273, 0.546] | 0.675 [0.582, 0.760] | 28.6 [22.3, 34.7] |
+| D1 | 19 | 1796 | 1489 | 0.104 [0.053, 0.162] | 0.226 [0.133, 0.331] | 0.426 [0.296, 0.542] | 0.693 [0.609, 0.763] | 29.2 [23.4, 33.1] |
+| Eband | 19 | 1796 | 1898 | 0.102 [0.050, 0.170] | 0.227 [0.134, 0.329] | 0.473 [0.343, 0.584] | 0.775 [0.703, 0.830] | 31.3 [24.8, 34.4] |
+| Esub | 19 | 1796 | 1897 | 0.102 [0.056, 0.157] | 0.231 [0.141, 0.331] | 0.484 [0.353, 0.593] | 0.778 [0.708, 0.832] | 31.7 [24.8, 34.7] |
+| B_meas | 19 | 1796 | 927 | 0.054 [0.014, 0.119] | 0.104 [0.039, 0.187] | 0.261 [0.142, 0.399] | 0.579 [0.479, 0.678] | 27.0 [20.7, 32.3] |
+
+**vocals**
+
+| variant | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | timing_p95_ms |
+|---|---|---|---|---|---|---|---|---|
+| split_061 | 30 | 3141 | 4688 | 0.108 [0.093, 0.123] | 0.197 [0.176, 0.218] | 0.341 [0.308, 0.373] | 0.587 [0.547, 0.619] | 39.4 [37.7, 40.8] |
+| split_070 | 30 | 3141 | 4688 | 0.108 [0.093, 0.123] | 0.197 [0.176, 0.218] | 0.341 [0.308, 0.373] | 0.587 [0.547, 0.619] | 39.4 [37.7, 40.8] |
+| bp_only | 30 | 3141 | 4688 | 0.108 [0.093, 0.123] | 0.197 [0.176, 0.218] | 0.341 [0.308, 0.374] | 0.587 [0.548, 0.619] | 39.3 [37.7, 40.7] |
+| Epair_mixed | 30 | 3141 | 4688 | 0.108 [0.093, 0.123] | 0.197 [0.176, 0.218] | 0.341 [0.308, 0.374] | 0.587 [0.548, 0.619] | 39.4 [37.7, 40.8] |
+| D2 | 30 | 3141 | 4689 | 0.094 [0.081, 0.109] | 0.178 [0.157, 0.198] | 0.325 [0.293, 0.354] | 0.581 [0.543, 0.612] | 38.0 [35.9, 40.5] |
+| A | 30 | 3141 | 3177 | 0.074 [0.053, 0.102] | 0.140 [0.113, 0.167] | 0.258 [0.231, 0.282] | 0.459 [0.426, 0.489] | 43.6 [36.7, 46.8] |
+| Epair_timed | 30 | 3141 | 3097 | 0.076 [0.061, 0.091] | 0.143 [0.120, 0.165] | 0.248 [0.225, 0.270] | 0.447 [0.417, 0.475] | 42.8 [40.4, 46.2] |
+| D1 | 30 | 3141 | 3182 | 0.070 [0.057, 0.087] | 0.137 [0.121, 0.155] | 0.257 [0.232, 0.281] | 0.466 [0.434, 0.495] | 41.5 [37.3, 45.2] |
+| Eband | 30 | 3141 | 4657 | 0.113 [0.098, 0.128] | 0.204 [0.181, 0.226] | 0.347 [0.316, 0.376] | 0.586 [0.545, 0.619] | 38.7 [36.7, 40.9] |
+| Esub | 30 | 3141 | 4656 | 0.101 [0.086, 0.115] | 0.193 [0.169, 0.219] | 0.340 [0.306, 0.372] | 0.589 [0.551, 0.621] | 38.6 [36.5, 40.1] |
+| B_meas | 30 | 3141 | 1265 | 0.091 [0.075, 0.107] | 0.166 [0.143, 0.189] | 0.279 [0.251, 0.308] | 0.435 [0.401, 0.469] | 43.5 [40.7, 45.7] |
+
+**other**
+
+| variant | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | timing_p95_ms |
+|---|---|---|---|---|---|---|---|---|
+| Epair_mixed | 25 | 2957 | 4269 | 0.102 [0.053, 0.153] | 0.171 [0.103, 0.238] | 0.294 [0.211, 0.379] | 0.529 [0.462, 0.591] | 39.1 [36.1, 45.4] |
+| D2 | 25 | 2957 | 4310 | 0.086 [0.050, 0.122] | 0.167 [0.102, 0.229] | 0.284 [0.197, 0.368] | 0.514 [0.441, 0.576] | 39.1 [36.3, 47.0] |
+| A | 25 | 2957 | 3138 | 0.112 [0.033, 0.194] | 0.175 [0.099, 0.252] | 0.289 [0.203, 0.373] | 0.441 [0.365, 0.506] | 47.9 [41.3, 53.8] |
+| Epair_timed | 25 | 2957 | 3015 | 0.105 [0.053, 0.161] | 0.171 [0.100, 0.241] | 0.281 [0.199, 0.362] | 0.444 [0.366, 0.507] | 43.5 [40.0, 51.1] |
+| D1 | 25 | 2957 | 3186 | 0.086 [0.049, 0.124] | 0.167 [0.100, 0.232] | 0.268 [0.184, 0.350] | 0.440 [0.365, 0.504] | 44.8 [40.3, 50.5] |
+| Eband | 25 | 2957 | 4226 | 0.082 [0.047, 0.122] | 0.169 [0.107, 0.232] | 0.288 [0.201, 0.375] | 0.523 [0.451, 0.586] | 39.2 [36.5, 46.0] |
+| Esub | 25 | 2957 | 4209 | 0.089 [0.050, 0.129] | 0.170 [0.103, 0.235] | 0.292 [0.204, 0.380] | 0.523 [0.449, 0.586] | 38.8 [36.6, 45.9] |
+| B_meas | 25 | 2957 | 766 | 0.040 [0.017, 0.067] | 0.076 [0.034, 0.126] | 0.139 [0.075, 0.202] | 0.305 [0.228, 0.391] | 33.8 [26.6, 47.2] |
+
+### Tier A per-instrument gate (rule 1), `tier_a`, easy
+
+gate: p99 < 12.0 ms on tight truth, non-soft items; tiers easy
+
+| variant | tier | drums p99 ms | bass p99 ms | piano p99 ms | passed |
+|---|---|---|---|---|---|
+| split_0c00ab9 | easy | 5.22 | 11.00 | - | yes |
+| split_070 | easy | 5.22 | 9.31 | - | yes |
+
+### Tier A per-instrument gate, `tier_a`, expert
+
+gate: p99 < 12.0 ms on tight truth, non-soft items; tiers expert
+
+| variant | tier | drums p99 ms | bass p99 ms | piano p99 ms | passed |
+|---|---|---|---|---|---|
+| split_0c00ab9 | expert | 2.34 | 11.42 | - | yes |
+| split_070 | expert | 2.34 | 10.07 | - | yes |
+
+### Tier A per-instrument gate, `tier_a_struct`, easy
+
+gate: p99 < 12.0 ms on tight truth, non-soft items; tiers easy
+
+| variant | tier | drums p99 ms | bass p99 ms | piano p99 ms | passed |
+|---|---|---|---|---|---|
+| split_0c00ab9 | easy | 4.47 | 8.22 | - | yes |
+| split_070 | easy | 4.49 | 8.75 | - | yes |
+
+### Tier A per-instrument gate, `tier_a_struct`, expert
+
+gate: p99 < 12.0 ms on tight truth, non-soft items; tiers expert
+
+| variant | tier | drums p99 ms | bass p99 ms | piano p99 ms | passed |
+|---|---|---|---|---|---|
+| split_0c00ab9 | expert | 2.65 | 8.05 | - | yes |
+| split_070 | expert | 2.65 | 8.34 | - | yes |
+
+### Tier A per-instrument gate, `tier_a_808`, easy
+
+gate: p99 < 12.0 ms on tight truth, non-soft items; tiers easy
+
+| variant | tier | drums p99 ms | bass p99 ms | passed |
+|---|---|---|---|---|
+| split_0c00ab9 | easy | 3.67 | - | yes |
+| split_070 | easy | 3.67 | 0.50 | yes |
+
+### Tier A per-instrument gate, `tier_a_808`, expert
+
+gate: p99 < 12.0 ms on tight truth, non-soft items; tiers expert
+
+| variant | tier | drums p99 ms | bass p99 ms | passed |
+|---|---|---|---|---|
+| split_0c00ab9 | expert | 3.53 | - | yes |
+| split_070 | expert | 3.53 | 1.72 | yes |
