@@ -150,7 +150,14 @@ def run_bench(
                     gate_fail.append(f"{item['id']}: downbeat phase")
                 if not t["meter_ok"]:
                     gate_fail.append(f"{item['id']}: metre")
-            chart_rows.extend(chart["validation"].get("charts", {}).values())
+            # The whole-song charts' validation rows: a split profile's split charts have
+            # their own metrics (scripts/split_bench.py), as its event metrics are the
+            # whole-song charts' events.
+            chart_rows.extend(
+                row
+                for cid, row in chart["validation"].get("charts", {}).items()
+                if chartmetrics.is_whole_song(cid)
+            )
             if chart["charts"]:
                 env = chartmetrics.envelope_for(res.chart_path)
                 case_json = truth_path.parent / "case.json"
