@@ -35,6 +35,58 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
 
+## Version 2: the default writes split charts (2026-12-10)
+
+The human said "yes" to `m2m run` writing split charts by default.
+
+- **`profiles/default.yaml` extends `split`.** `split` is `split_bass808`: split_v1 0.6.1 with
+  track E's bass-stem 808 notes. Its whole-song charts are `holds_kick808_replace_easy1p5`'s,
+  the whole-song-only default of before, which stays selectable under that name.
+- **Without Basic Pitch.** Only the split charts need `shared/envs/basic_pitch`. `m2m run`
+  now checks the profile's backend environments before it decodes anything. If one is
+  missing, it:
+  - names the environment and the backend that needs it;
+  - prints Basic Pitch's install commands and points to handoff.md, "Backend environments",
+    which gives the commands for all four environments the default uses;
+  - names `--profile holds_kick808_replace_easy1p5` when only the split charts need the
+    missing environment;
+  - stops with exit 2, before any work.
+
+  The check lives in the CLI because a backend module's own source is part of its cache key:
+  editing those modules would have thrown away every cached Basic Pitch run. Checked on a copy
+  of `shared/` without the env, where it stopped at once and wrote nothing. Then I rebuilt
+  the env from the printed commands, in a scratch directory. It matched the real env except
+  three minor transitive versions (narwhals, platformdirs, protobuf), and a Basic Pitch run on
+  `click_160` gave byte-identical output in both envs. A test pins the check and keeps its
+  commands identical to the handoff's.
+- **Bench fix.** `m2m bench` averaged its pooled chart keys and stage 6's per-chart means over
+  every chart, split charts included. Examples are note precision, pacing, `density_err`,
+  `subset_consistency`, `repeat_consistency` and `anchored_offset_ms`. A split profile's
+  pooled keys were therefore not its whole-song charts', and 14 of the new default's differed
+  from the whole-song profile's while every per-tier key was equal. They are now the
+  whole-song charts' (`chartmetrics.is_whole_song`), as a split profile's event metrics
+  already were (51f8b4a). Split charts keep their per-chart keys.
+
+Benched at `fd155a9`, no oracles. My own hard-linked copy of track E's `work_split_a` was used
+with `--reuse-work`, so only the lattice and the selection ran. `M2M_SHARED` pointed at a copy
+without the Basic Pitch env, so a cache miss would have failed rather than run Basic Pitch
+outside the heavy lock. None missed.
+
+| | tier_a (33) | tier_a_struct (6) |
+|---|---|---|
+| metric keys shared with `holds_kick808_replace_easy1p5` | 416, all identical | 440, all identical |
+| whole-song charts, item by item (`chart.json` against the old profile's `charts.json`) | 33 identical | 6 identical |
+| Tier A gates (timing p99) | pass (2.17 ms) | pass (2.54 ms) |
+| split charts written | 140 | 48 |
+| cost, s per audio minute (default / old) | 454.6 / 449.3 (+1.2 %) | 372.1 / 363.9 (+2.3 %) |
+| of which Basic Pitch (`bp_attack`, recorded) | 5.6 | 5.1 |
+| peak RSS of the bench process, MB (default / old) | 929 / 708 | 1925 / 1599 |
+
+Cost is the bench's: wall time plus the recorded compute of reused stages. Separation is most
+of it, about 312 s per audio minute on tier_a. Peak RSS covers the stages that ran here, the
+lattice and the selection, not the reused separation or Basic Pitch. Results:
+`shared/results/C/{default,holds_kick808_replace_easy1p5}/*_fd155a9.json`.
+
 ## Version 2: long notes (holds)
 
 Brief (coordinator, version 2, part B, on main `202fb7f`): the human hears things in bladee's
