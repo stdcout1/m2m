@@ -70,6 +70,38 @@ def test_attack_start_alignment_finds_a_constant_latency():
     assert al["mad_ms"] < 0.3
 
 
+def test_truth_lengths_end_at_the_excerpt():
+    from m2m import lattice
+
+    per_beat = 22050  # 120 BPM at 44.1 kHz
+    tm = {
+        "kind": "piecewise_constant",
+        "anchors": [
+            {"beat": [k, 0, 1], "sample": k * per_beat, "display_bpm": "120.000"}
+            for k in range(8)
+        ],
+        "time_signatures": [{"beat": [0, 0, 1], "numerator": 4, "denominator": 4}],
+        "confidence": 1.0,
+        "warnings": [],
+    }
+    del tm["anchors"][-1]["display_bpm"]
+    n = 4 * per_beat  # the excerpt: beats 0 to 4; its last sample is n - 1
+    cut = lattice.Snapper(tm, 44100, lattice.settings(None), n)
+    free = lattice.Snapper(tm, 44100, lattice.settings(None))
+    # inside the excerpt: unchanged
+    assert tb.truth_length(cut, Fraction(1), per_beat, per_beat, 4) == (per_beat, Fraction(2))
+    # held from beat 3 to beat 5: ends at the last sample; end_beat the grid position below
+    assert tb.truth_length(cut, Fraction(3), 3 * per_beat, 2 * per_beat, 4) == (
+        n - 1 - 3 * per_beat,
+        Fraction(15, 4),
+    )
+    # without the excerpt's length (as before 0.2.0) nothing is cut
+    assert tb.truth_length(free, Fraction(3), 3 * per_beat, 2 * per_beat, 4) == (
+        2 * per_beat,
+        Fraction(5),
+    )
+
+
 def test_test_split_selection_is_a_seeded_shuffle(tmp_path):
     for k in (1876, 1877, 1878, 1879, 1880):
         (tmp_path / f"Track{k:05d}").mkdir()
