@@ -474,8 +474,8 @@ tables in docs/tracks/SPLIT/tables.md, research with sources in docs/tracks/SPLI
   16 -> 13 each), where a kick's bleed into the bass stem cuts a note. Bladee's bass chart: 63 /
   107 / 160 / 228 notes (19 / 22 / 33 / 51 before), holding 135 of the default's 142 easy 808s in
   expert. Open: unmerged notes carry the kick's confidence (19 % of the 808 set's fall under the
-  0.5 floor); the 808 set both calibrates and evaluates the two biases; `m2m backends --check`
-  does not yet cover `lattice.bass808`.
+  0.5 floor); the 808 set both calibrates and evaluates the two biases. `m2m backends --check`
+  covers `lattice.bass808` (7eb309e).
 - **Holds in split charts.** Every split profile extends the default (808 lengths, holds
   from 1.5 beats in easy). The drums' easy tier takes the default's easy target (1.5 per
   second), so it holds the default's easy 808s: 142 of 142 on bladee, all of them on Tier A and
