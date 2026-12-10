@@ -12,7 +12,8 @@ Invariant 2: the exporter never moves a time or invents a note; a drum-piece map
 of its kit map.
 
 Modules: `export` (chart -> package), `checks` (playability warnings and map statistics),
-`loader` (the standalone reference reader, stdlib only), `schema` (the JSON Schemas).
+`loader` (the standalone reference reader, stdlib only), `schema` (the JSON Schemas);
+tools to check a package: `audition` (a map as a click overlay), `preview` (preview.html).
 """
 
 FORMAT = "m2m-beatmap"

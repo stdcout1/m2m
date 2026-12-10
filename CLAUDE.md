@@ -54,6 +54,8 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
 | `m2m audition out/chart.json [--tier hard] [--mode split]` | Click overlay of one tier, to judge sync and selection by ear. |
 | `m2m export out/chart.json --out PKG [--audio copy\|wav\|none] [--stems DIR]` | Beatmap package for the human's game (`docs/formats/m2m-beatmap.md`): manifest, a map per part and tier, per drum piece and tier, and the whole song's tiers; `song.json`; the audio. Times in integer ms within 0.5 ms; playability checks reported. |
 | `m2m run ... --export PKG [--export-stems]` | Also write the beatmap package (with the run's separated stems). |
+| `m2m audition PKG --map drums.kick.easy [--mode split] [--audio FILE]` | Click overlay of one map of a beatmap package (any part, tier or drum piece), with the chart audition's sound; refuses audio whose PCM does not match the manifest. |
+| `m2m preview PKG [--out FILE]` or `m2m export ... --preview` | `preview.html` in the package: one self-contained page (no network) with a map picker, note highway, overview strip, checks and note clicks. Load the audio file into the page for sample-accurate clicks; the page states its sync accuracy. |
 | `m2m backends [--check]` | Registered backends with licence and measured bias; `--check` fails on missing or stale calibration. |
 | `m2m validate FILE` / `python spec/validate_chart.py --strict FILE` | Validate a chart document. |
 | `pytest spec tests` | Contract tests and package tests (including the Phase 0 exit test). |
@@ -78,6 +80,8 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
   reference reader, `conformance.py` the golden packages and reader cases in
   `tests/fixtures/beatmap/` (`python -m m2m.beatmap.conformance --write` after a deliberate
   format change). Schemas in `src/m2m/schemas/beatmap/`, copied to `docs/formats/m2m-beatmap/`.
+  `audition.py` renders a package map as a click overlay; `preview.py` writes `preview.html` from
+  `preview_template.html` and `preview.js` (driven under node by `tests/beatmap_preview_harness.js`).
 
 ## Adding a backend
 
