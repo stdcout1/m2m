@@ -459,8 +459,16 @@ tables in docs/tracks/SPLIT/tables.md, research with sources in docs/tracks/SPLI
   as a second layer, so the file's whole-song charts and the default's events are the default
   profile's byte for byte (bladee, Tier A, the 808 set; checked by the coordinator on bladee).
   The whole-song gate passes again (p99 2.17 / 2.54 ms). Drums and bass pass the per-instrument
-  gate; guitar, piano and vocals ship ungated. The default stays whole-song only: split charts
-  are opt-in until the human decides.
+  gate; guitar, piano and vocals ship ungated.
+- **The default writes split charts** (the human: "yes", 2026-12-10; track C, 9f1d958..5ab6968).
+  `default` extends `split`. Its whole-song charts are `holds_kick808_replace_easy1p5`'s (the
+  whole-song-only default of before, still selectable): on tier_a and tier_a_struct all 416 and
+  440 shared metric keys and every whole-song chart are identical, the gates pass (2.17 / 2.54
+  ms). Cost +1.2 % and +2.3 % per audio minute (Basic Pitch about 5 s of 450); separation stays
+  most of it. `m2m bench` pools chart keys over whole-song charts only, so a split profile's
+  pooled keys are its whole-song charts'. Without `shared/envs/basic_pitch`, `m2m run` stops
+  before any work, names the environment and the whole-song-only profile, and handoff.md
+  ("Backend environments") gives every environment's setup commands.
 - **Bass 808s: `split` = `split_bass808`** (track E, `lattice.bass808` 0.3.0, 1156186..3b626c7;
   the Basic Pitch-only bass stays selectable as `split_bp_only`). Each kick that starts a sound
   in the bass stem within 5 ms gives a split-only bass-stem note at the stem's own attack

@@ -32,9 +32,10 @@ decisions table and the questions at the end. What was decided since, with the n
 - **The default profile** separates the stems (BS-RoFormer), charts drums from ADTOF hits
   timed on the drum stem, and uses the 808s as long notes. Human chart reviews are in
   `docs/tier_c/bladee.md`.
-- **Split charts.** `--profile split` adds per-instrument charts (`drums.easy` ...
-  `vocals.expert`). The whole-song charts stay byte for byte the default's. Track C is making
-  it the default (the human said yes on 2026-12-10).
+- **Split charts.** The default writes per-instrument charts (`drums.easy` ...
+  `vocals.expert`) beside the whole-song charts, since 2026-12-10 (the human said yes).
+  `--profile holds_kick808_replace_easy1p5` gives the whole-song charts alone, without Basic
+  Pitch.
 - **Running now:**
   - **Tracks E and C:** long notes that continue through a kick inside them (the human's
     rule).
