@@ -49,8 +49,12 @@ How far the MIDI's vocal note-ons sit from the voicing onsets they were paired w
 case.json `f0_check` (F0 minus MIDI, per song and per excerpt).
 
 The song order is a fixed seeded shuffle of the songs with every annotation; songs are built
-in that order until N pass. RWC_P009 is left out: its MIDI drums contain transcription errors
-(Balke et al. 2026).
+in that order until N pass. Two songs are left out (LEFT_OUT_SONGS): RWC_P009, whose MIDI drums
+contain transcription errors (Balke et al. 2026), and RWC_P026, whose mapped vocal track is,
+in the chorus, "the back vocals or some instrument" (the mapping's own comment). The mapping's
+other comments (octave slips in P003 and P031, an upper harmony at three places in P099) touch
+pitch, not timing; tracks it marks as not the main melody (P031, P073) are sung lines in the
+vocal stem and stay vocals, MIDI-timed.
 
 Usage: python -m m2m.tier_b_rwc_p_split build [AUDIO_DIR] [ANNOTATIONS_DIR] [OUT] [--n 30]
        [--seed 2002]
@@ -100,7 +104,11 @@ F0_PITCH_FRAMES = 10  # frames (100 ms) of a voiced run that give its pitch
 SOURCE_MIDI = "truth.rwc_midi"
 SOURCE_F0 = "truth.rwc_f0"
 TIMING_CONFIDENCE = {SOURCE_MIDI: 0.5, SOURCE_F0: 0.9}
-LEFT_OUT_SONGS = {"RWC_P009": "MIDI drums contain transcription errors (Balke et al. 2026)"}
+LEFT_OUT_SONGS = {
+    "RWC_P009": "MIDI drums contain transcription errors (Balke et al. 2026)",
+    "RWC_P026": "vocal mapping: in the chorus the mapped track is the back vocals or an "
+    "instrument, not the main melody",
+}
 PARTS = ("drums", "bass", "guitar", "piano", "vocals", "other")
 
 
