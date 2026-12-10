@@ -15,7 +15,10 @@ associated beatmaps in research papers").
   corruption checks (`scripts/split_bench.py`); a per-instrument Tier A gate; five
   approaches as 21 profiles: A transcribe each stem (Basic Pitch), B onsets per stem
   (SuperFlux), C follow the lead, D each instrument on its measured time, E Basic Pitch's
-  notes timed finer (four new timing backends).
+  notes timed finer (four new timing backends). Since 2026-12-10, two more benchmarks:
+  `tier_b_slakh_test_split` (32 full-rate excerpts of Slakh2100-redux's test split, which Basic
+  Pitch did not train on, section 2.3) and `tier_b_rwc_p_split` (30 excerpts of RWC-P, recorded
+  pop, with vocals timed by hand-adjusted F0, section 2.4).
 - **Found.** With the tempo detected, measured time beats the grid on every pitched part
   (D2 − A on bass, guitar, piano: p95 −4.8 to −8.6 ms, beyond the intervals). Moving each
   Basic Pitch note to the nearest SuperFlux onset of its stem (`bp_fluxpair`) is the only
@@ -44,6 +47,20 @@ associated beatmaps in research papers").
   22.9 (E-att's on-grid bass 0.477 / 26.5), guitar 0.545 / 30.0, piano 0.781 / 11.0,
   "other" 0.167 / 39.2. On all 20 separated songs (section 6.6) E-att's bass F1 lead is
   beyond the interval (+0.080 [+0.022, +0.160]).
+- **Out of training, the winners hold** (sections 6.9 and 7.6). On the Slakh test split, true
+  and separated, `split` is in the leading group of every part it charts and first among the
+  eligible basses. Separated, its bass beats every variant, `split_bp_only` by its 808 layer
+  (+0.013 [+0.008, +0.018] on F1t at 10 ms). Every lead E had on BabySlakh over Basic Pitch on
+  measured time and over the grid holds there, most of them larger, except the piano's over
+  the grid, which ties.
+- **Vocals have truth now** (section 6.10). On RWC-P's F0-timed notes (known to about 5 ms,
+  not 3) E-band's timing leads the shipped vocals on F1t at 10 ms, +0.020 [+0.005, +0.037],
+  p95 tied; with each variant's bias removed the lead doubles. Whether that ranks is
+  decision 8. Against RWC-P's MIDI at 50 ms, measured drums and bass beat `split`'s grid ones
+  (+0.027 and +0.109): a caution for recorded music that cannot rank.
+- **Truth ends at the excerpt** (datasets 0.2.0, section 6.8), as chart lengths do. Only hold
+  keys move, all up: piano easy hold precision at 50 ms, separated, 0.537 → 0.554. Onset
+  keys, and so the ranks, do not move.
 - **Holds** (split_v1 0.3.0, section 6.6). Every split chart now holds the way the default
   does: the same planner, and the same lattice with 808 lengths on kicks.
   - Onsets do not move. Pitched parts stay within a note; drums take the default's level gate
@@ -55,12 +72,13 @@ associated beatmaps in research papers").
     easy 808s, and more than the default in normal and hard. Since 0.6.0 easy is the
     default's.
   - The bass chart misses most 808s. On bladee the bass stem's notes start late against the
-    kick. On the 808 set Basic Pitch's confidence leaves no bass chart at all. Track E will
-    emit bass-stem 808 events, which `split_v1` takes as they are.
+    kick. On the 808 set Basic Pitch's confidence leaves no bass chart at all. Track E's
+    bass-stem 808 events address this; `split` has taken them since 3b626c7 (the 808 layer,
+    section 6.9).
   - Hold metrics per instrument and tier are in section 6.6.
-- **Not solved.** "Other" (pads, strings, synths) fails the gate in every variant; vocals have
-  no truth; 808 basses sit off the grid; the E backends were tuned on the benchmark's own true
-  stems. Decisions for the human: section 9.
+- **Not solved.** "Other" (pads, strings, synths) fails the gate in every variant, out of
+  training too; vocal truth is known to about 5 ms, not 3; 808 basses sit off the grid.
+  Decisions for the human: section 9.
 
 ## 1. Research
 
@@ -209,12 +227,12 @@ Builder: `src/m2m/tier_b_slakh_split.py`, `build-test`. Committed manifest (no a
     (`REQUIRED_PARTS`). So every song tests the parts this track ranks. Songs that fail are
     skipped and listed in index.json's `skipped`.
 - **Why 32 excerpts of 60 s.**
-  - Separation costs about 11.5 minutes per audio minute here (section 8). So 32 minutes of
-    audio is about 6 hours, one heavy job at a time on a machine shared with tracks E and C,
-    plus about 2 hours of other runs.
+  - Separation is the cost. It was estimated at 11.5 minutes per audio minute and measured at
+    7.0 (section 8), so the 32 audio minutes took 3.7 hours, one heavy job at a time on a
+    machine shared with tracks E and C, plus about 1.5 hours of other runs.
   - The bootstrap resamples songs, so intervals narrow with the square root of the song count.
     32 songs instead of BabySlakh's 20 makes them about 20 % narrower; 40 would buy another
-    10 % for 1.5 more hours.
+    10 % for about another hour of separation (1.5 by the estimate the choice was made on).
   - Thirty-two sits inside the coordinator's 30 to 40.
 - **Excerpt, truth and alignment** are those of 2.2, at the native rate: no resampling, so
   hi-hats and cymbals keep their top. The per-stem latency is measured again, below.
@@ -301,7 +319,7 @@ Thirty 45-second excerpts of RWC-P, the first set here with vocal note truth. Bu
     pairs 31 to 42 % of the notes and leaves those numbers unchanged.
   - So MIDI-timed truth ranks at 50 ms, and the F0-timed vocals are the only RWC-P truth for
     5 and 10 ms.
-  - How the MIDI fits the drums is measured from the benchmark's own ADTOF events (section 6.9).
+  - How the MIDI fits the drums is measured from the benchmark's own ADTOF events (section 6.10).
 - **F0-timed onsets are vowel onsets.** The voice has a pitch only from the vowel, after any
   unvoiced consonant (k, s, t, h, p), and rhythm in singing is heard near the vowel's start.
   A detector that fires on the consonant shows as negative bias against this truth.
@@ -331,8 +349,8 @@ Thirty 45-second excerpts of RWC-P, the first set here with vocal note truth. Bu
   | other | 6,977 | MIDI |
 
 - **Why 30 excerpts of 45 s.**
-  - Separation is the cost: about 11.5 minutes per audio minute here (section 8). So 22.5
-    audio minutes take about 4.3 hours under the shared heavy lock.
+  - Separation is the cost. It was estimated at 11.5 minutes per audio minute and measured at
+    7.9 (section 8), so the 22.5 audio minutes took about 3 hours, one heavy job at a time.
   - A 45 s window from the densest vocal section holds a median of about 100 vocal onsets.
   - The bootstrap resamples songs, so more songs narrow the intervals and longer excerpts do
     not.
@@ -1351,12 +1369,207 @@ guitar and piano). For drums and bass the two are equal.
 - **RWC-P** (section 2.4) was built at 0.2.0 before its runs, so it has no 0.1.0 numbers to
   compare.
 
+### 6.9 Slakh test split: songs Basic Pitch did not train on (32 songs, 44.1 kHz)
+
+Six profiles at 1447f2b on `tier_b_slakh_test_split@0.2.0` (section 2.3), tempo detected,
+expert tier, on true stems (`--oracle stems`) and on separated stems (no oracle). Rule 2 ranks
+on tight truth (aligned stems, 69 % of the events here), so the tables are on it too. Every
+table, with all truth as well: the last block of `SPLIT/tables.md`; raw output:
+`shared/cache/split/scratch/slakhtest_*.txt`.
+
+**Which profiles, and why.**
+- `split`, `split_bp_only` and `split_bp_fluxpair_mixed` (E-pair mixed), as asked.
+- E-att measured (`split_bp_attack_measured`): the best bass F1 on BabySlakh, but not
+  eligible, because its bass fails Tier A (section 7.3). Does its lead hold?
+- D2 (`split_bp_measured`) and A (`split_bp`): Basic Pitch on measured time and on the grid.
+  E's backends were tuned on BabySlakh's true stems (section 6.3), so their leads over these
+  two are what tuning could have inflated.
+
+**Identical items.** A file pools, per instrument, the songs it charts; a song it does not
+chart is a presence miss, not a recall miss. Two songs are charted by some files only:
+- Track01993's bass (75 truth onsets): `split` and `split_bp_only` chart none. Only 6 of
+  their 149 attack-start bass events fall on the grid, short of the selector's 16 positions.
+  The other four profiles chart it.
+- Track02079's drums (293 truth onsets): no profile charts them. ADTOF's 140 events on the drum
+  stem fall on 15 grid positions, one short of 16.
+
+So the tables and ranks below pool, per instrument, only the songs that every profile charts
+(`split_bench.py --charted-by-all`, added for this): 31 songs for drums, bass and "other", 32
+for guitar and piano. Pooled the default way, the ranks on the tight keys are the same.
+
+**True stems.** Rows that chart the same notes are merged (within 4 notes; values within
+0.001).
+
+| part | variant | songs | notes | F1t 5 ms | F1t 10 ms | F1t 20 ms | F1t 50 ms | p95t (ms) | bias (ms) |
+|---|---|---|---|---|---|---|---|---|---|
+| drums | `split`, `split_bp_only`, E-pair mixed | 31 | 5,084 | 0.765 [0.701, 0.823] | 0.795 [0.744, 0.842] | 0.807 [0.758, 0.851] | 0.807 [0.758, 0.852] | 5.1 [2.4, 6.5] | +0.6 |
+|  | E-att measured, D2 | 31 | 5,217 | 0.771 [0.713, 0.825] | 0.801 [0.755, 0.845] | 0.813 [0.767, 0.857] | 0.815 [0.768, 0.858] | 5.2 [2.5, 6.5] | +0.6 |
+|  | A | 31 | 5,084 | 0.713 [0.626, 0.788] | 0.789 [0.736, 0.837] | 0.806 [0.758, 0.851] | 0.807 [0.758, 0.852] | 6.9 [4.3, 9.6] | +1.6 |
+| bass | `split` | 31 | 3,395 | 0.750 [0.643, 0.834] | 0.801 [0.715, 0.872] | 0.828 [0.758, 0.884] | 0.836 [0.768, 0.891] | 8.1 [4.5, 14.4] | −2.2 |
+|  | `split_bp_only` | 31 | 3,396 | 0.746 [0.642, 0.831] | 0.797 [0.710, 0.870] | 0.825 [0.752, 0.882] | 0.834 [0.766, 0.890] | 8.6 [4.7, 14.5] | −2.3 |
+|  | E-pair mixed | 31 | 4,677 | 0.519 [0.412, 0.600] | 0.754 [0.675, 0.810] | 0.836 [0.778, 0.878] | 0.861 [0.805, 0.900] | 14.9 [11.1, 21.7] | +0.7 |
+|  | E-att measured | 31 | 4,419 | 0.773 [0.692, 0.841] | 0.824 [0.747, 0.880] | 0.888 [0.845, 0.915] | 0.903 [0.867, 0.927] | 14.5 [6.3, 17.5] | −1.6 |
+|  | D2 | 31 | 4,772 | 0.389 [0.336, 0.441] | 0.609 [0.535, 0.677] | 0.784 [0.713, 0.837] | 0.845 [0.780, 0.888] | 21.4 [18.7, 24.4] | +1.9 |
+|  | A | 31 | 3,304 | 0.301 [0.149, 0.458] | 0.522 [0.396, 0.643] | 0.683 [0.621, 0.745] | 0.741 [0.683, 0.787] | 26.6 [14.2, 36.7] | −2.3 |
+| guitar | `split`, `split_bp_only`, E-pair mixed, E-att measured | 32 | 6,697 | 0.430 [0.292, 0.552] | 0.633 [0.495, 0.737] | 0.687 [0.567, 0.776] | 0.712 [0.598, 0.797] | 19.4 [7.5, 23.6] | −1.8 |
+|  | D2 | 32 | 6,848 | 0.352 [0.259, 0.428] | 0.556 [0.428, 0.660] | 0.675 [0.547, 0.770] | 0.703 [0.584, 0.789] | 19.1 [12.9, 22.7] | −1.2 |
+|  | A | 32 | 4,363 | 0.140 [0.034, 0.286] | 0.388 [0.197, 0.575] | 0.545 [0.403, 0.671] | 0.603 [0.488, 0.703] | 34.1 [14.4, 41.6] | −3.1 |
+| piano | `split`, `split_bp_only`, E-pair mixed, E-att measured | 32 | 4,067 | 0.501 [0.395, 0.605] | 0.820 [0.756, 0.880] | 0.875 [0.826, 0.918] | 0.878 [0.829, 0.922] | 8.4 [6.8, 11.4] | −3.8 |
+|  | D2 | 32 | 4,131 | 0.443 [0.382, 0.496] | 0.735 [0.672, 0.794] | 0.866 [0.813, 0.911] | 0.873 [0.822, 0.919] | 13.1 [10.9, 14.7] | −3.3 |
+|  | A | 32 | 3,543 | 0.468 [0.345, 0.590] | 0.737 [0.621, 0.837] | 0.823 [0.750, 0.881] | 0.830 [0.759, 0.886] | 14.7 [9.1, 16.7] | −2.8 |
+| other | E-pair mixed, E-att measured | 31 | 6,904 | 0.074 [0.036, 0.118] | 0.195 [0.119, 0.274] | 0.327 [0.213, 0.452] | 0.384 [0.272, 0.500] | 37.0 [26.0, 40.6] | −0.6 |
+|  | D2 | 31 | 6,875 | 0.106 [0.065, 0.151] | 0.225 [0.142, 0.307] | 0.324 [0.210, 0.447] | 0.382 [0.271, 0.497] | 34.6 [24.9, 37.6] | +1.4 |
+|  | A | 31 | 5,311 | 0.221 [0.118, 0.334] | 0.256 [0.147, 0.374] | 0.291 [0.180, 0.411] | 0.365 [0.255, 0.479] | 35.7 [25.9, 42.0] | +5.1 |
+
+**Ranks under the per-instrument rules, true stems.** Rule 1 as in section 7.3 (eligible for
+bass: `split` and `split_bp_only` of these six); rule 2 on p95t, then F1t at 10 ms; rule 3's
+paired intervals (`slakhtest_true_cba_rank_tight.txt`).
+
+| part | eligible | leading group | out of it (leader − it) | `split` |
+|---|---|---|---|---|
+| drums | all | all six | none | in it |
+| bass | `split`, `split_bp_only` | `split`, `split_bp_only`, E-pair mixed | E-att measured on p95t, −6.3 ms [−10.9, −0.2]; D2 −13.2 [−17.5, −7.8]; A −18.4 [−30.7, −5.9] | first of the eligible, tied with `split_bp_only` |
+| guitar | all (no Tier A truth) | `split`, `split_bp_only`, E-pair mixed, E-att measured | A on p95t, −15.0 ms [−21.6, −0.4] (D2 led); D2 on F1t at 10 ms, +0.077 [+0.052, +0.102] | in it |
+| piano | all (no Tier A truth) | `split`, `split_bp_only`, E-pair mixed, E-att measured, A | D2 on p95t, −4.7 ms [−5.7, −2.4] | in it |
+| other | none | A, D2, E-pair mixed, E-att measured (p95t 34.6 to 37.0 ms) | none | not charted |
+
+- **On true stems the winners hold.** `split` is in the leading group of every part it
+  charts, and first among the eligible basses.
+- **The 808 layer.** E's bass-stem 808 events supply 452 of `split`'s 3,481 expert bass notes
+  (13 %). The note counts stay the same, so they mostly retime notes that `split_bp_only` has.
+  `split` − `split_bp_only`: p95t −0.5 ms [−1.8, +0.5], F1t at 10 ms +0.004 [−0.001, +0.012],
+  p99 −10.0 ms [−16.5, +0.2]. A tie, with a slightly shorter tail.
+- **E-att measured's bass** has the best F1 at every tolerance (F1t at 10 ms 0.824), but its
+  p95t is 14.5 ms against `split`'s 8.1, beyond the interval. On BabySlakh it ties at the top
+  (section 7.3, and below). It is not eligible either way.
+- **Drums.** The selections with off-grid drums (E-att measured, D2) tie with the on-grid ones
+  here: p95t +0.08 ms [−0.28, +0.47]. On BabySlakh they are behind by 0.7 ms [0.1, 2.7].
+  With a tie, the shipped on-grid drums stay (rule 3).
+- **Piano against the grid.** A ties with `split` on piano: p95t +6.3 ms [−0.35, +9.0] behind
+  it, F1t at 10 ms −0.083 [−0.204, +0.030]. On BabySlakh the same gap is beyond the interval
+  (8.7 ms [5.0, 11.4]). A does not lead, so nothing argues for a switch; a grid piano inside
+  `split` would also need a time basis per instrument, which `split_v1` does not have.
+- **BabySlakh at the same commit.** For these comparisons the five other profiles were rerun
+  on BabySlakh at 1447f2b, on true and separated stems. Its leading groups, true stems: drums
+  `split`, `split_bp_only`, E-pair mixed and A; bass E-att measured, `split` and
+  `split_bp_only` (E-pair mixed out on F1t at 10 ms); guitar as here; piano the same four
+  without A. So the test split moves only ineligible or tied variants: the off-grid drums and A's
+  piano join the group, and on bass E-att measured and E-pair mixed swap places.
+- **The gate's p99 on this set**, for the record (BENCHMARK.md gates on Tier A): drums 10.6 to
+  11.3 ms in every profile, under the 12 ms limit; bass 15.2 (`split`), 25.2
+  (`split_bp_only`) and 29.3 to 38.3 for the rest; guitar 29.2 to 41.0; piano 12.3 to 18.1;
+  "other" 42.7 to 46.2.
+
+**Do E's leads survive out of training?** `split` minus D2 and minus A on tight truth, true
+stems, identical items per instrument: BabySlakh (20 songs) against the test split (32 songs),
+both at 1447f2b.
+
+| part | key | − D2, BabySlakh | − D2, test split | − A, BabySlakh | − A, test split |
+|---|---|---|---|---|---|
+| bass | p95t (ms) | −10.9 [−15.2, −4.1] | −13.2 [−17.5, −7.8] | −18.8 [−24.4, −7.2] | −18.4 [−30.7, −5.9] |
+| bass | F1t 10 ms | +0.106 [+0.041, +0.202] | +0.191 [+0.106, +0.268] | +0.229 [+0.080, +0.433] | +0.278 [+0.165, +0.412] |
+| piano | p95t (ms) | −3.9 [−4.9, −2.5] | −4.7 [−5.7, −2.4] | −8.7 [−11.4, −5.0] | −6.3 [−9.0, +0.4] |
+| piano | F1t 10 ms | +0.069 [+0.037, +0.102] | +0.085 [+0.048, +0.118] | +0.174 [+0.093, +0.279] | +0.083 [−0.030, +0.204] |
+| guitar | p95t (ms) | −1.1 [−6.6, +3.4] | +0.3 [−5.6, +2.3] | −7.9 [−16.2, −2.8] | −14.7 [−22.4, −3.0] |
+| guitar | F1t 10 ms | +0.067 [+0.027, +0.095] | +0.077 [+0.052, +0.102] | +0.120 [+0.004, +0.232] | +0.245 [+0.066, +0.441] |
+| drums | p95t (ms) | −0.7 [−2.7, −0.1] | −0.1 [−0.5, +0.3] | −0.3 [−4.1, +2.8] | −1.9 [−4.8, +0.3] |
+| drums | F1t 10 ms | −0.017 [−0.036, −0.003] | −0.006 [−0.015, +0.001] | −0.007 [−0.042, +0.018] | +0.006 [−0.002, +0.018] |
+
+- **The leads E was tuned for hold on songs that neither Basic Pitch's training nor E's
+  tuning saw.** Bass and piano against D2, and bass and guitar against A, are as large or
+  larger on the test split. Only the piano's lead over the grid shrinks, into a tie.
+- **Absolute timing moves with the songs.** From BabySlakh to the test split `split`'s p95t
+  goes 8.5 → 8.1 ms on bass, 6.4 → 8.4 on piano, 16.3 → 19.4 on guitar, and 8.4 → 5.1 on
+  drums; D2's piano goes 10.3 → 13.1. The drums gain most. The full band is a likely reason
+  (BabySlakh's 16 kHz audio has nothing above 8 kHz, where most of a hi-hat's energy lies),
+  but the songs differ too.
+
+**Separated stems** (BS-RoFormer SW, tempo detected; identical items per instrument; rows
+merged as above, here within 2 notes):
+
+| part | variant | songs | notes | F1t 5 ms | F1t 10 ms | F1t 20 ms | F1t 50 ms | p95t (ms) | bias (ms) |
+|---|---|---|---|---|---|---|---|---|---|
+| drums | `split`, `split_bp_only`, E-pair mixed | 31 | 5,073 | 0.752 [0.688, 0.811] | 0.790 [0.739, 0.837] | 0.805 [0.757, 0.849] | 0.806 [0.757, 0.850] | 5.4 [3.2, 7.3] | +1.0 |
+|  | E-att measured, D2 | 31 | 5,222 | 0.755 [0.694, 0.812] | 0.794 [0.744, 0.838] | 0.809 [0.760, 0.853] | 0.811 [0.763, 0.855] | 5.6 [3.4, 7.5] | +1.1 |
+|  | A | 31 | 5,079 | 0.711 [0.625, 0.787] | 0.787 [0.734, 0.835] | 0.806 [0.757, 0.850] | 0.806 [0.758, 0.850] | 7.0 [4.3, 9.8] | +1.6 |
+| bass | `split` | 31 | 3,527 | 0.545 [0.463, 0.616] | 0.728 [0.652, 0.787] | 0.803 [0.747, 0.847] | 0.813 [0.757, 0.858] | 10.7 [8.3, 13.1] | −3.9 |
+|  | `split_bp_only` | 31 | 3,508 | 0.531 [0.453, 0.600] | 0.715 [0.639, 0.774] | 0.796 [0.741, 0.840] | 0.807 [0.752, 0.853] | 10.9 [8.5, 13.0] | −4.1 |
+|  | E-pair mixed | 31 | 4,731 | 0.262 [0.199, 0.332] | 0.620 [0.547, 0.683] | 0.772 [0.713, 0.814] | 0.823 [0.770, 0.859] | 21.9 [19.0, 24.8] | −3.3 |
+|  | E-att measured | 31 | 4,465 | 0.560 [0.488, 0.629] | 0.750 [0.689, 0.796] | 0.839 [0.792, 0.872] | 0.858 [0.814, 0.887] | 13.2 [10.6, 14.3] | −3.9 |
+|  | D2 | 31 | 4,800 | 0.270 [0.235, 0.302] | 0.504 [0.448, 0.555] | 0.732 [0.673, 0.777] | 0.814 [0.757, 0.852] | 25.2 [22.4, 27.0] | −1.4 |
+|  | A | 31 | 3,361 | 0.278 [0.144, 0.411] | 0.487 [0.362, 0.597] | 0.651 [0.597, 0.696] | 0.717 [0.667, 0.756] | 34.5 [26.5, 37.3] | −3.0 |
+| guitar | `split`, `split_bp_only`, E-pair mixed, E-att measured | 29 | 5,906 | 0.329 [0.217, 0.442] | 0.539 [0.412, 0.655] | 0.637 [0.506, 0.739] | 0.671 [0.547, 0.769] | 21.5 [13.1, 25.6] | −2.3 |
+|  | D2 | 29 | 6,003 | 0.314 [0.224, 0.390] | 0.495 [0.370, 0.603] | 0.627 [0.490, 0.735] | 0.665 [0.539, 0.764] | 21.8 [16.0, 25.1] | −1.2 |
+|  | A | 29 | 3,912 | 0.119 [0.027, 0.245] | 0.348 [0.165, 0.542] | 0.493 [0.357, 0.631] | 0.567 [0.445, 0.675] | 37.0 [19.8, 41.9] | −3.3 |
+| piano | `split`, `split_bp_only`, E-pair mixed, E-att measured | 28 | 3,444 | 0.371 [0.270, 0.480] | 0.709 [0.616, 0.795] | 0.807 [0.731, 0.868] | 0.816 [0.738, 0.876] | 11.1 [9.2, 12.6] | −4.4 |
+|  | D2 | 28 | 3,503 | 0.392 [0.333, 0.456] | 0.664 [0.596, 0.732] | 0.801 [0.725, 0.861] | 0.811 [0.734, 0.871] | 13.0 [11.9, 13.7] | −3.7 |
+|  | A | 28 | 2,827 | 0.464 [0.328, 0.595] | 0.701 [0.580, 0.816] | 0.757 [0.670, 0.842] | 0.773 [0.693, 0.847] | 14.3 [8.1, 17.8] | −3.3 |
+| other | E-pair mixed, E-att measured | 30 | 6,432 | 0.083 [0.046, 0.124] | 0.207 [0.132, 0.278] | 0.312 [0.215, 0.413] | 0.372 [0.275, 0.469] | 38.8 [29.5, 42.0] | −1.3 |
+|  | D2 | 30 | 6,402 | 0.107 [0.065, 0.152] | 0.220 [0.144, 0.301] | 0.315 [0.216, 0.415] | 0.371 [0.274, 0.470] | 37.6 [28.3, 41.1] | +0.4 |
+|  | A | 30 | 4,888 | 0.215 [0.125, 0.313] | 0.244 [0.150, 0.347] | 0.293 [0.195, 0.387] | 0.352 [0.256, 0.446] | 38.2 [26.7, 42.7] | +3.6 |
+
+**Ranks under the per-instrument rules, separated stems** (`slakhtest_sep_cba_rank_tight.txt`;
+pooled the default way, the ranks on the tight keys are the same):
+
+| part | eligible | leading group | out of it (leader − it) | `split` |
+|---|---|---|---|---|
+| drums | all | all six | none | in it |
+| bass | `split`, `split_bp_only` | `split` alone: p95t tied with `split_bp_only` (−0.2 ms [−0.4, +0.3]), then F1t at 10 ms +0.013 [+0.008, +0.018] | E-pair mixed on p95t, −11.2 ms [−15.2, −7.2]; E-att measured −2.5 [−3.7, −0.4]; D2 −14.5 [−17.2, −10.9]; A −23.8 [−27.8, −14.9] | wins |
+| guitar | all (no Tier A truth) | `split`, `split_bp_only`, E-pair mixed, E-att measured | A on p95t, −15.5 ms [−21.8, −2.2]; D2 on F1t at 10 ms, +0.044 [+0.015, +0.075] | in it |
+| piano | all (no Tier A truth) | `split`, `split_bp_only`, E-pair mixed, E-att measured, A | D2 on p95t, −1.9 ms [−3.5, −0.6] | in it |
+| other | none | A, D2, E-pair mixed, E-att measured (p95t 37.6 to 38.8 ms) | none | not charted |
+
+- **End to end the winners hold too.** `split` is in the leading group of every part it
+  charts, and on bass it wins outright, ahead of every other variant.
+- **The 808 layer earns its place here.** On separated stems E's 808 events supply 524 of
+  `split`'s 3,575 expert bass notes (15 %), and `split` − `split_bp_only` is +0.013
+  [+0.006, +0.021] on F1t at 5 ms and +0.013 [+0.008, +0.018] at 10 ms, with recall and
+  precision both up. On BabySlakh's separated stems the same comparison ties (+0.004
+  [−0.000, +0.010]).
+- **E-att measured's bass** is out on p95t here too (13.2 against 10.7 ms), though it has the
+  best F1 at every tolerance. On BabySlakh's separated stems it sits at the edge of the
+  interval: out by the default pooling (−10.3 ms [−17.5, −0.0]), in on identical items
+  (−10.5 [−17.4, +0.2]).
+- **Piano against the grid** ties again (A − `split`: p95t +3.2 ms [−3.0, +6.8], F1t at
+  10 ms −0.008 [−0.097, +0.083]). On BabySlakh's separated stems A was out on F1t at 10 ms
+  (−0.107 [−0.225, −0.005]).
+- **Presence, the same in every profile.** On 6 of the 32 songs the separator leaves one
+  part's stem empty, its notes going to other stems: the piano on 4 songs (Track01901, 01929,
+  01955, 01977) and the guitar on 2 (Track01913, 01932). No profile charts that part, and
+  the piano and guitar rows pool 28 and 29 songs (A misses one more guitar). The separated
+  vocal stem has energy on 4 songs, so every profile charts vocals there (325 expert notes in
+  `split`), though Slakh has no voice.
+- **The gate's p99**, for the record: drums 10.7 to 11.3 ms, under 12; bass 24.4 (`split`),
+  25.7 (`split_bp_only`), 29.8 to 47.7 for the rest; guitar 34.0 to 41.9; piano 19.7 to
+  22.7; "other" 44.4 to 47.8.
+
+**E's leads end to end**, `split` minus D2 and minus A, separated stems, identical items:
+BabySlakh (20 songs) against the test split (32), both at 1447f2b.
+
+| part | key | − D2, BabySlakh | − D2, test split | − A, BabySlakh | − A, test split |
+|---|---|---|---|---|---|
+| bass | p95t (ms) | −12.2 [−13.4, −7.2] | −14.5 [−17.2, −10.9] | −15.8 [−22.7, −5.2] | −23.8 [−27.8, −14.9] |
+| bass | F1t 10 ms | +0.102 [+0.037, +0.174] | +0.224 [+0.152, +0.291] | +0.163 [−0.017, +0.390] | +0.241 [+0.150, +0.342] |
+| piano | p95t (ms) | −0.9 [−2.8, +0.9] | −1.9 [−3.5, −0.6] | −4.1 [−7.7, +0.7] | −3.2 [−6.8, +3.0] |
+| piano | F1t 10 ms | +0.057 [+0.026, +0.100] | +0.045 [+0.005, +0.085] | +0.107 [+0.005, +0.225] | +0.008 [−0.083, +0.097] |
+| guitar | p95t (ms) | +2.0 [−1.8, +5.8] | −0.4 [−3.2, +2.4] | −1.0 [−8.1, +4.3] | −15.5 [−21.8, −2.2] |
+| guitar | F1t 10 ms | +0.038 [+0.017, +0.066] | +0.044 [+0.014, +0.075] | +0.067 [−0.017, +0.172] | +0.191 [+0.032, +0.358] |
+| drums | p95t (ms) | −0.9 [−7.3, −0.1] | −0.2 [−0.7, +0.1] | −0.7 [−4.1, +1.3] | −1.5 [−4.3, +0.6] |
+| drums | F1t 10 ms | −0.014 [−0.035, +0.002] | −0.003 [−0.012, +0.004] | −0.009 [−0.039, +0.015] | +0.004 [−0.006, +0.018] |
+
+- The bass and guitar leads are larger on the test split, and four are new beyond their
+  intervals: the bass over A on F1t at 10 ms, the piano over D2 on p95t, and the guitar over A
+  on both keys. The piano's lead over D2 on F1t at 10 ms holds (+0.057 → +0.045).
+- The exception is again the piano against the grid: on the test split A ties on both keys,
+  where on BabySlakh it was out on F1t at 10 ms.
+
 ### 6.10 RWC-P: recorded songs, separated stems, tempo detected (30 songs)
 
 Ten profiles at 1447f2b on `tier_b_rwc_p_split@0.2.0` (section 2.4): separated stems, tempo
 detected, expert tier. Vocals are scored on the F0-timed notes (`*_tight`: 1,150 of the 3,141
 vocal onsets). Every other part is scored on DTW-aligned MIDI, which is loose (below), so only
-20 and 50 ms mean much there. Full output: `shared/cache/split/scratch/rwcp_*.txt`.
+20 and 50 ms mean much there. Every table: the RWC-P block of `SPLIT/tables.md`; raw output:
+`shared/cache/split/scratch/rwcp_*.txt`.
 
 **Vocals, on the F0-timed truth.** `split`, `split_bp_only` and `split_bp_fluxpair_mixed`
 chart the same vocals (Basic Pitch notes timed by `bp_fluxpair`), so they share a row.
@@ -1382,6 +1595,14 @@ chart the same vocals (Basic Pitch notes timed by `bp_fluxpair`), so they share 
   - Against `split`'s vocals alone, E-band ties on p95 (−1.0 ms [−3.0, +1.2]) and leads on
     F1t at 10 ms (+0.020 [+0.005, +0.037]). On F1 at 20 and 50 ms against all vocal truth
     the two tie (+0.006 [−0.004, +0.018] and −0.001 [−0.006, +0.005]).
+  - The lead is not E-band's later bias. Each variant's kept expert vocal charts were shifted
+    by minus its own pooled tight bias (`splitmetrics.corrupt_shift`) and rescored (output:
+    `shared/cache/split/scratch/rwcp_vocal_bias_check.txt`). E-band − `split` on F1t at
+    10 ms then grows to +0.042 [+0.024, +0.059], and E-sub (+0.043 [+0.030, +0.057]) and D2
+    (+0.025 [+0.013, +0.037]) lead too. So the shipped E-pair vocals scatter the most, and
+    their smaller bias (+7.9 ms) is what keeps them level as recorded. A likely cause: the
+    pairing pulls notes toward SuperFlux's onsets, which on a voice fire on the consonant (B's
+    bias is −8.4 ms).
 - **Why this is a departure from the rule.** Rule 2 ranks on truth known to 3 ms. The F0 is
   sampled every 10 ms, so a voicing onset is known to about ±5 ms, and the leads above are of
   that size. The F0 also marks where voicing starts. A detector that fires on the consonant
@@ -1420,8 +1641,9 @@ chart the same vocals (Basic Pitch notes timed by `bp_fluxpair`), so they share 
     on Slakh, where its recall at 50 ms was 0.365 below E-pair's (section 7.4). On Slakh the
     trade won F1 at 10 ms; here, against the MIDI, it loses F1 at 20 and 50 ms.
   - On guitar, piano and vocals `split` is already measured, and it ties the leaders.
-  - The 808 layer adds 7 bass notes on RWC-P (2,936 against `split_bp_only`'s 2,929), as
-    expected for songs without 808s.
+  - The 808 layer supplies 353 of `split`'s 2,996 expert bass notes on RWC-P (12 %), but adds
+    only 7 onsets (2,936 against `split_bp_only`'s 2,929): it mostly retimes notes, as on the
+    Slakh test split (section 6.9). F1 at 50 ms 0.589 against 0.580.
 - **These numbers cannot rank** drums, bass, guitar or piano under rule 2, whose truth must be
   known to 3 ms. They are a caution for recorded music: the grid-only drums and bass of
   `split` lose notes that measured time keeps. The measured bass that leads here (E-pair)
@@ -1450,11 +1672,13 @@ winning profiles are the same under both; where a leading group differs, it is s
    passes on both Tier A sets (section 7.3). Which one applies is decision 2 of section 9.
 2. **Guitar and piano have no Tier A truth**, so no per-instrument gate: every variant is
    eligible for them.
-   Vocals have no truth anywhere and are not ranked.
+   Vocals had no truth when this was written. Since then RWC-P gives them F0-timed truth,
+   known to about 5 ms rather than 3 (section 6.10).
 3. **Ranking set**: `tier_b_slakh_split` (BENCHMARK.md lists Slakh under Tier B) with the tempo
    detected, as in use: true stems (20 songs, the events and selection alone) and separated
    stems (end to end, section 6.5). Oracle tempo flatters the grid (section 6.4) and does not
-   rank.
+   rank. Section 7.6 checks the result on `tier_b_slakh_test_split`, songs Basic Pitch did not
+   train on (section 6.9).
 4. **Cost and licence do not separate the variants.** Every Basic Pitch variant costs 26.6 to
    35.1 s per audio minute on true stems (the same variant measured 31.0 and 35.1 in two runs),
    SuperFlux ones 24.3 to 31.3, all about 820 to 870 MB; after separation (376 to 745 s per
@@ -1616,7 +1840,46 @@ ruling.
   true stems are optimistic; the separated stems were not used for tuning.
 - **Vocals** are charted by both profiles from the vocal stem (Basic Pitch notes timed by
   `bp_fluxpair`), with no truth anywhere: ship them as untested or hold them back (decision
-  6).
+  6). Since then RWC-P measures them (section 6.10): E-band's timing leads these vocals on F1t
+  at 10 ms, +0.020 [+0.005, +0.037], with p95 tied, on F0 truth known to about 5 ms
+  (decision 8).
+
+### 7.6 Do the winners hold? Out of training, and on recorded songs
+
+The winners of 7.3 to 7.5 were picked on BabySlakh, which Basic Pitch trained on, with E's
+defaults tuned on its true stems. Section 6.9 reran the deciding profiles on the Slakh test
+split, outside both, and on BabySlakh at the same commit; section 6.10 ran ten profiles on
+RWC-P's recorded songs. Per part, under the per-instrument rules (tight keys, expert):
+
+| part | `split` charts it with | BabySlakh, true / separated | Slakh test split, true / separated | RWC-P, separated |
+|---|---|---|---|---|
+| drums | ADTOF's on-grid events, at their measured times | in the leading group / in it | in it (all six tie) / in it (all six tie) | cannot rank (MIDI truth); at 50 ms measured drums lead, +0.027 [+0.009, +0.049] |
+| bass | Basic Pitch notes at the bass stem's attack starts, on the grid, plus E's 808 notes | first of the eligible, tied with `split_bp_only` / the same | the same / wins outright | cannot rank; at 50 ms E-pair mixed (not eligible) leads, +0.109 [+0.071, +0.148] |
+| guitar | Basic Pitch notes at the stem's SuperFlux onsets (E-pair), off the grid too | in it / in it | in it / in it | cannot rank; tied at 50 ms |
+| piano | the same | in it / in it | in it, A tied / in it, A tied | cannot rank; tied at 50 ms |
+| vocals | the same | Slakh has no voice | Slakh has no voice | E-band leads on F1t at 10 ms, +0.020 [+0.005, +0.037], on truth known to about 5 ms (decision 8) |
+| other | not charted | no eligible variant | no eligible variant (p99 42.7 to 47.8 ms) | no eligible variant |
+
+**The winners do not change.** On both Slakh sets, true and separated, `split` is in the
+leading group of every part it charts and first among the eligible basses. On the test split's
+separated stems its bass beats every other variant, `split_bp_only` included (the 808 layer,
++0.013 [+0.008, +0.018] on F1t at 10 ms). E's leads over Basic Pitch on measured time (D2)
+and over the grid (A) were what tuning on BabySlakh could have inflated. Every one that was
+beyond its interval there holds on songs that neither Basic Pitch's training nor the tuning
+saw, most of them larger; the exception is the piano's over the grid, below.
+
+What moved, and what to watch:
+- **Piano against the grid.** On the test split A ties with `split` on piano, true and
+  separated; on BabySlakh it was out. A does not lead, so nothing changes. `split`'s piano
+  still beats D2 on both sets.
+- **Off-grid drums** tie on the test split, where on BabySlakh they trail by 0.7 to 0.9 ms.
+  The shipped on-grid drums stay.
+- **E-att measured's bass** (not eligible) drops out of the leading group on the test split,
+  on p95t.
+- **Vocals** now have truth, and it prefers E-band's timing to the shipped one: decision 8.
+- **Recorded music.** On RWC-P at 50 ms, `split`'s grid drums and bass lose notes that
+  measured time keeps (section 6.10). The MIDI cannot rank, but it is the only signal from
+  recorded songs here, and it points away from the grid, for the bass above all.
 
 ## 8. Cost
 
@@ -1634,6 +1897,10 @@ CPU only (16 threads, torch at 6), from the result files and stage records.
 | any variant end to end on separated Slakh (13 songs, tempo detected) | 781 to 790 | 813 to 845 MB (bench); separation about 2.4 GB | separation's recorded compute added; it ran beside other jobs |
 | composed profiles at 0.3.0 (holds, the default's lattice), true stems / separated (20 songs) | 37.9 and 35.7 / 691.6 and 691.1 | 827 to 830 MB | holds and the 808 lengths add nothing measurable (0.2.1 on true stems: 41.3, 38.2) |
 | `split` at 0.6.1 (the shipped profile), true stems / separated (20 songs) | 34.8 / 691.6 | 826, 823 MB | the split-only layer and the drums' targets add nothing measurable (E-att mixed 0.3.0: 35.7 / 691.1) |
+| `split` at 1447f2b (= `split_bass808`), true stems / separated (20 songs) | 38.4 / 696.0 | 1,093 MB | track E's 808 layer adds about 270 MB of peak memory |
+| six profiles on the Slakh test split (32 songs at 44.1 kHz), true stems | 30.0 to 36.7 | 823 to 865 MB; `split` 1,102 MB | D2 and A cheapest (30.6, 30.0) |
+| the same, separated | 417.6 to 421.6 | 818 to 837 MB; `split`, whose run separated, 2,661 MB | separation's recorded compute added; the separation itself took 3.7 hours for 32 audio minutes |
+| ten profiles on RWC-P (30 songs of 45 s), separated | 473.6 to 479.4 | 664 to 691 MB; `split`, whose run separated, 2,468 MB | separation's recorded compute added |
 | lattice (snapping, merging, per-band drum timing) | 7.1 | | |
 | `heuristic_v1` + `split_v1` | 1.7 | | |
 | A, C, D1, D2 on true stems (Slakh, `--oracle tempo,stems`) | 32 to 35 | 823 to 829 MB | the variants share their detectors; the spread is noise |
@@ -1665,9 +1932,10 @@ Decisions (the research report's "Five decisions belong to the human" has the de
 3. **Data above the 5 GB limit or under a non-commercial licence.** Decided: yes (the human,
    2026-12-10). Both sets come from their official sources (sections 2.3 and 2.4).
    - Full-rate Slakh: the official 104 GB tarball, streamed once, keeping only its test split.
-     This removes BabySlakh's 8 kHz bandwidth and its training-split overlap with Basic Pitch.
+     This removes BabySlakh's 8 kHz bandwidth and its training-split overlap with Basic Pitch
+     (results: section 6.9).
    - RWC-P: an open download since February 2026 (CC BY-NC 4.0). It is the only legal pop
-     vocals with note truth, so vocals are now measured (section 6.9).
+     vocals with note truth, so vocals are now measured (section 6.10).
 4. **Feel**, by ear on `shared/cache/split/bladee/` (click overlays per instrument): how
    sparse Easy and Normal should be, holds, Easy drums, and whether vocals are judged by
    pitch or charted as lanes. Both composed profiles are rendered there at 0.3.0, with holds
@@ -1681,7 +1949,8 @@ Decisions (the research report's "Five decisions belong to the human" has the de
 6. **"Other" and vocals.** No variant charts "other" within the gate at expert, and vocals
    have no truth anywhere. Ship them ungated and say so, or leave them out until there is
    truth (section 7.3). Decided: "other" is left out, and guitar, piano and vocals ship
-   ungated.
+   ungated. Vocals have had truth on RWC-P since (decision 8). "Other" is no better out of
+   training: p99 42.7 to 46.2 ms on the Slakh test split's true stems (section 6.9).
 7. **Holds in split charts** (sections 6.6 and 6.7).
    - **Easy drums.** Decided: they hold every 808 the default holds. 0.6.0 gives the drums'
      easy tier the default's easy target; 0.6.1 gives a part no denser than that target the
@@ -1693,6 +1962,14 @@ Decisions (the research report's "Five decisions belong to the human" has the de
      Open: is that worth 4 holds?
    - **Bass on 808s.** Given to track E, which will emit bass-stem 808 events. The kick
      stand-in was not built.
+8. **Vocals: rank them on F0 truth known to about 5 ms?** (coordinator; section 6.10). Rule 2
+   asks for truth known to 3 ms, and no legal pop vocals with note truth meet it. Read on
+   RWC-P's F0-timed notes anyway, rule 2 picks E-band's timing (`bp_noteband`) over the
+   shipped E-pair vocals: F1t at 10 ms +0.020 [+0.005, +0.037], p95 tied. The lead is not a
+   bias effect: with each variant's bias removed it doubles (+0.042 [+0.024, +0.059]). If
+   that counts, `split` would need an events backend that times the vocal stem by
+   `bp_noteband` and the rest as now. If it does not, vocals stay unranked and ship as they
+   are.
 
 Open questions:
 
