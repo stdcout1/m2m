@@ -50,7 +50,63 @@ def cmd_run(a) -> int:
         print(f"  warning: {w}")
     for e in res.errors:
         print(f"  error: {e}", file=sys.stderr)
+    if res.valid and a.export:
+        stems = _run_stems_dir(res) if a.export_stems else None
+        if a.export_stems and stems is None:
+            print("  warning: no separated stems in this run; exporting without them")
+        return _export(res.out_dir / "chart.json", Path(a.export), a, stems)
     return 0 if res.valid else 1
+
+
+def _run_stems_dir(res) -> Path | None:
+    """The run's separated stems: the 10_stems directory of the separator in provenance."""
+    models = res.chart.get("provenance", {}).get("models", {})
+    for d in sorted((res.work_dir / "10_stems").glob("*/stems.json")):
+        meta = read_json(d)
+        if meta.get("backend") in models and meta.get("stems"):
+            return d.parent
+    return None
+
+
+def _export(chart: Path, out: Path, a, stems_dir: Path | None) -> int:
+    from m2m.beatmap.export import ExportError, ExportOptions, export_package
+
+    opts = ExportOptions(
+        audio=getattr(a, "audio", "copy"),
+        stems_dir=stems_dir,
+        title=getattr(a, "title", None),
+        artist=getattr(a, "artist", None),
+        pieces=not getattr(a, "no_pieces", False),
+        min_piece_notes=getattr(a, "min_piece_notes", 16),
+        gap_ms=getattr(a, "gap_ms", 60.0),
+        detail=getattr(a, "detail", "full"),
+    )
+    try:
+        res = export_package(chart, out, opts)
+    except ExportError as e:
+        print(f"export: {e}", file=sys.stderr)
+        return 1
+    m = res.manifest
+    t = m["timing"]["measured"]
+    print(
+        f"{out / 'manifest.json'}: {len(m['maps'])} maps, {t['times']} times, rounding error "
+        f"max {t['max_error_ms']:.3f} ms ("
+        + ", ".join(f"{k} ms {v:.0%}" for k, v in t["within_ms"].items())
+        + ")"
+    )
+    for e in m["maps"]:
+        checks = ", ".join(f"{k} {v}" for k, v in e["checks"].items())
+        print(
+            f"  {e['id']:<20} {e['notes']:>5} notes {e['holds']:>4} holds "
+            f"{e['nps']:5.2f}/s" + (f"  [{checks}]" if checks else "")
+        )
+    for w in m["warnings"]:
+        print(f"  warning: {w}")
+    return 0
+
+
+def cmd_export(a) -> int:
+    return _export(Path(a.chart), Path(a.out), a, Path(a.stems) if a.stems else None)
 
 
 def _tempo_report(chart: dict, profile) -> tuple[list[str], bool]:
@@ -537,7 +593,43 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--truth", help="ground-truth chart (Tier A truth.chart.json) for oracle stages")
     r.add_argument("--oracle", help="stages fed from --truth: stems,tempo,events,structure")
     r.add_argument("-q", "--quiet", action="store_true")
+    r.add_argument("--export", metavar="DIR", help="also write the game's beatmap package here")
+    r.add_argument(
+        "--export-stems", action="store_true", help="with --export: include the separated stems"
+    )
     r.set_defaults(func=cmd_run)
+
+    ex = sub.add_parser(
+        "export", help="write a beatmap package for the game (docs/formats/m2m-beatmap.md)"
+    )
+    ex.add_argument("chart", help="a chart.json beside its canonical audio")
+    ex.add_argument("--out", required=True, help="package directory (new, or a previous package)")
+    ex.add_argument(
+        "--audio",
+        choices=["copy", "wav", "none"],
+        default="copy",
+        help="copy the canonical FLAC (default), write the same PCM as WAV, or leave it out",
+    )
+    ex.add_argument("--stems", help="a stems directory (<stem>.flac, stems.json) to include")
+    ex.add_argument("--title", help="song title (default: the source file's name)")
+    ex.add_argument("--artist")
+    ex.add_argument("--no-pieces", action="store_true", help="no per-piece drum maps")
+    ex.add_argument(
+        "--min-piece-notes",
+        type=int,
+        default=16,
+        help="a drum piece gets maps when its hardest tier has this many notes (default 16)",
+    )
+    ex.add_argument(
+        "--gap-ms", type=float, default=60.0, help="short-gap check threshold (default 60)"
+    )
+    ex.add_argument(
+        "--detail",
+        choices=["full", "core"],
+        default="full",
+        help="core: notes carry only time_ms, lane, type, end_time_ms",
+    )
+    ex.set_defaults(func=cmd_export)
 
     v = sub.add_parser("validate", help="validate chart documents (schema + invariants)")
     v.add_argument("files", nargs="+", type=Path)

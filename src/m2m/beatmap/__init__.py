@@ -1,0 +1,22 @@
+"""m2m-beatmap: the game export (track G; docs/formats/m2m-beatmap.md).
+
+A beatmap package is what the human's own game loads: a manifest, one JSON file per map
+(per instrument and tier, per drum piece and tier, and the whole song's tiers), a song file
+with the tempo, beat grid and sections, and the canonical audio. It is exported from the
+canonical chart (spec/FORMAT.md), which stays the pipeline's only output contract.
+
+Invariant 4 puts the only quantisation here: each note's time is the canonical sample a
+consumer judges it against (the chart's time basis), converted once to integer milliseconds
+by round half to even. The exact sample index and the exact beat travel beside it.
+Invariant 2: the exporter never moves a time or invents a note; a drum-piece map is a filter
+of its kit map.
+
+Modules: `export` (chart -> package), `checks` (playability warnings and map statistics),
+`loader` (the standalone reference reader, stdlib only), `schema` (the JSON Schemas).
+"""
+
+FORMAT = "m2m-beatmap"
+FORMAT_VERSION = "1.0.0"
+EXPORTER = "m2m.beatmap"
+# 1.0.0: first version (format 1.0.0).
+EXPORTER_VERSION = "1.0.0"

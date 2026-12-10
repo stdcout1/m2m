@@ -1,0 +1,792 @@
+"""Canonical chart -> m2m-beatmap package (`m2m export`; docs/formats/m2m-beatmap.md).
+
+The package, in one directory:
+
+    manifest.json          the entry point: song, audio, every map with a summary, files
+    song.json              tempo, timing points, beat and bar lines, sections, preview, energy
+    maps/<map id>.json     one per map: full.<tier>, <part>.<tier>, drums.<piece>.<tier>
+    audio.flac             the canonical audio (or audio.wav; or none)
+    stems/<stem>.flac      optional: the separated stems the parts were charted from
+
+Time. A note's time is the canonical sample its chart judges it at: `grid_sample(beat)` of
+its event for `time_basis: grid`, the event's `sample` for `measured` (m2m.metrics.
+note_samples). A hold ends at the grid time of its `end_beat` (the project's convention:
+m2m.chartmetrics, m2m.audition). Each is converted once to integer milliseconds by round
+half to even of the exact rational sample * 1000 / sample_rate, so |time_ms - exact| <= 0.5
+ms; the exact `sample` and `beat` are written beside it. Nothing else is rounded.
+
+Maps. Every canonical chart becomes one map; the whole-song charts are part `full`. With
+`pieces`, each drum kit chart also gives one map per piece: the kit map's notes whose piece
+is that piece, on a single lane (a filter: the piece maps of one tier partition its kit map).
+A piece gets maps when its hardest tier has at least `min_piece_notes` notes.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import shutil
+from dataclasses import dataclass, field
+from fractions import Fraction
+from pathlib import Path
+
+import numpy as np
+
+from m2m import split
+from m2m.beatmap import EXPORTER, EXPORTER_VERSION, FORMAT, FORMAT_VERSION
+from m2m.beatmap.checks import DEFAULT_GAP_MS, DEFAULT_JOINT_MS, check_map, map_stats
+from m2m.jsonio import read_json, rounded, sha256_bytes, sha256_file
+from m2m.timebase import BarGrid, TempoMap, beat_to_fraction
+
+FULL = "full"  # part id of the whole-song maps (canonical charts without an instrument)
+PIECES = tuple(split.DRUM_LANES)  # kick, snare, hihat, tom, cymbal: kit lane order
+TOLERANCES_MS = (5, 10, 20, 50)
+
+# Timing error of each part's notes against the truth, 95th percentile, from the benchmark
+# (docs/DECISIONS.md): split parts end to end on Slakh, separated stems, detected tempo,
+# expert ("Version 2: split beatmaps"); the whole-song maps from the default's Tier B drums
+# (`modular_drums_guard_gate`, "Version 2: the layered kick"). Advisory: they set the
+# suggested hit windows, nothing else. A part without truth takes the largest value.
+TIMING_P95_MS = {
+    "drums": 7.7,
+    "bass": 25.7,
+    "guitar": 29.5,
+    "piano": 11.1,
+    FULL: 14.29,
+}
+TIMING_P95_SOURCE = (
+    "docs/DECISIONS.md: split parts end to end on tier_b_slakh_split (expert, separated, "
+    "tempo detected); full from tier_b_egmd_mix drums (modular_drums_guard_gate)"
+)
+# Base hit windows (+- ms) for a perfectly timed chart, in the range of common rhythm games;
+# each suggested window is the base plus the part's measured p95 error, rounded up.
+BASE_WINDOWS_MS = {"perfect": 20, "great": 50, "good": 90, "miss": 135}
+PREVIEW_MS = 20_000
+ENERGY_HOP_MS = 100
+ENERGY_FLOOR_DB = 60.0
+
+
+class ExportError(Exception):
+    pass
+
+
+@dataclass
+class ExportOptions:
+    audio: str = "copy"  # copy (the canonical FLAC) | wav (same PCM) | none
+    stems_dir: Path | None = None  # a stems directory (<stem>.flac, stems.json) to include
+    title: str | None = None
+    artist: str | None = None
+    pieces: bool = True
+    min_piece_notes: int = 16
+    gap_ms: float = DEFAULT_GAP_MS
+    joint_ms: float = DEFAULT_JOINT_MS
+    detail: str = "full"  # full | core (time_ms, lane, type, end_time_ms only)
+    energy: bool = True
+    allow_invalid: bool = False  # export a chart that fails validation (not recommended)
+
+
+@dataclass
+class ExportResult:
+    out_dir: Path
+    manifest: dict
+    maps: dict[str, dict] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+
+
+# -- time ------------------------------------------------------------------------------- #
+
+
+def ms(sample: int | Fraction, sample_rate: int) -> int:
+    """Integer milliseconds of an exact sample position: round half to even (the format's
+    only rounding)."""
+    return round(Fraction(sample) * 1000 / sample_rate)
+
+
+def ms_error(time_ms: int, sample: int, sample_rate: int) -> Fraction:
+    """|time_ms - exact time of sample| in ms, exact."""
+    return abs(Fraction(time_ms) - Fraction(sample * 1000, sample_rate))
+
+
+# -- JSON ------------------------------------------------------------------------------- #
+
+
+def _flat(v) -> bool:
+    """A dict whose values are scalars or short scalar lists: written on one line."""
+    if not isinstance(v, dict):
+        return False
+    for x in v.values():
+        if isinstance(x, dict):
+            return False
+        if isinstance(x, list) and any(isinstance(y, (dict, list)) for y in x):
+            return False
+    return True
+
+
+def dumps(obj) -> str:
+    """Deterministic JSON: as m2m.jsonio.dumps, and a list of flat objects (notes, beats)
+    one object per line, so a map reads and diffs one note per line."""
+    obj = rounded(obj)
+    out: list[str] = []
+
+    def one(v) -> str:
+        return json.dumps(v, ensure_ascii=False, separators=(", ", ": "))
+
+    def emit(v, indent: int) -> None:
+        pad = "  " * indent
+        if isinstance(v, dict):
+            if not v:
+                out.append("{}")
+                return
+            out.append("{\n")
+            items = list(v.items())
+            for i, (k, val) in enumerate(items):
+                out.append(f"{pad}  {json.dumps(k, ensure_ascii=False)}: ")
+                emit(val, indent + 1)
+                out.append(",\n" if i < len(items) - 1 else "\n")
+            out.append(pad + "}")
+        elif isinstance(v, list):
+            if not v:
+                out.append("[]")
+            elif all(not isinstance(x, (dict, list)) for x in v):
+                out.append(one(v))  # scalar lists on one line, however long
+            else:
+                out.append("[\n")
+                for i, val in enumerate(v):
+                    out.append(pad + "  ")
+                    if _flat(val):
+                        out.append(one(val))
+                    else:
+                        emit(val, indent + 1)
+                    out.append(",\n" if i < len(v) - 1 else "\n")
+                out.append(pad + "]")
+        else:
+            out.append(json.dumps(v, ensure_ascii=False))
+
+    emit(obj, 0)
+    out.append("\n")
+    return "".join(out)
+
+
+def _write(path: Path, doc: dict) -> tuple[str, int]:
+    data = dumps(doc).encode("utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_bytes(data)
+    tmp.replace(path)
+    return sha256_bytes(data), len(data)
+
+
+def _header(document: str) -> dict:
+    return {"format": FORMAT, "format_version": FORMAT_VERSION, "document": document}
+
+
+# -- maps ------------------------------------------------------------------------------- #
+
+
+def _part(chart: dict) -> str:
+    inst = split.chart_instrument(chart)
+    return FULL if inst == split.MIX else inst
+
+
+def _piece_of(ev: dict) -> str | None:
+    return ev["class"] if ev.get("class") in split.DRUM_LANES else None
+
+
+class _Song:
+    """The canonical chart's timebase and events."""
+
+    def __init__(self, chart: dict):
+        self.chart = chart
+        self.sr = int(chart["audio"]["sample_rate"])
+        self.num_samples = int(chart["audio"]["num_samples"])
+        self.tm = TempoMap(chart["tempo_map"]["anchors"])
+        self.bars = BarGrid(chart["tempo_map"]["time_signatures"])
+        self.events = {e["id"]: e for e in chart["events"]}
+
+    def judged(self, chart: dict, ev: dict) -> int:
+        """The sample a consumer judges the note at (spec/FORMAT.md, charts: time_basis)."""
+        if chart["time_basis"] == "grid":
+            return self.tm.grid_sample(beat_to_fraction(ev["beat"]))
+        return int(ev["sample"])
+
+
+def _lanes(chart: dict, part: str) -> tuple[dict, bool]:
+    """The map's lanes object, and whether notes take lane 0 (a chart without lanes)."""
+    lanes = chart.get("lanes")
+    lanes_given = any(n.get("lane") is not None for n in chart["notes"])
+    if lanes:
+        names = list(PIECES) if lanes["scheme"] == "drum_kit" else None
+        out = {"count": int(lanes["count"]), "scheme": lanes["scheme"]}
+        if names is not None and len(names) == out["count"]:
+            out["names"] = names
+        return out, False
+    if lanes_given:
+        count = max(int(n["lane"]) for n in chart["notes"] if n.get("lane") is not None) + 1
+        return {"count": count, "scheme": "unspecified"}, False
+    return {"count": 1, "scheme": "single", "names": [part]}, True
+
+
+def _note(song: _Song, chart: dict, note: dict, lane: int, part: str, detail: str) -> dict:
+    ev = song.events[note["event"]]
+    s = song.judged(chart, ev)
+    n: dict = {"time_ms": ms(s, song.sr), "lane": lane, "type": note["type"]}
+    end = None
+    if note["type"] == "hold":
+        end = song.tm.grid_sample(beat_to_fraction(note["end_beat"]))
+        n["end_time_ms"] = ms(end, song.sr)
+    # Exact values (always kept internally; written with detail "full").
+    n["sample"] = s
+    if end is not None:
+        n["end_sample"] = end
+    if detail == "full":
+        n["beat"] = list(ev["beat"])
+        if end is not None:
+            n["end_beat"] = list(note["end_beat"])
+        n["event"] = ev["id"]
+        if part == FULL:
+            n["part"] = ev["stem"]
+        piece = _piece_of(ev)
+        if piece is not None:
+            n["piece"] = piece
+        if ev.get("pitch_midi") is not None:
+            n["pitch"] = ev["pitch_midi"]
+        n["strength"] = round(float(ev["strength"]), 3)
+        n["confidence"] = round(float(ev["confidence"]), 3)
+        n["timing_confidence"] = round(float(ev["timing_confidence"]), 3)
+        n["on_grid"] = bool(ev["on_grid"])
+        if note.get("merged_events"):
+            n["merged"] = list(note["merged_events"])
+    return n
+
+
+def _chart_notes(song: _Song, chart: dict, part: str, detail: str) -> tuple[dict, list[dict], int]:
+    """(lanes, notes, notes without a lane) of one canonical chart."""
+    lanes, zero = _lanes(chart, part)
+    unlaned = 0
+    notes = []
+    for note in chart["notes"]:
+        lane = note.get("lane")
+        if zero:
+            lane = 0
+        elif lane is None:  # a note a laned chart left without a lane: an extra lane
+            unlaned += 1
+            lane = lanes["count"]
+        notes.append((note, int(lane)))
+    if unlaned:
+        lanes = {**lanes, "count": lanes["count"] + 1}
+        if "names" in lanes:
+            lanes["names"] = [*lanes["names"], "other"]
+    out = [_note(song, chart, note, lane, part, detail) for note, lane in notes]
+    out.sort(key=lambda n: (n["sample"], n["lane"], n.get("event", "")))
+    return lanes, out, unlaned
+
+
+def _note_piece(song: _Song, n: dict, lanes: dict) -> str | None:
+    """The drum piece a kit note plays: its lane's name, else its event's class."""
+    names = lanes.get("names")
+    if names and n["lane"] < len(names) and names[n["lane"]] in split.DRUM_LANES:
+        return names[n["lane"]]
+    return _piece_of(song.events[n["event"]])
+
+
+def _strip(n: dict, detail: str) -> dict:
+    if detail == "full":
+        return n
+    return {k: v for k, v in n.items() if k in ("time_ms", "lane", "type", "end_time_ms")}
+
+
+# -- song file -------------------------------------------------------------------------- #
+
+
+def _song_doc(song: _Song, audio_pcm: np.ndarray | None, opts: ExportOptions) -> dict:
+    chart, tm, sr, n = song.chart, song.tm, song.sr, song.num_samples
+    tmap = chart["tempo_map"]
+    anchors = [
+        {"beat": list(a["beat"]), "sample": int(a["sample"]), "time_ms": ms(a["sample"], sr)}
+        for a in tmap["anchors"]
+    ]
+    sigs = [
+        {
+            "beat": list(t["beat"]),
+            "numerator": int(t["numerator"]),
+            "denominator": int(t["denominator"]),
+            "time_ms": ms(tm.grid_sample(beat_to_fraction(t["beat"])), sr),
+        }
+        for t in tmap["time_signatures"]
+    ]
+    # Timing points: one at each anchor (but the last, which only closes a segment) and at
+    # each time signature, with the tempo and metre in force from there.
+    beats_at = sorted(
+        {beat_to_fraction(a["beat"]) for a in tmap["anchors"][:-1]}
+        | {beat_to_fraction(t["beat"]) for t in tmap["time_signatures"]}
+    )
+    points = []
+    for b in beats_at:
+        s = tm.grid_sample(b)
+        bpm = tm.bpm_at_sample(tm.sample_exact(b), sr)
+        num = song.bars.numerator_at(b)
+        den = next(
+            int(t["denominator"])
+            for t in reversed(tmap["time_signatures"])
+            if beat_to_fraction(t["beat"]) <= max(b, Fraction(0))
+        )
+        points.append(
+            {
+                "time_ms": ms(s, sr),
+                "sample": s,
+                "beat": _beat(b),
+                "bpm": float(bpm),
+                "beat_length_ms": float(Fraction(60_000) / bpm),
+                "meter": num,
+                "meter_denominator": den,
+            }
+        )
+    tempo = {
+        "kind": tmap["kind"],
+        "anchors": anchors,
+        "time_signatures": sigs,
+    }
+    if tmap.get("confidence") is not None:
+        tempo["confidence"] = tmap["confidence"]
+    sections = []
+    for s in chart.get("sections", []):
+        a, z = beat_to_fraction(s["start_beat"]), beat_to_fraction(s["end_beat"])
+        sa, sz = tm.grid_sample(a), tm.grid_sample(z)
+        row = {
+            "id": s["id"],
+            "label": s.get("label"),
+            "start_ms": ms(sa, sr),
+            "end_ms": ms(sz, sr),
+            "start_sample": sa,
+            "end_sample": sz,
+            "start_beat": list(s["start_beat"]),
+            "end_beat": list(s["end_beat"]),
+            "intensity": s.get("intensity"),
+            "repeat_cluster": s.get("repeat_cluster"),
+        }
+        sections.append(row)
+    doc = {
+        **_header("song"),
+        "tempo": tempo,
+        "timing_points": points,
+        "sections": sections,
+        "preview": _preview(sections, n, sr),
+        "beats": _beats(song),
+    }
+    if audio_pcm is not None and opts.energy:
+        doc["energy"] = _energy(audio_pcm, sr)
+    return doc
+
+
+def _beat(b: Fraction) -> list[int]:
+    whole = b.numerator // b.denominator
+    rest = b - whole
+    return [whole, rest.numerator, rest.denominator]
+
+
+def _beats(song: _Song) -> list[dict]:
+    """Every integer beat inside the audio, with its bar (bar 0 starts at beat 0) and its
+    position in the bar (0: the downbeat)."""
+    tm, n = song.tm, song.num_samples
+    first = math.ceil(tm.beat_exact(0))
+    last = math.floor(tm.beat_exact(n - 1))
+    if last < first:
+        return []
+    lines = song.bars.bar_lines(
+        song.bars.bar_start(Fraction(min(first, 0))), Fraction(max(last, 0))
+    )
+    zero = lines.index(Fraction(0))
+    index = {b: i - zero for i, b in enumerate(lines)}
+    out = []
+    for b in range(first, last + 1):
+        s = tm.grid_sample(Fraction(b))
+        if not 0 <= s < n:
+            continue
+        start = song.bars.bar_start(Fraction(b))
+        out.append(
+            {
+                "time_ms": ms(s, song.sr),
+                "sample": s,
+                "beat": b,
+                "bar": index[start],
+                "beat_in_bar": int(b - start),
+            }
+        )
+    return out
+
+
+def _preview(sections: list[dict], num_samples: int, sr: int) -> dict:
+    """A preview window: from the start of the first section with the highest intensity
+    (any section but intro, outro and silence when there are others) for PREVIEW_MS, cut at
+    the end of the audio; without sections, from 30 % into the song."""
+    duration = ms(num_samples, sr)
+    pool = [s for s in sections if s.get("label") not in ("intro", "outro", "silence")]
+    pool = pool or sections
+    pool = [s for s in pool if s.get("intensity") is not None] or pool
+    if pool:
+        best = max(pool, key=lambda s: (s.get("intensity") or 0.0, -s["start_ms"]))
+        start, why = best["start_ms"], f"section {best['id']} ({best.get('label')})"
+    else:
+        start, why = round(duration * 0.3), "30 % into the song (no sections)"
+    start = min(max(0, start), duration)
+    return {"start_ms": start, "end_ms": min(duration, start + PREVIEW_MS), "source": why}
+
+
+def _energy(pcm: np.ndarray, sr: int) -> dict:
+    """RMS loudness of the mono mixdown per ENERGY_HOP_MS window, in dB under the loudest
+    window, mapped from -ENERGY_FLOOR_DB..0 dB to 0..1 (3 decimals)."""
+    x = pcm.astype(np.float64).mean(axis=1) / 32768.0
+    hop = sr * ENERGY_HOP_MS // 1000
+    k = -(-len(x) // hop)
+    padded = np.zeros(k * hop)
+    padded[: len(x)] = x
+    rms = np.sqrt((padded.reshape(k, hop) ** 2).mean(axis=1))
+    db = 20 * np.log10(np.maximum(rms, 1e-10))
+    v = np.clip((db - db.max() + ENERGY_FLOOR_DB) / ENERGY_FLOOR_DB, 0.0, 1.0)
+    return {
+        "hop_ms": ENERGY_HOP_MS,
+        "floor_db": -ENERGY_FLOOR_DB,
+        "reference": "the loudest window",
+        "values": [round(float(a), 3) for a in v],
+    }
+
+
+# -- the package ------------------------------------------------------------------------ #
+
+
+def _hit_windows(part: str) -> dict:
+    p95 = TIMING_P95_MS.get(part)
+    measured = p95 is not None
+    if p95 is None:
+        p95 = max(TIMING_P95_MS.values())
+    return {
+        "timing_p95_ms": p95,
+        "timing_measured": measured,
+        "hit_windows_ms": {k: math.ceil(v + p95) for k, v in BASE_WINDOWS_MS.items()},
+    }
+
+
+def _prepare_out(out: Path) -> None:
+    """Use an empty or missing directory, or replace a previous package in place."""
+    if out.exists() and any(out.iterdir()):
+        if not (out / "manifest.json").exists():
+            raise ExportError(f"{out} is not empty and holds no manifest.json; use a new directory")
+        for name in ("maps", "stems"):
+            if (out / name).is_dir():
+                shutil.rmtree(out / name)
+        for name in ("manifest.json", "song.json", "audio.flac", "audio.wav"):
+            if (out / name).exists():
+                (out / name).unlink()
+    out.mkdir(parents=True, exist_ok=True)
+
+
+def build_maps(chart: dict, opts: ExportOptions) -> tuple[list[dict], list[str]]:
+    """Map documents (without stats or warnings) in package order, and export notices."""
+    song = _Song(chart)
+    notices: list[str] = []
+    maps: list[dict] = []
+    for part_key, charts in split.group_by_instrument(chart["charts"]).items():
+        part = FULL if part_key == split.MIX else part_key
+        kit: list[tuple[dict, dict, list[dict]]] = []
+        for k, c in enumerate(charts):
+            lanes, notes, unlaned = _chart_notes(song, c, part, "full")
+            if unlaned:
+                notices.append(f"{c['id']}: {unlaned} notes without a lane put on lane 'other'")
+            doc = _map_doc(c, part, None, k, lanes, notes, None)
+            maps.append(doc)
+            if part == "drums" and lanes.get("scheme") == "drum_kit":
+                kit.append((c, lanes, notes))
+        if not (opts.pieces and kit):
+            continue
+        for piece in PIECES:
+            per_tier = []
+            for c, lanes, notes in kit:
+                mine = [{**n, "lane": 0} for n in notes if _note_piece(song, n, lanes) == piece]
+                per_tier.append((c, mine))
+            hardest = max(per_tier, key=lambda x: x[0]["level"])
+            if len(hardest[1]) < opts.min_piece_notes:
+                total = len(hardest[1])
+                if total:
+                    notices.append(
+                        f"drums.{piece}: no piece maps ({total} notes in {hardest[0]['id']}, "
+                        f"fewer than {opts.min_piece_notes})"
+                    )
+                continue
+            for k, (c, mine) in enumerate(per_tier):
+                lanes = {"count": 1, "scheme": "single", "names": [piece]}
+                maps.append(_map_doc(c, part, piece, k, lanes, mine, {"piece": piece}))
+    return maps, notices
+
+
+def _map_doc(chart, part, piece, index, lanes, notes, filt) -> dict:
+    mid = ".".join(x for x in (part, piece, chart["tier"]) if x)
+    source = {"chart": chart["id"], "selector": chart["selector"]}
+    if filt:
+        source["filter"] = filt
+    return {
+        **_header("map"),
+        "id": mid,
+        "part": part,
+        "piece": piece,
+        "tier": chart["tier"],
+        "level": chart["level"],
+        "difficulty_index": index,
+        "time_basis": chart["time_basis"],
+        "lanes": lanes,
+        "source": source,
+        "stats": {},
+        "checks": [],
+        "notes": notes,
+    }
+
+
+def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = None) -> ExportResult:
+    from m2m import audio as audio_io
+    from m2m.validate import validate
+
+    opts = opts or ExportOptions()
+    if opts.audio not in ("copy", "wav", "none"):
+        raise ExportError(f"audio must be copy, wav or none, not {opts.audio!r}")
+    if opts.detail not in ("full", "core"):
+        raise ExportError(f"detail must be full or core, not {opts.detail!r}")
+    chart_path, out = Path(chart_path), Path(out)
+    chart = read_json(chart_path)
+    errors = validate(chart, strict=True)
+    if errors and not opts.allow_invalid:
+        raise ExportError(f"{chart_path} does not validate: " + "; ".join(errors[:5]))
+    song = _Song(chart)
+    sr = song.sr
+
+    audio_src = chart_path.parent / chart["audio"]["canonical_file"]
+    pcm = None
+    if audio_src.exists():
+        a = audio_io.load(audio_src)
+        if audio_io.pcm_sha256(a.pcm) != chart["audio"]["pcm_sha256"]:
+            raise ExportError(f"{audio_src} does not match the chart's pcm_sha256")
+        pcm = a.pcm
+    elif opts.audio != "none":
+        raise ExportError(f"{audio_src} not found (use audio 'none' to export without it)")
+
+    maps, notices = build_maps(chart, opts)
+    result = ExportResult(out_dir=out, manifest={}, warnings=list(notices))
+
+    # Timing error of every written time against its exact canonical sample.
+    worst = Fraction(0)
+    count = 0
+    within = dict.fromkeys(TOLERANCES_MS, 0)
+    for m in maps:
+        for n in m["notes"]:
+            pairs = [(n["time_ms"], n["sample"])]
+            if "end_sample" in n:
+                pairs.append((n["end_time_ms"], n["end_sample"]))
+            for t, s in pairs:
+                err = ms_error(t, s, sr)
+                worst = max(worst, err)
+                count += 1
+                for tol in TOLERANCES_MS:
+                    within[tol] += err <= tol
+    if worst > Fraction(1, 2):  # cannot happen: round half to even
+        raise ExportError(f"rounding error {float(worst)} ms exceeds 0.5 ms")
+
+    # Statistics, warnings and tier relations, on exact samples.
+    for m in maps:
+        m["stats"] = map_stats(m["notes"], sr, song.num_samples)
+        m["checks"] = check_map(m["notes"], sr, song.num_samples, opts.gap_ms, opts.joint_ms)
+    groups: dict[tuple, list[dict]] = {}
+    for m in maps:
+        groups.setdefault((m["part"], m["piece"]), []).append(m)
+    subset_of: dict[str, str | None] = {}
+    for g in groups.values():
+        g.sort(key=lambda m: m["level"])
+        for a, b in zip(g, g[1:], strict=False):  # events the harder map plays or merges
+            ea = {n["event"] for n in a["notes"]}
+            eb = {e for n in b["notes"] for e in (n["event"], *n.get("merged", ()))}
+            subset_of[a["id"]] = b["id"] if ea <= eb else None
+        subset_of[g[-1]["id"]] = None
+
+    _prepare_out(out)
+    files: list[dict] = []
+
+    # Audio.
+    audio_entry: dict = {
+        "file": None,
+        "encoding": None,
+        "sample_rate": sr,
+        "channels": int(chart["audio"]["channels"]),
+        "num_samples": song.num_samples,
+        "duration_ms": ms(song.num_samples, sr),
+        "pcm_sha256": chart["audio"]["pcm_sha256"],
+        "sha256": None,
+    }
+    if opts.audio == "copy":
+        shutil.copyfile(audio_src, out / "audio.flac")
+        audio_entry.update(
+            file="audio.flac", encoding="flac", sha256=sha256_file(out / "audio.flac")
+        )
+    elif opts.audio == "wav":
+        import soundfile as sf
+
+        sf.write(str(out / "audio.wav"), pcm, sr, format="WAV", subtype="PCM_16")
+        back, _ = audio_io.read_pcm16(out / "audio.wav")
+        if audio_io.pcm_sha256(back) != chart["audio"]["pcm_sha256"]:
+            raise ExportError("audio.wav does not decode to the canonical PCM")
+        audio_entry.update(file="audio.wav", encoding="wav", sha256=sha256_file(out / "audio.wav"))
+    if audio_entry["file"]:
+        files.append(
+            {
+                "file": audio_entry["file"],
+                "sha256": audio_entry["sha256"],
+                "bytes": (out / audio_entry["file"]).stat().st_size,
+            }
+        )
+
+    # Song file.
+    song_doc = _song_doc(song, pcm, opts)
+    sha, size = _write(out / "song.json", song_doc)
+    files.append({"file": "song.json", "sha256": sha, "bytes": size})
+
+    # Maps.
+    entries = []
+    for m in maps:
+        doc = {**m, "notes": [_strip(n, opts.detail) for n in m["notes"]]}
+        stats = dict(doc["stats"])
+        doc["stats"] = stats
+        rel = f"maps/{m['id']}.json"
+        sha, size = _write(out / rel, doc)
+        files.append({"file": rel, "sha256": sha, "bytes": size})
+        result.maps[m["id"]] = doc
+        entries.append(
+            {
+                "id": m["id"],
+                "file": rel,
+                "sha256": sha,
+                "part": m["part"],
+                "piece": m["piece"],
+                "tier": m["tier"],
+                "level": m["level"],
+                "difficulty_index": m["difficulty_index"],
+                "lane_count": m["lanes"]["count"],
+                "time_basis": m["time_basis"],
+                "notes": stats["notes"],
+                "holds": stats["holds"],
+                "nps": stats["nps"],
+                "peak_nps": stats["peak_nps"],
+                "subset_of": subset_of.get(m["id"]),
+                "checks": {w["check"]: w["count"] for w in m["checks"]},
+            }
+        )
+
+    # Stems.
+    stems = (
+        _stems(opts.stems_dir, out, chart, {m["part"] for m in maps}, result)
+        if opts.stems_dir
+        else []
+    )
+    for s in stems:
+        files.append(
+            {"file": s["file"], "sha256": s["sha256"], "bytes": (out / s["file"]).stat().st_size}
+        )
+
+    parts = []
+    for part in dict.fromkeys(m["part"] for m in maps):
+        pieces = list(dict.fromkeys(m["piece"] for m in maps if m["part"] == part and m["piece"]))
+        tiers = list(dict.fromkeys(m["tier"] for m in maps if m["part"] == part))
+        row = {"id": part, "tiers": tiers, "pieces": pieces, **_hit_windows(part)}
+        stem = next((s["file"] for s in stems if s["part"] == part), None)
+        row["stem"] = stem
+        parts.append(row)
+
+    src = chart["audio"].get("source", {})
+    title = opts.title or Path(src.get("filename") or chart_path.parent.name).stem
+    models = chart.get("provenance", {}).get("models", {})
+    manifest = {
+        **_header("manifest"),
+        "song": {
+            "title": title,
+            "artist": opts.artist,
+            "duration_ms": ms(song.num_samples, sr),
+            "source_file": src.get("filename"),
+            "source_sha256": src.get("sha256"),
+        },
+        "audio": audio_entry,
+        "timing": {
+            "unit": "ms",
+            "origin": "time 0 is the first PCM frame of the audio file; no lead-in, no offset",
+            "rounding": "round half to even of sample * 1000 / sample_rate",
+            "max_rounding_error_ms": 0.5,
+            "measured": {
+                "times": count,
+                "max_error_ms": float(worst),
+                "within_ms": {str(t): (within[t] / count if count else 1.0) for t in TOLERANCES_MS},
+            },
+            "sync_reference": chart.get("sync_convention", {}).get("reference"),
+            "sync_bias_ms": chart.get("sync_convention", {}).get("bias_ms", 0),
+        },
+        "song_file": "song.json",
+        "parts": parts,
+        "maps": entries,
+        "stems": stems,
+        "files": files,
+        "provenance": {
+            "canonical_chart": {
+                "file": chart_path.name,
+                "format": chart["format"],
+                "sha256": sha256_file(chart_path),
+            },
+            "pipeline": chart.get("provenance", {}).get("pipeline", {}),
+            "models": {
+                k: {"name": v.get("name"), "version": v.get("version"), "license": v.get("license")}
+                for k, v in sorted(models.items())
+            },
+            "exporter": {"name": EXPORTER, "version": EXPORTER_VERSION},
+        },
+        "warnings": list(result.warnings),
+    }
+    _write(out / "manifest.json", manifest)
+    result.manifest = manifest
+    return result
+
+
+def _stems(
+    stems_dir: Path, out: Path, chart: dict, parts: set[str], result: ExportResult
+) -> list[dict]:
+    """Copy the stems of charted parts, each checked against the canonical audio's rate and
+    length (a stem is mixed with, muted against or played instead of the canonical audio)."""
+    from m2m import audio as audio_io
+
+    stems_dir = Path(stems_dir)
+    meta = read_json(stems_dir / "stems.json") if (stems_dir / "stems.json").exists() else {}
+    files = {n: s.get("file", f"{n}.flac") for n, s in (meta.get("stems") or {}).items()}
+    if not files:
+        files = {p.stem: p.name for p in sorted(stems_dir.glob("*.flac"))}
+    rows = []
+    for name in sorted(files):
+        if name not in parts:
+            continue
+        path = stems_dir / files[name]
+        if not path.exists():
+            result.warnings.append(f"stem {name}: {path} not found; not included")
+            continue
+        pcm, sr = audio_io.read_pcm16(path)
+        if sr != int(chart["audio"]["sample_rate"]) or len(pcm) != int(
+            chart["audio"]["num_samples"]
+        ):
+            result.warnings.append(
+                f"stem {name}: {sr} Hz, {len(pcm)} samples, not the canonical audio's; not included"
+            )
+            continue
+        rel = f"stems/{name}.flac"
+        (out / "stems").mkdir(exist_ok=True)
+        shutil.copyfile(path, out / rel)
+        info = (meta.get("stems") or {}).get(name, {})
+        rows.append(
+            {
+                "part": name,
+                "file": rel,
+                "sha256": sha256_file(out / rel),
+                "pcm_sha256": audio_io.pcm_sha256(pcm),
+                "separator": meta.get("backend"),
+                "energy": info.get("energy"),
+            }
+        )
+    return rows
