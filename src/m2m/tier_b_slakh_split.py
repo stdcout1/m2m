@@ -35,6 +35,10 @@ It is already in shared/datasets/babyslakh_16k (track T fetched it for tempo).
   per note-on inside the excerpt (not within EDGE_S of either end); drums by the General MIDI
   percussion map (kick, snare, hihat, tom, cymbal; pedal hi-hat and hand percussion are left
   out and counted in case.json), every other part class "note" with pitch_midi and duration.
+  Since 0.2.0 a note held past the excerpt ends at its last sample, as a chart's does (lattice
+  step 5, `truth_length`); case.json `lengths_cut_at_end` counts them per part. Before, 183
+  BabySlakh notes ran up to 7.2 s past their excerpts (track E), and a hold could match only
+  because both it and its truth ran past the audio.
 
 Alignment, per Slakh stem (one rendered instrument). A sampled instrument's sound does not
 start exactly at its note-on (renderer latency, sample pre-roll). Each stem gets one constant
@@ -80,7 +84,7 @@ from m2m.paths import datasets_dir
 from m2m.timebase import fraction_to_beat
 from m2m.validate import validate
 
-BUILDER_VERSION = "0.1.0"
+BUILDER_VERSION = "0.2.0"
 LICENSE = "CC-BY-4.0"
 SOURCE = (
     "BabySlakh (Zenodo record 4603870, https://zenodo.org/records/4603870), the first 20 "
@@ -599,6 +603,19 @@ def tempo_map_doc(clock: TickClock, entries, b0_tick: int, start_s: Fraction, n:
     }
 
 
+def truth_length(
+    snapper: lattice.Snapper, beat: Fraction, sample: int, duration: int, divisor: int
+) -> tuple[int, Fraction] | None:
+    """A truth note's length and end_beat, cut at the excerpt's last sample the way the lattice
+    cuts a chart's (lattice step 5; `snapper` built with the excerpt's num_samples): a note
+    held past the excerpt ends at its last sample. None if nothing is left to hold."""
+    dur = int(duration)
+    if snapper.last is not None:
+        dur = min(dur, snapper.last - sample)
+    end = snapper.end_beat(beat, sample + dur, divisor) if dur > 0 else None
+    return None if end is None else (dur, end)
+
+
 def missing_groups(part_onsets: dict[str, int], required) -> list[str]:
     """The required part groups with no part reaching MIN_PART_NOTES onsets ("guitar or piano")."""
     return [
@@ -730,9 +747,10 @@ def build_case(track_dir: Path, out_root: Path, flav: Flavour = BABYSLAKH) -> di
     truth_rows.sort(
         key=lambda e: (e["sample"], e["stem"], e["class"], e.get("pitch_midi", -1), e["slakh_stem"])
     )
-    snapper = lattice.Snapper(tm_doc, SR, lattice.settings(None))
+    snapper = lattice.Snapper(tm_doc, SR, lattice.settings(None), n)
     snaps = snapper.snap_all([e["sample"] for e in truth_rows])
     events = []
+    clipped: dict[str, int] = {}
     for i, (e, (beat, dv, residual, on_grid)) in enumerate(zip(truth_rows, snaps, strict=True)):
         ev = {
             "id": f"t{i:05d}",
@@ -744,10 +762,12 @@ def build_case(track_dir: Path, out_root: Path, flav: Flavour = BABYSLAKH) -> di
             "on_grid": on_grid,
         }
         if e.get("duration_samples"):
-            ev["duration_samples"] = int(e["duration_samples"])
-            ev["end_beat"] = fraction_to_beat(
-                snapper.end_beat(beat, e["sample"] + e["duration_samples"], dv)
-            )
+            held = truth_length(snapper, beat, e["sample"], e["duration_samples"], dv)
+            if held is None or held[0] < e["duration_samples"]:
+                clipped[e["stem"]] = clipped.get(e["stem"], 0) + 1
+            if held is not None:
+                ev["duration_samples"] = held[0]
+                ev["end_beat"] = fraction_to_beat(held[1])
         ev.update({"stem": e["stem"], "class": e["class"]})
         if e.get("pitch_midi") is not None:
             ev["pitch_midi"] = int(e["pitch_midi"])
@@ -852,6 +872,7 @@ def build_case(track_dir: Path, out_root: Path, flav: Flavour = BABYSLAKH) -> di
             for k in ("aligned", "loose", "unaligned")
         },
         "events_by_part_class": dict(sorted(counts.items())),
+        "lengths_cut_at_end": dict(sorted(clipped.items())),
         "left_out_drum_notes": dict(sorted(left_out.items())),
         "files": {
             p.relative_to(d).as_posix(): sha256_file(p) for p in sorted(d.rglob("*")) if p.is_file()

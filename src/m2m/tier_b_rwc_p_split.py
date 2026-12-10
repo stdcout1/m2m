@@ -30,7 +30,8 @@ TISMIR 2026), fetched at a pinned commit:
   (pitch minus the mapping's SemitoneOffset, checked against the F0's octave); drums (channel
   10, or a track named DRUM...) by the General MIDI percussion map of m2m.tier_b_slakh_split;
   every other track by its General MIDI program: 0-7 piano, 24-31 guitar, 32-39 bass, the rest
-  `other`.
+  `other`. Pitched notes carry their MIDI length; one held past the excerpt ends at its last
+  sample, as a chart's does (lattice step 5; case.json `lengths_cut_at_end` counts them).
 
 Two truth sources, by how well they are timed:
 
@@ -78,11 +79,11 @@ from m2m import audio as audio_io
 from m2m import lattice, synth
 from m2m.jsonio import sha256_file, sha256_json, write_json
 from m2m.paths import datasets_dir
-from m2m.tier_b_slakh_split import GM_DRUMS, MidiNote, TickClock, _vlq
+from m2m.tier_b_slakh_split import GM_DRUMS, MidiNote, TickClock, _vlq, truth_length
 from m2m.timebase import fraction_to_beat
 from m2m.validate import validate
 
-BUILDER_VERSION = "0.1.0"
+BUILDER_VERSION = "0.2.0"
 DATASET = "tier_b_rwc_p_split"
 LICENSE = "CC-BY-NC-4.0"
 SOURCE = (
@@ -536,9 +537,10 @@ def build_case(song: str, audio_dir: Path, ann: Path, out_root: Path, meta: dict
     rows.sort(
         key=lambda e: (e["sample"], e["stem"], e["class"], e.get("pitch_midi", -1), e["track"])
     )
-    snapper = lattice.Snapper(tm_doc, SR, lattice.settings(None))
+    snapper = lattice.Snapper(tm_doc, SR, lattice.settings(None), n)
     snaps = snapper.snap_all([e["sample"] for e in rows])
     events = []
+    clipped: dict[str, int] = {}
     for i, (e, (beat, dv, residual, on_grid)) in enumerate(zip(rows, snaps, strict=True)):
         ev = {
             "id": f"t{i:05d}",
@@ -550,10 +552,12 @@ def build_case(song: str, audio_dir: Path, ann: Path, out_root: Path, meta: dict
             "on_grid": on_grid,
         }
         if e.get("duration_samples"):
-            ev["duration_samples"] = int(e["duration_samples"])
-            ev["end_beat"] = fraction_to_beat(
-                snapper.end_beat(beat, e["sample"] + e["duration_samples"], dv)
-            )
+            held = truth_length(snapper, beat, e["sample"], e["duration_samples"], dv)
+            if held is None or held[0] < e["duration_samples"]:
+                clipped[e["stem"]] = clipped.get(e["stem"], 0) + 1
+            if held is not None:
+                ev["duration_samples"] = held[0]
+                ev["end_beat"] = fraction_to_beat(held[1])
         ev.update({"stem": e["stem"], "class": e["class"]})
         if e.get("pitch_midi") is not None:
             ev["pitch_midi"] = e["pitch_midi"]
@@ -664,6 +668,7 @@ def build_case(song: str, audio_dir: Path, ann: Path, out_root: Path, meta: dict
         "f0_check": f0_check,
         "tracks": tracks,
         "events_by_part_class": dict(sorted(counts.items())),
+        "lengths_cut_at_end": dict(sorted(clipped.items())),
         "left_out_drum_notes": dict(sorted(left_out.items())),
         "files": {
             p.relative_to(d).as_posix(): sha256_file(p) for p in sorted(d.rglob("*")) if p.is_file()
