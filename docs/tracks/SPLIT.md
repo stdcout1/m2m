@@ -210,14 +210,44 @@ Builder: `src/m2m/tier_b_slakh_split.py`, `build-test`. Committed manifest (no a
     skipped and listed in index.json's `skipped`.
 - **Why 32 excerpts of 60 s.**
   - Separation costs about 11.5 minutes per audio minute here (section 8). So 32 minutes of
-    audio is about 6 hours under the heavy lock that tracks E and C share, plus about 2 hours
-    of other runs.
+    audio is about 6 hours, one heavy job at a time on a machine shared with tracks E and C,
+    plus about 2 hours of other runs.
   - The bootstrap resamples songs, so intervals narrow with the square root of the song count.
     32 songs instead of BabySlakh's 20 makes them about 20 % narrower; 40 would buy another
     10 % for 1.5 more hours.
   - Thirty-two sits inside the coordinator's 30 to 40.
 - **Excerpt, truth and alignment** are those of 2.2, at the native rate: no resampling, so
   hi-hats and cymbals keep their top. The per-stem latency is measured again, below.
+- **What was built** (0.2.0, in 4 minutes):
+  - 32 songs passed of the first 35 in the shuffled order. Track01882 and Track02045 lack a
+    bass in their best excerpt. Track01957 is in 3/8, which the builder's tempo map cannot
+    hold: its bar grid needs a whole number of beats per bar, and a 3/8 bar is 1.5.
+  - Every song has drums, bass, guitar and piano; 31 have "other".
+  - 45,141 truth events: guitar 14,247, drums 11,286, piano 9,148, other 6,231, bass 4,229.
+    292 lengths are cut at the excerpt's end (other 104, guitar 89, piano 76, bass 23).
+  - On disk: 7.5 GB for the extracted test split (all 151 songs), 362 MB for the set.
+- **The renderer latency at 44.1 kHz** (320 stems, the method of 2.2; BabySlakh's 209 stems
+  beside it):
+
+| part | test split: aligned / loose / unaligned stems | test split: shift of aligned stems, median (p10 to p90) | BabySlakh: aligned / loose / unaligned | BabySlakh: median (p10 to p90) |
+|---|---|---|---|---|
+| drums | 31 / 1 / 0 | 1.7 ms (0.7 to 6.7) | 20 / 0 / 0 | 1.5 ms (0.7 to 7.5) |
+| bass | 21 / 9 / 4 | 7.5 ms (3.2 to 20.3) | 13 / 7 / 2 | 9.8 ms (6.7 to 16.9) |
+| guitar | 26 / 27 / 34 | 10.3 ms (8.3 to 18.1) | 14 / 12 / 17 | 8.2 ms (7.6 to 9.1) |
+| piano | 45 / 2 / 5 | 8.1 ms (2.7 to 11.3) | 27 / 0 / 5 | 6.5 ms (1.5 to 9.9) |
+| other | 38 / 42 / 35 | 8.1 ms (1.0 to 15.5) | 20 / 48 / 24 | 5.6 ms (1.1 to 10.3) |
+
+  - The latencies are of the same size at the native rate, so BabySlakh's 16 kHz audio did
+    not distort them. Drums sound within 2 ms of the note-on; pitched patches lag 6 to 10 ms.
+  - The two methods agree as before: attack start minus flux peak, median −0.2 ms (p10 −4.5,
+    p90 13.1; BabySlakh −0.2, −5.3 and 14.8).
+  - 69 % of the truth events are tight (`truth.slakh`), against 65 % on BabySlakh.
+  - "Unaligned" counts stems with no note in the excerpt too (42 here, 26 on BabySlakh), and
+    stems with too few notes to measure (18 and 9).
+  - Guitar is the loosest part. 13 of its stems here (12 on BabySlakh) measure 30 to 38 ms,
+    past the 30 ms the builder accepts as a shift. Their notes keep the note-on and count as
+    unaligned, so they are out of the tight metrics.
+  - Full output: `shared/cache/split/scratch/latency_slakh_test.txt`.
 
 ### 2.4 `tier_b_rwc_p_split` (built here): recorded pop songs, for the vocals
 
