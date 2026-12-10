@@ -824,7 +824,11 @@ HOLD_MEAN_KEYS = ("holds", "hold_time_share", "hold_repeat_consistency", "densit
 
 
 def aggregate_bench(tier_rows: dict[str, list[dict]]) -> dict[str, float | None]:
-    """Per-tier keys ('note_precision_10ms.easy') and keys pooled over tiers and songs.
+    """Per-chart keys ('note_precision_10ms.easy', 'density_err.drums.easy') and keys pooled
+    over the whole-song tiers and songs. Split charts (ids "<instrument>.<tier>") have their
+    per-chart keys only: pooled with the whole-song tiers they would make a split profile's
+    pooled keys differ from its whole-song charts' (the default's, since it writes split
+    charts).
 
     Note precision pools matched notes over every note, and the hold keys pool holds, sustained
     sounds and time the same way (hold_overlap over holds); the other keys are means over
@@ -833,7 +837,8 @@ def aggregate_bench(tier_rows: dict[str, list[dict]]) -> dict[str, float | None]
     all_match = []
     for tier, rows in sorted(tier_rows.items()):
         matches = [r["_onset_match"] for r in rows if "_onset_match" in r]
-        all_match += matches
+        if "." not in tier:  # a whole-song tier (split.chart_id)
+            all_match += matches
         if matches:
             out.update(aggregate_onset_match(matches, f".{tier}"))
         held = [r["_hold_match"] for r in rows if "_hold_match" in r]
@@ -857,6 +862,12 @@ def aggregate_bench(tier_rows: dict[str, list[dict]]) -> dict[str, float | None]
         "pacing_corr",
         *(f"onset_support_{t}ms" for t in SUPPORT_TOLERANCES_MS),
     ):
-        vals = [r[k] for rows in tier_rows.values() for r in rows if r.get(k) is not None]
+        vals = [
+            r[k]
+            for tier, rows in tier_rows.items()
+            if "." not in tier
+            for r in rows
+            if r.get(k) is not None
+        ]
         out[k] = float(np.mean(vals)) if vals else None
     return out
