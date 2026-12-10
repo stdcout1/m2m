@@ -31,6 +31,12 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   (next section). On track E's measured 808 lengths (step 2) no variant passes the predeclared
   rule: the 2-beat easy minimum lets almost no 808 hold in easy. The human's choice of easy
   minimum decides (1.5 beats holds every dotted-quarter 808); the renders are listed there.
+- **Taps inside a long note (2026-12-10):** the human's "it should continue" is the default
+  now (split_v1 0.7.0). An 808 holds through the kicks inside it in easy (whole-song
+  `holds_kick808_absorb`). The drums chart holds it in every tier, on the kick lane from normal
+  up. Both tie the charts of before on the ranking keys; trap gets back its 18 chorus holds, and
+  Slakh drums hold recall at 50 ms rises from 0.11 to 0.68. Section "Version 2: taps inside a
+  long note".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
@@ -86,6 +92,382 @@ Cost is the bench's: wall time plus the recorded compute of reused stages. Separ
 of it, about 312 s per audio minute on tier_a. Peak RSS covers the stages that ran here, the
 lattice and the selection, not the reused separation or Basic Pitch. Results:
 `shared/results/C/{default,holds_kick808_replace_easy1p5}/*_fd155a9.json`.
+
+## Version 2: taps inside a long note (2026-12-10)
+
+Brief (coordinator, with track E). The human answered two questions:
+
+- "fading 808s are fine": the 20 dB ring-out stands;
+- "it should continue": a long note continues through a kick the player hears inside it,
+  where the 808 or bass sound goes on.
+
+Track E's `m2m.sustain` 0.3.0 (main `fa7a6e2`) gives such a kick no length, so it becomes a tap
+inside the 808 before it. Track C's part was the truth, how each tier treats taps inside a
+hold, the split charts' holds, a winner by `bench/BENCHMARK.md`'s rules, and bladee's changes.
+Everything here ran on main's lengths (0.3.0), not on truth lengths.
+
+### Decision
+
+- **Whole-song charts: `holds_kick808_absorb`.** In easy, an 808 holds through the kicks
+  inside it. It ties `holds_kick808_replace_easy1p5` on every ranking key: Tier A gates and
+  E-GMD (Tier B) are identical. It gives back trap's 18 chorus holds that 0.3.0 had turned into
+  taps (struct easy: 5.5 to 8.5 holds per song, hold precision 0.79 to 0.86, recall 0.03 to
+  0.07). Rule 3 would keep the simpler variant on a tie. The human's "it should continue"
+  decides instead, as the coordinator stated.
+- **Split drums: absorb in every tier, with lanes from normal up** (`split_absorb`'s drums).
+  This ties `split` on the split ranking keys on Slakh (`part_timing_p95_ms_tight`, then
+  `part_f1_tight_10ms`, expert). Hold recall at 50 ms rises from 0.106 to 0.683 on Slakh
+  expert, with hold precision 0.40 to 0.54 at 10 ms. Without lanes, any note inside an 808
+  (a hi-hat, say) keeps it from holding in normal and up; with lanes, the other pieces stay on
+  theirs. Expert drums F1 at 10 ms goes 0.703 to 0.699, not significant: recall falls 0.011,
+  significant, as the kicks inside go. The cost is in easy, a tier the rules do not rank: Slakh
+  drums easy F1 at 10 ms falls 0.484 to 0.473, significant.
+- **Made the default (split_v1 0.7.0, commit 9009eb7).** This covers the whole-song charts
+  (`DEFAULT_HOLDS` gains `hold_absorb` in easy, which since 1.3.1 changes nothing on pitched
+  parts) and the drums chart (`DEFAULT_INSTRUMENT_HOLDS`).
+  `cli.WHOLE_SONG_PROFILE` is now `holds_kick808_absorb`. `split_no_absorb` and
+  `holds_kick808_replace_easy1p5` keep the charts of before (rule 4). The coordinator can take
+  6e972a3 without 9009eb7.
+- **Density floors and refill lose.** Density error rises significantly, hold precision falls
+  significantly in hard and expert, and pacing falls. Literally, `split_floor90_drums_absorb`
+  wins piano on Slakh expert by timing p95, but only by dropping 7 % of the notes; not adopted
+  (below).
+- **A fix found on the way (heuristic_v1 1.3.1):** `hold_absorb` now applies to drum holds
+  only. On a pitched part, 1.3.0 let a hold absorb every note inside it, because every pitched
+  note shares the held note's class.
+- **Bladee at 150 BPM:** the whole-song charts and every chart but drums are unchanged. The
+  drums chart gains 61, 115 and 134 holds in normal, hard and expert and loses no tap.
+
+### The truth
+
+- **Ties (`chartmetrics.merge_ties`, agreed with track E).** On the bass stem of synth and
+  E-GMD truth (`truth.synth`, `truth.egmd`), a same-pitch note starting within 2 ms of the
+  previous one's end continues it. Slakh's renderer re-attacks, so its notes stay apart.
+  `truth_sustains` merges ties before anything else. Track E's `long_notes.merge_ties` agrees
+  on all 74 truth files. Ties: struct 24 of 1360 bass notes (all in trap), E-GMD none, Slakh 285
+  (kept apart).
+- **Trap's "2-beat 808s"** are the second half of such a tie: a 1.5-beat note at beat 0 and a
+  2-beat note at 1.5, with kicks at 0, 1.5 and 2.5. They count as 24 sounds of 3.5 beats that
+  start on the bar's first kick. The kicks at 1.5 and 2.5 are inside the hold, not new 808s.
+- **The 808 set's derived ends** (`truth_sustains`, docstring) follow the rule. An 808 starts
+  where the bass starts a sound. It ends at the next such start, at 20 dB under its peak, or at
+  the audio's end. A kick that starts no bass sound never ends it.
+- **Tests:** `test_tied_bass_notes_are_one_sound` (within 2 ms, 3 ms apart, another pitch,
+  Slakh, pads) and `test_hold_lane_overlap_counts_the_holds_own_lane`.
+
+### What was tried (heuristic_v1 1.3.0, per tier, all off by default)
+
+| option | what it does |
+|---|---|
+| `hold_absorb` | a drum hold continues through inner hits of its class (1.3.1: drum holds only). With `lanes` those events go and the rest stay; easier tiers drop them too (subset rule). In a single-lane replace tier, such a note costs nothing in the score test (it still goes) |
+| `hold_density_floor` | the tier replaces the taps inside its holds without the score test, while it keeps that share of its notes |
+| `hold_refill` | after its holds, the tier takes back as many taps per phrase as they displaced, outside every hold |
+| per-tier `hold_budget` | the budget rule per tier |
+| split_v1 `instrument_holds` | instrument -> heuristic_v1 settings over `heuristic`, e.g. drums with lanes |
+
+Whole-song profiles each repeat `holds_kick808_replace_easy1p5`'s settings and add their own:
+
+- `holds_kick808_absorb`: absorb in easy;
+- `holds_kick808_floor90` and `holds_kick808_floor80`: a floor in normal, hard and expert;
+- `holds_kick808_absorb_floor90`;
+- `holds_kick808_floor90_refill`.
+
+Split profiles:
+
+- `split_drums_absorb`: drums lanes plus absorb from normal up; whole-song as before;
+- `split_absorb`: the above, plus absorb in easy for the whole-song charts and every part;
+- `split_floor90_drums_absorb`: a floor of 0.9 for every part but the drums.
+
+### Whole-song results
+
+**tier_a** (33 items)
+
+| variant | tier | holds/song | hold P 5/10/20/50 | hold R 5/10/20/50 | coverage | spill | density_err | density_err_holds |
+|---|---|---|---|---|---|---|---|---|
+| easy1p5 (before) | easy | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.011 | 0.011 |
+| easy1p5 (before) | normal | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.102 | 0.102 |
+| easy1p5 (before) | hard | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.110 | 0.110 |
+| easy1p5 (before) | expert | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.364 | 0.364 |
+| **absorb** | easy | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.011 | 0.011 |
+| **absorb** | normal | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.102 | 0.102 |
+| **absorb** | hard | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.110 | 0.110 |
+| **absorb** | expert | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.364 | 0.364 |
+| floor90 | easy | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.011 | 0.011 |
+| floor90 | normal | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.190 | 0.190 |
+| floor90 | hard | 7.3 | 1.00/1.00/1.00/1.00 | 0.00/0.00/0.00/0.00 | 0.00 | 0.10 | 0.196 | 0.153 |
+| floor90 | expert | 6.2 | 1.00/1.00/1.00/1.00 | 0.00/0.00/0.00/0.00 | 0.00 | 0.10 | 0.415 | 0.390 |
+
+| variant | pacing_corr | note P 5/10/20/50 | onset support 10 ms | F1 10 ms | gate p99 ms | s per audio min |
+|---|---|---|---|---|---|---|
+| easy1p5 (before) | 0.866 | 0.998/1.000/1.000/1.000 | 0.986 | 0.676 | 2.17 | 447.6 |
+| **absorb** | 0.866 | 0.998/1.000/1.000/1.000 | 0.986 | 0.676 | 2.17 | 447.6 |
+| floor90 | 0.804 | 0.999/1.000/1.000/1.000 | 0.985 | 0.676 | 2.17 | 447.6 |
+| absorb_floor90 | 0.804 | 0.999/1.000/1.000/1.000 | 0.985 | 0.676 | 2.17 | 448.8 |
+| floor80 | 0.801 | 0.999/1.000/1.000/1.000 | 0.985 | 0.676 | 2.17 | 449.1 |
+| floor90_refill | 0.804 | 0.999/1.000/1.000/1.000 | 0.985 | 0.676 | 2.17 | 449.2 |
+
+**tier_a_808** (5 items)
+
+| variant | tier | holds/song | hold P 5/10/20/50 | hold R 5/10/20/50 | coverage | spill | density_err | density_err_holds |
+|---|---|---|---|---|---|---|---|---|
+| easy1p5 (before) | easy | 4.8 | 1.00/1.00/1.00/1.00 | 0.12/0.12/0.12/0.12 | 0.08 | 0.01 | 0.013 | 0.117 |
+| easy1p5 (before) | normal | 0.6 | 1.00/1.00/1.00/1.00 | 0.02/0.02/0.02/0.02 | 0.04 | 0.02 | 0.083 | 0.079 |
+| easy1p5 (before) | hard | 0.2 | 1.00/1.00/1.00/1.00 | 0.00/0.00/0.00/0.00 | 0.00 | 0.00 | 0.041 | 0.042 |
+| easy1p5 (before) | expert | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.253 | 0.253 |
+| **absorb** | easy | 4.8 | 1.00/1.00/1.00/1.00 | 0.12/0.12/0.12/0.12 | 0.08 | 0.01 | 0.013 | 0.117 |
+| **absorb** | normal | 0.6 | 1.00/1.00/1.00/1.00 | 0.02/0.02/0.02/0.02 | 0.04 | 0.02 | 0.083 | 0.079 |
+| **absorb** | hard | 0.2 | 1.00/1.00/1.00/1.00 | 0.00/0.00/0.00/0.00 | 0.00 | 0.00 | 0.041 | 0.042 |
+| **absorb** | expert | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.253 | 0.253 |
+| floor90 | easy | 5.0 | 1.00/1.00/1.00/1.00 | 0.13/0.13/0.13/0.13 | 0.09 | 0.01 | 0.051 | 0.061 |
+| floor90 | normal | 6.0 | 1.00/1.00/1.00/1.00 | 0.14/0.14/0.14/0.14 | 0.10 | 0.01 | 0.190 | 0.124 |
+| floor90 | hard | 8.0 | 1.00/1.00/1.00/1.00 | 0.15/0.15/0.15/0.15 | 0.12 | 0.01 | 0.154 | 0.104 |
+| floor90 | expert | 4.4 | 1.00/1.00/1.00/1.00 | 0.08/0.08/0.08/0.08 | 0.08 | 0.01 | 0.299 | 0.278 |
+
+| variant | pacing_corr | note P 5/10/20/50 | onset support 10 ms | F1 10 ms | gate p99 ms | s per audio min |
+|---|---|---|---|---|---|---|
+| easy1p5 (before) | 0.950 | 1.000/1.000/1.000/1.000 | 0.976 | 0.848 | 3.78 | 444.1 |
+| **absorb** | 0.950 | 1.000/1.000/1.000/1.000 | 0.976 | 0.848 | 3.78 | 443.7 |
+| floor90 | 0.900 | 1.000/1.000/1.000/1.000 | 0.975 | 0.848 | 3.78 | 444.2 |
+| absorb_floor90 | 0.900 | 1.000/1.000/1.000/1.000 | 0.975 | 0.848 | 3.78 | 445.0 |
+| floor80 | 0.750 | 1.000/1.000/1.000/1.000 | 0.973 | 0.848 | 3.78 | 444.6 |
+| floor90_refill | 0.900 | 1.000/1.000/1.000/1.000 | 0.974 | 0.848 | 3.78 | 445.3 |
+
+**tier_a_struct** (6 items)
+
+| variant | tier | holds/song | hold P 5/10/20/50 | hold R 5/10/20/50 | coverage | spill | density_err | density_err_holds |
+|---|---|---|---|---|---|---|---|---|
+| easy1p5 (before) | easy | 5.5 | 0.79/0.79/0.79/0.79 | 0.03/0.03/0.03/0.03 | 0.01 | 0.01 | 0.012 | 0.039 |
+| easy1p5 (before) | normal | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.004 | 0.004 |
+| easy1p5 (before) | hard | 1.3 | 1.00/1.00/1.00/1.00 | 0.00/0.00/0.00/0.00 | 0.00 | 0.10 | 0.007 | 0.009 |
+| easy1p5 (before) | expert | 1.3 | 1.00/1.00/1.00/1.00 | 0.00/0.00/0.00/0.00 | 0.00 | 0.10 | 0.209 | 0.207 |
+| **absorb** | easy | 8.5 | 0.86/0.86/0.86/0.86 | 0.07/0.07/0.07/0.07 | 0.05 | 0.00 | 0.044 | 0.035 |
+| **absorb** | normal | 0.0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - | 0.004 | 0.004 |
+| **absorb** | hard | 1.3 | 1.00/1.00/1.00/1.00 | 0.00/0.00/0.00/0.00 | 0.00 | 0.10 | 0.007 | 0.009 |
+| **absorb** | expert | 1.3 | 1.00/1.00/1.00/1.00 | 0.00/0.00/0.00/0.00 | 0.00 | 0.10 | 0.209 | 0.207 |
+| floor90 | easy | 7.5 | 0.84/0.84/0.84/0.84 | 0.06/0.06/0.06/0.06 | 0.04 | 0.00 | 0.031 | 0.036 |
+| floor90 | normal | 4.8 | 0.76/0.76/0.76/0.76 | 0.04/0.04/0.04/0.04 | 0.03 | 0.00 | 0.066 | 0.047 |
+| floor90 | hard | 13.5 | 0.95/0.95/0.95/0.95 | 0.02/0.02/0.02/0.02 | 0.03 | 0.06 | 0.070 | 0.048 |
+| floor90 | expert | 8.3 | 0.92/0.92/0.92/0.92 | 0.01/0.01/0.01/0.01 | 0.01 | 0.06 | 0.241 | 0.232 |
+| floor80 | easy | 9.5 | 0.88/0.88/0.88/0.88 | 0.08/0.08/0.08/0.08 | 0.06 | 0.00 | 0.051 | 0.033 |
+| floor80 | normal | 9.5 | 0.88/0.88/0.88/0.88 | 0.08/0.08/0.08/0.08 | 0.06 | 0.00 | 0.098 | 0.065 |
+| floor80 | hard | 16.2 | 0.93/0.93/0.93/0.93 | 0.04/0.04/0.04/0.04 | 0.05 | 0.05 | 0.100 | 0.070 |
+| floor80 | expert | 12.0 | 0.94/0.94/0.94/0.94 | 0.02/0.02/0.02/0.02 | 0.02 | 0.06 | 0.270 | 0.256 |
+| floor90_refill | easy | 7.5 | 0.84/0.84/0.84/0.84 | 0.06/0.06/0.06/0.06 | 0.04 | 0.00 | 0.031 | 0.036 |
+| floor90_refill | normal | 4.8 | 0.76/0.76/0.76/0.76 | 0.04/0.04/0.04/0.04 | 0.03 | 0.00 | 0.058 | 0.040 |
+| floor90_refill | hard | 13.5 | 0.95/0.95/0.95/0.95 | 0.02/0.02/0.02/0.02 | 0.03 | 0.06 | 0.053 | 0.031 |
+| floor90_refill | expert | 8.3 | 0.92/0.92/0.92/0.92 | 0.01/0.01/0.01/0.01 | 0.01 | 0.06 | 0.241 | 0.232 |
+
+| variant | pacing_corr | note P 5/10/20/50 | onset support 10 ms | F1 10 ms | gate p99 ms | s per audio min |
+|---|---|---|---|---|---|---|
+| easy1p5 (before) | 0.956 | 0.999/1.000/1.000/1.000 | 0.970 | 0.705 | 2.54 | 363.6 |
+| **absorb** | 0.933 | 0.999/1.000/1.000/1.000 | 0.970 | 0.705 | 2.54 | 363.3 |
+| floor90 | 0.859 | 0.999/1.000/1.000/1.000 | 0.969 | 0.705 | 2.54 | 363.4 |
+| absorb_floor90 | 0.859 | 0.999/1.000/1.000/1.000 | 0.969 | 0.705 | 2.54 | 365.3 |
+| floor80 | 0.821 | 0.999/1.000/1.000/1.000 | 0.969 | 0.705 | 2.54 | 364.2 |
+| floor90_refill | 0.865 | 0.999/1.000/1.000/1.000 | 0.969 | 0.705 | 2.54 | 365.8 |
+
+**tier_b_egmd_mix** (Tier B): every variant identical. No sustained truth, no holds; F1 at
+10 ms 0.451, note precision 0.558/0.826/0.926/0.976 at 5/10/20/50 ms, pacing 0.519.
+
+Per song on struct, only trap changes under absorb: easy holds 32 to 50 and notes 160 to 124
+(the kicks at 1.5 and 2.5 of 18 chorus bars go into the holds). Easy's `density_err` counts
+taps only (0.012 to 0.044); counting a hold as 1 + length / 2 notes (`density_err_holds`) it
+improves, 0.039 to 0.035.
+
+Hold precision and recall are equal at 5, 10, 20 and 50 ms on Tier A: holds start on true
+onsets. E-GMD has no sustained truth, and no variant holds anything there.
+
+Paired bootstrap over songs (1000 draws, candidate minus `holds_kick808_replace_easy1p5`):
+
+- **`absorb`:** no difference clears the 95 % interval on struct (6 songs; easy holds +3.0 per
+  song [0, +9], all in trap) or anywhere else.
+- **The floors** add hard and expert holds that clear the interval: struct +12.2 and +7.0 per
+  song; tier_a +7.3 and +6.2, of 1-beat holds with no sustained truth over 1 beat. They pay
+  with:
+  - hold precision at 10 ms: hard −0.049 [−0.085, −0.013], expert −0.080 [−0.152, −0.019];
+  - density error in normal, hard and expert: +0.03 to +0.09, all significant;
+  - pacing correlation: 0.956 to 0.859 on struct.
+- **Refill** takes back little. Hard and expert are already at their caps, and an easier tier
+  refills only from what the tier above kept.
+
+### Split results
+
+On the 808 set and tier_a no drum tap changes; the drums chart gains holds in hard and expert.
+On struct, `split_absorb`'s drums easy holds 33 to 51 (recall 0.27 to 0.76); only easy's taps
+change.
+
+`split (0.6.1)` is the `split` profile at `bcd9f10`, the charts `split_no_absorb` gives now;
+`drums_absorb` is `split_drums_absorb` (`97211b6`), and `split 0.7.0` is the new default
+(`9009eb7`, variant `split070_s030`). `split_floor90_drums_absorb`'s drums equal
+`drums_absorb`'s (no floor on drums). `overlap` is the share of holds with a note of another
+lane inside. The drums chart's hold truth is the bass part's sustained sounds (the 808 a kick
+starts). tier_a has none of a tier's minimum length, so recall is undefined there.
+
+**tier_b_slakh_split (drums)**
+
+| variant | tier | notes | F1 5/10/20/50 | holds | hold P 5/10/20/50 | hold R 5/10/20/50 | coverage | overlap |
+|---|---|---|---|---|---|---|---|---|
+| split (0.6.1) | easy | 1381 | 0.444/0.484/0.499/0.499 | 52 | 0.42/0.63/0.96/0.98 | 0.11/0.16/0.22/0.22 | 0.24 | 0.00 |
+| drums_absorb | easy | 1366 | 0.440/0.480/0.495/0.495 | 60 | 0.40/0.67/0.95/0.97 | 0.12/0.19/0.25/0.26 | 0.27 | 0.00 |
+| split 0.7.0 (default) | easy | 1338 | 0.433/0.473/0.488/0.488 | 83 | 0.33/0.63/0.94/0.95 | 0.13/0.25/0.33/0.33 | 0.33 | 0.00 |
+| split (0.6.1) | normal | 1688 | 0.514/0.559/0.575/0.575 | 15 | 0.40/0.53/0.93/1.00 | 0.03/0.04/0.07/0.07 | 0.08 | 0.00 |
+| drums_absorb | normal | 1668 | 0.509/0.553/0.570/0.571 | 144 | 0.30/0.53/0.94/0.97 | 0.21/0.36/0.55/0.57 | 0.55 | 0.80 |
+| split 0.7.0 (default) | normal | 1668 | 0.509/0.553/0.570/0.571 | 144 | 0.30/0.53/0.94/0.97 | 0.21/0.36/0.55/0.57 | 0.55 | 0.80 |
+| split (0.6.1) | hard | 2149 | 0.575/0.630/0.653/0.653 | 120 | 0.24/0.42/0.86/0.96 | 0.02/0.05/0.11/0.14 | 0.13 | 0.00 |
+| drums_absorb | hard | 2078 | 0.569/0.624/0.647/0.648 | 370 | 0.32/0.53/0.91/0.95 | 0.21/0.36/0.61/0.64 | 0.63 | 0.59 |
+| split 0.7.0 (default) | hard | 2078 | 0.569/0.624/0.647/0.648 | 370 | 0.32/0.53/0.91/0.95 | 0.21/0.36/0.61/0.64 | 0.63 | 0.59 |
+| split (0.6.1) | expert | 2652 | 0.632/0.703/0.733/0.734 | 96 | 0.23/0.40/0.82/0.95 | 0.01/0.04/0.08/0.11 | 0.10 | 0.00 |
+| drums_absorb | expert | 2564 | 0.627/0.699/0.729/0.730 | 393 | 0.33/0.54/0.91/0.95 | 0.23/0.40/0.65/0.68 | 0.67 | 0.67 |
+| split 0.7.0 (default) | expert | 2564 | 0.627/0.699/0.729/0.730 | 393 | 0.33/0.54/0.91/0.95 | 0.23/0.40/0.65/0.68 | 0.67 | 0.67 |
+
+**tier_a_struct (drums)**
+
+| variant | tier | notes | F1 5/10/20/50 | holds | hold P 5/10/20/50 | hold R 5/10/20/50 | coverage | overlap |
+|---|---|---|---|---|---|---|---|---|
+| split (0.6.1) | easy | 911 | 0.366/0.370/0.370/0.370 | 33 | 0.79/0.79/0.79/0.79 | 0.27/0.27/0.27/0.27 | 0.23 | 0.00 |
+| drums_absorb | easy | 911 | 0.366/0.370/0.370/0.370 | 33 | 0.79/0.79/0.79/0.79 | 0.27/0.27/0.27/0.27 | 0.23 | 0.00 |
+| split 0.7.0 (default) | easy | 875 | 0.354/0.358/0.358/0.358 | 51 | 0.86/0.86/0.86/0.86 | 0.76/0.76/0.76/0.76 | 0.84 | 0.00 |
+| split (0.6.1) | normal | 1621 | 0.574/0.576/0.576/0.576 | 0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - |
+| drums_absorb | normal | 1621 | 0.574/0.576/0.576/0.576 | 57 | 0.88/0.88/0.88/0.88 | 0.84/0.84/0.84/0.84 | 0.88 | 1.00 |
+| split 0.7.0 (default) | normal | 1621 | 0.574/0.576/0.576/0.576 | 57 | 0.88/0.88/0.88/0.88 | 0.84/0.84/0.84/0.84 | 0.88 | 1.00 |
+| split (0.6.1) | hard | 2477 | 0.762/0.763/0.763/0.763 | 8 | 1.00/1.00/1.00/1.00 | 0.00/0.00/0.00/0.00 | 0.00 | 0.00 |
+| drums_absorb | hard | 2477 | 0.762/0.763/0.763/0.763 | 123 | 0.94/0.94/0.94/0.94 | 0.89/0.89/0.89/0.89 | 0.91 | 0.95 |
+| split 0.7.0 (default) | hard | 2477 | 0.762/0.763/0.763/0.763 | 123 | 0.94/0.94/0.94/0.94 | 0.89/0.89/0.89/0.89 | 0.91 | 0.95 |
+| split (0.6.1) | expert | 3508 | 0.931/0.933/0.933/0.933 | 8 | 1.00/1.00/1.00/1.00 | 0.00/0.00/0.00/0.00 | 0.00 | 0.00 |
+| drums_absorb | expert | 3508 | 0.931/0.933/0.933/0.933 | 123 | 0.94/0.94/0.94/0.94 | 0.89/0.89/0.89/0.89 | 0.91 | 0.95 |
+| split 0.7.0 (default) | expert | 3508 | 0.931/0.933/0.933/0.933 | 123 | 0.94/0.94/0.94/0.94 | 0.89/0.89/0.89/0.89 | 0.91 | 0.95 |
+
+**tier_a_808 (drums)**
+
+| variant | tier | notes | F1 5/10/20/50 | holds | hold P 5/10/20/50 | hold R 5/10/20/50 | coverage | overlap |
+|---|---|---|---|---|---|---|---|---|
+| split (0.6.1) | easy | 199 | 0.389/0.389/0.389/0.389 | 24 | 1.00/1.00/1.00/1.00 | 0.27/0.27/0.27/0.27 | 0.33 | 0.00 |
+| split 0.7.0 (default) | easy | 199 | 0.389/0.389/0.389/0.389 | 24 | 1.00/1.00/1.00/1.00 | 0.27/0.27/0.27/0.27 | 0.33 | 0.00 |
+| split (0.6.1) | normal | 331 | 0.573/0.573/0.573/0.573 | 7 | 1.00/1.00/1.00/1.00 | 0.08/0.08/0.08/0.08 | 0.17 | 0.00 |
+| split 0.7.0 (default) | normal | 331 | 0.573/0.573/0.573/0.573 | 29 | 1.00/1.00/1.00/1.00 | 0.31/0.31/0.31/0.31 | 0.36 | 0.49 |
+| split (0.6.1) | hard | 522 | 0.775/0.775/0.775/0.775 | 5 | 1.00/1.00/1.00/1.00 | 0.03/0.03/0.03/0.03 | 0.04 | 0.00 |
+| split 0.7.0 (default) | hard | 522 | 0.775/0.775/0.775/0.775 | 84 | 1.00/1.00/1.00/1.00 | 0.44/0.44/0.44/0.44 | 0.46 | 0.97 |
+| split (0.6.1) | expert | 722 | 0.933/0.933/0.933/0.933 | 0 | -/-/-/- | 0.00/0.00/0.00/0.00 | 0.00 | - |
+| split 0.7.0 (default) | expert | 722 | 0.933/0.933/0.933/0.933 | 84 | 1.00/1.00/1.00/1.00 | 0.44/0.44/0.44/0.44 | 0.46 | 1.00 |
+
+**tier_a (drums)**
+
+| variant | tier | notes | F1 5/10/20/50 | holds | hold P 5/10/20/50 | hold R 5/10/20/50 | coverage | overlap |
+|---|---|---|---|---|---|---|---|---|
+| split (0.6.1) | easy | 274 | 0.471/0.483/0.483/0.483 | 0 | -/-/-/- | -/-/-/- | - | - |
+| split 0.7.0 (default) | easy | 274 | 0.471/0.483/0.483/0.483 | 0 | -/-/-/- | -/-/-/- | - | - |
+| split (0.6.1) | normal | 407 | 0.641/0.642/0.642/0.642 | 0 | -/-/-/- | -/-/-/- | - | - |
+| split 0.7.0 (default) | normal | 407 | 0.641/0.642/0.642/0.642 | 0 | -/-/-/- | -/-/-/- | - | - |
+| split (0.6.1) | hard | 623 | 0.839/0.840/0.840/0.840 | 10 | 1.00/1.00/1.00/1.00 | -/-/-/- | - | 0.00 |
+| split 0.7.0 (default) | hard | 623 | 0.839/0.840/0.840/0.840 | 102 | 0.99/0.99/0.99/0.99 | -/-/-/- | - | 0.92 |
+| split (0.6.1) | expert | 851 | 0.994/0.995/0.995/0.995 | 0 | -/-/-/- | -/-/-/- | - | - |
+| split 0.7.0 (default) | expert | 851 | 0.994/0.995/0.995/0.995 | 102 | 0.99/0.99/0.99/0.99 | -/-/-/- | - | 1.00 |
+
+**tier_b_slakh_split, pitched parts, expert (the default's are `split`'s, identical)**
+
+| part | variant | notes | F1 5/10/20/50 | recall 10 ms | timing p95 ms (tight) | holds | hold P 10/50 | hold R 10/50 |
+|---|---|---|---|---|---|---|---|---|
+| bass | split (0.6.1) | 1645 | 0.374/0.566/0.635/0.700 | 0.479 | 12.18 | 309 | 0.69/0.85 | 0.37/0.47 |
+| bass | split 0.7.0 (default) | 1645 | 0.374/0.566/0.635/0.700 | 0.479 | 12.18 | 309 | 0.69/0.85 | 0.37/0.47 |
+| bass | floor90_drums_absorb | 1604 | 0.372/0.564/0.633/0.697 | 0.472 | 12.09 | 342 | 0.65/0.84 | 0.39/0.51 |
+| guitar | split (0.6.1) | 3308 | 0.304/0.501/0.596/0.737 | 0.459 | 21.09 | 123 | 0.46/0.66 | 0.06/0.11 |
+| guitar | split 0.7.0 (default) | 3308 | 0.304/0.501/0.596/0.737 | 0.459 | 21.09 | 123 | 0.46/0.66 | 0.06/0.11 |
+| guitar | floor90_drums_absorb | 3099 | 0.302/0.492/0.581/0.713 | 0.438 | 21.07 | 210 | 0.38/0.54 | 0.10/0.15 |
+| piano | split (0.6.1) | 2543 | 0.448/0.781/0.855/0.865 | 0.763 | 11.09 | 367 | 0.30/0.32 | 0.16/0.17 |
+| piano | split 0.7.0 (default) | 2543 | 0.448/0.781/0.855/0.865 | 0.763 | 11.09 | 367 | 0.30/0.32 | 0.16/0.17 |
+| piano | floor90_drums_absorb | 2358 | 0.430/0.754/0.824/0.832 | 0.711 | 10.30 | 462 | 0.31/0.33 | 0.20/0.21 |
+
+Rank (`scripts/split_bench.py rank`, Slakh, expert, `timing_p95_ms_tight` then
+`f1_tight_10ms`, 1000 draws):
+
+- **Drums, bass, guitar, vocals:** all four variants tied. Drums F1 at 10 ms: `split` 0.703,
+  absorb 0.699, difference +0.004 [−0.007, +0.014].
+- **Piano:** `split_floor90_drums_absorb` wins on timing p95, 11.09 to 10.30 ms
+  [−1.56, −0.05]. The floor removes 185 of 2543 piano notes, recall at 10 ms 0.763 to 0.711
+  [significant], F1 0.781 to 0.754. The p95 is over the notes kept, and the selector moves no
+  time, so the lead is the timing of the notes it dropped, not better timing. Not adopted: a
+  piano-only floor is the coordinator's call, and `split_floor90_drums_absorb` stays selectable.
+- **Easy** (not a ranking tier): `split` beats absorb on drums F1 at 10 ms.
+  - `split_absorb`: −0.011 [+0.003, +0.023];
+  - `split_drums_absorb`: −0.004 [+0.001, +0.010], the cascade alone: the kicks the harder
+    tiers absorb leave easy too.
+- **Gate (tier_a, per instrument, the hardest chart):** every variant passes (drums 2.44 ms,
+  bass 11.17 ms; floor90's bass hard chart is at 12.88 ms, but the rule gates the hardest
+  chart only).
+
+**The default as committed (`9009eb7`) was benched again**, as `split070_s030`. Its
+drums and bass charts equal `split_absorb`'s on every set, and its guitar, piano and vocals
+charts equal `split`'s. Under 1.3.0, `split_absorb` had absorbed notes inside guitar and piano
+easy holds (Slakh guitar easy 715 to 708 notes, piano 632 to 623), the bug 1.3.1 fixes. Its
+whole-song metric keys equal `holds_kick808_absorb`'s: 431, 455 and 367 keys on tier_a,
+struct and the 808 set, none different. `holds_kick808_absorb` at 1.3.1 equals 1.3.0 on all
+four sets (only the version differs): the whole-song holds there are all kick holds.
+
+### Bladee (Tier C, 150 BPM)
+
+At 150 BPM, against `shared/cache/phase3/bladee_default_bpm150` (whole-song) and
+`bladee_split_bpm150` (split), in `shared/cache/track_c/v2_bladee_*_bpm150_s030/`:
+
+| chart | notes | holds before | holds now |
+|---|---|---|---|
+| easy / normal / hard / expert (whole-song) | unchanged | 142 / 37 / 45 / 44 | the same holds |
+| drums.easy | 237, unchanged | 142 | the same |
+| drums.normal | 495, unchanged | 99 | 160 (61 new) |
+| drums.hard | 589, unchanged | 63 | 178 (115 new) |
+| drums.expert | 689, unchanged | 44 | 178 (134 new) |
+| bass, vocals (every tier) | unchanged | 38 / 71 / 133 / 186; 0 / 0 / 5 / 7 | the same |
+
+- **`holds_kick808_absorb`, the new whole-song default, is identical to the old one.** Track E
+  found no hold change on bladee under 0.3.0, so no kick there lost its length inside an 808.
+- **The drums chart's new holds were taps already.** Each is a kick tap that now holds its 808
+  for 1 to 1.5 beats, on the same lane. The snare and hi-hats inside stay on their lanes.
+  Every drums chart has the same notes on the same lanes as before.
+- **The default's render equals `split_absorb`'s chart for chart.** Its whole-song charts equal
+  `holds_kick808_absorb`'s.
+- **For comparison, the whole-song floors:**
+  - easy: 237 to 226 notes, holds 142 to 150 (10 new, 2 gone);
+  - normal: 440 to 330 notes, holds 37 to 114;
+  - hard: 491 to 398 notes, holds 45 to 101.
+
+  The floors take a quarter of normal's taps, and the subset rule passes the harder tiers'
+  removals down.
+- **To hear it:** `shared/cache/track_c/v2_bladee_default_bpm150_s030/audition_drums.expert.flac`
+  (the default now) and `audition_drums.expert_before_split.flac` (before), both
+  `m2m audition --tier drums.expert --mode split`. A hold sounds a quiet tone to its end, with a soft tick at the release.
+
+### Notes
+
+- **A profile's `select` replaces its parent's whole.** My first split candidates set only
+  `heuristic` and `instrument_holds`, so they ran without split's `time_basis: measured`,
+  `off_grid` and `instruments`. They now repeat them, a test checks every candidate
+  (`test_split_hold_candidates_keep_splits_settings`), and the invalid results were removed
+  from `shared/results/C/`. `split_drums_absorb` now also pins its whole-song settings, which it
+  had inherited from split_v1's defaults.
+- **The 808 set's gate fails for every profile.** Beat This reads `sine_150` and
+  `limited_150` at 75 BPM (track E's report). This is unrelated to selection.
+- **Slakh truth past the excerpts.** Slakh's split truth has 183 notes past the 60 s
+  excerpts. The split agent owns that builder; recall there is slightly low for every variant
+  alike.
+- **Track E's open item:** 6 of trap's 24 tied sounds are still cut at beat 1.5 by E's shape
+  change rule (0.16 to 0.17 over the 0.15 cut). Absorb cannot hold those: the kick's length
+  ends at 1.5.
+- **Cost:** selection only. Bench cost per audio minute is unchanged within noise: tier_a
+  447.6 s for both `holds_kick808_replace_easy1p5` and `absorb`.
+- **Safety:** every bench ran with `M2M_SHARED` pointed at a copy of `shared/` whose Basic
+  Pitch python is a failing stub, so a cache miss would fail instead of running outside the
+  heavy lock. None missed. Benches ran in my own hard-linked work dirs
+  (`shared/cache/track_c/work_t2_*`) with `--reuse-work`, one at a time, on a clean tree.
+
+### Results and commits
+
+- Rebased onto main `fa7a6e2`: `31721e8`, `8d5d8cf`, `bcd9f10`, `97211b6`, then `6e972a3`
+  (absorb on drum holds only) and `9009eb7` (the default).
+- Whole-song: `shared/results/C/holds_kick808_*_s030/*_bcd9f10.json`, and
+  `holds_kick808_absorb131_s030/*_9009eb7.json` (1.3.1).
+- Split: `shared/results/C/split_s030/*_bcd9f10.json`, `split_{drums_absorb,absorb,
+  floor90_drums_absorb}_s030/*_97211b6.json` and `split070_s030/*_9009eb7.json` (the new
+  default), each with its `.split.json`.
+- Bladee: `shared/cache/track_c/v2_bladee_*_bpm150_s030/`.
 
 ## Version 2: long notes (holds)
 
@@ -1226,3 +1608,10 @@ Version 2, step 2 (holds on track E's events): rebased onto main `a41b28e`; `0da
 `holds_cross_family` corruption) and `78cfa1e` (the `easy1p5` diagnostic profile). The step's
 results ran at those two commits on a clean tree. After rebasing onto main
 `e1bfa4c`, the 808 truth's 20 dB end (agreed with track E) was committed on top.
+
+Taps inside a long note: rebased onto main `fa7a6e2` (the task 1 commits, cherry-picked to main
+as `9f1d958..5ab6968`, dropped out). `31721e8` (the inner-tap options, ties, `hold_lane_overlap`),
+`8d5d8cf` (profiles), `bcd9f10` (absorb in a single-lane replace tier), `97211b6` (the split
+candidates keep split's settings), `6e972a3` (absorb on drum holds only, heuristic_v1 1.3.1) and
+`9009eb7` (the default, split_v1 0.7.0). Results ran on clean trees at `bcd9f10`, `97211b6` and
+`9009eb7`, as named in that section.
