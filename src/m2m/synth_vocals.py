@@ -1089,9 +1089,11 @@ def level_truth(
         cyc = gcis[j0 : j1 + 1]
         res = {"vowel_onset": None, "steepest": None, "attack_peak": None, "rise_db": None}
         if len(cyc) >= 2:
-            t, pw = vr.cycle_power(yb, cyc)
-            k_anchor = int(np.argmin(np.abs(t - anchor)))
-            res = vr.level_landmarks(t, pw, after_break, k_anchor, {**p, "_ms": ms}, t_ref=m["t_v"])
+            pq = {**p, "_ms": ms}
+            centres = (cyc[:-1] + cyc[1:]) / 2.0
+            k_cyc = int(np.argmin(np.abs(centres - anchor)))
+            t, pw, k_anchor, span = vr.level_curve(yb, cyc, k_cyc, pq, est="plain")
+            res = vr.level_landmarks(t, pw, after_break, k_anchor, pq, t_ref=m["t_v"], span=span)
         for k in ("vowel_onset", "steepest", "attack_peak"):
             v = res.get(k)
             if prefix and k == "attack_peak":

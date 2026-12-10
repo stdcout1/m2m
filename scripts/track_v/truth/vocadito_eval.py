@@ -84,10 +84,12 @@ def stats(v) -> dict:
 
 def variant_audio(x: np.ndarray, sr: int, variant: str, seed: int) -> np.ndarray:
     """A recording condition on top of the recording: white noise at SNR re the RMS of the
-    track's loudest half of 30 ms blocks, or a synthetic room (causal, direct path at lag
+    track's loudest half of 30 ms blocks, the polarity inverted (invert), or a synthetic room (causal, direct path at lag
     0, RT60 0.6 s, DRR 8 dB)."""
     if variant == "clean":
         return x
+    if variant == "invert":
+        return -x
     rng = np.random.default_rng(seed)
     q = int(0.03 * sr)
     nb = len(x) // q

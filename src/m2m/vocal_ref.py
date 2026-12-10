@@ -1,61 +1,83 @@
 """Reference labeller for isolated singing (track V, sub-task truth; docs/tracks/V/truth.md).
 
 For each note of an isolated vocal recording (no accompaniment) it measures, from the audio,
-where the note's landmarks are, as integer sample indices of the recording:
+the note's landmarks as sample indices of the recording:
 
-- `sound_start`: the first sample of the syllable's sound after silence, consonant included
-  (breaths before a phrase are separated from it by a quiet run);
-- `voicing_start`: the first glottal cycle of the note's voiced stretch: the earliest epoch
-  (glottal closure instant) of the run of periodic epochs that reaches the note's vowel;
-- `vowel_onset`: the start of the syllable nucleus. After silence or an unvoiced consonant
-  it is `voicing_start`; after a voiced consonant (nasal, voiced stop, approximant), the
-  epoch where the cycles' spectral balance crosses halfway from the consonant's to the
-  vowel's (`vowel_rule`);
+- `vowel_onset` (the chart landmark): the first time the note's voiced power in a vowel band
+  rises through `level_db` below its attack peak (a relative-level criterion: Vos and Rasch
+  1981 put perceived onsets of tones 7 to 15 dB below the maximum);
+- `voicing_start`: the note's first glottal cycle after a break in the voice (undefined when
+  the voice runs on from the previous note);
+- `sound_start`: the first sample of the syllable's sound after silence, consonant included;
+- `steepest`: the steepest rise of the same power curve; `attack_peak`: the peak used;
 - `pitch_start`, `pitch_mid`, `pitch_end`: for a note reached without a break in the voice,
-  10 %, 50 % and 90 % of its pitch move (a logistic in cents plus a vibrato, fitted to the
-  epochs' periods);
-- alternative onset criteria on the same epochs, so the definitions can be compared
-  (`criteria`): the first cycle whose amplitude reaches 10 % and 50 % of the vowel's, and
-  the cycle of the steepest amplitude rise.
+  10 %, 50 % and 90 % of its pitch move;
+- `criteria`: the onset by other definitions on the same note (first cycle, steepest rise,
+  6, 10 and 15 dB levels), so the benchmark can be rescored against them;
+- `chart_time`: `vowel_onset`, else `pitch_mid` when the pitch moves by `min_step_cents` or
+  more, else None; `context`: silence, unvoiced, voiced_consonant or legato;
+- `robust` (see robust()), with its parts `sens_ms`, `recross`, `marginal`, `pre_above`.
 
-Which notes exist, and roughly where (within about +-60 ms), comes from the caller (`hints`:
-a dataset's annotations or a segmentation); every time comes from the audio.
+Which notes exist, and roughly where (the vowel within about 20 to 120 ms after the hint,
+`anchor_ms`), comes from the caller (`hints`: a dataset's annotations or a segmentation);
+every time comes from the audio.
 
 Methods (every parameter is in DEFAULTS, so a measurement can vary it):
 
-- Everything runs on the signal after a causal second-order high-pass at `hp_hz` (causal
-  filters cannot move energy earlier than its source; their delay is measured with the
-  rest).
+- Everything runs on the signal after a causal second-order high-pass at `hp_hz` (a causal
+  filter cannot move energy earlier than its source).
 - Epochs: zero-frequency filtering (Murty and Yegnanarayana, "Epoch extraction from speech
   signals", IEEE TASLP 16(8), 2008): the differenced signal through two resonators at 0 Hz
-  (poles at `zff_r`), then `zff_passes` subtractions of a centred moving average over
-  `zff_win_t0` pitch periods; epochs are the negative-to-positive zero crossings, their
-  strength the slope there. The pitch period comes from the hint's pitch or, without one,
-  from an autocorrelation after the hint.
-- The voiced run: from the strongest epoch `anchor_ms` after the hint, the walk goes back
-  one epoch at a time while (a) two consecutive periods are within `period_ratio` of each
-  other, (b) consecutive cycles correlate at `cycle_corr` or more (normalised, over the
-  shorter cycle) and (c) the epoch's strength is at least `noise_k` times the strength of
-  zero crossings in the quietest stretch before the note. It stops at the previous note:
-  a run that reaches it is continuous voicing (legato, or a voiced consonant between
-  vowels), and `voicing_start` is then undefined.
+  (poles at `zff_r`), then `zff_passes` subtractions of a centred moving mean over
+  `zff_win_t0` pitch periods (the hint's pitch, else an autocorrelation estimate). Epochs
+  are zero crossings, their strength the slope there; of two epochs closer than
+  `min_gap_t0` periods the weaker goes.
+- Noise reference: the quietest 30 ms within `floor_ms` before the note if within
+  `noise_rel_db` of the recording's quietest 30 ms, else the latter; it counts as silence
+  (its epochs' strength is the noise strength) only if 20 dB under the median 30 ms block.
+- The voiced run: from the anchor (the strongest epoch in the anchor window with a period
+  within 0.7 to 1.4 of the pitch period) the walk goes back one epoch at a time while the
+  periods are within `period_ratio`, the strength is at least `noise_k` times the noise
+  strength, and the cycle correlates at `cycle_corr` or more (best over shifts of up to
+  `corr_lag` of a period) with the next cycle or the one before; it may bridge up to
+  max(`bridge_t0` periods, `bridge_ms`) of irregular epochs (a consonant release) when the
+  sound never drops below `bridge_db` over the silence. A run that reaches the previous
+  note (`prev_guard_ms` after it, or `search_back_ms` before the hint) is continuous voicing.
+  The first epoch is refined by aligning the first cycle with the second (`refine_first`).
+- Polarity: zero-frequency epochs sit at the glottal closures on the rising crossings for
+  one polarity of the recording and the falling ones for the other, and the wrong set
+  starts with a crossing before the first closure. After a break, the run is found on both
+  sets and the one that starts later is used (`first_rule` `later`); on real singing the
+  polarity is not reliably known (docs/tracks/V/truth.md).
+- The level curve (`level_curve` `period`): power of the signal through a causal
+  second-order Butterworth band-pass on `level_band`, as a centred moving mean over one
+  local period (the epoch spacing), every `curve_step_ms`, minus the noise floor's
+  (`power` `floor`), over the voiced run from its first cycle's centre (after a break) or
+  from the walk's start, to `peak_after_ms` past the anchor. It does not depend on where in
+  the period the epochs fall. (`cycle`: one point per epoch-to-epoch cycle, version 0.1.)
+- On the curve (level_landmarks): the valley (the first point after a break, else the
+  weakest point within `valley_ms` before the hint and the anchor); the attack peak
+  (`peak_rule` `first_max`: the first point within `peak_prom_db` of the window's maximum
+  not exceeded in the next `peak_look_ms`); the onset where the curve first reaches the
+  peak minus `level_db`, interpolated linearly in dB (the first point after a break when it
+  is already above); the steepest rise in dB per second over one period.
+- `robust`: a 1 dB (`sens_db`) change of level moves the onset by at most `sens_max_ms`, the
+  curve does not fall back under the level by more than `sens_db` before the peak, the rise
+  exceeds `level_db` by `margin_db` (or begins at a break) and, after a break, the period
+  before the first cycle holds no band power within `level_db` + `sens_db` of the peak.
 - `sound_start`: power in a trailing window of `env_ms`; the floor is the 10th percentile of
-  that power over up to `floor_ms` before the note; going back from the voiced run (or the
-  vowel), the sound starts at the first sample above `sound_db` over the floor after the
-  latest quiet run of `quiet_ms` or more.
-- Spectral balance per cycle: energy in [`ratio_split_hz`, `ratio_hi_hz`] over energy in
-  [`hp_hz`, `ratio_split_hz`], each from a causal Butterworth band-pass, per epoch-to-epoch
-  cycle, in dB. A voiced consonant is present when it rises by `ratio_rise_db` or more
-  from its minimum to the vowel; `vowel_onset` is then the first epoch at which it reaches
-  halfway (`halfway`) or the epoch that starts the steepest one-cycle rise (`steepest`).
-- Context, from the same measurements: `silence` (voicing begins the sound), `unvoiced`
-  (aperiodic sound for more than `unvoiced_ms` before voicing, or a voicing break filled
-  with noise), `voiced_consonant`, `legato`, or `unlabelled` when no voiced run is found.
-- `chart_time`: the landmark named by `landmark` (default `vowel_onset`), falling back to
-  `pitch_mid` for legato notes.
+  that power over `floor_ms` before the note; the sound starts at the first sample `sound_db`
+  over the floor after the latest quiet run of `quiet_ms` before the voiced run.
+- Context: `voiced_consonant` when the cycles' spectral balance (energy in
+  [`ratio_split_hz`, `ratio_hi_hz`] over [`hp_hz`, `ratio_split_hz`]) rises by
+  `ratio_rise_db` from its minimum before the anchor; else, after a break, `unvoiced` when
+  sound precedes the voicing by more than `unvoiced_ms` (or noise fills the gap), else
+  `silence`; a continuous run without that rise is `legato`.
+- Pitch move (pitch_move): a logistic in cents plus a sinusoidal vibrato, least squares on
+  per-period pitch within `pitch_window_ms` of the hint.
 
 Deterministic: numpy and scipy, no randomness. LABELLER_VERSION changes whenever an output
-can change.
+can change. 0.2.0: the period envelope instead of per-cycle power, and the polarity rule.
 """
 
 from __future__ import annotations
@@ -64,7 +86,7 @@ import numpy as np
 from scipy.optimize import least_squares
 from scipy.signal import butter, lfilter, sosfilt
 
-LABELLER_VERSION = "0.1.0"
+LABELLER_VERSION = "0.2.0"
 
 DEFAULTS: dict = {
     "hp_hz": 60.0,
@@ -86,6 +108,7 @@ DEFAULTS: dict = {
     "sens_max_ms": 3.0,
     "valley_ms": 150.0,
     "refine_first": True,
+    "first_rule": "later",
     "noise_k": 3.0,
     "search_back_ms": 300.0,
     "prev_guard_ms": 40.0,
@@ -97,8 +120,6 @@ DEFAULTS: dict = {
     "ratio_split_hz": 500.0,
     "ratio_hi_hz": 4000.0,
     "ratio_rise_db": 6.0,
-    "vowel_rule": "halfway",
-    "steady_ms": 60.0,
     "unvoiced_ms": 8.0,
     "pitch_window_ms": 250.0,
     "landmark": "vowel_onset",
@@ -110,6 +131,8 @@ DEFAULTS: dict = {
     "peak_look_ms": 25.0,
     "peak_after_ms": 40.0,
     "power": "floor",
+    "level_curve": "period",
+    "curve_step_ms": 0.25,
     "min_step_cents": 50.0,
 }
 
@@ -286,6 +309,53 @@ def cycle_power(yb: np.ndarray, cyc: np.ndarray, est: str = "plain", floor: floa
     return t, pw
 
 
+def period_envelope(
+    yb: np.ndarray, cyc: np.ndarray, step: float, est: str = "plain", floor: float = 0.0
+):
+    """Band power as a centred moving mean over one local period, on a grid of `step`
+    samples from the first cycle's centre to the last one's. The local period is the
+    spacing of the cycle boundaries, interpolated between cycle centres. Unlike the power
+    of each boundary-to-boundary cycle, the curve does not depend on where in the period
+    the boundaries fall (zero-frequency epochs sit at the glottal closures for one polarity
+    of the recording and part of a period away for the other). `est` as cycle_power's
+    (`plain` or `floor`)."""
+    cyc = cyc.astype(np.int64)
+    centres = (cyc[:-1] + cyc[1:]) / 2.0
+    periods = np.diff(cyc).astype(float)
+    t = np.arange(centres[0], centres[-1] + 1e-9, step)
+    per = np.interp(t, centres, periods)
+    cs = np.concatenate([[0.0], np.cumsum(yb.astype(np.float64) ** 2)])
+    a = np.clip(np.round(t - per / 2).astype(np.int64), 0, len(yb))
+    b = np.clip(np.round(t + per / 2).astype(np.int64), 0, len(yb))
+    pw = (cs[b] - cs[a]) / np.maximum(b - a, 1)
+    if est == "floor":
+        pw = np.maximum(pw - floor, 1e-6 * max(floor, 1e-20))
+    return t, pw
+
+
+def level_curve(
+    yb: np.ndarray,
+    cyc: np.ndarray,
+    k_anchor: int,
+    p: dict,
+    floor: float = 0.0,
+    est: str | None = None,
+):
+    """The voiced band-power curve the vowel onset is read from: (times, powers, index of
+    the anchor cycle, slope span in points). `level_curve` `period` (default):
+    period_envelope every `curve_step_ms`; `cycle`: one point per cycle (cycle_power)."""
+    est = p["power"] if est is None else est
+    if p["level_curve"] == "cycle":
+        t, pw = cycle_power(yb, cyc, est, floor)
+        return t, pw, int(k_anchor), 1
+    step = p["curve_step_ms"] * p["_ms"]
+    t, pw = period_envelope(yb, cyc, step, est, floor)
+    k_anchor = int(min(max(k_anchor, 0), len(cyc) - 2))
+    t_anchor = (cyc[k_anchor] + cyc[k_anchor + 1]) / 2.0
+    span = max(1, int(round(float(np.median(np.diff(cyc))) / step)))
+    return t, pw, int(np.argmin(np.abs(t - t_anchor))), span
+
+
 def robust(lab: dict, p: dict) -> bool:
     """A vowel onset that a level error of sens_db moves by at most sens_max_ms in all,
     that does not fall back below its level before the peak, and whose rise passes the
@@ -309,6 +379,7 @@ def level_landmarks(
     p: dict,
     t_end: float | None = None,
     t_ref: float | None = None,
+    span: int = 1,
 ) -> dict:
     """The vowel onset on a sequence of cycles (centre times t, band power pw).
 
@@ -396,10 +467,12 @@ def level_landmarks(
         thr = float(db[kp]) - p["level_db"]
         after = (t > on) & (np.arange(n) <= kp)
         out["recross"] = bool(np.any(db[after] < thr - p["sens_db"]))
+    m = max(1, min(int(span), kp - v))
     if kp > v:
-        slope = np.diff(db[v : kp + 1]) / np.maximum(np.diff(t[v : kp + 1]), 1.0)
+        seg_db, seg_t = db[v : kp + 1], t[v : kp + 1]
+        slope = (seg_db[m:] - seg_db[:-m]) / np.maximum(seg_t[m:] - seg_t[:-m], 1.0)
         j = int(np.argmax(slope))
-        out["steepest"] = float((t[v + j] + t[v + j + 1]) / 2)
+        out["steepest"] = float((seg_t[j] + seg_t[j + m]) / 2)
     else:
         out["steepest"] = float(t[v])
     return out
@@ -582,16 +655,6 @@ def label_note(xs: np.ndarray, sr: int, hint: dict, p: dict, cache: dict) -> dic
         if keep.any():
             noise_str = float(np.percentile(np.abs(sq[keep]), 90))
 
-    # Anchor: the strongest epoch in the anchor window with a period near t0
-    cand = [
-        i
-        for i in range(len(ep) - 1)
-        if a_lo <= ep[i] <= a_hi and 0.7 * t0 <= ep[i + 1] - ep[i] <= 1.4 * t0
-    ]
-    if not cand:
-        out["why"] = "no anchor"
-        return out
-    anchor_i = max(cand, key=lambda i: st[i])
     pw1 = cache.setdefault(("pw1", w_env), None)
     if pw1 is None:
         pw1 = cache[("pw1", w_env)] = trailing_power(xs, w_env)
@@ -601,16 +664,50 @@ def label_note(xs: np.ndarray, sr: int, hint: dict, p: dict, cache: dict) -> dic
         """No break in the sound over [a, b]: 1 ms power stays bridge_db over the silence."""
         return bool(np.min(pw1[a : b + 1]) >= g_floor * 10 ** (p["bridge_db"] / 10))
 
-    first_i, continuous, bridges = _voiced_run(
-        xs, ep, st, anchor_i, lo, noise_str, {**p, "_ms": ms}, t0, sound_held
-    )
+    def run_of(ep: np.ndarray, st: np.ndarray):
+        """Anchor (the strongest epoch in the anchor window with a period near t0), the
+        voiced run's first epoch (refined) and whether the run is continuous voicing."""
+        cand = [
+            i
+            for i in range(len(ep) - 1)
+            if a_lo <= ep[i] <= a_hi and 0.7 * t0 <= ep[i + 1] - ep[i] <= 1.4 * t0
+        ]
+        if not cand:
+            return None
+        anchor_i = max(cand, key=lambda i: st[i])
+        first_i, continuous, bridges = _voiced_run(
+            xs, ep, st, anchor_i, lo, noise_str, {**p, "_ms": ms}, t0, sound_held
+        )
+        if continuous and prev_on is None:
+            continuous = False  # the search began inside the run: no previous note to join
+        ep = ep.copy()
+        if not continuous and p["refine_first"] and first_i + 2 < len(ep):
+            ep[first_i] = refine_first(
+                xs, int(ep[first_i]), int(ep[first_i + 1]), int(ep[first_i + 2])
+            )
+        return ep, anchor_i, first_i, continuous, bridges
+
+    run = run_of(ep, st)
+    if run is None:
+        out["why"] = "no anchor"
+        return out
+    ep, anchor_i, first_i, continuous, bridges = run
+    out["epochs"] = "rising"
+    if not continuous and p["first_rule"] == "later":
+        # The other polarity's epochs (the falling zero crossings): a recording's polarity
+        # decides which set sits at the glottal closures, and the wrong set starts with a
+        # crossing before the first closure (the centred trend removal). The run that starts
+        # later is taken, so the voicing start does not depend on the polarity.
+        ep2, st2 = epochs_of(-z)
+        ep2, st2 = clean_epochs(ep2 + s_a, st2, t0, p["min_gap_t0"])
+        run2 = run_of(ep2, st2) if len(ep2) >= 3 else None
+        if run2 is not None and not run2[3]:
+            out["first_other_ms"] = round((int(run2[0][run2[2]]) - int(ep[first_i])) / ms, 3)
+            if run2[0][run2[2]] > ep[first_i]:
+                ep, anchor_i, first_i, continuous, bridges = run2
+                out["epochs"] = "falling"
     out["bridges"] = bridges
-    if continuous and prev_on is None:
-        continuous = False  # the search began inside the run: no previous note to join
     out["anchor"] = int(ep[anchor_i])
-    ep = ep.copy()
-    if not continuous and p["refine_first"] and first_i + 2 < len(ep):
-        ep[first_i] = refine_first(xs, int(ep[first_i]), int(ep[first_i + 1]), int(ep[first_i + 2]))
     if not continuous:
         out["voicing_start"] = int(ep[first_i])
 
@@ -638,8 +735,9 @@ def label_note(xs: np.ndarray, sr: int, hint: dict, p: dict, cache: dict) -> dic
         cache[key] = band_signal(xs, sr, p["level_band"])
     yb = cache[key]
     bfloor = float(np.mean(yb[qa : qa + q_len] ** 2)) if q_len > 0 else 0.0
-    t_c, pw = cycle_power(yb, cyc, p["power"], bfloor)
-    lev = level_landmarks(t_c, pw, not continuous, k_anchor, {**p, "_ms": ms}, t_ref=on)
+    pq = {**p, "_ms": ms}
+    t_c, pw, k_lev, span = level_curve(yb, cyc, k_anchor, pq, bfloor)
+    lev = level_landmarks(t_c, pw, not continuous, k_lev, pq, t_ref=on, span=span)
     if lev["vowel_onset"] is not None:
         out["vowel_onset"] = int(round(lev["vowel_onset"]))
     if lev["steepest"] is not None:
@@ -711,7 +809,7 @@ def label_note(xs: np.ndarray, sr: int, hint: dict, p: dict, cache: dict) -> dic
     crit = {"first_cycle": out["voicing_start"], "steepest": out["steepest"]}
     for L in (6.0, 10.0, 15.0):
         lv = level_landmarks(
-            t_c, pw, not continuous, k_anchor, {**p, "_ms": ms, "level_db": L}, t_ref=on
+            t_c, pw, not continuous, k_lev, {**pq, "level_db": L}, t_ref=on, span=span
         )["vowel_onset"]
         crit[f"level{int(L)}"] = int(round(lv)) if lv is not None else None
     out["criteria"] = crit

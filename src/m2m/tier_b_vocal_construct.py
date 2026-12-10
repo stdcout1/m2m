@@ -67,7 +67,10 @@ from m2m.tier_b_slakh_split import truth_length
 from m2m.timebase import TempoMap, fraction_to_beat
 from m2m.validate import validate
 
-BUILDER_VERSION = "0.1.0"
+BUILDER_VERSION = "0.2.0"  # the dataset (index.json)
+# A song's files: changes only when a song's build changes, so adding songs to the dataset
+# leaves the existing ones byte for byte. 0.2.0: vocal truth from vocal_ref 0.2.0.
+SONG_VERSION = "0.2.0"
 DATASET = "tier_b_vocal_construct"
 LICENSE = "CC-BY-4.0"
 SOURCE = (
@@ -414,7 +417,7 @@ def _audio_block(path: Path, pcm: np.ndarray, name: str) -> dict:
             "filename": name,
             "sha256": sha256_file(path),
             "codec": "flac",
-            "decoder": f"none (lossless, written by m2m.tier_b_vocal_construct {BUILDER_VERSION})",
+            "decoder": f"none (lossless, written by m2m.tier_b_vocal_construct {SONG_VERSION})",
         },
     }
 
@@ -632,7 +635,7 @@ def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dic
         "events as tier_b_slakh_test_split. landmarks.json holds every vocal landmark."
     )
     models = _models(base_truth["provenance"]["models"])
-    cfg = sha256_json({"song": song, "builder": BUILDER_VERSION, "labeller": vr.LABELLER_VERSION})
+    cfg = sha256_json({"song": song, "builder": SONG_VERSION, "labeller": vr.LABELLER_VERSION})
     for fname, audio_name, events, pcm in (
         ("truth.chart.json", "mix.flac", all_ev, mix_pcm),
         ("truth.voice.chart.json", "voice.flac", voice_ev, vpcm),
@@ -640,7 +643,7 @@ def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dic
         truth = {
             "format": "m2m-chart/0.1",
             "comment": f"Tier B (track V) constructed song {name}: Slakh backing plus vocadito "
-            f"phrases shifted onto beats (m2m.tier_b_vocal_construct {BUILDER_VERSION}).",
+            f"phrases shifted onto beats (m2m.tier_b_vocal_construct {SONG_VERSION}).",
             "audio": _audio_block(d / audio_name, pcm, audio_name),
             "sync_convention": {
                 "reference": "attack_start",
@@ -654,7 +657,7 @@ def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dic
             "provenance": {
                 "pipeline": {
                     "name": "m2m.tier_b_vocal_construct",
-                    "version": BUILDER_VERSION,
+                    "version": SONG_VERSION,
                     "profile": DATASET,
                     "config_sha256": cfg,
                 },
@@ -686,7 +689,7 @@ def build_song(song: dict, slakh: Path, tracks: dict, out_root: Path, cache: dic
     }
     case = {
         "id": name,
-        "builder_version": BUILDER_VERSION,
+        "builder_version": SONG_VERSION,
         "labeller_version": vr.LABELLER_VERSION,
         "group": song["group"],
         "singers": sorted({p["singer"] for p in song["phrases"]}, key=lambda s: int(s[1:])),
