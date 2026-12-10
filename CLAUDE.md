@@ -44,7 +44,7 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
 | `scripts/check.sh` | Contract unchanged (on branches), example chart, lint, calibration, tests. Must pass before a merge. |
 | `m2m run SONG --out DIR [--profile P]` | The pipeline: writes `audio.flac`, `chart.json`, `validation.json`. Cached per stage under `work/<song_id>/`; `--force` recomputes. |
 | `m2m run ... --bpm 128 [--offset-ms 37.5]` or `--tempo-map FILE` | Bypass tempo detection with a user tempo. |
-| `m2m run ... [--profile holds_kick808_replace_easy1p5]` | The default writes per-instrument charts (`drums.easy` ... `vocals.expert`) beside the whole-song charts; that profile gives the whole-song charts alone (no Basic Pitch env). |
+| `m2m run ... [--profile holds_kick808_absorb]` | The default writes per-instrument charts (`drums.easy` ... `vocals.expert`) beside the whole-song charts; that profile gives the whole-song charts alone (no Basic Pitch env). |
 | `m2m run ... --double-tempo` / `--half-tempo` | Twice or half the detected tempo (cached stages reused); `run` warns when the beat level may be wrong. |
 | `m2m run ... --truth T --oracle tempo,stems,events,structure` | Feed stages from Tier A ground truth (develop a stage alone). |
 | `m2m synth [--cases ...]` | Generate Tier A into `shared/datasets/tier_a/` (deterministic, about 40 s). |

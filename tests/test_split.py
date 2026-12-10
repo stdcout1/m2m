@@ -18,7 +18,7 @@ from m2m import chartmetrics as cm
 from m2m import split
 from m2m import splitmetrics as sm
 from m2m.audio import CanonicalAudio
-from m2m.backends.select_split import DEFAULT_HOLDS
+from m2m.backends.select_split import DEFAULT_HOLDS, DEFAULT_INSTRUMENT_HOLDS
 from m2m.pipeline import BackendSpec, load_profile
 from m2m.stages import StageInputs, make_backend
 from m2m.timebase import TempoMap, beat_to_fraction, fraction_to_beat
@@ -164,14 +164,23 @@ def test_easy_drums_prefer_snare_and_cymbal(selected):
             assert by_id[n["event"]]["class"] in {"snare", "cymbal"}
 
 
-def assert_holds_well_formed(charts, events) -> dict[str, int]:
+# The drum charts whose holds share the chart with other lanes by default (0.7.0).
+LANE_CHARTS = frozenset(
+    f"drums.{tier}"
+    for tier, mode in DEFAULT_INSTRUMENT_HOLDS["drums"]["hold_overlap"].items()
+    if mode == "lanes"
+)
+
+
+def assert_holds_well_formed(charts, events, lanes=LANE_CHARTS) -> dict[str, int]:
     """Every hold ends at its own event's measured end, at least the tier's minimum length
-    after its start, and no other note of its chart starts inside it. Returns holds per chart."""
+    after its start, and no other note of its chart starts inside it; in a chart of `lanes`,
+    none on the hold's own lane and no event of the held class (hold_absorb). Returns holds
+    per chart."""
     by_id = {e["id"]: e for e in events}
     min_beats = DEFAULT_HOLDS["hold_min_beats"]
     count = {}
     for c in charts:
-        starts = sorted({beat_to_fraction(by_id[n["event"]]["beat"]) for n in c["notes"]})
         count[c["id"]] = 0
         for n in c["notes"]:
             if n["type"] != "hold":
@@ -181,7 +190,15 @@ def assert_holds_well_formed(charts, events) -> dict[str, int]:
             b, end = beat_to_fraction(e["beat"]), beat_to_fraction(n["end_beat"])
             assert end == beat_to_fraction(e["end_beat"]), (c["id"], n)
             assert end - b >= Fraction(str(min_beats[c["tier"]])), (c["id"], n)
-            assert not [x for x in starts if b < x < end], (c["id"], n)
+            inside = [
+                x for x in c["notes"] if b < beat_to_fraction(by_id[x["event"]]["beat"]) < end
+            ]
+            if c["id"] in lanes:
+                assert not [x for x in inside if x["lane"] == n["lane"]], (c["id"], n)
+                ids = [i for x in inside for i in [x["event"], *x.get("merged_events", [])]]
+                assert all(by_id[i]["class"] != e["class"] for i in ids), (c["id"], n)
+            else:
+                assert not inside, (c["id"], n)
     return count
 
 
@@ -423,10 +440,10 @@ def test_split_profile_is_bp_only_with_bass_808s():
 def test_split_bp_only_is_the_winner_without_other():
     """`split_bp_only` (the shipped `split` until track E's bass 808s): split_bp_attack_mixed,
     the per-instrument winner, charting drums, bass, guitar, piano and vocals; its whole-song
-    charts take everything from the whole-song profile (the default's whole-song charts)."""
+    charts take everything from the whole-song profile (the default's whole-song charts;
+    holds_kick808_absorb since split_v1 0.7.0)."""
     prof, winner, default = (
-        load_profile(n)
-        for n in ("split_bp_only", "split_bp_attack_mixed", "holds_kick808_replace_easy1p5")
+        load_profile(n) for n in ("split_bp_only", "split_bp_attack_mixed", "holds_kick808_absorb")
     )
     sel = prof.select.params
     assert prof.select.backend == "split_v1" and winner.select.backend == "split_v1"
@@ -711,7 +728,8 @@ def test_drum_holds_continue_through_inner_kicks_on_other_lanes(tmp_path):
             e["end_beat"] = fraction_to_beat(b + 3)
     by_id = {e["id"]: e for e in events}
     charts, inp, _ = run_split(tmp_path / "a", events, {"instrument_holds": ABSORB_DRUMS})
-    plain, _, _ = run_split(tmp_path / "b", events)
+    plain, _, _ = run_split(tmp_path / "b", events, {"instrument_holds": {}})  # 0.6.1's drums
+    default, _, _ = run_split(tmp_path / "c", events)  # 0.7.0: absorbs in easy too
     drums = {c["tier"]: c for c in charts if split.chart_instrument(c) == "drums"}
     for tier in ("normal", "hard", "expert"):
         c = drums[tier]
@@ -738,14 +756,18 @@ def test_drum_holds_continue_through_inner_kicks_on_other_lanes(tmp_path):
     order = ["easy", "normal", "hard", "expert"]
     for easier, harder in zip(order, order[1:], strict=False):
         assert ids(drums[easier]) <= ids(drums[harder])
-    for c in charts:  # the whole-song charts are the default's
+    for c in charts:  # the whole-song charts are `heuristic`'s alone
         if split.chart_instrument(c) == split.MIX:
             assert c == next(x for x in plain if x["id"] == c["id"])
+    by_chart = {c["id"]: c for c in default}
+    for tier in ("normal", "hard", "expert"):  # easy never changes a harder tier
+        assert by_chart[f"drums.{tier}"] == drums[tier]
+    assert_holds_well_formed(default, events)
     assert validate(split_doc(charts, inp), strict=True) == []
 
 
 @pytest.mark.parametrize(
-    "name", ["split_drums_absorb", "split_absorb", "split_floor90_drums_absorb"]
+    "name", ["split_drums_absorb", "split_absorb", "split_floor90_drums_absorb", "split_no_absorb"]
 )
 def test_split_hold_candidates_keep_splits_settings(name):
     """A profile's `select` replaces its parent's whole: the hold candidates must repeat
@@ -755,3 +777,18 @@ def test_split_hold_candidates_keep_splits_settings(name):
     assert cand["backend"] == base["backend"]
     rest = {k: v for k, v in cand["params"].items() if k not in ("heuristic", "instrument_holds")}
     assert rest == base["params"]
+
+
+def test_split_no_absorb_keeps_the_holds_of_before():
+    """split_v1 0.7.0 made hold_absorb the default (whole-song easy, every tier of the drums
+    chart); `split_no_absorb` keeps 0.6.1's hold settings, whole-song charts included
+    (holds_kick808_replace_easy1p5's), and `split_absorb` names the new defaults."""
+    old = make_backend("select", "split_v1", load_profile("split_no_absorb").select.params)
+    new = make_backend("select", "split_v1", load_profile("split").select.params)
+    named = make_backend("select", "split_v1", load_profile("split_absorb").select.params)
+    whole = load_profile("holds_kick808_replace_easy1p5").select.params
+    assert old.params["heuristic"] == whole and old.params["instrument_holds"] == {}
+    assert new.params["heuristic"] == load_profile("holds_kick808_absorb").select.params
+    assert new.params["instrument_holds"] == DEFAULT_INSTRUMENT_HOLDS
+    for k in ("heuristic", "instrument_holds"):
+        assert named.params[k] == new.params[k]

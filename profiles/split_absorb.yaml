@@ -1,6 +1,7 @@
 # split_drums_absorb with holds_kick808_absorb's settings: the whole-song charts and every
 # instrument's easy hold an 808 through the kicks inside it; the drums chart's normal, hard and
 # expert hold it on the kick lane, drop the kicks inside, and keep the other pieces on theirs.
+# split_v1 0.7.0's defaults: `split` (and `default`) give these charts since.
 name: split_absorb
 extends: split_drums_absorb
 description: split_drums_absorb with holds_kick808_absorb's settings for the other charts.

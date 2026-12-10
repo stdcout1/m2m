@@ -1,0 +1,20 @@
+# Track C, version 2 (2026-12-10; docs/tracks/C.md, "Taps inside a long note"): split as it was
+# before split_v1 0.7.0 (0.6.1's holds): a kick inside an 808 stops the hold or goes as a tap in
+# the replace test, and the drums chart holds no 808 a hi-hat sits inside from normal up. Its
+# whole-song charts are holds_kick808_replace_easy1p5's.
+name: split_no_absorb
+extends: split
+description: split with the holds of before split_v1 0.7.0 (no hold_absorb, drums single lane).
+select:
+  backend: split_v1
+  params:
+    # split's own split_v1 settings (a profile's select replaces its parent's whole)
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    instruments: [drums, bass, guitar, piano, vocals]
+    heuristic:
+      hold_mode: replace
+      hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+      hold_replace_tiers: [easy]
+      hold_drum_classes: [kick]
+    instrument_holds: {}

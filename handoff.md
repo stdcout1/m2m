@@ -34,8 +34,8 @@ decisions table and the questions at the end. What was decided since, with the n
   `docs/tier_c/bladee.md`.
 - **Split charts.** The default writes per-instrument charts (`drums.easy` ...
   `vocals.expert`) beside the whole-song charts, since 2026-12-10 (the human said yes).
-  `--profile holds_kick808_replace_easy1p5` gives the whole-song charts alone, without Basic
-  Pitch.
+  `--profile holds_kick808_absorb` gives the whole-song charts alone, without Basic Pitch
+  (`holds_kick808_replace_easy1p5` before split_v1 0.7.0).
 - **Running now:**
   - **Tracks E and C:** long notes that continue through a kick inside them (the human's
     rule).
@@ -201,7 +201,7 @@ uv pip install --python shared/envs/basic_pitch/bin/python "librosa>=0.8.0" "mir
 ```
 
 Only the default's split charts need Basic Pitch: without it,
-`--profile holds_kick808_replace_easy1p5` writes the same whole-song charts and no split
+`--profile holds_kick808_absorb` writes the same whole-song charts and no split
 charts. `--profile no_separation` needs none of the separator's environment.
 
 ### Stage notes

@@ -14,7 +14,7 @@ def _csv(text: str | None) -> tuple[str, ...]:
 
 
 # The whole-song charts of the default, without its split charts (no Basic Pitch needed).
-WHOLE_SONG_PROFILE = "holds_kick808_replace_easy1p5"
+WHOLE_SONG_PROFILE = "holds_kick808_absorb"
 
 
 def missing_environments(profile) -> list[tuple[str, str, bool]]:

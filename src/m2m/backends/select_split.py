@@ -45,7 +45,7 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
 5. Holds (0.3.0): heuristic_v1's hold planner (track C, docs/tracks/C.md "Long notes"), run
    per instrument with the default profile's settings (`heuristic`, DEFAULT_HOLDS: `replace`,
    minimum 1.5 / 1.5 / 1 / 1 beats from easy to expert, taps replaced in easy only, kicks may
-   hold). It chooses which positions hold and until when: a hold ends at its event's measured
+   hold, and in easy an 808 holds through the kicks inside it, `hold_absorb`). It chooses which positions hold and until when: a hold ends at its event's measured
    end (`end_beat`), and no other note of the tier starts inside it. A kick holds when the
    lattice gave it a length (track E's `sustain`: the 808 it starts in the bass stem), so the
    drums chart holds the 808s where the default's whole-song chart does (in easy, on the
@@ -56,7 +56,8 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    `instrument_holds` (instrument -> heuristic_v1 settings over `heuristic`) changes how taps
    sit inside an instrument's holds, e.g. for drums `hold_overlap: lanes` with `hold_absorb`:
    a kick inside a kick's 808 goes (the hold's own lane), the snare and hi-hats stay on
-   theirs. Empty by default: every instrument as `heuristic`. (0.2.x used
+   theirs. By default (0.7.0, DEFAULT_INSTRUMENT_HOLDS) the drums chart does that from normal
+   up and absorbs in easy too; every other instrument is as `heuristic`. (0.2.x used
    Rock Band Network holds on pitched notes only: longer than a dotted 8th above 100 BPM and a
    gap before the next position.)
 6. Time basis. Split charts are judged on `time_basis` (default grid, as heuristic_v1).
@@ -102,13 +103,22 @@ SPLIT_TIERS = [
 DRUM_PRIORITY = ("kick", "snare", "cymbal", "hihat", "tom")
 # The default profile's easy target (heuristic_v1's tiers): the drums' easy tier (rule 2).
 DEFAULT_EASY_NPS = next(t["nps"] for t in DEFAULT_TIERS if t["tier"] == "easy")
-# The default profile's hold settings (profiles/holds_kick808_replace_easy1p5.yaml), for the
-# inner heuristic_v1 runs. `heuristic` replaces them as a whole: repeat them when setting it.
+# The default profile's hold settings (profiles/holds_kick808_absorb.yaml), for the inner
+# heuristic_v1 runs. `heuristic` replaces them as a whole: repeat them when setting it.
 DEFAULT_HOLDS = {
     "hold_mode": "replace",
     "hold_min_beats": {"easy": 1.5, "normal": 1.5, "hard": 1, "expert": 1},
     "hold_replace_tiers": ["easy"],
     "hold_drum_classes": ["kick"],
+    "hold_absorb": {"easy": True},  # 0.7.0: easy's 808s hold through the kicks inside them
+}
+# 0.7.0 (track C, "Taps inside a long note"): the drums chart's 808s continue through the kicks
+# inside them in every tier, and from normal up the other pieces stay inside on their lanes.
+DEFAULT_INSTRUMENT_HOLDS = {
+    "drums": {
+        "hold_overlap": {"easy": "none", "normal": "lanes", "hard": "lanes", "expert": "lanes"},
+        "hold_absorb": {"easy": True, "normal": True, "hard": True, "expert": True},
+    }
 }
 
 
@@ -117,6 +127,9 @@ class SplitSelector(SelectorBackend):
     key = "split_v1"
     info = BackendInfo(
         name="split selector v1 (heuristic_v1 per instrument)",
+        # 0.7.0: holds continue through the kicks inside them (the human: "it should
+        #        continue"): `hold_absorb` in easy (whole-song and every part), and the drums
+        #        chart holds its 808s on the kick lane from normal up (DEFAULT_INSTRUMENT_HOLDS);
         # 0.6.1: a part no denser than a lifted tier: its harder tiers at their caps;
         # 0.6.0: drums' easy tier at the default's easy target, harder tiers spread above
         #        it (`tier_targets`), so it holds the default's easy 808s;
@@ -126,7 +139,7 @@ class SplitSelector(SelectorBackend):
         # 0.4.0: `instrument` and `lanes` fields (the contract's split charts);
         # 0.3.0: holds from heuristic_v1's planner (the default's settings), kicks included;
         # 0.2.1: `off_grid` may list instruments (same charts otherwise)
-        version="0.6.1",
+        version="0.7.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -155,8 +168,8 @@ class SplitSelector(SelectorBackend):
         "lead_switch_margin": 0.2,
         "heuristic": dict(DEFAULT_HOLDS),  # parameters for the inner heuristic_v1 runs
         # instrument -> heuristic_v1 settings over `heuristic` for that instrument's charts
-        # (rule 5: how taps sit inside holds on its lanes)
-        "instrument_holds": {},
+        # (rule 5: how taps sit inside holds on its lanes); replaced as a whole when set
+        "instrument_holds": DEFAULT_INSTRUMENT_HOLDS,
         # instrument -> tier -> absolute notes per second (rule 2)
         "tier_targets": {"drums": {"easy": DEFAULT_EASY_NPS}},
     }

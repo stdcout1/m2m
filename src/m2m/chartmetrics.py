@@ -74,8 +74,8 @@ from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat
 
 TOLERANCES_MS = metrics.TOLERANCES_MS
 SUPPORT_TOLERANCES_MS = (10, 20)
-# Minimum hold length per tier, in beats: the default's setting (holds_kick808_replace_easy1p5,
-# easy 1.5 since 2026-12-10; 2 before), the recall's threshold.
+# Minimum hold length per tier, in beats: the default's setting (holds_kick808_absorb, as
+# holds_kick808_replace_easy1p5: easy 1.5 since 2026-12-10; 2 before), the recall's threshold.
 HOLD_MIN_BEATS = {"easy": 1.5, "normal": 1.5, "hard": 1, "expert": 1}
 HOLD_BEATS_PER_NOTE = 2
 HOLD_END_TOL_MS = 100.0

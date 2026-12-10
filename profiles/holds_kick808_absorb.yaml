@@ -3,6 +3,7 @@
 # (m2m.sustain 0.3.0 gives that kick no length). holds_kick808_replace_easy1p5, where easy's
 # replace test counts such a kick as part of the hold (hold_absorb: it costs nothing); the
 # other taps inside still count, and every note inside the hold goes (single lane).
+# The default's whole-song charts since split_v1 0.7.0 (cli.WHOLE_SONG_PROFILE).
 name: holds_kick808_absorb
 extends: holds_kick808_replace_easy1p5
 description: the default's whole-song holds; easy's 808s hold through the kicks inside them.

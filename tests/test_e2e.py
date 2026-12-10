@@ -355,10 +355,12 @@ def test_audition_renders_click_overlay(tmp_path, dataset):
 
 
 def test_default_profile_is_the_phase2_decision():
+    from m2m import cli
+
     # docs/DECISIONS.md: since 2026-12-10 the default writes split charts (`split`), beside
-    # whole-song charts that are holds_kick808_replace_easy1p5's, the whole-song-only default of
-    # before, which stays selectable under that name.
-    default, whole = load_profile("default"), load_profile("holds_kick808_replace_easy1p5")
+    # whole-song charts that are cli.WHOLE_SONG_PROFILE's (holds_kick808_absorb since split_v1
+    # 0.7.0; holds_kick808_replace_easy1p5, the whole-song default of before, stays selectable).
+    default, whole = load_profile("default"), load_profile(cli.WHOLE_SONG_PROFILE)
     split = load_profile("split")
     for k in ("stems", "tempo", "events", "structure", "select", "lattice", "sync_convention"):
         assert getattr(default, k) == getattr(split, k), k
