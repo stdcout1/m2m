@@ -16,6 +16,7 @@ spec), so they are unchanged by this.
 Usage:
   python scripts/track_e/bass808_bench.py --profile P --dataset D --work W --variant V
       [--variants flac] [--cases a,b] [--oracle tempo]
+(P is a profile name or a path to a profile file.)
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from pathlib import Path
 from m2m import bench, chartmetrics, split, synth_808
 from m2m import splitmetrics as sm
 from m2m.jsonio import read_json, sha256_file, write_json
+from m2m.pipeline import load_profile
 from m2m.timebase import TempoMap
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -113,7 +115,7 @@ def main(argv=None) -> int:
     for item in items:
         doc = read_json(work / sha256_file(dataset / item["file"])[:16] / "chart.json")
         made = doc["provenance"]["pipeline"]
-        if made["profile"] != a.profile or made["git_sha"] != result["git_sha"]:
+        if made["profile"] != load_profile(a.profile).name or made["git_sha"] != result["git_sha"]:
             raise RuntimeError(f"{item['id']}: the work directory's chart is not this run's")
         songs[item["id"]] = sm.score_song(
             doc, truths[item["id"]], parts, split_bench.case_spec(dataset, item)
