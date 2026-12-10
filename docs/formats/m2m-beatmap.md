@@ -129,7 +129,7 @@ the largest |`time_ms` - exact| (at most 0.5), and the share within 5, 10, 20 an
 | `song_file` | `song.json`. |
 | `parts[]` | One per part, in package order (`full` first, then drums, bass, guitar, piano, vocals, other, lead): `id`, `tiers`, `pieces` (drum pieces with maps), `stem` (its stem file, if included), and the advisory timing figures below. |
 | `maps[]` | One summary per map, enough for a song-select screen: `id`, `file`, `sha256`, `part`, `piece` (null unless a drum-piece map), `tier`, `level`, `difficulty_index`, `lane_count`, `time_basis`, `notes`, `holds`, `nps`, `peak_nps`, `subset_of`, `checks` (count per check that fired). |
-| `stems[]` | Included stems: `part`, `file`, `sha256`, `pcm_sha256`, `separator`, `energy` (whether the separator's stem carries usable sound). |
+| `stems[]` | With `--stems` / `--export-stems`: every separated stem of the canonical length, charted or not (all of them together stand in for the mix, so a game can drop one part on a miss): `part`, `charted` (the package has maps for it), `file`, `sha256`, `pcm_sha256`, `separator`, `energy` (whether the separator's stem carries usable sound). |
 | `files[]` | Every file but the manifest, with `sha256` and `bytes`. |
 | `provenance` | `canonical_chart` (file name, format, sha256), the chart's `pipeline` record (code version, git sha, profile), `models` (every backend that contributed, with its licence), `exporter` (name and version). |
 | `warnings[]` | What the exporter noticed but did not change (a piece too sparse for maps, a stem of the wrong length, notes without a lane). |

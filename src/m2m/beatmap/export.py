@@ -750,8 +750,9 @@ def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = Non
 def _stems(
     stems_dir: Path, out: Path, chart: dict, parts: set[str], result: ExportResult
 ) -> list[dict]:
-    """Copy the stems of charted parts, each checked against the canonical audio's rate and
-    length (a stem is mixed with, muted against or played instead of the canonical audio)."""
+    """Copy every stem, each checked against the canonical audio's rate and length. A game
+    that drops a part on a miss plays all the stems in place of the mix, so the parts without
+    maps come too (`charted` false)."""
     from m2m import audio as audio_io
 
     stems_dir = Path(stems_dir)
@@ -761,8 +762,6 @@ def _stems(
         files = {p.stem: p.name for p in sorted(stems_dir.glob("*.flac"))}
     rows = []
     for name in sorted(files):
-        if name not in parts:
-            continue
         path = stems_dir / files[name]
         if not path.exists():
             result.warnings.append(f"stem {name}: {path} not found; not included")
@@ -782,6 +781,7 @@ def _stems(
         rows.append(
             {
                 "part": name,
+                "charted": name in parts,
                 "file": rel,
                 "sha256": sha256_file(out / rel),
                 "pcm_sha256": audio_io.pcm_sha256(pcm),
