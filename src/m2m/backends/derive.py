@@ -23,10 +23,13 @@ notes; it never creates or moves a time (CLAUDE.md, invariant 2).
    - `layered`: heuristic_v1's own: per phrase one part (layer), the one whose best slots score
      highest, kept unless another beats it by `layer_switch_margin`; its notes represent their
      slots and score `layer_bonus` higher. Nothing else comes first.
-   - `prominent`: per bar, the part heard loudest: the A-weighted energy of its stems in the
-     bar (StageInputs.stems; without them, the sum of its notes' strength times confidence),
-     among the parts with notes in the bar; the bar's leader stays while it is within
-     `switch_db` of the loudest. Its notes come first.
+   - `prominent`: per beat (`prominent_window`; or per bar), the part heard loudest at that
+     moment: the A-weighted level of its stems' loudest 1024-sample frame in the beat
+     (`prominent_measure: peak`; or the mean power), from StageInputs.stems, or without them
+     the sum of its notes' strength times confidence, among the parts with notes in the
+     beat; the last leader stays while it is within `switch_db` of the loudest. Its notes come
+     first. (Per bar by mean power, the vocals led 94 to 96 % of the bars of bladee and
+     RWC_P037, the same chart as `melody`; per beat by peak, 60 %.)
    - `pulse_changes`: the pulse, every kick and snare note, and every note where something new
      starts in its part: a sound (class and pitch) the part has not played in the previous
      `novelty_beats`, or a note after `change_gap_beats` or more of the part's silence. They
@@ -89,6 +92,8 @@ class Deriver(HeuristicSelector):
         "rule_lift": 10.0,
         "lanes": None,  # None (one lane) | "drum_kit"
         "switch_db": 2.0,
+        "prominent_window": "beat",  # beat | bar
+        "prominent_measure": "peak",  # peak (loudest frame) | mean (mean power)
         "change_gap_beats": 2,
         "melody_parts": ["vocals", "guitar", "piano", "other", "lead"],
         "drum_max_hits": {"easy": 1, "normal": 2, "hard": 3, "expert": 3},
@@ -201,8 +206,11 @@ class Deriver(HeuristicSelector):
             diag["pulse"], diag["changes"] = len(pulse), len(change)
             return pulse | change
         by_bar: dict[Fraction, dict[str, list[Source]]] = defaultdict(lambda: defaultdict(list))
+        per_beat = rule == "prominent" and self.params["prominent_window"] == "beat"
         for x in srcs:
-            by_bar[bars.bar_start(beat_to_fraction(x.event["beat"]))][x.part].append(x)
+            b = beat_to_fraction(x.event["beat"])
+            w = Fraction(math.floor(b)) if per_beat else bars.bar_start(b)
+            by_bar[w][x.part].append(x)
         if rule == "prominent":
             lead = self._prominent(inp, by_bar, bars, tm, diag)
         else:
@@ -234,7 +242,7 @@ class Deriver(HeuristicSelector):
         return out
 
     def _prominent(self, inp, by_bar, bars: BarGrid, tm: TempoMap, diag: dict) -> dict:
-        """Bar -> the part heard loudest among those with notes in it (rule `prominent`)."""
+        """Window -> the part heard loudest among those with notes in it (rule `prominent`)."""
         p = self.params
         parts = sorted({part for row in by_bar.values() for part in row})
         loud = self._loudness(inp, parts, sorted(by_bar), bars, tm)
@@ -278,19 +286,24 @@ class Deriver(HeuristicSelector):
             lead[b] = prev = best
         return lead
 
-    def _loudness(self, inp, parts, bar_starts, bars: BarGrid, tm: TempoMap):
-        """part -> bar -> A-weighted energy (dB) of the part's stems in the bar, or None when
-        a part with notes has no stem."""
+    def _loudness(self, inp, parts, starts, bars: BarGrid, tm: TempoMap):
+        """part -> window -> A-weighted level (dB) of the part's stems in the window (a beat or
+        a bar, `prominent_window`): its loudest 1024-sample frame (`peak`) or its mean power
+        (`mean`). None when a part with notes has no stem."""
+        p = self.params
         stems = inp.stems or {}
-        of = {part: list(self.params["stems_of"].get(part, [part])) for part in parts}
+        of = {part: list(p["stems_of"].get(part, [part])) for part in parts}
         if not parts or any(not [s for s in of[part] if s in stems] for part in parts):
             return None
         import soundfile as sf
 
         sr = inp.audio.sample_rate
+        beat = p["prominent_window"] == "beat"
         bounds = [
-            (b, tm.grid_sample(b), tm.grid_sample(b + bars.numerator_at(b))) for b in bar_starts
+            (b, tm.grid_sample(b), tm.grid_sample(b + (1 if beat else bars.numerator_at(b))))
+            for b in starts
         ]
+        peak = p["prominent_measure"] == "peak"
         out: dict[str, dict[Fraction, float]] = {}
         cache: dict[str, tuple[np.ndarray, int]] = {}
         for part in parts:
@@ -304,7 +317,8 @@ class Deriver(HeuristicSelector):
                 x, ssr = cache[stem]
                 for b, a, z in bounds:
                     i, j = max(0, round(a * ssr / sr)), max(0, round(z * ssr / sr))
-                    energy[b] += _a_weighted_energy(x[i:j], ssr)
+                    f = _a_weighted_peak if peak else _a_weighted_energy
+                    energy[b] += f(x[i:j], ssr)
             out[part] = {b: 10 * math.log10(energy[b] + 1e-20) for b, _a, _z in bounds}
         return out
 
@@ -443,6 +457,16 @@ def _a_weighting(freqs: np.ndarray) -> np.ndarray:
         (f2 + 20.6**2) * np.sqrt((f2 + 107.7**2) * (f2 + 737.9**2)) * (f2 + 12194.0**2)
     )
     return ra**2
+
+
+def _a_weighted_peak(x: np.ndarray, sr: int, n: int = 1024) -> float:
+    """The A-weighted power of the loudest n-sample frame of a stretch of audio."""
+    k = len(x) // n
+    if k < 1:
+        return _a_weighted_energy(x, sr)
+    frames = x[: k * n].reshape(k, n).astype(np.float64)
+    w = _a_weighting(np.fft.rfftfreq(n, 1.0 / sr))
+    return float(((np.abs(np.fft.rfft(frames, axis=1)) ** 2 * w).sum(axis=1) / n**2).max())
 
 
 def _a_weighted_energy(x: np.ndarray, sr: int) -> float:
