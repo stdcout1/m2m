@@ -1,0 +1,15 @@
+# Track C, version 2 (2026-12-10; docs/tracks/C.md, "Taps inside a long note"): a long note
+# continues through a kick that starts no new bass sound (m2m.sustain 0.3.0), so it covers
+# kicks and hi-hats. holds_kick808_replace_easy1p5, where normal, hard and expert also replace
+# the taps inside their holds (single lane), while each keeps at least 80% of its notes.
+name: holds_kick808_floor80
+extends: holds_kick808_replace_easy1p5
+description: the default's whole-song holds; normal to expert replace inner taps down to 80% of their notes.
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_drum_classes: [kick]
+    hold_density_floor: {normal: 0.8, hard: 0.8, expert: 0.8}

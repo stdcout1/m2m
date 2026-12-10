@@ -1,0 +1,19 @@
+# split_drums_absorb with holds_kick808_floor90's whole-song settings for the whole-song charts
+# and the per-instrument charts (the drums chart keeps its lanes rule: no floor there).
+name: split_floor90_drums_absorb
+extends: split_drums_absorb
+description: split_drums_absorb with holds_kick808_floor90's settings for the other charts.
+select:
+  backend: split_v1
+  params:
+    heuristic:
+      hold_mode: replace
+      hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+      hold_replace_tiers: [easy]
+      hold_drum_classes: [kick]
+      hold_density_floor: {normal: 0.9, hard: 0.9, expert: 0.9}
+    instrument_holds:
+      drums:
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {normal: true, hard: true, expert: true}
+        hold_density_floor: null

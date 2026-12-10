@@ -1,0 +1,14 @@
+# holds_kick808_floor90, where normal, hard and expert also take back as many taps per phrase as
+# their holds displaced, outside every hold (hold_refill; docs/tracks/C.md).
+name: holds_kick808_floor90_refill
+extends: holds_kick808_floor90
+description: holds_kick808_floor90 with the displaced taps taken back elsewhere in the phrase.
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_drum_classes: [kick]
+    hold_density_floor: {normal: 0.9, hard: 0.9, expert: 0.9}
+    hold_refill: {normal: true, hard: true, expert: true}
