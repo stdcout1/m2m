@@ -257,7 +257,7 @@ def test_rules_put_different_notes_first(tmp_path):
 
 
 def test_without_the_new_settings_the_charts_are_as_before(tmp_path):
-    """split_v1 0.8.0 and heuristic_v1 1.4.0 change nothing unless asked."""
+    """split_v1 0.8.1 and heuristic_v1 1.4.0 change nothing unless asked."""
     events = kick_808_events()
     charts, _, report = run_split(tmp_path, events)
     assert "mix" not in report and "pieces" not in report["instruments"]["drums"]
@@ -323,6 +323,25 @@ def test_nest_chords_merges_what_the_harder_tier_merged():
     assert b._nest_chords([easy, hard], events) == 1
     assert [n["event"] for n in easy["notes"]] == ["a", "c"]
     assert easy["notes"][0]["merged_events"] == ["b"] and easy["stats"]["chord_notes"] == 0
+
+
+def test_kit_lanes_keep_what_an_easier_tier_played():
+    """Easy plays the cymbal alone (no snare in easy's piece charts, its priority snare >
+    cymbal > kick); normal ranks kick > snare > cymbal with two hits, so the cymbal stays only
+    because easy played it (the case of two Slakh songs at 74a8fa7)."""
+    d = Deriver({"lanes": "drum_kit"})
+
+    def src(piece, i, tier):
+        ev = {"id": f"{piece}{i}", "beat": [4, 0, 1], "sample": 100}
+        return Source(piece, f"drums.{tier}", {"event": ev["id"], "type": "tap"}, ev)
+
+    easy = d._kit_notes("easy", [src("cymbal", 1, "easy"), src("kick", 2, "easy")])
+    played = {x.event["id"] for x, _n in easy}
+    assert played == {"cymbal1"}
+    cands = [src("cymbal", 1, "normal"), src("kick", 2, "normal"), src("snare", 3, "normal")]
+    assert {x.event["id"] for x, _n in d._kit_notes("normal", cands)} == {"kick2", "snare3"}
+    normal = d._kit_notes("normal", cands, played)
+    assert {x.event["id"] for x, _n in normal} == {"cymbal1", "kick2"}
 
 
 def test_export_takes_the_selected_piece_charts(tmp_path):

@@ -44,8 +44,8 @@ notes; it never creates or moves a time (CLAUDE.md, invariant 2).
      ("on the full it should get cut ... same logic to 808s on the full, it should stop"); it
      is a tap when that leaves less than the tier's `hold_min_beats`.
    - Lanes (`lanes: "drum_kit"`, the drums chart from its piece charts): every source note of
-     the slot on its piece's lane, at most `drum_max_hits[tier]` of them, a held lane first,
-     then `drum_priority`. Holds keep their source's end: a piece chart has no note of its own
+     the slot on its piece's lane, at most `drum_max_hits[tier]` of them: those an easier tier
+     played there (so tiers nest), then a held lane, then `drum_priority`. Holds keep their source's end: a piece chart has no note of its own
      inside its holds, and the other lanes play on inside ("on the lane splitting, there is
      value of it").
 
@@ -181,11 +181,16 @@ class Deriver(HeuristicSelector):
             for s in chosen_by[name]:
                 if s.beat not in pick:
                     pick[s.beat] = self._pick(s, at[name][s.beat], first, phrases)
-        for t in order:
+        # Kit lanes: a slot keeps the piece notes an easier tier played there (tiers nest).
+        kept: dict[Fraction, set[str]] = defaultdict(set)
+        made = {}
+        for t in reversed(order):
             name = t["tier"]
             chosen = chosen_by[name]
-            notes, parts = self._derived_notes(name, chosen, at[name], first, phrases, pick)
-            out[name] = {"notes": notes, "stats": self._stats(t, notes, span_s, parts, chosen)}
+            notes, parts = self._derived_notes(name, chosen, at[name], first, phrases, pick, kept)
+            made[name] = {"notes": notes, "stats": self._stats(t, notes, span_s, parts, chosen)}
+        for t in order:
+            out[t["tier"]] = made[t["tier"]]
         if out_dir is not None:
             diag["budgets"] = budgets
             diag["firsts"] = len(first)
@@ -340,7 +345,7 @@ class Deriver(HeuristicSelector):
 
         return max(cands, key=key)
 
-    def _derived_notes(self, tier, chosen, mine, first, phrases, pick):
+    def _derived_notes(self, tier, chosen, mine, first, phrases, pick, kept):
         p = self.params
         parts: dict[str, int] = defaultdict(int)
         rows = []
@@ -349,9 +354,10 @@ class Deriver(HeuristicSelector):
         for i, s in enumerate(chosen):
             cands = mine[s.beat]
             if p["lanes"] == "drum_kit":
-                for src, note in self._kit_notes(tier, cands):
+                for src, note in self._kit_notes(tier, cands, kept[s.beat]):
                     rows.append((src.event["sample"], src.event["id"], note))
                     parts[src.part] += 1
+                    kept[s.beat].add(src.event["id"])
                 continue
             want = pick[s.beat].event["id"]
             src = next((x for x in cands if x.event["id"] == want), None)
@@ -378,8 +384,11 @@ class Deriver(HeuristicSelector):
         rows.sort(key=lambda r: (r[0], r[1], r[2]["lane"] if r[2]["lane"] is not None else -1))
         return [n for _s, _i, n in rows], dict(parts)
 
-    def _kit_notes(self, tier: str, cands: list[Source]) -> list[tuple[Source, dict]]:
-        """The drums chart's notes at one slot: its piece notes on their lanes."""
+    def _kit_notes(
+        self, tier: str, cands: list[Source], before: set[str] = frozenset()
+    ) -> list[tuple[Source, dict]]:
+        """The drums chart's notes at one slot: its piece notes on their lanes. The notes an
+        easier tier played here (`before`) come first and always stay."""
         p = self.params
         prio = p["drum_priority"].get(tier, p["drum_priority"]["default"])
         limit = int(p["drum_max_hits"].get(tier, 3))
@@ -387,6 +396,7 @@ class Deriver(HeuristicSelector):
         def rank(x: Source):
             piece = x.part
             return (
+                x.event["id"] not in before,
                 x.note["type"] != "hold",
                 list(prio).index(piece) if piece in prio else len(prio),
                 _id_key(x.event),
@@ -395,7 +405,7 @@ class Deriver(HeuristicSelector):
         order = sorted((x for x in cands if x.part in DRUM_LANES), key=rank)
         keep, lanes = [], set()
         for x in order:
-            if len(keep) >= limit:
+            if len(keep) >= limit and x.event["id"] not in before:
                 break
             if DRUM_LANES[x.part] in lanes:
                 continue
