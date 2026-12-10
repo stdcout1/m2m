@@ -5,7 +5,13 @@
 #   (modular_drums_guard_gate), then long notes: kicks carry the measured length of the 808
 #   they start in the bass stem (track E), and heuristic_v1 holds them, replacing the taps
 #   inside in easy, minimum 1.5 / 1.5 / 1 / 1 beats (track C; the human chose the 808s).
+# - Since 2026-12-10 it also writes split charts (the human: "yes"): `split`, per-instrument
+#   charts (drums, bass with its 808s, guitar, piano, vocals) beside the whole-song charts,
+#   which are byte for byte `holds_kick808_replace_easy1p5`'s. That profile is the whole-song-only
+#   default of before; `--profile holds_kick808_replace_easy1p5` still gives it.
+# Split charts need Basic Pitch in shared/envs/basic_pitch (handoff.md, "Backend environments").
 # It takes minutes per song on CPU (BS-RoFormer); `--profile no_separation` is the fast
 # alternative, `permissive_only` the permissive one.
 name: default
-extends: holds_kick808_replace_easy1p5
+extends: split
+description: split charts per instrument beside the whole-song charts (holds_kick808_replace_easy1p5's).

@@ -138,6 +138,46 @@ A profile names one backend per stage (`profiles/*.yaml`). `m2m run --profile NA
 runs it. Profiles are how whole pipelines are compared; the required set is in
 `bench/BENCHMARK.md`.
 
+### Backend environments
+
+Model backends run in their own environments under `shared/envs/<name>`, outside the core
+venv (never `uv sync` for them). `m2m run` checks the profile's environments before it
+decodes anything; if one is missing it names it, prints this section's pointer and stops
+(exit 2). Weights download on first use (the separator's into `shared/models/audio-separator/`,
+Beat This!'s checkpoint into `shared/models/beat_this/`); Basic Pitch's model ships with its
+package. The default profile needs four, created once per machine from the checkout's root:
+
+```sh
+# BS-RoFormer separation (stems_audio_separator.py)
+uv venv shared/envs/audio-separator --python 3.11
+uv pip install --python shared/envs/audio-separator/bin/python torch torchvision \
+  --index-url https://download.pytorch.org/whl/cpu
+uv pip install --python shared/envs/audio-separator/bin/python "audio-separator[cpu]==0.49.1"
+# Beat This! tempo (tempo_beat_this.py)
+uv venv shared/envs/beat_this --python 3.11
+uv pip install --python shared/envs/beat_this/bin/python --index-url \
+  https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple \
+  --index-strategy unsafe-best-match torch==2.11.0+cpu torchaudio==2.11.0+cpu \
+  beat-this==1.1.0 soundfile
+# ADTOF drums (events_adtof.py; docs/tracks/E.md, "Reproducing")
+git clone https://github.com/xavriley/ADTOF-pytorch.git shared/models/adtof-pytorch
+git -C shared/models/adtof-pytorch checkout 85c192e
+uv venv shared/envs/adtof --python 3.11
+uv pip install --python shared/envs/adtof/bin/python torch --index-url https://download.pytorch.org/whl/cpu
+uv pip install --python shared/envs/adtof/bin/python numpy librosa pretty_midi
+uv pip install --python shared/envs/adtof/bin/python --no-deps shared/models/adtof-pytorch
+# Basic Pitch, for the split charts (events_basic_pitch.py; about 500 MB)
+uv venv shared/envs/basic_pitch --python 3.11
+uv pip install --python shared/envs/basic_pitch/bin/python --no-deps basic-pitch==0.4.0
+uv pip install --python shared/envs/basic_pitch/bin/python "librosa>=0.8.0" "mir-eval>=0.6" \
+  "pretty-midi>=0.2.9" "resampy>=0.2.2,<0.4.3" scikit-learn scipy typing-extensions onnxruntime \
+  "setuptools<80"   # resampy 0.4.2 imports pkg_resources
+```
+
+Only the default's split charts need Basic Pitch: without it,
+`--profile holds_kick808_replace_easy1p5` writes the same whole-song charts and no split
+charts. `--profile no_separation` needs none of the separator's environment.
+
 ### Stage notes
 
 **Stage 0, audio.** Decode with a pinned `ffmpeg` to 16-bit FLAC at the source's
