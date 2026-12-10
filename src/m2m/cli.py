@@ -371,28 +371,36 @@ def cmd_audition(a) -> int:
 
 
 def cmd_backends(a) -> int:
-    from m2m import lattice
+    from m2m import lattice, sustain
     from m2m.stages import REGISTRY, load_backends, load_bias
 
     load_backends()
     problems = []
     timed = [(mid, info) for mid, info in sorted(lattice.REFINE_RULES.values())]
-    for stage, items in REGISTRY.items():
-        for key, cls in sorted(items.items()):
-            i = cls.info
-            bias = ""
-            if i.measures_time:
-                timed.append((f"{stage}.{key}", i))
-                b = load_bias(f"{stage}.{key}", i.version)
-                bias = f"  bias {b.bias_ms:+.3f} ms ({b.status}{'' if b.stable else ', unstable'})"
-            if not a.check:
-                print(
-                    f"{stage + '.' + key:<24} {i.version:<7} {i.license_class:<15} {i.name}{bias}"
-                )
+    # Timing models of the lattice that are no stage backend, listed and checked as the
+    # registered ones: (model id, info, how to calibrate). Track E's bass-stem 808 notes.
+    lattice_models = [(sustain.BASS_MODEL_ID, sustain.BASS_INFO, sustain.BASS_CALIBRATE)]
+    hints = {mid: hint for mid, _i, hint in lattice_models}
+    rows = [
+        (f"{stage}.{key}", cls.info)
+        for stage, items in REGISTRY.items()
+        for key, cls in sorted(items.items())
+    ]
+    for mid, i in rows + [(mid, i) for mid, i, _h in lattice_models]:
+        bias = ""
+        if i.measures_time:
+            timed.append((mid, i))
+            b = load_bias(mid, i.version)
+            bias = f"  bias {b.bias_ms:+.3f} ms ({b.status}{'' if b.stable else ', unstable'})"
+        if mid == sustain.BASS_MODEL_ID and i.measures_time:  # two timing paths, one file
+            bias += f"; flux-peak path, attack-start path {sustain.bass_biases()['attack']:+.3f} ms"
+        if not a.check:
+            print(f"{mid:<24} {i.version:<7} {i.license_class:<15} {i.name}{bias}")
     for mid, info in timed:
         b = load_bias(mid, info.version)
         if b.status != "measured":
-            problems.append(f"{mid}: timing bias {b.status} (run: m2m calibrate {mid})")
+            hint = hints.get(mid, f"m2m calibrate {mid}")
+            problems.append(f"{mid}: timing bias {b.status} (run: {hint})")
     for msg in problems:
         print(msg, file=sys.stderr)
     if a.check and not problems:
@@ -641,7 +649,10 @@ def main(argv: list[str] | None = None) -> int:
     cp.add_argument("--px-per-s", type=float, default=60.0)
     cp.set_defaults(func=cmd_chartplot)
 
-    bk = sub.add_parser("backends", help="list registered backends with licence and bias")
+    bk = sub.add_parser(
+        "backends",
+        help="list registered backends (and the lattice's lattice.bass808) with licence and bias",
+    )
     bk.add_argument(
         "--check",
         action="store_true",

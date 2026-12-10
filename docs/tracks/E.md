@@ -1529,8 +1529,10 @@ separator's shift.
   anyway, and the file says unstable.
 - Provenance records `lattice.bass808` with the flux path's `bias_samples`. The pipeline
   adds a notice when the calibration is missing or stale.
-- `m2m backends --check` does not list `lattice.bass808`, because it is not a registered
-  backend.
+- `m2m backends` lists `lattice.bass808` beside the registered backends: its licence class,
+  the flux path's bias and the attack path's. `--check` fails when its calibration is
+  missing or stale and names the script that measures it. It is still not a registered
+  stage backend (follow-up after the merge).
 
 ### Results
 

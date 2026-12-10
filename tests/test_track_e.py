@@ -352,3 +352,37 @@ def test_attack_tells_a_slow_rise_from_a_struck_one():
     assert rise * hop_ms > COMMON["soft_rise_ms"]
     # audible attack: within 6 dB of the peak, i.e. half the final amplitude, 175 ms in
     assert abs((audible - 50) * hop_ms - 175) <= 10
+
+
+def test_m2m_backends_lists_and_checks_lattice_bass808(tmp_path, monkeypatch, capsys):
+    """Invariant 5 tooling: `m2m backends` lists lattice.bass808 (no stage backend) with its
+    licence and measured bias, and `--check` fails when its calibration is stale or missing,
+    naming the script that measures it."""
+    import json
+    import shutil
+
+    from m2m import cli, sustain
+    from m2m.paths import calibration_dir
+
+    cal = tmp_path / "calibration"
+    shutil.copytree(calibration_dir(), cal)
+    monkeypatch.setenv("M2M_CALIBRATION", str(cal))
+    rec = json.loads((cal / "lattice.bass808.json").read_text())
+
+    assert cli.main(["backends"]) == 0
+    row = next(r for r in capsys.readouterr().out.splitlines() if r.startswith("lattice.bass808"))
+    assert sustain.BASS_VERSION in row and sustain.BASS_INFO.license_class in row
+    assert f"bias {rec['bias_ms']:+.3f} ms (measured" in row
+    assert f"attack-start path {rec['paths']['attack']['bias_ms']:+.3f} ms" in row
+    assert cli.main(["backends", "--check"]) == 0
+    capsys.readouterr()
+
+    (cal / "lattice.bass808.json").write_text(json.dumps({**rec, "version": "0.0.0"}))
+    assert cli.main(["backends", "--check"]) == 1
+    err = capsys.readouterr().err
+    assert "lattice.bass808: timing bias stale" in err and "calibrate_bass808.py" in err
+    assert err.count("timing bias") == 1  # the registered backends stay calibrated
+
+    (cal / "lattice.bass808.json").unlink()
+    assert cli.main(["backends", "--check"]) == 1
+    assert "lattice.bass808: timing bias missing" in capsys.readouterr().err

@@ -136,6 +136,11 @@ BASS_INFO = BackendInfo(
     measures_time=True,
     notes="own code; the attack-start rule is track SPLIT's (events_split_notes.attack_starts)",
 )
+# How to measure its bias (`m2m backends --check` names it when the file is missing or stale).
+BASS_CALIBRATE = (
+    "python scripts/track_e/calibrate_bass808.py --work DIR "
+    "(a work directory holding the 808 set's separated bass stems)"
+)
 # Timing settings: calibrated with these values; change them only with a new BASS_VERSION.
 BASS_ATTACK = {
     "rms_ms": 1.0,
