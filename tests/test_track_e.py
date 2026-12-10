@@ -327,6 +327,54 @@ def test_the_lattice_puts_bass_events_in_the_split_only_layer(tmp_path):
     assert stats["sustain"]["bass_events"]["n"] == 4
 
 
+def test_no_length_or_end_beat_past_the_audio():
+    """A length stops at the audio's last sample, and so does its end_beat (track G found 103
+    ends past the audio on Slakh and the 808 set): a length past it is cut there, and an end
+    that fits but whose nearest grid position lies past it takes the one below. Ends inside
+    the audio keep the nearest grid position."""
+    from fractions import Fraction as F
+
+    from m2m import lattice
+    from m2m.audio import CanonicalAudio
+    from m2m.timebase import TempoMap
+
+    beat = 22050  # 120 BPM
+    tm_doc = {
+        "kind": "piecewise_constant",
+        "anchors": [
+            {"beat": [0, 0, 1], "sample": SR},
+            {"beat": [16, 0, 1], "sample": SR + 16 * beat},
+        ],
+        "time_signatures": [{"beat": [0, 0, 1], "numerator": 4, "denominator": 4}],
+    }
+    tm = TempoMap(tm_doc["anchors"])
+    last = tm.grid_sample(F(41, 4)) - 50  # 50 samples before a quarter-beat grid position
+    n = last + 1
+    audio = CanonicalAudio(None, np.zeros((n, 1), dtype=np.int16), SR)
+    at = [tm.grid_sample(F(b)) for b in (2, 6, 8)]
+    cands = [
+        _kick(at[0], duration_samples=beat),  # inside: end at beat 3
+        _kick(at[1], duration_samples=10 * beat),  # past the end: cut at the last sample
+        _kick(at[2], "note", "bass", "events.bp_attack", duration_samples=last - 10 - at[2]),
+    ]
+    for c in cands:
+        c.pop("raw_sample"), c.pop("timing_source")
+    events, _ = lattice.build(audio, tm_doc, cands, {}, lattice.settings({"refine_classes": []}))
+    ends = {
+        e["sample"]: (e["duration_samples"], F(e["end_beat"][0]) + F(*e["end_beat"][1:]))
+        for e in events
+    }
+    assert ends[at[0]] == (beat, F(3))
+    assert ends[at[1]] == (last - at[1], F(10))  # the grid position below the last sample
+    # the end fits (10 samples before the last), its nearest grid position (41/4) does not
+    assert ends[at[2]] == (last - 10 - at[2], F(10))
+    assert all(e["sample"] + e["duration_samples"] <= last for e in events)
+    assert all(tm.grid_sample(end) <= last for _d, end in ends.values())
+    # without the audio's length (truth builders), the nearest grid position as before
+    sn = lattice.Snapper(tm_doc, SR, lattice.settings(None))
+    assert sn.end_beat(F(8), last - 10, 1) == F(41, 4)
+
+
 def test_a_bass_event_runs_through_a_kick_that_starts_no_sound(tmp_path):
     """struct's trap: a 2-beat bass note with a second kick one beat in. The bass note is the
     stem's sound, which goes on: it ends 20 dB down the release, as the kick's own length does

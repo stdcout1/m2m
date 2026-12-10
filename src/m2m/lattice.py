@@ -43,6 +43,12 @@ Detectors decide that an event exists; this stage decides exactly when (handoff,
    (`sustain.bass_events`) join this layer too: the primary layer's hits make them, and they
    merge with the split-only notes on the stem.
 
+5. Ends: a sustained event's end_beat is the grid position nearest its end (at least four
+   per beat), after its start. A length stops at the audio's last sample, and so does its
+   end_beat: where the nearest position lies past it, the one below, else the end's exact
+   beat (track G found ends past the audio, from Basic Pitch's lengths and from rounding up,
+   2026-12-10).
+
 Low-confidence events are kept with their scores; nothing is thresholded away here.
 """
 
@@ -267,8 +273,12 @@ def is_triplet(d: int) -> bool:
 class Snapper:
     """The snapping rules above, against one tempo map."""
 
-    def __init__(self, tempo_map: dict, sample_rate: int, cfg: dict):
+    def __init__(
+        self, tempo_map: dict, sample_rate: int, cfg: dict, num_samples: int | None = None
+    ):
         self.tm = TempoMap(tempo_map["anchors"])
+        # the audio's last sample: no end past it (step 5); None: unbounded
+        self.last = None if num_samples is None else num_samples - 1
         self.bars = BarGrid(tempo_map["time_signatures"])
         self.tau = cfg["tau_ms"] * sample_rate / 1000.0  # float, as the validator compares
         self.divisors = sorted(set(int(d) for d in cfg["divisors"]))
@@ -339,10 +349,18 @@ class Snapper:
         feel = self.feel(samples if voters is None else voters)
         return [self.choose(s, feel.get(self.bar_of(s), "binary")) for s in samples]
 
-    def end_beat(self, start_beat: Fraction, end_sample: int, divisor: int) -> Fraction:
+    def end_beat(self, start_beat: Fraction, end_sample: int, divisor: int) -> Fraction | None:
+        """The end's grid position (step 5), or None when no position after the start lies
+        within the audio (end_sample is then at most the last sample)."""
         d = max(divisor, 4)
         beat, _ = self.tm.snap(end_sample, d)
-        return beat if beat > start_beat else start_beat + Fraction(1, d)
+        if beat <= start_beat:
+            beat = start_beat + Fraction(1, d)
+        if self.last is None or self.tm.sample_exact(beat) <= self.last:
+            return beat
+        exact = self.tm.beat_exact(end_sample)
+        below = Fraction(exact.numerator * d // exact.denominator, d)
+        return next((b for b in (below, exact) if b > start_beat), None)
 
 
 def _clamp01(v) -> float:
@@ -507,7 +525,7 @@ def build_layers(
                 split, stems, audio.num_samples, sr, cfg["sustain"], merged_models
             )
         split.sort(key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"]))
-    snapper = Snapper(tempo_map, sr, cfg)
+    snapper = Snapper(tempo_map, sr, cfg, audio.num_samples)
     s_primary = [e["sample"] for e in primary]
     s_split = [e["sample"] for e in split]
     events = [
@@ -622,8 +640,12 @@ def _event(e: dict, snap: tuple[Fraction, int, int, bool], snapper: Snapper, eid
     }
     if e.get("duration_samples"):
         dur = int(e["duration_samples"])
-        ev["duration_samples"] = dur
-        ev["end_beat"] = fraction_to_beat(snapper.end_beat(beat, e["sample"] + dur, d))
+        if snapper.last is not None:  # step 5: no length past the audio's last sample
+            dur = min(dur, snapper.last - e["sample"])
+        end = snapper.end_beat(beat, e["sample"] + dur, d) if dur > 0 else None
+        if end is not None:
+            ev["duration_samples"] = dur
+            ev["end_beat"] = fraction_to_beat(end)
     ev["stem"] = e["stem"]
     ev["class"] = e["class"]
     if e.get("pitch_midi") is not None:
