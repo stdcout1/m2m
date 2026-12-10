@@ -82,6 +82,10 @@ shared/datasets/tier_b_rock_whole` (about 12 minutes on one core). Needs the Sou
 
 ## What comes next (plan)
 
+Running now, in the background: the catalogue, then the five per-genre sets of items 1 and 2
+below (CPU only, no models, about 1 GB; `tier_b_gigamidi build`, into
+`shared/datasets/tier_b_{rock,rock_live,pop,electronic,rap}/`).
+
 1. **Per-genre sets, one method:** rock, pop, electronic and rap, 25 excerpts of 45 s each
    (RWC-P's size), from GigaMIDI's curated styles.
    - Whole songs only: at most 4 per artist.
