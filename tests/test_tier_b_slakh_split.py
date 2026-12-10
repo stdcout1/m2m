@@ -77,8 +77,7 @@ def test_truth_lengths_end_at_the_excerpt():
     tm = {
         "kind": "piecewise_constant",
         "anchors": [
-            {"beat": [k, 0, 1], "sample": k * per_beat, "display_bpm": "120.000"}
-            for k in range(8)
+            {"beat": [k, 0, 1], "sample": k * per_beat, "display_bpm": "120.000"} for k in range(8)
         ],
         "time_signatures": [{"beat": [0, 0, 1], "numerator": 4, "denominator": 4}],
         "confidence": 1.0,
