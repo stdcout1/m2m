@@ -48,7 +48,20 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    - `anchor`: one hold per phrase on its longest strong sustained sound (the phrase's layer
      first), in every tier; easy removes the taps inside it, harder tiers keep them.
    `hold_overlap` per tier: `none` (no note starts inside a hold) or `lanes` (notes may start
-   inside a hold: a game needs a second lane for them). Holds never overlap each other. A hold
+   inside a hold: a game needs a second lane for them). Taps inside a hold, per tier (1.3.0):
+   - `hold_density_floor` (a share, or null): the tier replaces the taps inside its holds as
+     a `hold_replace_tiers` tier does, without the score test: holds go in score order while
+     the tier keeps at least that share of the notes it had before holds;
+   - `hold_absorb` (with `lanes`): an inner note's events of the held event's class (a kick
+     inside a kick's 808: the hold's own lane) are dropped, the rest stay (other lanes); a
+     note left without events goes. Easier tiers drop them too, so each tier's events stay a
+     subset of the next's, and a dropped event never holds;
+   - `hold_refill`: after its holds, the tier takes back as many taps per phrase as they
+     displaced, from the positions it could choose (its pool, the tier above's), outside every
+     hold and under the tier's spacing rules, best score first; the pacing and the density
+     target keep, as far as the phrase has positions left;
+   - `hold_budget` may be given per tier.
+   Holds never overlap each other. A hold
    ends at its event's `end_beat`, or with `hold_truncate` at the next note's beat; a slot that
    is a hold in any tier is represented by its sustained event in every tier, so each tier
    stays a subset of the next, and repeated sections decide their holds together.
@@ -177,7 +190,9 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
-        version="1.2.0",
+        # 1.3.0: hold_density_floor, hold_absorb, hold_refill, per-tier hold_budget (the same
+        # charts without them)
+        version="1.3.0",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -216,6 +231,9 @@ class HeuristicSelector(SelectorBackend):
         "hold_drum_classes": [],  # drum classes that may hold when they carry an end (808s)
         "hold_truncate": False,
         "hold_budget": False,  # replace tiers: a hold displaces at least the notes it counts for
+        "hold_density_floor": None,  # per tier: replace inner taps down to this share of notes
+        "hold_absorb": False,  # per tier, with lanes: drop inner hits of the held class
+        "hold_refill": False,  # per tier: take back the displaced taps' count per phrase
         "sustain_only": [],
     }
 
@@ -292,9 +310,12 @@ class HeuristicSelector(SelectorBackend):
                 chosen = chosen_by[t["tier"]]
                 charts[t["tier"]] = self._chart(t, self._notes(chosen, t, tm), span_s, len(chosen))
         else:
-            final, holds, pinned, hold_plan = self._plan_holds(tiers, chosen_by, phrases, groups)
+            final, holds, pinned, hold_plan, absorbed = self._plan_holds(
+                tiers, chosen_by, phrases, groups, slots, tm, sr
+            )
             for t in tiers:
-                notes = self._planned_notes(final[t["tier"]], holds[t["tier"]], pinned)
+                name = t["tier"]
+                notes = self._planned_notes(final[name], holds[name], pinned, absorbed[name])
                 charts[t["tier"]] = self._chart(t, notes, span_s, len(notes))
 
         diag = self._diagnostics(sections, phrases, groups, budgets, charts, span_s)
@@ -690,7 +711,7 @@ class HeuristicSelector(SelectorBackend):
             )
         return {s.beat for s in chosen.values()}
 
-    def _plan_holds(self, tiers, chosen_by, phrases, groups):
+    def _plan_holds(self, tiers, chosen_by, phrases, groups, slots=None, tm=None, sr=None):
         """Holds per tier, hardest first. Returns each tier's slots, its holds (beat -> end),
         the event each held slot follows in every tier, and diagnostics."""
         p = self.params
@@ -707,7 +728,9 @@ class HeuristicSelector(SelectorBackend):
         )
         final: dict[str, list[Slot]] = {}
         holds: dict[str, dict[Fraction, Fraction]] = {}
+        absorbed: dict[str, dict[Fraction, set[str]]] = {}
         upper: list[Slot] | None = None
+        gone: dict[Fraction, set[str]] = {}  # events the harder tiers dropped (hold_absorb)
         for t in tiers:
             name = t["tier"]
             if upper is None:
@@ -715,7 +738,13 @@ class HeuristicSelector(SelectorBackend):
             else:
                 kept = {s.beat for s in upper}
                 base, pool = [s for s in chosen_by[name] if s.beat in kept], upper
-            final[name], holds[name] = self._tier_holds(name, base, pool, anchors, member_of)
+            final[name], holds[name], gone = self._tier_holds(
+                name, base, pool, anchors, member_of, gone
+            )
+            if slots is not None and self._per_tier("hold_refill", name, False):
+                refill_pool = slots if upper is None else upper
+                final[name] = self._refill(t, base, final[name], holds[name], refill_pool, gone, sr)
+            absorbed[name] = gone
             upper = final[name]
         pinned: dict[Fraction, dict] = {}
         by_beat = {s.beat: s for s in chosen_by[tiers[0]["tier"]]}
@@ -733,15 +762,59 @@ class HeuristicSelector(SelectorBackend):
                 for name, held in holds.items()
             },
         }
-        return final, holds, pinned, plan
+        if any(absorbed.values()):
+            plan["absorbed"] = {
+                name: sorted(i for ids in a.values() for i in ids) for name, a in absorbed.items()
+            }
+        return final, holds, pinned, plan, absorbed
 
-    def _tier_holds(self, name, base, pool, anchors, member_of):
+    def _refill(self, tier, base, kept, held, pool, gone, sr) -> list[Slot]:
+        """hold_refill: per phrase, as many taps back as the holds displaced (base minus
+        kept), from `pool` outside every hold, under the tier's spacing, best score first."""
+        limit = tier.get("max_divisor")
+        step = Fraction(1, limit) if limit else Fraction(0)
+        gap = round((tier.get("min_gap_ms") or 0) * (sr or 0) / 1000.0)
+        spans = sorted(held.items())
+        have = {s.beat for s in kept}
+        deficit: dict[int, int] = defaultdict(int)
+        for s in base:
+            deficit[s.phrase] += 1
+        for s in kept:
+            deficit[s.phrase] -= 1
+
+        def free(s: Slot) -> bool:
+            if s.beat in have or (limit is not None and s.beat.denominator > limit):
+                return False
+            if any(b < s.beat < e for b, e in spans):
+                return False
+            return bool({e["id"] for e in s.events} - gone.get(s.beat, set()))
+
+        cands: dict[int, list[Slot]] = defaultdict(list)
+        for s in pool:
+            if deficit.get(s.phrase, 0) > 0 and free(s):
+                cands[s.phrase].append(s)
+        beats = sorted(have)
+        samples = sorted(s.sample for s in kept)
+        out = list(kept)
+        for ph, c in cands.items():
+            c.sort(key=lambda s: (-s.score, s.rel, s.beat))
+            out += self._greedy(c, deficit[ph], step, gap, beats, samples)
+        return sorted(out, key=lambda s: s.beat)
+
+    def _tier_holds(self, name, base, pool, anchors, member_of, inherited=None):
+        """One tier's holds. Returns its slots, its holds (beat -> end) and the events its
+        holds and the harder tiers' dropped (hold_absorb), per beat."""
         p = self.params
         mode = p["hold_mode"]
         min_len = Fraction(str(self._per_tier("hold_min_beats", name, 1)))
         lanes = self._per_tier("hold_overlap", name, "none") == "lanes"
-        replace = name in p["hold_replace_tiers"]
+        floor = self._per_tier("hold_density_floor", name, None)
+        replace = name in p["hold_replace_tiers"] or floor is not None
+        absorb = lanes and bool(self._per_tier("hold_absorb", name, False))
+        budget = bool(self._per_tier("hold_budget", name, False))
         notes = {s.beat: s for s in base}
+        gone: dict[Fraction, set[str]] = {b: set(ids) for b, ids in (inherited or {}).items()}
+        n_before = len(notes)
         if mode == "anchor":
             cands = [s for s in pool if s.beat in anchors]
         else:
@@ -751,6 +824,7 @@ class HeuristicSelector(SelectorBackend):
                 if s.hold is not None
                 and s.hold_end - s.beat >= min_len
                 and s.hold_score >= p["hold_min_score"]
+                and s.hold["id"] not in gone.get(s.beat, ())
             ]
         # Repeated sections decide together: one group per section-relative position.
         by_key: dict[tuple, list[Slot]] = defaultdict(list)
@@ -767,6 +841,7 @@ class HeuristicSelector(SelectorBackend):
         for group in order:
             plan, removed, displaced, ok = [], set(), 0.0, True
             n_out, cost = 0, 0.0  # notes displaced; notes the holds count for (hold_budget)
+            soaked: dict[Fraction, set[str]] = defaultdict(set)  # hold_absorb
             for s in group:
                 end = s.hold_end
                 if any(a <= s.beat < e or s.beat < a < end for a, e in spans):
@@ -774,6 +849,11 @@ class HeuristicSelector(SelectorBackend):
                     break
                 inside = sorted(b for b in notes if s.beat < b < end)
                 new = s.beat not in notes
+                if inside and absorb:
+                    for b in inside:
+                        soaked[b] |= {
+                            e["id"] for e in notes[b].events if e["class"] == s.hold["class"]
+                        }
                 if inside and not lanes:
                     if replace:
                         removed |= set(inside)
@@ -795,27 +875,40 @@ class HeuristicSelector(SelectorBackend):
                 plan.append((s, end))
             if not ok:
                 continue
-            if mode != "anchor" and removed and value(group) < displaced:
+            if mode != "anchor" and removed and floor is None and value(group) < displaced:
                 continue
-            if p["hold_budget"] and replace and removed and cost > n_out + 1e-9:
+            if budget and replace and removed and cost > n_out + 1e-9:
                 continue  # the holds would cost more of the density budget than they free
+            if floor is not None and removed:
+                added = sum(1 for s, _e in plan if s.beat not in notes)
+                if len(notes) - len(removed) + added < float(floor) * n_before - 1e-9:
+                    continue  # the tier would fall under its share of notes
             for b in removed:
                 notes.pop(b, None)
+            for b, ids in soaked.items():
+                gone.setdefault(b, set()).update(ids)
+                if b in notes and not {e["id"] for e in notes[b].events} - gone[b]:
+                    notes.pop(b)  # only the held class was there: the hold's own lane
             for s, end in plan:
                 notes[s.beat] = s
                 held[s.beat] = end
                 spans.append((s.beat, end))
-        return sorted(notes.values(), key=lambda s: s.beat), held
+        gone = {b: ids for b, ids in gone.items() if b in notes and ids}
+        return sorted(notes.values(), key=lambda s: s.beat), held, gone
 
-    def _planned_notes(self, slots, held, pinned) -> list[dict]:
+    def _planned_notes(self, slots, held, pinned, gone=None) -> list[dict]:
         notes = []
         for s in slots:
+            out = (gone or {}).get(s.beat, set())
             ev = pinned.get(s.beat, s.rep)
+            if ev["id"] in out:  # dropped inside a hold (hold_absorb): the slot's best other
+                rest = [e for e in s.events if e["id"] not in out]
+                ev = max(rest, key=lambda e: (self._event_score(e, s), -_id_key(e)))
             note = {"event": ev["id"], "type": "tap", "lane": None}
             if s.beat in held:
                 note["type"] = "hold"
                 note["end_beat"] = fraction_to_beat(held[s.beat])
-            merged = [e["id"] for e in s.events if e["id"] != ev["id"]]
+            merged = [e["id"] for e in s.events if e["id"] != ev["id"] and e["id"] not in out]
             if merged:
                 note["merged_events"] = merged
             notes.append((ev["sample"], ev["id"], note))
