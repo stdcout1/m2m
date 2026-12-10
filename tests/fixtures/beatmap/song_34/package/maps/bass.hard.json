@@ -39,7 +39,7 @@
       "check": "hold_release",
       "severity": "info",
       "count": 8,
-      "detail": "a note starts on a hold's lane from 10 ms before to 60 ms after the hold ends: release and press (nearly) coincide",
+      "detail": "a note starts on a hold's lane less than 60 ms after the hold ends, or on its end beat: release and press (nearly) coincide",
       "examples": [
         {"time_ms": 7555, "lane": 0, "hold_ms": 7120, "from_end_ms": -2.608},
         {"time_ms": 15381, "lane": 0, "hold_ms": 14946, "from_end_ms": -2.2},

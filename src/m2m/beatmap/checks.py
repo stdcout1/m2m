@@ -8,9 +8,14 @@ on the rounded milliseconds, so a check never depends on the export's own roundi
 |---|---|---|
 | `empty` | warning | the map has no notes |
 | `lane_overlap` | warning | two notes on one lane start at the same sample |
-| `note_in_hold` | warning | a note on a lane starts while a hold on that lane is held, more than `joint_ms` before the hold ends |
+| `note_in_hold` | warning | a note on a lane starts while a hold on that lane is held: its beat is before the hold's `end_beat` (without beats: it starts more than `joint_ms` before the hold ends) |
 | `short_gap` | warning | on one lane, a note starts less than `gap_ms` after the previous tap there |
-| `hold_release` | info | a note starts on a hold's lane within `joint_ms` before to `gap_ms` after the hold ends: the release and the next press (nearly) coincide. Usual where an 808 rings until the next kick. |
+| `hold_release` | info | a note on a hold's lane is not inside it but starts less than `gap_ms` after its end (or a little before it, where the note's measured time is early of its beat): the release and the next press (nearly) coincide. Usual where an 808 rings until the next kick. |
+
+A hold ends on the grid (its `end_beat`) while, with `time_basis: measured`, the next note's
+time is its measured sound, which may sit a few ms before its beat. So whether a note is inside
+a hold is decided on beats, exactly, when the notes carry them (full detail).
+
 | `degenerate_hold` | warning | a hold does not end after it starts |
 | `outside_audio` | warning | a note starts or ends outside the audio |
 """
@@ -19,6 +24,7 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from collections import defaultdict
+from fractions import Fraction
 
 CHECKS = (
     "empty",
@@ -38,6 +44,10 @@ DENSITY_WINDOW_MS = 1000
 
 def _ms(sample: int, sr: int) -> float:
     return sample * 1000.0 / sr
+
+
+def _beat(b) -> Fraction | None:
+    return None if b is None else Fraction(b[0]) + Fraction(b[1], b[2])
 
 
 def check_map(
@@ -66,33 +76,41 @@ def check_map(
     joint = joint_ms * sr / 1000.0
     for lane in sorted(by_lane):
         prev = None
-        hold = None  # (start, end) of the latest-ending hold so far on this lane
+        hold = None  # (start, end, end_beat) of the latest-ending hold so far on this lane
         for n in sorted(by_lane[lane], key=lambda n: (n["sample"], n.get("event", ""))):
             s = n["sample"]
             ex = {"time_ms": n["time_ms"], "lane": lane}
+            inside = near = False
+            if hold is not None and hold[0] < s:
+                beat = _beat(n.get("beat"))
+                if beat is not None and hold[2] is not None:
+                    inside = beat < hold[2]
+                else:
+                    inside = s - hold[1] < -joint
+                near = s - hold[1] < gap
             if prev is not None and s == prev["sample"]:
                 found["lane_overlap"].append(ex)
-            elif hold is not None and hold[0] < s and s - hold[1] < gap:
-                d = s - hold[1]
+            elif inside or near:
                 row = {
                     **ex,
                     "hold_ms": round(_ms(hold[0], sr)),
-                    "from_end_ms": round(_ms(d, sr), 3),
+                    "from_end_ms": round(_ms(s - hold[1], sr), 3),
                 }
-                found["note_in_hold" if d < -joint else "hold_release"].append(row)
+                found["note_in_hold" if inside else "hold_release"].append(row)
             elif prev is not None and prev["type"] == "tap" and s - prev["sample"] < gap:
                 found["short_gap"].append({**ex, "gap_ms": round(_ms(s - prev["sample"], sr), 3)})
             if n["type"] == "hold" and (hold is None or n["end_sample"] > hold[1]):
-                hold = (s, n["end_sample"])
+                hold = (s, n["end_sample"], _beat(n.get("end_beat")))
             prev = n
     details = {
         "empty": "the map has no notes",
         "lane_overlap": "two notes on one lane start at the same time",
-        "note_in_hold": f"a note starts on a lane while a hold on that lane is held (more than"
-        f" {joint_ms:g} ms before it ends)",
+        "note_in_hold": "a note starts on a lane while a hold on that lane is held (its beat"
+        f" is before the hold's end_beat; without beats: more than {joint_ms:g} ms before its"
+        " end)",
         "short_gap": f"a note starts less than {gap_ms:g} ms after the previous tap on its lane",
-        "hold_release": f"a note starts on a hold's lane from {joint_ms:g} ms before to"
-        f" {gap_ms:g} ms after the hold ends: release and press (nearly) coincide",
+        "hold_release": f"a note starts on a hold's lane less than {gap_ms:g} ms after the"
+        " hold ends, or on its end beat: release and press (nearly) coincide",
         "degenerate_hold": "a hold does not end after it starts",
         "outside_audio": "a note lies outside the audio",
     }

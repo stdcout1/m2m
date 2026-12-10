@@ -183,6 +183,13 @@ def test_checks_fire_on_their_cases_only():
     assert _checks([_n(1000), _n(1050)]) == {"short_gap": 1}
     assert _checks([_n(1000), _n(1050)], gap_ms=40) == {}
     assert _checks([_n(1000, end_ms=1000)]) == {"degenerate_hold": 1}
+    # With beats, inside a hold is decided on beats: a measured note 15 ms early of the
+    # hold's end beat is a release, one a beat inside is not.
+    hold = {**_n(1000, end_ms=2000), "beat": [0, 0, 1], "end_beat": [2, 0, 1]}
+    early = {**_n(1985), "beat": [2, 0, 1]}
+    inner = {**_n(1985), "beat": [1, 1, 2]}
+    assert _checks([hold, early]) == {"hold_release": 1}
+    assert _checks([hold, inner]) == {"note_in_hold": 1}
     assert _checks([_n(99_990, end_ms=100_500)]) == {"outside_audio": 1}
 
 
