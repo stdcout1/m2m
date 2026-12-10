@@ -1,0 +1,51 @@
+{
+  "model_id": "events.vocal_bp_vop",
+  "version": "0.1.0",
+  "bias_ms": 24.988662,
+  "bias_samples_at_44100": 1102,
+  "n": 149,
+  "mad_ms": 13.106576,
+  "spread_between_cases_ms": 16.06576,
+  "stable": false,
+  "per_case": {
+    "vox_detached_84/vox": {
+      "n": 24,
+      "median_ms": 16.258503,
+      "mad_ms": 18.390023
+    },
+    "vox_detached_120/vox": {
+      "n": 19,
+      "median_ms": 16.961451,
+      "mad_ms": 19.954649
+    },
+    "vox_detached_150/vox": {
+      "n": 23,
+      "median_ms": 17.981859,
+      "mad_ms": 12.44898
+    },
+    "vox_legato_96/vox": {
+      "n": 26,
+      "median_ms": 31.678005,
+      "mad_ms": 9.68254
+    },
+    "vox_legato_120/vox": {
+      "n": 31,
+      "median_ms": 31.360544,
+      "mad_ms": 5.600907
+    },
+    "vox_legato_132/vox": {
+      "n": 26,
+      "median_ms": 32.324263,
+      "mad_ms": 9.512472
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "vocal_proxy@0.1.0",
+    "generator_version": "0.1.0",
+    "cases": ["vox_detached_84/vox", "vox_detached_120/vox", "vox_detached_150/vox", "vox_legato_96/vox", "vox_legato_120/vox", "vox_legato_132/vox"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "2026-12-10T19:48:05Z"
+}

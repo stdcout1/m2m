@@ -1,0 +1,17 @@
+# Track V (detect): `split` with the vocal stem's events from events.bp_noteband
+# (docs/tracks/V/detect.md). Basic Pitch's vocal notes timed by the flux in their harmonic bands (SPLIT E-band).
+# Every other instrument keeps split's events: bp_attack runs on the other pitched stems only.
+# The events list is repeated whole because `extends` replaces a key; lattice and select are split's.
+name: split_vocal_noteband
+extends: split
+description: "split, its vocal notes timed by bp_noteband (E-band: flux in the note's harmonic bands)."
+events:
+  - backend: adtof_mix
+  - backend: bp_attack
+    params:
+      stems: [bass, other, guitar, piano]
+    split_only: true
+  - backend: bp_noteband
+    params:
+      stems: [vocals]
+    split_only: true

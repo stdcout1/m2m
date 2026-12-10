@@ -9,6 +9,7 @@ import pytest
 from m2m.backends import events_split_notes as esn
 from m2m.backends import events_vocal_bp as evb
 from m2m.backends import events_vocal_lib as vl
+from m2m.jsonio import write_json
 from m2m.stages import make_backend
 
 SR = 44100
@@ -112,7 +113,85 @@ def test_vocal_bp_periodic_retimes_notes():
     assert info["anchor_samples"] < 0
 
 
+def test_orphans_are_dropped_or_shifted(monkeypatch, tmp_path):
+    rng = np.random.default_rng(6)
+    starts = [20000, 50000, 80000]
+    x = np.zeros(110000)
+    for s in starts:
+        x += voice(len(x), s, 196.0) * (np.arange(len(x)) < s + 20000)
+    x += rng.normal(0, 1e-4, len(x))
+    notes = [esn.Note("vocals", s + 500, s + 9000, 55, 0.5, 0.6) for s in starts]
+    # Basic Pitch re-articulating the last held note: same pitch, no quiet point, no transition
+    notes.append(esn.Note("vocals", 89500, 99000, 55, 0.5, 0.6))
+    b = make_backend("events", "vocal_bp_periodic", {"reference": "frame", "anchor_min": 2})
+    _times, how, _info = b.note_times("vocals", x, SR, notes)
+    assert how == ["rise"] * 3 + [evb.DROPPED]
+    kept = make_backend(
+        "events", "vocal_bp_periodic", {"reference": "frame", "anchor_min": 2, "orphans": "shift"}
+    )
+    times, how, _info = kept.note_times("vocals", x, SR, notes)
+    assert how[:3] == ["rise"] * 3 and how[3].endswith("+shift")
+    assert times[3] < 89500  # Basic Pitch's time plus the (negative) anchor shift
+
+    def fake_detect(self, inp, out_dir):  # the base writes timing.json and one row per note
+        write_json(
+            out_dir / "timing.json",
+            {
+                "stems": {
+                    "vocals": {"notes": [[0, 0, 55, h] for h in ("rise", evb.DROPPED, "legato")]}
+                }
+            },
+        )
+        return [{"sample": i} for i in range(3)]
+
+    monkeypatch.setattr(esn._RetimedBasicPitch, "detect", fake_detect)
+    assert [r["sample"] for r in b.detect(None, tmp_path)] == [0, 2]
+
+
 def test_unknown_peak_rule_fails():
     x = voice(SR, 20000, 200.0)
     with pytest.raises(ValueError):
         vl.periodic_rise(x, SR, 20500, 55, {**evb.PERIODIC_DEFAULTS, "peak": "median"})
+
+
+def test_fogd_peaks_at_a_rise():
+    from scipy.signal import fftconvolve
+
+    from m2m.backends import events_vocal_vop as vop
+
+    e = np.zeros(1000)
+    e[500:] = 1.0
+    out = fftconvolve(e, vop.fogd(101, 12.5), mode="same")
+    assert abs(int(np.argmax(out)) - 500) <= 1 and out.max() > 0
+
+
+def test_vocal_bp_vop_times_near_the_vowel():
+    starts = [20000, 50000, 80000]
+    x = np.zeros(110000)
+    for s in starts:
+        x += voice(len(x), s, 196.0) * (np.arange(len(x)) < s + 20000)
+    x += np.random.default_rng(4).normal(0, 1e-4, len(x))
+    notes = [esn.Note("vocals", s + 500, s + 15000, 55, 0.5, 0.6) for s in starts]
+    b = make_backend("events", "vocal_bp_vop", {"reference": "frame", "anchor_min": 2})
+    assert b.info.measures_time
+    times, how, _info = b.note_times("vocals", x, SR, notes)
+    assert how == ["vop"] * 3
+    assert all(abs(t - s) <= 0.010 * SR for t, s in zip(times, starts, strict=True))
+
+
+def test_vocal_voicing_finds_notes_and_pitch_changes():
+
+    n = 3 * SR
+    m = np.full(n, np.nan)
+    m[int(0.5 * SR) : int(1.2 * SR)] = 57.0  # a note after silence
+    m[int(1.6 * SR) : int(2.0 * SR)] = 60.0  # another, then legato to 64 at 2.0 s
+    m[int(2.0 * SR) : int(2.6 * SR)] = 64.0
+    f0 = np.where(np.isnan(m), 0.0, 440.0 * 2 ** ((np.nan_to_num(m) - 69) / 12))
+    x = 0.2 * pulses(f0) * ~np.isnan(m) + np.random.default_rng(5).normal(0, 1e-4, n)
+    b = make_backend("events", "vocal_voicing")
+    assert b.info.measures_time and b.info.license == "MIT"
+    notes, _info = b.notes(x, SR)
+    got = [(round(nt["sample"] / SR, 3), round(nt["pitch"]), nt["how"]) for nt in notes]
+    assert [g[1] for g in got] == [57, 60, 64], got
+    assert abs(got[0][0] - 0.5) <= 0.003 and abs(got[1][0] - 1.6) <= 0.003, got
+    assert abs(got[2][0] - 2.0) <= 0.007, got  # an abrupt change: a split or a short gap

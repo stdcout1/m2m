@@ -1,17 +1,17 @@
 {
   "model_id": "events.vocal_bp_periodic",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "bias_ms": 20.69161,
   "bias_samples_at_44100": 912,
-  "n": 166,
-  "mad_ms": 4.353741,
+  "n": 162,
+  "mad_ms": 4.297052,
   "spread_between_cases_ms": 4.852608,
   "stable": false,
   "per_case": {
     "vox_detached_84/vox": {
       "n": 25,
-      "median_ms": 21.133787,
-      "mad_ms": 4.104308
+      "median_ms": 20.997732,
+      "mad_ms": 4.331066
     },
     "vox_detached_120/vox": {
       "n": 24,
@@ -29,9 +29,9 @@
       "mad_ms": 3.922902
     },
     "vox_legato_120/vox": {
-      "n": 34,
-      "median_ms": 19.671202,
-      "mad_ms": 3.628118
+      "n": 30,
+      "median_ms": 20.238095,
+      "mad_ms": 3.038549
     },
     "vox_legato_132/vox": {
       "n": 27,
@@ -47,5 +47,5 @@
     "variant": "flac"
   },
   "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
-  "created_utc": "2026-12-10T19:40:51Z"
+  "created_utc": "2026-12-10T20:01:15Z"
 }

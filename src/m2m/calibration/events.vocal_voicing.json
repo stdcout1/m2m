@@ -1,0 +1,51 @@
+{
+  "model_id": "events.vocal_voicing",
+  "version": "0.1.0",
+  "bias_ms": 22.290249,
+  "bias_samples_at_44100": 983,
+  "n": 125,
+  "mad_ms": 2.993197,
+  "spread_between_cases_ms": 1.870748,
+  "stable": false,
+  "per_case": {
+    "vox_detached_84/vox": {
+      "n": 25,
+      "median_ms": 21.904762,
+      "mad_ms": 4.807256
+    },
+    "vox_detached_120/vox": {
+      "n": 24,
+      "median_ms": 23.276644,
+      "mad_ms": 4.557823
+    },
+    "vox_detached_150/vox": {
+      "n": 28,
+      "median_ms": 21.405896,
+      "mad_ms": 8.061224
+    },
+    "vox_legato_96/vox": {
+      "n": 16,
+      "median_ms": 21.780045,
+      "mad_ms": 1.9161
+    },
+    "vox_legato_120/vox": {
+      "n": 16,
+      "median_ms": 22.517007,
+      "mad_ms": 1.133787
+    },
+    "vox_legato_132/vox": {
+      "n": 16,
+      "median_ms": 22.44898,
+      "mad_ms": 0.975057
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "vocal_proxy@0.1.0",
+    "generator_version": "0.1.0",
+    "cases": ["vox_detached_84/vox", "vox_detached_120/vox", "vox_detached_150/vox", "vox_legato_96/vox", "vox_legato_120/vox", "vox_legato_132/vox"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "2026-12-10T20:08:57Z"
+}

@@ -88,22 +88,27 @@ def load_rwc(work: Path = WORK_RWC, cases: list[str] | None = None, with_bp=True
     return out
 
 
-def load_proxy(variant: str = "vox", signal: str = "true", with_bp=True) -> list[Item]:
-    """vocal_proxy items of one variant; signal `true` (the vocal stem) or `mix`."""
-    index = read_json(PROXY / "index.json")
+def load_proxy(
+    variant: str | None = "vox", signal: str = "true", with_bp=True, root: Path = PROXY
+) -> list[Item]:
+    """Items of a vocal dataset in Tier A layout (vocal_proxy by default; the truth set's too):
+    one variant (None: all), signal `true` (stems/vocals.flac) or `mix` (mix.flac)."""
+    index = read_json(root / "index.json")
     out = []
     for it in index["items"]:
-        if it["variant"] != variant:
+        if variant is not None and it.get("variant") != variant:
             continue
-        d = PROXY / it["case"] / variant
-        x, sr = _mono(d / "stems" / "vocals.flac" if signal == "true" else d / "mix.flac")
-        mix, _ = _mono(d / "mix.flac")
-        truth = read_json(d / "truth.chart.json")
+        d = (root / it["truth"]).parent
+        x, sr = _mono(d / "stems" / "vocals.flac" if signal == "true" else root / it["file"])
+        mix, _ = _mono(root / it["file"])
+        truth = read_json(root / it["truth"])
         evs = [e for e in truth["events"] if e["stem"] == "vocals"]
         item = Item(it["id"], x, sr, sm.truth_onsets(evs, "vocals", sr), evs, mix)
-        item.meta = {"phrasing": read_json(d / "case.json")["phrasing"]}
+        case = d / "case.json"
+        item.meta = read_json(case) if case.exists() else {}
         if with_bp:
-            item.notes = bp_notes(x, sr, f"proxy_{it['id'].replace('/', '_')}_{signal}")
+            tag = f"{root.name}_{it['id'].replace('/', '_')}_{signal}"
+            item.notes = bp_notes(x, sr, tag.replace("vocal_proxy_", "proxy_", 1))
         out.append(item)
     return out
 

@@ -15,8 +15,13 @@ pitch change with no break) at the midpoint of its pitch transition (docs/tracks
 2. A note with no quiet point whose previous note (ending within `legato_gap_ms` of its start)
    has another pitch: `transition_midpoint`, where the sung pitch crosses halfway between
    the two.
-3. Otherwise Basic Pitch's time plus the stem's anchor shift: the median, over the notes timed
-   by 1, of (onset - Basic Pitch time), so every note of the stem keeps one time convention.
+3. Otherwise the note is an orphan: the stem shows no onset for it (no rise from a quiet point,
+   no pitch transition), so it is mostly Basic Pitch re-articulating a held note (vibrato, a
+   swell). `orphans: drop` (default since 0.2.0) leaves it out: on RWC-P 8 of 517 orphans
+   matched an F0 onset, and dropping them raised the held-out half's tight F1 at 10 ms from
+   0.367 to 0.428 with the same p95. `orphans: shift` (0.1.0) keeps it at Basic Pitch's time
+   plus the stem's anchor shift: the median, over the notes timed by 1, of (onset - Basic
+   Pitch time), so every note of the stem keeps one time convention.
 
 Candidates carry `bp_sample`, Basic Pitch's own time (handoff rule 5: the raw detector's time
 beside the refined one); timing.json lists per note Basic Pitch's time, the new time and the
@@ -31,7 +36,8 @@ from pathlib import Path
 
 from m2m.backends import events_split_notes as esn
 from m2m.backends import events_vocal_lib as vl
-from m2m.stages import BackendInfo, register
+from m2m.jsonio import read_json
+from m2m.stages import BackendInfo, StageInputs, register
 
 PERIODIC_DEFAULTS = {
     "hop_ms": 0.25,
@@ -58,6 +64,9 @@ LEGATO_DEFAULTS = {
     "legato_before_ms": 60.0,
     "legato_after_ms": 40.0,
 }
+
+
+DROPPED = "dropped"  # an orphan note under `orphans: drop`
 
 
 def previous_notes(notes: list, gap_samples: float) -> list[int | None]:
@@ -96,6 +105,7 @@ class VocalBpPeriodic(esn._RetimedBasicPitch):
         "sung notes with pitch and length on the vocal stem; start at the vowel onset",
         "Model nmp.onnx bundled with basic-pitch 0.4.0 (Apache-2.0); periodic power, legato "
         "midpoint: own code (MIT).",
+        version="0.2.0",
     )
     defaults = {
         **esn.BP_DEFAULTS,
@@ -103,8 +113,16 @@ class VocalBpPeriodic(esn._RetimedBasicPitch):
         "reference": "subframe",  # frame | subframe
         **PERIODIC_DEFAULTS,
         **LEGATO_DEFAULTS,
+        "orphans": "drop",  # drop | shift: a note with neither a rise nor a legato transition
         "anchor_min": 8,
     }
+
+    def detect(self, inp: StageInputs, out_dir: Path) -> list[dict]:
+        rows = super().detect(inp, out_dir)
+        # timing.json lists every note's rule in the order the rows were made (stem by stem)
+        stems = read_json(out_dir / "timing.json")["stems"].values()
+        how = [n[3] for stem in stems for n in stem["notes"]]
+        return [r for r, h in zip(rows, how, strict=True) if h != DROPPED]
 
     def code_files(self) -> list[Path]:
         return sorted({*super().code_files(), Path(vl.__file__)})
@@ -131,6 +149,10 @@ class VocalBpPeriodic(esn._RetimedBasicPitch):
         rises = [t if h == "rise" else None for t, h in out]
         shift = esn.anchor_shift(rises, ref, p)
         info = {"anchor_samples": None if shift is None else round(shift, 2), "rise_db": rise_db}
+        if p["orphans"] == "drop":  # detect leaves these out; their time stays the reference
+            return [(t, h) if t is not None else (None, DROPPED) for t, h in out], info
+        if p["orphans"] != "shift":
+            raise ValueError("orphans must be 'drop' or 'shift'")
         if shift is None:  # too few rises: the others keep the reference time
             return out, info
         return [
