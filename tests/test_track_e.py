@@ -404,6 +404,46 @@ def test_a_bass_event_runs_through_a_kick_that_starts_no_sound(tmp_path):
     assert abs(note["sample"] + note["duration_samples"] - end) < 0.002 * SR
 
 
+def test_a_kick_takes_a_length_only_from_an_808_it_is_one_sound_with(tmp_path):
+    """m2m.sustain 0.4.0, step 4. An 808 that is the kick (the drum stem holds no kick) keeps
+    its length; a bass guitar's note under a real kick does not (RWC_P037 at 7.51 s); a sine
+    808 layered under a real kick keeps it by the sub-bass test (the 808 set's layered_130)."""
+    from m2m import audio as audio_io
+    from m2m import sustain, synth_808
+
+    n = SR * 4
+    beat = round(SR * 60 / 120)
+    kick = np.zeros(n)
+    kick[SR : SR + int(0.4 * SR)] = 0.8 * _tier_a_kick()
+    rng = np.random.default_rng(0)
+    sine808 = np.zeros(n)
+    sine808[SR : SR + 2 * beat] = 0.5 * synth_808.sound_808(29, 2 * beat, synth_808.CASES[0], rng)
+    guitar = _bass_notes([(SR, 2 * beat, 40, 0.9)], n)
+    silent = np.zeros(n)
+
+    def run(drums, bass):
+        paths = {}
+        for name, x in (("drums", drums), ("bass", bass)):
+            paths[name] = tmp_path / f"{name}.flac"
+            audio_io.write_flac16(paths[name], np.stack([x, x], axis=1), SR)
+        events = [_kick(SR)]
+        stats = sustain.apply(events, paths, n, SR, sustain.settings({}))
+        return events[0].get("duration_samples"), stats["one_sound"]
+
+    length, verdicts = run(silent, sine808)
+    assert length and verdicts == {"drum": 1, "sub": 0, "not_one_sound": 0}
+    length, verdicts = run(kick, guitar)
+    assert length is None and verdicts["not_one_sound"] == 1
+    length, verdicts = run(kick, sine808)
+    assert length and verdicts["sub"] == 1
+    # off: 0.3.0, every sound the kick starts gives it a length
+    events = [_kick(SR)]
+    paths = {"drums": tmp_path / "drums.flac", "bass": tmp_path / "bass.flac"}
+    audio_io.write_flac16(paths["bass"], np.stack([guitar, guitar], axis=1), SR)
+    sustain.apply(events, paths, n, SR, sustain.settings({"one_sound": False}))
+    assert events[0]["duration_samples"]
+
+
 def test_lattice_sustain_is_off_by_default_and_validated():
     import pytest
 
