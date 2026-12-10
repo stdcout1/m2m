@@ -583,6 +583,7 @@ def cmd_backends(a) -> int:
         if mid == ring.MODEL_ID and i.measures_time:  # an end bias per class, one file
             by = ring.end_biases()["by_class"]
             bias += "; end bias " + ", ".join(f"{k} {v:+.1f} ms" for k, v in sorted(by.items()))
+            bias += "" if ring.DEFAULTS["end_bias"] else " (not removed: lattice.ring.end_bias)"
         if not a.check:
             print(f"{mid:<24} {i.version:<7} {i.license_class:<15} {i.name}{bias}")
     for mid, info in timed:

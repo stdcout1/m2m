@@ -574,7 +574,10 @@ class Pipeline:
                 "version": ring.INFO.version,
                 "role": ring.INFO.role,
                 "license": ring.INFO.license,
-                "bias_samples": round(rb["by_class"].get("cymbal", 0.0) * sr / 1000.0),
+                # the end bias removed (none unless lattice.ring.end_bias: it is unstable)
+                "bias_samples": round(rb["by_class"].get("cymbal", 0.0) * sr / 1000.0)
+                if cfg["ring"].get("end_bias")
+                else 0,
             }
         stem_offset_ms = None
         timing_material = None

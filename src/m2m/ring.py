@@ -28,9 +28,12 @@ averaged over `smooth_ms`, in dB):
      hi-hat under the cymbal), the other's next hit: its ring covers the band. A hit of such
      a class within `under_ms` of the other's hit gets no length;
    - `audio_end`: the audio's last sample.
-3. The fade and choke ends move by the class's calibrated end bias (calibration file
-   CALIBRATION_FILE: the median of the measured minus the true end on track E's synthetic
-   cymbal set, scripts/track_e/calibrate_ring.py); next-hit ends are hit times and do not.
+3. With `end_bias: true`, the fade and choke ends move by the class's calibrated end bias
+   (calibration file CALIBRATION_FILE: the median of the measured minus the true end on
+   track E's synthetic cymbal set, scripts/track_e/calibrate_ring.py); next-hit ends are hit
+   times and do not. Off by default: the cymbal's bias is unstable (0.2.1: +35 ms over 15
+   ends, case medians -53 to +111 ms; +111 ms on the true stem), so it comes from that set's
+   busy mix, not from the rule. It is reported, not removed.
 4. Lengths under the class's minimum are dropped: `min_ms` (150 ms), or the class's own in
    `min_ms_by_class`. The hi-hat's is 300 ms: the drum detector gives one hi-hat class, and
    closed hi-hats ring as long as open ones up to about 300 ms to the 20 dB point (on E-GMD's
@@ -57,7 +60,7 @@ from m2m.audio import read_pcm16
 from m2m.stages import BackendInfo
 
 # 0.1.0: fade 20 dB, choke, next hit of the same class; end bias per class.
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 MODEL_ID = "lattice.ring"
 CALIBRATION_FILE = "lattice.ring.json"
 INFO = BackendInfo(
@@ -107,8 +110,8 @@ DEFAULTS = {
     "min_ms": 150.0,
     # a class's own minimum length (step 4): an open hi-hat must ring longer than a closed one
     "min_ms_by_class": {"hihat": 300.0},
-    # remove the calibrated end bias (step 3); False: raw frame ends
-    "end_bias": True,
+    # remove the calibrated end bias (step 3); off: the measured bias is unstable
+    "end_bias": False,
 }
 
 
