@@ -611,8 +611,17 @@ The human: "yes" to full-rate Slakh and RWC-P. Track SPLIT, docs/tracks/SPLIT.md
 - **Recorded music, a caution that cannot rank:** against RWC-P's MIDI at 50 ms, measured
   (off-grid) drums lead `split`'s grid drums by +0.027 [+0.009, +0.049] and an off-grid bass
   leads by +0.109 [+0.071, +0.148]: real performances put notes off the grid that the grid
-  charts drop. The benches ran before absorb (C, 084f00d); `split`'s drum and bass numbers are
-  being rerun on main.
+  charts drop.
+- **Absorb confirmed on the larger sets** (SPLIT.md 6.11, e435c6b; `split` at split_v1 0.7.0
+  against the 1447f2b rows, metrics rescored on one code). Only drums change; every leading
+  group keeps its members on all four Slakh sets and RWC-P, and Tier A's per-instrument gate
+  still passes (drums expert p99 2.34 / 2.65 / 3.53 ms). Drums expert F1@10 on tight truth ties
+  everywhere; recall falls where kicks inside 808s are common (BabySlakh -0.011, 3.3 % of its
+  drum notes; test split -0.001, 0.4 %). Drum holds from normal up are 2.4 to 9.6 times as
+  many, every earlier hold kept, no tap on a hold's own lane; hold precision stays 0.94 to 0.99
+  on Slakh, hold recall at 50 ms rises (test split 0.06 -> 0.80). To watch: on RWC-P (loose MIDI
+  truth, cannot rank) drum hold precision falls to about 0.49: half the longer holds on
+  recorded songs match no sustained bass note there. Worth an ear on recorded music.
 - **Separator note:** on the separated test split the vocal stem has energy on 4 songs with no
   voice, so every profile charts 325 false vocal notes; the empty-stem flags do not catch it.
 
