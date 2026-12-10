@@ -243,7 +243,9 @@ def test_kick_808_holds_in_the_drums_chart(tmp_path):
 
 def test_drum_targets_lift_easy_to_the_default_and_spread_the_rest():
     """Rule 2 (0.6.0): drums' easy tier takes the default's easy target; the harder tiers keep
-    their relative spacing above it; other instruments and busy drum parts are unchanged."""
+    their relative spacing above it; other instruments and busy drum parts are unchanged.
+    0.6.1: a part no denser than the easy target leaves no room to spread, so the harder tiers
+    take their caps (the whole part), not easy's target (one chart with it)."""
     b = make_backend("select", "split_v1", {})
     plain = make_backend("select", "split_v1", {"tier_targets": {}})
 
@@ -260,7 +262,13 @@ def test_drum_targets_lift_easy_to_the_default_and_spread_the_rest():
     }
     assert targets(b, "bass", 3.1) == targets(plain, "bass", 3.1)
     assert targets(b, "drums", 6.0) == targets(plain, "drums", 6.0)  # relative easy is 1.5
-    assert set(targets(b, "drums", 1.0).values()) == {1.5}  # never below the easier tier
+    whole = {"easy": 1.5, "normal": 3.0, "hard": 5.0, "expert": 8.0}
+    assert targets(b, "drums", 1.0) == whole
+    assert targets(b, "drums", 1.5) == whole
+    assert targets(b, "drums", 1.6)["normal"] == 1.5267  # room again: spread, at least easy
+    pinned = make_backend("select", "split_v1", {"tier_targets": {"drums": {"hard": 0.5}}})
+    assert targets(pinned, "drums", 3.1)["expert"] == 3.1  # a lowered tier lifts nothing
+    assert targets(pinned, "drums", 3.1)["hard"] == 1.395  # and is never below the easier one
 
 
 def test_easy_drums_hold_the_default_easy_808s(tmp_path):

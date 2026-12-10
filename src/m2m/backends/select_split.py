@@ -19,13 +19,15 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    absolute one. When that lifts a tier above its relative target, each harder tier without
    its own keeps its relative spacing between the lifted one and the instrument's activity:
    lifted + (frac - lifted frac) / (1 - lifted frac) * (activity - lifted), if that is more
-   than its relative target. A tier's target is never below the easier tier's. By default
-   the drums' easy tier takes the default profile's easy target (heuristic_v1's
-   DEFAULT_TIERS, 1.5 per second; 0.6.0): the drums chart is the default's whole-song chart's
-   material, its easy tier then the default's easy positions, and every 808 the default
-   holds in easy is held there too (rule 5). A busy part (from 6 positions per second) keeps
-   its relative ladder; a sparse one (bladee's drums, 3.1) gets the default's easy and its
-   harder tiers spread above it.
+   than its relative target. A part no denser than the lifted tier leaves no room to spread:
+   its harder tiers take their caps and play the whole part, as the default's harder tiers
+   do (0.6.1; at the lifted target they were one chart with it). A tier's target is never
+   below the easier tier's. By default the drums' easy tier takes the default profile's easy
+   target (heuristic_v1's DEFAULT_TIERS, 1.5 per second; 0.6.0): the drums chart is the
+   default's whole-song chart's material, its easy tier then mostly the default's easy
+   positions, and the 808s the default holds in easy are held there too (rule 5). A busy
+   part (from 6 positions per second) keeps its relative ladder; a sparse one (bladee's
+   drums, 3.1) gets the default's easy and its harder tiers spread above it.
 3. Positions per tier: heuristic_v1 with those targets on the instrument's events alone
    (phrases, intensity pacing, repeats, strict subset tiers; one stem, so no layer switching).
 4. Notes per chosen position. Without lanes: heuristic_v1's note (one per position, the other
@@ -111,6 +113,7 @@ class SplitSelector(SelectorBackend):
     key = "split_v1"
     info = BackendInfo(
         name="split selector v1 (heuristic_v1 per instrument)",
+        # 0.6.1: a part no denser than a lifted tier: its harder tiers at their caps;
         # 0.6.0: drums' easy tier at the default's easy target, harder tiers spread above
         #        it (`tier_targets`), so it holds the default's easy 808s;
         # 0.5.0: whole-song charts are heuristic_v1's own on the lattice's events alone (no
@@ -119,7 +122,7 @@ class SplitSelector(SelectorBackend):
         # 0.4.0: `instrument` and `lanes` fields (the contract's split charts);
         # 0.3.0: holds from heuristic_v1's planner (the default's settings), kicks included;
         # 0.2.1: `off_grid` may list instruments (same charts otherwise)
-        version="0.6.0",
+        version="0.6.1",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -278,7 +281,10 @@ class SplitSelector(SelectorBackend):
                     pin = (frac, value)
             elif pin is not None:  # keep the relative spacing between the pin and the top
                 f0, t0 = pin
-                value = max(rel, min(cap, t0 + (frac - f0) / (1 - f0) * (nps - t0)))
+                if nps <= t0:  # no room above the pin: the whole part, as the default plays it
+                    value = cap
+                else:
+                    value = max(rel, min(cap, t0 + (frac - f0) / (1 - f0) * (nps - t0)))
             else:
                 value = rel
             target[t["tier"]] = floor = max(round(value, 4), floor)
