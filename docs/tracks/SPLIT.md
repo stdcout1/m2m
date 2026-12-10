@@ -134,6 +134,15 @@ from `shared/datasets/babyslakh_16k` in about 3 minutes).
   rendered; all_src.mid is Lakh's original), timed by that file's clock. Drums by the General
   MIDI percussion map (kick, snare, hihat, tom, cymbal; pedal hi-hat and hand percussion left
   out and counted). Pitched parts: class `note`, `pitch_midi`, `duration_samples`.
+- **Ends (0.2.0, 2026-12-10).** A note held past the excerpt ends at its last sample, and its
+  `end_beat` follows lattice step 5 (the grid position below when the nearest lies past the
+  audio). That is the rule main's lattice applies to every chart since 1148ec5. Before it, 183
+  of the 20 excerpts' notes ran up to 7.2 s past the audio (other 81, piano 58, guitar 26,
+  bass 18; track E's count, and `lengths_cut_at_end` in case.json). A hold could then match
+  only because both it and its truth ran past the audio. Audio files are byte for byte the
+  0.1.0 ones; only those lengths and end_beats changed. Five more end_beats changed without a
+  length change (4 guitar, 1 other): their notes end inside the audio, but the nearest grid
+  position lies past it.
 - **Alignment, measured per Slakh stem.** A sampled instrument does not sound at its note-on.
   On each isolated stem, the distance from note-on to the audible start of isolated notes
   (1 ms RMS reaching 10% of the note's peak, 20 dB above what precedes it) gives one constant
@@ -249,6 +258,9 @@ Thirty 45-second excerpts of RWC-P, the first set here with vocal note truth. Bu
   - Every other event keeps its MIDI note-on (`truth.rwc_midi`), which splitmetrics treats as
     loose. So the `*_tight` metrics score vocals on F0-timed notes only, and the other parts
     have no tight truth.
+  - Pitched notes keep their MIDI length. A note held past the excerpt ends at its last
+    sample, by the rule of 2.2 (0.2.0): 227 lengths are cut (other 73, piano 66, guitar 53,
+    vocals 22, bass 13), the longest by 34.1 s.
 - **The MIDI is loose, measured on the voice.**
   - Over all 100 songs, a median 35 % of a song's vocal notes pair with a voicing onset
     (13,071 notes in all).
