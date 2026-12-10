@@ -170,17 +170,15 @@ def _kick(sample, cls="kick", stem="drums", source="events.adtof_mix", **kw):
     return e
 
 
-def test_bass_events_put_each_808_on_the_bass_stem_at_its_own_attack(tmp_path):
-    """synth_808's 808s (the pitch sweep from 2.5x the note) on a bass stem. Each kick that
-    starts one gives a bass note at the stem's attack (within the 808 set's calibration),
-    with the 808's length and pitch; a Basic Pitch note 30 ms late merges into it (its pitch
-    kept); a kick 12 ms off the stem's attack gives none; and the option is off by default."""
+def _808_stem(tmp_path):
+    """synth_808's 808s (the pitch sweep from 2.5x the note) on a bass stem: (path, starts,
+    num_samples). Starts 0.6, 0.6 and 0.9 s apart (beats 0, 1, 2 and 3.5 at 100 BPM)."""
     from m2m import audio as audio_io
-    from m2m import sustain, synth_808
+    from m2m import synth_808
 
     case = synth_808.CASES[0]  # sine_150: decay 0.9 s
     rng = np.random.default_rng(0)
-    starts = [SR, SR + 26460, SR + 52920, SR + 92610]  # 0.6, 0.6 and 0.9 s apart
+    starts = [SR, SR + 26460, SR + 52920, SR + 92610]
     pitches = [29, 29, 31, 29]
     n = SR * 5
     x = np.zeros(n)
@@ -189,6 +187,17 @@ def test_bass_events_put_each_808_on_the_bass_stem_at_its_own_attack(tmp_path):
         x[s:stop] += 0.5 * synth_808.sound_808(p, stop - s, case, rng)
     path = tmp_path / "bass.flac"
     audio_io.write_flac16(path, np.stack([x, x], axis=1), SR)
+    return path, starts, n
+
+
+def test_bass_events_put_each_808_on_the_bass_stem_at_its_own_attack(tmp_path):
+    """Each kick that starts an 808 gives a bass note at the stem's attack (within the 808
+    set's calibration), with the 808's length and pitch; a Basic Pitch note 30 ms late merges
+    into it (its pitch kept); a kick 12 ms off the stem's attack gives none; and the option is
+    off by default."""
+    from m2m import sustain
+
+    path, starts, n = _808_stem(tmp_path)
     late = round(0.012 * SR)
     events = [
         _kick(starts[0]),
@@ -226,6 +235,53 @@ def test_bass_events_put_each_808_on_the_bass_stem_at_its_own_attack(tmp_path):
     plain = [_kick(s) for s in starts]
     sustain.apply(plain, {"bass": path}, n, SR, sustain.settings({}))
     assert all(e["stem"] == "drums" for e in plain) and plain[0]["duration_samples"]
+
+
+def test_the_lattice_puts_bass_events_in_the_split_only_layer(tmp_path):
+    """Step 4 of m2m.lattice: the bass-stem 808 notes are split-only. The other events (ids,
+    lengths, beats) are the ones bass_events off gives; the notes join the split-only layer,
+    merge with its Basic Pitch note there and continue the ids."""
+    from fractions import Fraction as F
+
+    from m2m import lattice
+    from m2m.audio import CanonicalAudio
+
+    path, starts, n = _808_stem(tmp_path)
+    beat = 26460
+    tm_doc = {
+        "kind": "piecewise_constant",
+        "anchors": [
+            {"beat": [0, 0, 1], "sample": SR},
+            {"beat": [8, 0, 1], "sample": SR + 8 * beat},
+        ],
+        "time_signatures": [{"beat": [0, 0, 1], "numerator": 4, "denominator": 4}],
+    }
+    audio = CanonicalAudio(None, np.zeros((n, 1), dtype=np.int16), SR)
+    kicks = [_kick(s, source="events.a") for s in starts]
+    bp = _kick(starts[1] + round(0.03 * SR), "note", "bass", "events.bp_attack", pitch_midi=41)
+    cands = [*kicks, {**bp, "split_only": True}]
+    for c in cands:
+        c.pop("raw_sample"), c.pop("timing_source")
+    stems = {"bass": path}
+
+    def build(bass_events: bool):
+        sus = {"classes": ["kick"], "stem": "bass", "bass_events": bass_events}
+        cfg = lattice.settings({"refine_classes": [], "sustain": sus})
+        return lattice.build_layers(audio, tm_doc, [dict(c) for c in cands], stems, cfg)
+
+    off, off_split, _ = build(False)
+    on, on_split, stats = build(True)
+    assert on == off  # the hits' layer: as without bass events
+    ends = [e["sample"] + e["duration_samples"] for e in on]
+    assert np.allclose(ends, [*starts[1:], n], atol=0.005 * SR), ends  # each to the next 808
+    assert len(off_split) == 1 and len(on_split) == 4  # 4 notes; the BP note merged into one
+    assert [e["id"] for e in on_split] == [f"e{len(on) + j:05d}" for j in range(4)]
+    assert all(e["stem"] == "bass" and e["class"] == "note" for e in on_split)
+    assert [F(*e["beat"][1:]) + e["beat"][0] for e in on_split] == [0, 1, 2, F(7, 2)]
+    m = on_split[1]
+    assert m["source"] == "events.bp_attack+lattice.bass808" and m["pitch_midi"] == 41
+    assert stats["merged_models"] == {m["source"]: ["events.bp_attack", "lattice.bass808"]}
+    assert stats["sustain"]["bass_events"]["n"] == 4
 
 
 def test_a_bass_event_runs_through_a_kick_that_starts_no_sound(tmp_path):

@@ -39,7 +39,9 @@ Detectors decide that an event exists; this stage decides exactly when (handoff,
    split-only backends gives. Split-only candidates merge and take lengths among
    themselves; every event votes on their bars' feel (all the evidence, as when one layer
    held them all); their ids continue the numbering. `build_layers` returns the two lists,
-   `build` one array sorted by (sample, id).
+   `build` one array sorted by (sample, id). Track E's bass-stem 808 notes
+   (`sustain.bass_events`) join this layer too: the primary layer's hits make them, and they
+   merge with the split-only notes on the stem.
 
 Low-confidence events are kept with their scores; nothing is thresholded away here.
 """
@@ -495,18 +497,16 @@ def build_layers(
     primary, split = built
     sustain_stats = None
     if cfg["sustain"] is not None:  # track E: lengths of the sounds hits start (m2m.sustain)
+        # bass_events (track E): the stem's notes the hits start go to the split-only layer,
+        # merging with its notes there; the primary layer comes out as without them
         sustain_stats = sustain.apply(
-            primary, stems, audio.num_samples, sr, cfg["sustain"], merged_models
+            primary, stems, audio.num_samples, sr, cfg["sustain"], merged_models, split
         )
         if any(e["class"] in set(cfg["sustain"]["classes"]) for e in split):
             sustain_stats["split_only"] = sustain.apply(
                 split, stems, audio.num_samples, sr, cfg["sustain"], merged_models
             )
-        # bass_events adds notes measured on the stem (and drops the ones they merge)
-        for layer in (primary, split):
-            layer.sort(
-                key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"])
-            )
+        split.sort(key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"]))
     snapper = Snapper(tempo_map, sr, cfg)
     s_primary = [e["sample"] for e in primary]
     s_split = [e["sample"] for e in split]

@@ -36,7 +36,9 @@ measures ends). VERSION is recorded in the lattice stats and its cache key.
 Bass events (`bass_events`, off by default; model `lattice.bass808`). A split chart plays one
 stem's events (spec I9), so a kick cannot stand in for its 808 in the bass chart. With
 `bass_events`, each hit that got a length also gives a `note` event on the stem, timed by
-the stem itself:
+the stem itself. The notes are split-only: the lattice puts them in its split-only layer
+(m2m.lattice, step 4), so the whole-song charts and their events are the profile's without
+them.
 
 - Its time is the stem's attack near the hit (`bass_attacks`): the attack start where the
   stem is quiet just before it (m2m.backends.events_split_notes.attack_starts, the truth
@@ -116,7 +118,8 @@ BASS_MODEL_ID = "lattice.bass808"
 #        length (e8d0d66, not merged).
 # 0.2.0: the stem's own length (a next hit ends it only where the stem starts a sound).
 # 0.3.0: timing confidence 0.3 on the attack-start path (was 1.0); a merged event takes the
-#        other note's strength with its pitch (was the hit's).
+#        other note's strength with its pitch (was the hit's). In the lattice the notes are
+#        split-only (main 56f94de's step 4), so whole-song charts are the profile's without.
 BASS_VERSION = "0.3.0"
 # An attack start's timing confidence: the value bp_attack gives a time from the same rule
 # (events_split_notes), which is also the lattice's for a time no envelope peak refined.
@@ -124,9 +127,10 @@ ATTACK_TIMING_CONFIDENCE = 0.3
 BASS_INFO = BackendInfo(
     name="808 notes on the bass stem (m2m.sustain)",
     version=BASS_VERSION,
-    role="a bass-stem note for each kick that starts an 808: the stem's attack, the 808's "
-    "measured length and pitch. bias_samples is the flux-peak path's; the attack-start "
-    "path's bias is removed separately (calibration/lattice.bass808.json)",
+    role="a bass-stem note for each kick that starts an 808, for split charts only: the "
+    "stem's attack, the 808's measured length and pitch. bias_samples is the flux-peak "
+    "path's; the attack-start path's bias is removed separately "
+    "(calibration/lattice.bass808.json)",
     license="MIT",
     license_class="permissive",
     measures_time=True,
@@ -372,22 +376,22 @@ def pitch_midi(x: np.ndarray, sr: int, start: float, end: float) -> int | None:
 
 
 def _bass_events(
-    events: list[dict],
+    into: list[dict],
     sounds: list[tuple[dict, int, int]],
     x: np.ndarray,
     sr: int,
     cfg: dict,
     merged_models: dict | None,
 ) -> dict:
-    """Add a stem note for each (hit, hit's length, stem's length) in sounds, in place
-    (module docstring)."""
+    """Add a stem note for each (hit, hit's length, stem's length) in sounds to `into`, in
+    place, merging with the stem's notes there (module docstring)."""
     biases = bass_biases()
     ms = sr / 1000.0
     stem = cfg["stem"]
     stats = {"model": BASS_MODEL_ID, "bias_status": biases["status"], "n": 0, "paths": {}}
     stats.update(not_at_hit=0, no_attack=0, merged=0, pitch_measured=0, pitch_none=0)
     attacks = bass_attacks(x, sr, [h["sample"] for h, _l, _s in sounds], biases)
-    others = [e for e in events if e["stem"] == stem and e["class"] not in cfg["classes"]]
+    others = [e for e in into if e["stem"] == stem and e["class"] not in cfg["classes"]]
     others.sort(key=lambda e: e["sample"])
     taken: set[int] = set()
     lo_ms, hi_ms = cfg["bass_merge_ms"]
@@ -440,7 +444,7 @@ def _bass_events(
         new.append(ev)
         stats["n"] += 1
         stats["paths"][path] = stats["paths"].get(path, 0) + 1
-    events[:] = [e for e in events if id(e) not in taken] + new
+    into[:] = [e for e in into if id(e) not in taken] + new
     return stats
 
 
@@ -451,10 +455,13 @@ def apply(
     sr: int,
     cfg: dict,
     merged_models: dict | None = None,
+    bass_into: list[dict] | None = None,
 ) -> dict:
     """Set duration_samples on events (lattice dicts with sample, class) in place; with
-    `bass_events`, also add the stem's notes (and drop the notes they merge, recording the
-    composite sources in merged_models). The caller re-sorts events.
+    `bass_events`, also add the stem's notes to `bass_into` (default: events), merging with
+    the notes there (dropping the ones they merge, recording the composite sources in
+    merged_models). The lattice passes its split-only layer, so the hits' own layer comes
+    out as without bass events. The caller re-sorts the lists.
 
     Returns stats, with the number of lengths each end rule gave. An event that already has a
     duration keeps it."""
@@ -490,5 +497,6 @@ def apply(
             ends[rule] = ends.get(rule, 0) + 1
     stats["ends"] = dict(sorted(ends.items()))
     if cfg["bass_events"]:
-        stats["bass_events"] = _bass_events(events, sounds, x, sr, cfg, merged_models)
+        into = events if bass_into is None else bass_into
+        stats["bass_events"] = _bass_events(into, sounds, x, sr, cfg, merged_models)
     return stats

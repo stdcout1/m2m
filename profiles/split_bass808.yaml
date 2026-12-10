@@ -1,13 +1,14 @@
-# Track E: split charts whose bass part plays the 808s. split_bp_attack_mixed (track SPLIT's
-# per-instrument winner until its `split` profile lands) with m2m.sustain's bass events: each
-# kick that starts an 808 gives a bass-stem note at the stem's own attack, with the 808's
-# measured length and pitch, where that attack lies within 5 ms of the kick; a Basic Pitch
-# note on the stem from -30 to +80 ms around it merges into it (this time and length, Basic
-# Pitch's pitch). docs/tracks/E.md, "Bass-stem 808 events".
+# Track E: the shipped split profile with a bass part that plays the 808s. `split` with
+# m2m.sustain's bass events: each kick that starts an 808 gives a bass-stem note at the stem's
+# own attack, with the 808's measured length and pitch, where that attack lies within 5 ms of
+# the kick; a Basic Pitch note on the stem from -30 to +80 ms around it merges into it (this
+# time and length, Basic Pitch's pitch and strength). The notes are split-only (the lattice's
+# second layer), so the whole-song charts are `split`'s, which are the default's.
+# docs/tracks/E.md, "Bass-stem 808 events".
 # The full lattice block is repeated because `extends` replaces a key, it does not merge it.
 name: split_bass808
-extends: split_bp_attack_mixed
-description: split_bp_attack_mixed with a bass-stem note for every 808 (m2m.sustain bass events).
+extends: split
+description: split with a bass-stem note for every 808 (m2m.sustain bass events, split-only).
 lattice:
   tau_ms: 12
   divisors: [1, 2, 3, 4, 6, 8, 12, 16]

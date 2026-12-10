@@ -6,7 +6,8 @@ work/<song_id>/                      song_id = first 16 hex chars of the source'
   20_tempo/<backend>/      beats.json (raw tracker output), tempo_map.json (bias removed)
   30_events/<backend>/     candidates.jsonl (one detector's events, bias removed)
   35_lattice/              events.json (merged, refined, snapped), lattice.json;
-                           split_events.json (the profile's split_only event backends)
+                           split_events.json (the profile's split_only event backends,
+                           m2m.sustain's bass events)
   40_structure/<backend>/  sections.json
   50_charts/<backend>/     charts.json
   chart.json, validation.json
@@ -275,8 +276,9 @@ class RunResult:
     errors: list[str]
     stage_seconds: dict[str, float]
     out_dir: Path | None = None
-    # Ids of the events that only split charts use (the profile's split_only event backends,
-    # in the file's events array beside the others; empty for any other profile).
+    # Ids of the events that only split charts use (the profile's split_only event backends
+    # and m2m.sustain's bass events, in the file's events array beside the others; empty for
+    # any other profile).
     split_event_ids: frozenset[str] = frozenset()
 
 
@@ -544,6 +546,8 @@ class Pipeline:
             [sha256_file(Path(m.__file__)) for m in (lattice, m2m.dsp, m2m.timebase)]
         )
         sustain_cfg = cfg.get("sustain") or {}
+        # split-only events: the split_only backends', and track E's bass-stem 808 notes
+        has_split = bool(split_only) or bool(sustain_cfg.get("bass_events"))
         if sustain_cfg.get("bass_events"):  # track E: bass-stem 808 notes (m2m.sustain)
             bb = sustain.bass_biases()
             if bb["status"] != "measured":
@@ -578,7 +582,7 @@ class Pipeline:
                 audio, inp.tempo_map, candidates, inp.stems, cfg, stem_offset_ms
             )
             write_json(d / "events.json", events)
-            if split_only:
+            if has_split:
                 write_json(d / SPLIT_EVENTS, split_events)
             write_json(d / "lattice.json", stats)
             return {"n_events": len(events) + len(split_events)}
@@ -618,12 +622,15 @@ class Pipeline:
             do_lattice,
         )
         inp.events = read_json(d_lat / "events.json")
-        inp.split_events = read_json(d_lat / SPLIT_EVENTS) if split_only else None
+        inp.split_events = read_json(d_lat / SPLIT_EVENTS) if has_split else None
         for key, parts in read_json(d_lat / "lattice.json").get("merged_models", {}).items():
             licences = sorted({self.models[m]["license"] for m in parts})
             rule = "time from the one with the better timing_confidence"
             if sustain.BASS_MODEL_ID in parts:  # m2m.sustain's bass events
-                rule = f"time and length from {sustain.BASS_MODEL_ID}, pitch from the other"
+                rule = (
+                    f"time and length from {sustain.BASS_MODEL_ID}, pitch and strength "
+                    "from the other"
+                )
             self.models[key] = {
                 "name": "merged duplicate events",
                 "version": refine_info.version,
