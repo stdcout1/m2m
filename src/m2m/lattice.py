@@ -481,7 +481,13 @@ def build(
     merged.sort(key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"]))
     sustain_stats = None
     if cfg["sustain"] is not None:  # track E: lengths of the sounds hits start (m2m.sustain)
-        sustain_stats = sustain.apply(merged, stems, audio.num_samples, sr, cfg["sustain"])
+        sustain_stats = sustain.apply(
+            merged, stems, audio.num_samples, sr, cfg["sustain"], merged_models
+        )
+        # bass_events adds notes measured on the stem (and drops the ones they merge)
+        merged.sort(
+            key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"])
+        )
     snapper = Snapper(tempo_map, sr, cfg)
     snaps = snapper.snap_all([e["sample"] for e in merged])
 

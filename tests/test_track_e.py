@@ -164,6 +164,65 @@ def test_a_kick_inside_a_held_bass_note_ends_it_unless_asked():
     assert rules[0] == "drop"
 
 
+def _kick(sample, cls="kick", stem="drums", source="events.adtof_mix", **kw):
+    e = {"sample": sample, "raw_sample": sample, "stem": stem, "class": cls, "strength": 0.8}
+    e.update(confidence=0.8, timing_confidence=1.0, timing_source="stem", source=source, **kw)
+    return e
+
+
+def test_bass_events_put_each_808_on_the_bass_stem_at_its_own_attack(tmp_path):
+    """synth_808's 808s (the pitch sweep from 2.5x the note) on a bass stem. Each kick that
+    starts one gives a bass note at the stem's attack (within the 808 set's calibration),
+    with the 808's length and pitch; a Basic Pitch note 30 ms late merges into it (its pitch
+    kept); a kick 12 ms off the stem's attack gives none; and the option is off by default."""
+    from m2m import audio as audio_io
+    from m2m import sustain, synth_808
+
+    case = synth_808.CASES[0]  # sine_150: decay 0.9 s
+    rng = np.random.default_rng(0)
+    starts = [SR, SR + 26460, SR + 52920, SR + 92610]  # 0.6, 0.6 and 0.9 s apart
+    pitches = [29, 29, 31, 29]
+    n = SR * 5
+    x = np.zeros(n)
+    for k, (s, p) in enumerate(zip(starts, pitches, strict=True)):
+        stop = starts[k + 1] if k + 1 < len(starts) else n
+        x[s:stop] += 0.5 * synth_808.sound_808(p, stop - s, case, rng)
+    path = tmp_path / "bass.flac"
+    audio_io.write_flac16(path, np.stack([x, x], axis=1), SR)
+    late = round(0.012 * SR)
+    events = [
+        _kick(starts[0]),
+        _kick(starts[1]),
+        _kick(starts[2] + late),  # the drum stem's time 12 ms after the 808's attack
+        _kick(starts[3]),
+        _kick(starts[1] + round(0.03 * SR), "note", "bass", "events.bp_attack", pitch_midi=41),
+    ]
+    events[-1]["confidence"] = 0.3
+    cfg = sustain.settings({"bass_events": True})
+    merged: dict = {}
+    stats = sustain.apply(events, {"bass": path}, n, SR, cfg, merged)
+    bs = stats["bass_events"]
+    assert bs["bias_status"] == "measured"
+    assert bs["n"] == 3 and bs["not_at_hit"] == 1 and bs["merged"] == 1, bs
+    notes = sorted((e for e in events if e["stem"] == "bass"), key=lambda e: e["sample"])
+    assert len(notes) == 3  # the Basic Pitch note was merged, not kept beside
+    for e, s in zip(notes, [starts[0], starts[1], starts[3]], strict=True):
+        assert abs(e["sample"] - s) <= 0.002 * SR, (e["sample"] - s) / SR * 1000
+        assert e["class"] == "note" and e["timing_source"] == "stem"
+    assert abs(notes[0]["duration_samples"] - (starts[1] - starts[0])) < 0.01 * SR
+    assert notes[0]["pitch_midi"] == 29 and notes[2]["pitch_midi"] == 29
+    assert notes[0]["source"] == sustain.BASS_MODEL_ID
+    # merged: this time and length, Basic Pitch's pitch and the larger confidence
+    m = notes[1]
+    assert m["source"] == "events.bp_attack+lattice.bass808" and m["pitch_midi"] == 41
+    assert m["confidence"] == 0.8
+    assert merged == {m["source"]: ["events.bp_attack", sustain.BASS_MODEL_ID]}
+    # off by default: lengths only
+    plain = [_kick(s) for s in starts]
+    sustain.apply(plain, {"bass": path}, n, SR, sustain.settings({}))
+    assert all(e["stem"] == "drums" for e in plain) and plain[0]["duration_samples"]
+
+
 def test_lattice_sustain_is_off_by_default_and_validated():
     import pytest
 

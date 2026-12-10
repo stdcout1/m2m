@@ -1,0 +1,161 @@
+{
+  "model_id": "lattice.bass808",
+  "version": "0.1.0",
+  "bias_ms": -8.8915,
+  "bias_samples_at_44100": -392,
+  "n": 263,
+  "mad_ms": 0.1766,
+  "spread_between_cases_ms": 0.5632,
+  "stable": false,
+  "paths": {
+    "attack": {
+      "bias_ms": 1.2132,
+      "n": 30,
+      "mad_ms": 0.2721,
+      "p95_abs_dev_ms": 0.9535,
+      "spread_between_cases_ms": 1.2132,
+      "stable": false,
+      "per_case": {
+        "sine_150": {
+          "n": 1,
+          "median_ms": 0.4762
+        },
+        "dist_140": {
+          "n": 1,
+          "median_ms": 0.2721
+        },
+        "click_160": {
+          "n": 10,
+          "median_ms": 1.4853
+        },
+        "layered_130": {
+          "n": 17,
+          "median_ms": 1.1111
+        },
+        "limited_150": {
+          "n": 1,
+          "median_ms": 0.5215
+        }
+      }
+    },
+    "flux": {
+      "bias_ms": -8.8915,
+      "n": 233,
+      "mad_ms": 0.1766,
+      "p95_abs_dev_ms": 0.8424,
+      "spread_between_cases_ms": 0.5632,
+      "stable": true,
+      "per_case": {
+        "sine_150": {
+          "n": 52,
+          "median_ms": -8.9263
+        },
+        "dist_140": {
+          "n": 52,
+          "median_ms": -8.9849
+        },
+        "click_160": {
+          "n": 44,
+          "median_ms": -8.9071
+        },
+        "layered_130": {
+          "n": 34,
+          "median_ms": -8.8354
+        },
+        "limited_150": {
+          "n": 51,
+          "median_ms": -8.4217
+        }
+      }
+    }
+  },
+  "true_stems": {
+    "attack": {
+      "bias_ms": 1.4059,
+      "n": 21,
+      "mad_ms": 0.2268,
+      "p95_abs_dev_ms": 1.1791,
+      "spread_between_cases_ms": 1.2358,
+      "stable": false,
+      "per_case": {
+        "sine_150": {
+          "n": 1,
+          "median_ms": 0.2268
+        },
+        "dist_140": {
+          "n": 1,
+          "median_ms": 0.2041
+        },
+        "click_160": {
+          "n": 14,
+          "median_ms": 1.4399
+        },
+        "layered_130": {
+          "n": 4,
+          "median_ms": 1.4059
+        },
+        "limited_150": {
+          "n": 1,
+          "median_ms": 0.2268
+        }
+      }
+    },
+    "flux": {
+      "bias_ms": -9.4041,
+      "n": 229,
+      "mad_ms": 0.1523,
+      "p95_abs_dev_ms": 1.3856,
+      "spread_between_cases_ms": 0.3244,
+      "stable": true,
+      "per_case": {
+        "sine_150": {
+          "n": 52,
+          "median_ms": -9.3864
+        },
+        "dist_140": {
+          "n": 52,
+          "median_ms": -9.5274
+        },
+        "click_160": {
+          "n": 40,
+          "median_ms": -9.4291
+        },
+        "layered_130": {
+          "n": 47,
+          "median_ms": -9.3645
+        },
+        "limited_150": {
+          "n": 38,
+          "median_ms": -9.203
+        }
+      }
+    }
+  },
+  "params": {
+    "attack": {
+      "rms_ms": 1.0,
+      "peak_before_ms": 15.0,
+      "peak_after_ms": 40.0,
+      "back_ms": 60.0,
+      "quiet_ms": 10.0,
+      "min_rise_db": 12.0,
+      "peak_fraction": 0.01,
+      "quiet_gain_db": 10.0
+    },
+    "flux": {
+      "n_fft": 1024,
+      "hop_ms": 1.0,
+      "band_hz": [20.0, 1200.0],
+      "radius_ms": 15.0
+    }
+  },
+  "dataset": {
+    "name": "tier_a_808@0.1.0",
+    "generator_version": "0.1.0",
+    "cases": ["sine_150", "dist_140", "click_160", "layered_130", "limited_150"],
+    "variant": "flac",
+    "stems": "stems.bs_roformer_sw (separated)"
+  },
+  "method": "per 808 of the set: m2m.sustain.bass_attacks with no bias, searching around the true onset, on the separated bass stem; each path's median of (time - truth). bias_ms is the flux path's (the one most 808s take); true_stems: the same on the true stem carrying the 808, for the separator's shift.",
+  "created_utc": "2026-12-10T00:01:20Z"
+}

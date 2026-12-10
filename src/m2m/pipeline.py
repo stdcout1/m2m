@@ -515,6 +515,21 @@ class Pipeline:
         lattice_code = sha256_json(
             [sha256_file(Path(m.__file__)) for m in (lattice, m2m.dsp, m2m.timebase)]
         )
+        sustain_cfg = cfg.get("sustain") or {}
+        if sustain_cfg.get("bass_events"):  # track E: bass-stem 808 notes (m2m.sustain)
+            bb = sustain.bass_biases()
+            if bb["status"] != "measured":
+                self.notices.append(
+                    f"{sustain.BASS_MODEL_ID}: timing bias {bb['status']}; run "
+                    "scripts/track_e/calibrate_bass808.py"
+                )
+            self.models[sustain.BASS_MODEL_ID] = {
+                "name": sustain.BASS_INFO.name,
+                "version": sustain.BASS_INFO.version,
+                "role": sustain.BASS_INFO.role,
+                "license": sustain.BASS_INFO.license,
+                "bias_samples": round(bb["flux"] * sr / 1000.0),
+            }
         stem_offset_ms = None
         timing_material = None
         if cfg.get("timing_source") is not None:  # track S: m2m.timing_source refines times
@@ -552,6 +567,17 @@ class Pipeline:
                     {
                         "sustain_code": sha256_file(Path(sustain.__file__)),
                         "sustain_version": sustain.VERSION,
+                        **(
+                            {
+                                "bass808_code": sha256_json(
+                                    [sha256_file(p) for p in sustain.code_files(sustain_cfg)]
+                                ),
+                                "bass808_version": sustain.BASS_VERSION,
+                                "bass808_biases": sustain.bass_biases(),
+                            }
+                            if sustain_cfg.get("bass_events")
+                            else {}
+                        ),
                     }
                     if cfg.get("sustain")
                     else {}
@@ -563,11 +589,13 @@ class Pipeline:
         inp.events = read_json(d_lat / "events.json")
         for key, parts in read_json(d_lat / "lattice.json").get("merged_models", {}).items():
             licences = sorted({self.models[m]["license"] for m in parts})
+            rule = "time from the one with the better timing_confidence"
+            if sustain.BASS_MODEL_ID in parts:  # m2m.sustain's bass events
+                rule = f"time and length from {sustain.BASS_MODEL_ID}, pitch from the other"
             self.models[key] = {
                 "name": "merged duplicate events",
                 "version": refine_info.version,
-                "role": f"event reported by {' and '.join(parts)}; time from the one with the "
-                "better timing_confidence",
+                "role": f"event reported by {' and '.join(parts)}; {rule}",
                 "license": " AND ".join(licences),
             }
 
