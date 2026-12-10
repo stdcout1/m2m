@@ -31,8 +31,8 @@ how far to trust it. Four steps:
    the coarse time and says so (`refined: false`).
 4. **Is it the same arrangement?** A MIDI of another arrangement (a missing verse, an extra
    solo, another key) forces DTW through frames that do not match. `diagnostics` reports the
-   path's cost against a typical cell's (`contrast`), the same in the path's worst
-   CHECK_WINDOW_S window, and the length ratio. `accept` applies the limits measured in
+   path's cost against a typical cell's (`contrast`), the share of CHECK_WINDOW_S windows
+   where that exceeds WINDOW_BAD, and the length ratio. `accept` applies the limits measured in
    docs/tracks/B.md (renders aligned to renders, to other songs and with a section cut, and
    RWC-P).
 
@@ -70,6 +70,7 @@ MIN_PROMINENCE = 0.5
 # the band catches (docs/tracks/B.md, "The aligner"). They keep the map's time.
 REFINE_PARTS = frozenset({"drums"})
 CHECK_WINDOW_S = 10.0  # the arrangement check's windows, in R's time
+WINDOW_BAD = 0.9  # a window whose path costs this much of a typical pairing does not match
 PITCH_LO, PITCH_HI = 24, 108
 
 DRUM_BANDS_HZ = {
@@ -514,20 +515,22 @@ class Alignment:
 
 def contrast(cost: np.ndarray, path: np.ndarray, pc: np.ndarray, sr: int) -> dict:
     """The path's cost against a typical cell's (the median of the matrix): over the whole
-    path, and in its worst CHECK_WINDOW_S window. Same arrangement: the path is far cheaper
-    than most pairings; another song, or a section the other lacks: nearly as dear."""
+    path, and per CHECK_WINDOW_S window of R (its 90th percentile and the share of windows
+    above WINDOW_BAD). Same arrangement: the path is far cheaper than most pairings; another
+    song, or a section the other lacks: nearly as dear. Single windows are noisy (an intro's
+    silence, a fade), so a few dear ones are allowed."""
     base = float(np.median(cost[::5, ::5]))
     w = max(1, int(round(CHECK_WINDOW_S * sr / HOP)))
     k = path[:, 0] // w
     sums = np.bincount(k, weights=pc)
     cnts = np.bincount(k)
-    win = sums[cnts > 0] / cnts[cnts > 0]
-    if len(win) > 2:  # a short last window is too noisy to judge
-        win = win[:-1] if cnts[cnts > 0][-1] < w // 2 else win
+    keep = cnts >= w // 2  # a short last window is too noisy to judge
+    win = (sums[keep] / cnts[keep]) / base if keep.any() else np.array([pc.mean() / base])
     return {
         "median_cell_cost": round(base, 4),
         "contrast": round(float(pc.mean()) / base, 4),
-        "worst_window_contrast": round(float(win.max()) / base, 4),
+        "window_contrast_p90": round(float(np.percentile(win, 90)), 4),
+        "windows_bad_share": round(float(np.mean(win > WINDOW_BAD)), 4),
     }
 
 
@@ -555,7 +558,7 @@ def coarse_align(yr: np.ndarray, yx: np.ndarray, sr: int) -> Alignment:
     return Alignment(tmap, path, diag)
 
 
-ACCEPT = {"contrast": 0.7, "worst_window_contrast": 0.85, "length_ratio": (0.8, 1.25)}
+ACCEPT = {"contrast": 0.76, "windows_bad_share": 0.1, "length_ratio": (0.8, 1.25)}
 
 
 def accept(diag: dict, limits: dict = ACCEPT) -> list[str]:
@@ -563,10 +566,10 @@ def accept(diag: dict, limits: dict = ACCEPT) -> list[str]:
     why = []
     if diag["contrast"] > limits["contrast"]:
         why.append(f"the path costs {diag['contrast']:.2f} of a typical pairing")
-    if diag["worst_window_contrast"] > limits["worst_window_contrast"]:
+    if diag["windows_bad_share"] > limits["windows_bad_share"]:
         why.append(
-            f"a {CHECK_WINDOW_S:g} s stretch costs {diag['worst_window_contrast']:.2f} of a "
-            "typical pairing (a section one of them lacks?)"
+            f"{diag['windows_bad_share']:.0%} of {CHECK_WINDOW_S:g} s stretches cost over "
+            f"{WINDOW_BAD} of a typical pairing (a section one of them lacks?)"
         )
     lo, hi = limits["length_ratio"]
     if not lo <= diag["length_ratio"] <= hi:

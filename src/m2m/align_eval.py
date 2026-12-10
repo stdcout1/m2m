@@ -426,7 +426,7 @@ def cmd_rwc(a) -> int:
         r = eval_rwc(sid, cache)
         v = r["_vocals"]
         print(
-            f"{sid} diag {r['diagnostics']['contrast']:.3f}/{r['diagnostics']['worst_window_contrast']:.3f} "
+            f"{sid} diag {r['diagnostics']['contrast']:.3f}/{r['diagnostics']['windows_bad_share']:.3f} "
             f"refined {r['refined_share']:.2f} beats {summarize(r['_beats'])['within_20ms']:.2f} "
             + " ".join(
                 f"{k}:{summarize(v[k]['_errs']).get('within_20ms', 0):.2f}/{v[k]['paired']}"
@@ -489,7 +489,7 @@ def cmd_mismatch(a) -> int:
                     "kind": kind,
                     **{
                         k2: d[k2]
-                        for k2 in ("mean_cost", "contrast", "worst_window_contrast", "length_ratio")
+                        for k2 in ("mean_cost", "contrast", "windows_bad_share", "length_ratio")
                     },
                 }
             )
@@ -502,7 +502,7 @@ def cmd_mismatch(a) -> int:
                 "kind": "cut",
                 **{
                     k2: d[k2]
-                    for k2 in ("mean_cost", "contrast", "worst_window_contrast", "length_ratio")
+                    for k2 in ("mean_cost", "contrast", "windows_bad_share", "length_ratio")
                 },
             }
         )
@@ -539,7 +539,7 @@ def cmd_render(a) -> int:
         s = eval_render(m, data[m], kw, a.seed, Path(a.cache) if a.cache else None)
         print(
             f"{m[:8]} {s['seconds']:6.1f}s render {s['render_s']:5.0f}s align {s['align_s']:5.1f}s "
-            f"diag {s['diagnostics']['contrast']:.3f}/{s['diagnostics']['worst_window_contrast']:.3f} "
+            f"diag {s['diagnostics']['contrast']:.3f}/{s['diagnostics']['windows_bad_share']:.3f} "
             + " ".join(
                 f"{p}:{v['fine']['within_10ms']:.2f}/{v['coarse']['within_10ms']:.2f}"
                 for p, v in s["parts"].items()
