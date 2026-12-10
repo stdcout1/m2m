@@ -324,17 +324,28 @@ For a chart, "the onset" of such a note is not defined to 3 ms by the audio alon
 
 ### 4.5 Independent methods
 
-Source: `methods/methods.summary.json` (`scripts/track_v/truth/methods_eval.py`, vocal_ref
-env). Each method's voicing start minus the labeller's, on notes after a break:
+Source: `methods/methods.summary.json` (`scripts/track_v/truth/methods_eval.py`, run in the
+vocal_ref env; its docstring defines each method). Method minus labeller, on notes the
+labeller calls robust (A1 hints):
 
-| method | notes | median ms | MAD | ≤3 % | ≤10 % |
-|---|---:|---:|---:|---:|---:|
-| REAPER (robust notes) | 384 | +1.66 | 3.15 | 41.2 | 85.7 |
-| Praat periodicity (robust notes) | 522 | −2.48 | 3.52 | 43.1 | 87.6 |
+| landmark | method | n | median ms | MAD | ≤3 % | ≤10 % |
+|---|---|---:|---:|---:|---:|---:|
+| voicing start | REAPER glottal closures | 384 | +1.66 | 3.15 | 41.2 | 85.7 |
+| voicing start | Praat periodic cross-correlation | 522 | −2.48 | 3.52 | 43.1 | 87.6 |
+| voicing start | pYIN first voiced frame (5 ms hop, 46 ms frames) | 512 | −11.34 | 4.17 | 10.9 | 39.3 |
+| vowel onset | same level rule on REAPER's cycles | 700 | +0.34 | 1.16 | 72.6 | 87.9 |
+| vowel onset | same level rule on a frame envelope, no cycles | 725 | −0.06 | 0.25 | 76.4 | 91.9 |
 
-The methods agree within about 3 ms (MAD) but not to it, and they disagree with each other
-in sign. "First glottal cycle" is not a sharper landmark than the level criterion on real
-voices. REAPER also reports the polarity it found, per track (`methods/run.log`).
+**Voicing start.** The three detectors of the first glottal cycle disagree with the
+labeller, and with each other, by about 3 ms (MAD), in both directions. pYIN calls voicing
+11 ms early, an effect of its long frames. On real voices "the first glottal cycle" is not
+a sharper landmark than the level criterion; it is the landmark that depends most on the
+method.
+
+**Vowel onset.** The 10 dB level rule gives nearly the same time on other cycle sets or
+with no cycles at all: median within 0.35 ms, MAD 0.25 to 1.2 ms. A quarter of notes
+still differ by more than 3 ms. The `robust` flags are computed on the labeller's own
+curve, so some of those notes would not be robust on the other curves.
 
 ### 4.6 Recording conditions
 
@@ -391,9 +402,61 @@ evaluation group is separated.
 
 ## 5. The constructed benchmark `tier_b_vocal_construct`
 
-*In progress.* The construction is described in the module docstring of
-`m2m.tier_b_vocal_construct`. The 0.2.1 truth (vocal_ref 0.2.0 and the polarity rule) and
-the numbers follow when the dataset is rebuilt.
+Module `m2m.tier_b_vocal_construct`. Its docstring has the full method. The manifest is
+`src/m2m/tier_b_vocal_construct.manifest.json`, committed, with no audio. Statistics below
+are from the 0.2.1 build, `shared/cache/track_v/truth/build_0.2.1`.
+
+### 5.1 Construction
+
+- **Songs.** 20 songs of 60 s. Each is a Slakh2100-redux test-split excerpt from
+  `tier_b_slakh_test_split`, with its stems and truth unchanged, plus a lead vocal made of
+  vocadito phrases.
+- **Phrases.** A phrase is moved by a whole number of samples and nothing else: no
+  stretching, no resampling. Its first note's chart time lands on a beat of the backing.
+- **Gain.** One gain per song, uniform in −6 to +2 dB vocal-to-backing (RMS over the vocal's
+  active 30 ms blocks). The range spans what is reported for commercial mixes: Knoll &
+  Siedenburg 2022; JASA Express Letters 3(4) 043201, 2023. Both were read in abstracts
+  only, so they are unverified in detail.
+- **Groups.** Singers are split by a seeded shuffle; a song uses one group's phrases only.
+  - Calibration: 14 singers, 10 songs.
+  - Evaluation: 15 singers, 10 songs.
+- **Layout.** As `tier_b_slakh_test_split`, plus a `voice` variant (the vocal alone),
+  `landmarks.json` per song (every landmark of every vocal note, its context, robustness,
+  annotator times and `polarity_ms`), and `case.json`.
+- **Rebuilds.** The set rebuilds byte for byte from the manifest and the sources. The
+  0.2.x audio is identical to 0.1.0's: 0 of 160 FLAC files differ.
+- **Truth sources.**
+  - `truth.vocal_ref` (tight, `timing_confidence` 0.9): both annotators have the note, its
+    chart time is robust, and labelling the stem at the inverted polarity moves it by at
+    most 1 ms.
+  - `truth.vocal_ref_loose` (0.5, in `splitmetrics.LOOSE_SOURCES`): every other note.
+
+### 5.2 Notes, by group, source and context
+
+| group | singing s | tight | after silence | unvoiced | voiced cons. | legato | loose |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| calibration | 414 | 407 | 70 | 113 | 201 | 23 | 836 |
+| evaluation | 338 | 329 | 98 | 95 | 112 | 24 | 825 |
+
+- Gains drawn: calibration −5.94 to +1.35 dB, evaluation −5.46 to +0.81 dB.
+- The polarity rule removed 19 of 754 robust notes (2.5 %).
+- Phrase placement was planned with labeller 0.1.0. Re-measured at 0.2.0, a phrase's first
+  chart time lies 0.7 ms from its beat (median); 90 % are within 5 ms (`case.json`
+  `placement_check_samples`). This affects only how musical the song is, not the truth,
+  which is measured on the written stem.
+
+### 5.3 Versions
+
+| version | change |
+|---|---|
+| 0.1.0 | first build, labeller 0.1.0 |
+| 0.2.0 | labeller 0.2.0; per-song files carry `SONG_VERSION`, so adding songs leaves them unchanged |
+| 0.2.1 | the polarity rule for tight notes |
+| 0.3.0 | the dataset can hold batch 2 (VocalSet, section 4.8); the code is in, the batch is not planned (on hold) |
+
+The shared copy, `shared/datasets/tier_b_vocal_construct`, is still the 0.1.0 build: my
+separation run scores against it. It will be replaced by the 0.2.1 build when that run
+ends, or earlier when the lead says no one reads it.
 
 ## 6. Does separation keep vocal onsets to 3 ms?
 
@@ -475,8 +538,44 @@ pipeline's own (`split` profile), unchanged.
 
 ## 9. Proposed contract changes (for the coordinator)
 
-*To follow.*
+Two changes to `bench/BENCHMARK.md`. I have not edited `spec/` or `bench/`.
+
+**1. A new Tier B row**, after `tier_b_rwc_p_split`:
+
+```diff
+ | `tier_b_rwc_p_split` | Split charts on recorded pop songs, vocals above all | ... |
++| `tier_b_vocal_construct` | Vocal onsets in a mix, to 5 ms and below | 20 Slakh test-split backings (as `tier_b_slakh_test_split`) of 60 s, each with a lead vocal of real sung phrases (vocadito, CC BY 4.0) moved by whole samples onto beats, gain −6 to +2 dB; true stems and a voice-only variant. Vocal truth is measured on the written vocal stem by `m2m.vocal_ref` (relative-level vowel onset, 10 dB below the attack peak): `truth.vocal_ref` where robust (both annotators, ±1 dB of level moves it ≤ 3 ms, same within 1 ms at either polarity), else `truth.vocal_ref_loose` (20 and 50 ms only). Singers split into calibration and evaluation groups: calibrate on the first, report on the second. Rebuilt from a committed manifest (docs/tracks/V/truth.md). |
+```
+
+**2. RWC-P's F0-timed notes are not 5 ms truth** (section 7). In the
+`tier_b_rwc_p_split` row:
+
+```diff
+-Vocal notes paired with a voicing onset of AIST's hand-adjusted F0 are timed by it (5 and 10 ms on these only);
++Vocal notes paired with a voicing onset of AIST's hand-adjusted F0 are timed by it (10 ms and above on these only: 10 ms frames bound the onset to about ±5 ms, docs/tracks/V/truth.md section 7);
+```
+
+No other gate or rule changes are proposed. Track V's own gates are the lead's.
 
 ## 10. Files
 
-*To follow.*
+| path | what |
+|---|---|
+| `src/m2m/vocal_ref.py` | the labeller (0.2.0) |
+| `src/m2m/synth_vocals.py` | `vocal_syllables`, synthetic singing with exact truth (0.2.0) |
+| `src/m2m/tier_b_vocal_construct.py`, `.manifest.json` | the constructed benchmark (0.3.0, songs 0.2.1) |
+| `src/m2m/tier_b_vocal_segment.py` | note hints from F0 and band power (VocalSet) |
+| `src/m2m/splitmetrics.py` | `truth.vocal_ref_loose` in `LOOSE_SOURCES` |
+| `scripts/track_v/truth/synth_eval.py` | section 3: precision and parameters on synth |
+| `scripts/track_v/truth/vocadito_eval.py` | sections 4.1 to 4.4, 4.6 and 4.7 |
+| `scripts/track_v/truth/methods_eval.py` | section 4.5 (REAPER, Praat, pYIN; vocal_ref env) |
+| `scripts/track_v/truth/f0_tracks.py`, `segment_eval.py` | section 4.8 (pYIN; segmentation) |
+| `scripts/track_v/truth/separation_eval.py` | section 6 |
+| `scripts/track_v/truth/rwc_sim.py` | section 7 |
+| `scripts/track_v/truth/report.py` | prints the tables from the result files |
+| `scripts/track_v/truth/quick_synth.py` | development helper |
+| `tests/test_vocal_ref.py`, `tests/test_tier_b_vocal_construct.py`, `tests/test_tier_b_vocal_segment.py` | tests |
+| `shared/cache/track_v/truth/` | every result file named above; `v0.1.0/` holds labeller 0.1.0's |
+| `shared/cache/track_v/truth/split_work` | the separated work dir (`split` profile) |
+| `shared/cache/track_v/truth/build_0.2.1` | the 0.2.1 build of the constructed set |
+| `shared/envs/vocal_ref` | librosa, pyreaper, praat-parselmouth (measurement only) |
