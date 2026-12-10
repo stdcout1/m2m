@@ -596,13 +596,18 @@ def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = Non
     for m in maps:
         groups.setdefault((m["part"], m["piece"]), []).append(m)
     subset_of: dict[str, str | None] = {}
+    same_as: dict[str, str | None] = {}
+
+    def played(m: dict) -> list[tuple]:
+        return sorted((n["sample"], n["lane"], n["type"], n.get("end_sample")) for n in m["notes"])
+
     for g in groups.values():
         g.sort(key=lambda m: m["level"])
         for a, b in zip(g, g[1:], strict=False):  # events the harder map plays or merges
             ea = {n["event"] for n in a["notes"]}
             eb = {e for n in b["notes"] for e in (n["event"], *n.get("merged", ()))}
             subset_of[a["id"]] = b["id"] if ea <= eb else None
-        subset_of[g[-1]["id"]] = None
+            same_as[a["id"]] = b["id"] if a["notes"] and played(a) == played(b) else None
 
     _prepare_out(out)
     files: list[dict] = []
@@ -672,6 +677,7 @@ def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = Non
                 "nps": stats["nps"],
                 "peak_nps": stats["peak_nps"],
                 "subset_of": subset_of.get(m["id"]),
+                "same_as": same_as.get(m["id"]),
                 "checks": {w["check"]: w["count"] for w in m["checks"]},
             }
         )

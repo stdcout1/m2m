@@ -119,6 +119,22 @@ def test_tier_subset_relation_counts_merged_events():
             assert a <= plays
 
 
+def test_same_as_names_identical_tiers():
+    pkg = load_package(FIXTURES / "song_34" / "package")
+
+    def played(mid):
+        return sorted((n.time_ms, n.lane, n.type, n.end_time_ms) for n in pkg.load_map(mid).notes)
+
+    named = 0
+    for e in pkg.maps:
+        if e["same_as"]:
+            named += 1
+            assert e["subset_of"] == e["same_as"] and played(e["id"]) == played(e["same_as"])
+        elif e["subset_of"]:
+            assert played(e["id"]) != played(e["subset_of"])
+    assert named  # song_34 has identical tiers (full.hard and full.expert, 104 notes each)
+
+
 def test_conformance_cases_with_the_reference_loader():
     doc = read_json(FIXTURES / "conformance.json")
     assert doc["format_version"] == FORMAT_VERSION

@@ -1,0 +1,78 @@
+--- a/spec/FORMAT.md
++++ b/spec/FORMAT.md
+@@ -151,6 +151,7 @@
+ |---|---|
+ | `instrument` | Optional. The part the chart plays: a stem name (`drums`, `bass`, `vocals`, `other`, `guitar`, `piano`) or `lead` (the most salient pitched line, from any pitched stem). Absent: the whole song. Notes of a stem's chart follow events of that stem. |
+ | `tier`, `level` | Name and numeric difficulty. The scale belongs to the selector. Tiers are ordered by `level` within one instrument. |
++| `piece` | Optional, with `instrument` `drums` only: the chart plays one kit piece (`kick`, `snare`, `hihat`, `tom`, `cymbal`), chosen for that piece by its own selection. Its notes follow drum events of that class. Absent: the whole kit. |
+ | `lanes` | Optional. How `notes[].lane` is assigned: `{"count": n, "scheme": name}`. Schemes: `drum_kit` (kick 0, snare 1, hihat 2, tom 3, cymbal 4), `pitch_rank` (lane order follows pitch within a window of bars; the same pitch keeps its lane in the window). |
+ | `time_basis` | `grid`: judge against the event's `beat`. `measured`: judge against its `sample`. |
+ | `selector` | Key into `provenance.models`. |
+@@ -159,8 +160,8 @@
+ | `notes[].lane` | `null` until a game defines lanes. |
+ | `notes[].merged_events` | Optional: other events at the same grid position this note stands for. |
+ 
+-Notes are in time order. `(event, lane)` is unique within a chart. `(instrument, tier)`
+-is unique within a file.
++Notes are in time order. `(event, lane)` is unique within a chart. `(instrument, piece,
++tier)` is unique within a file. Tiers are ordered by `level` within one instrument and piece.
+ 
+ Reserved for a later version: notes with no supporting event (human charts contain
+ some), scroll and visual effects, lane geometry, curved paths.
+@@ -188,7 +189,7 @@
+ | I6 | `beat` is a multiple of `1/snap_divisor`. |
+ | I7 | `residual_samples` equals `sample - grid_sample(beat)` exactly. |
+ | I8 | `beat` is the nearest grid position at that divisor; `on_grid` agrees with the tolerance when one is given; `end_beat` is after `beat`. |
+-| I9 | Chart ids are unique; `(instrument, tier)` is unique; notes reference existing events and are in time order; holds have a later `end_beat`; `(event, lane)` is unique; `selector` exists in provenance; the events of a stem's chart (`instrument` other than `lead`), merged ones included, are on that stem; lanes are below `lanes.count`. |
++| I9 | Chart ids are unique; `(instrument, piece, tier)` is unique; notes reference existing events and are in time order; holds have a later `end_beat`; `(event, lane)` is unique; `selector` exists in provenance; the events of a stem's chart (`instrument` other than `lead`), merged ones included, are on that stem; a `piece` chart is a drums chart and its events, merged ones included, are of that class; lanes are below `lanes.count`. |
+ 
+ ## Changing the format
+ 
+--- a/spec/canonical-chart.schema.json
++++ b/spec/canonical-chart.schema.json
+@@ -162,6 +162,7 @@
+       "properties": {
+         "id": { "type": "string", "minLength": 1 },
+         "instrument": { "description": "The part the chart plays: a stem name or 'lead'. Absent: the whole song.", "enum": ["drums", "bass", "vocals", "other", "guitar", "piano", "lead"] },
++        "piece": { "description": "Drum-piece charts (instrument drums): the kit piece the chart plays, selected for that piece alone. Absent: every piece.", "enum": ["kick", "snare", "hihat", "tom", "cymbal"] },
+         "lanes": {
+           "description": "How notes[].lane is assigned.",
+           "type": "object",
+--- a/spec/validate_chart.py
++++ b/spec/validate_chart.py
+@@ -292,16 +292,19 @@
+     # I9: charts reference real events; holds have an end; (event, lane) is unique;
+     #     notes are in time order.
+     seen_charts: set[str] = set()
+-    seen_tiers: set[tuple[str | None, str]] = set()
++    seen_tiers: set[tuple[str | None, str | None, str]] = set()
+     for ci, c in enumerate(doc["charts"]):
+         path = f"charts/{ci}"
+         if c["id"] in seen_charts:
+             err(f"I9 {path}: duplicate id {c['id']!r}")
+         seen_charts.add(c["id"])
+         inst = c.get("instrument")
+-        if (inst, c["tier"]) in seen_tiers:
+-            err(f"I9 {path}: duplicate (instrument, tier) {(inst, c['tier'])}")
+-        seen_tiers.add((inst, c["tier"]))
++        piece = c.get("piece")
++        if (inst, piece, c["tier"]) in seen_tiers:
++            err(f"I9 {path}: duplicate (instrument, piece, tier) {(inst, piece, c['tier'])}")
++        seen_tiers.add((inst, piece, c["tier"]))
++        if piece is not None and inst != "drums":
++            err(f"I9 {path}: piece {piece!r} on a chart whose instrument is not drums")
+         n_lanes = c.get("lanes", {}).get("count")
+         if c["selector"] not in models:
+             err(f"I9 {path}: selector {c['selector']!r} missing from provenance.models")
+@@ -321,6 +324,11 @@
+                     stem = events_by_id[eid]["stem"] if eid in events_by_id else inst
+                     if stem != inst:
+                         err(f"I9 {npath}: event {eid!r} is on stem {stem!r}, not {inst!r}")
++            if piece is not None:
++                for eid in [n["event"], *n.get("merged_events", [])]:
++                    cls = events_by_id[eid]["class"] if eid in events_by_id else piece
++                    if cls != piece:
++                        err(f"I9 {npath}: event {eid!r} is a {cls!r}, not {piece!r}")
+             if n_lanes is not None and n["lane"] is not None and n["lane"] >= n_lanes:
+                 err(f"I9 {npath}: lane {n['lane']} not below lanes.count {n_lanes}")
+             pair = (n["event"], n["lane"])

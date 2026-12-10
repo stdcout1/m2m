@@ -71,6 +71,7 @@
       "nps": 1.875,
       "peak_nps": 2.0,
       "subset_of": "full.hard",
+      "same_as": null,
       "checks": {},
       "added_in_1_7": true
     },
@@ -90,6 +91,7 @@
       "nps": 2.1,
       "peak_nps": 4.0,
       "subset_of": null,
+      "same_as": null,
       "checks": {},
       "added_in_1_7": true
     }

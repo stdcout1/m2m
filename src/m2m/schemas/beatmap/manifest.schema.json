@@ -303,6 +303,13 @@
             ],
             "description": "The next harder map of the same part (and piece) when every note of this map is a sound that map plays or merges."
           },
+          "same_as": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The next harder map of the same part (and piece) when it plays exactly the same notes (time, lane, type, end): a game can show one of the two."
+          },
           "checks": {
             "type": "object",
             "additionalProperties": {
