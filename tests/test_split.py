@@ -241,6 +241,59 @@ def test_kick_808_holds_in_the_drums_chart(tmp_path):
     assert sum(count[c] for c in count if c.startswith("drums.")) == 0
 
 
+def test_drum_targets_lift_easy_to_the_default_and_spread_the_rest():
+    """Rule 2 (0.6.0): drums' easy tier takes the default's easy target; the harder tiers keep
+    their relative spacing above it; other instruments and busy drum parts are unchanged."""
+    b = make_backend("select", "split_v1", {})
+    plain = make_backend("select", "split_v1", {"tier_targets": {}})
+
+    def targets(backend, inst, nps):
+        return {t["tier"]: t["nps"] for t in backend._targets(inst, nps)}
+
+    sparse = targets(b, "drums", 3.1)  # bladee's drums: 3.1 positions per second
+    assert sparse == {"easy": 1.5, "normal": 1.9267, "hard": 2.46, "expert": 3.1}
+    assert targets(plain, "drums", 3.1) == {
+        "easy": 0.775,
+        "normal": 1.395,
+        "hard": 2.17,
+        "expert": 3.1,
+    }
+    assert targets(b, "bass", 3.1) == targets(plain, "bass", 3.1)
+    assert targets(b, "drums", 6.0) == targets(plain, "drums", 6.0)  # relative easy is 1.5
+    assert set(targets(b, "drums", 1.0).values()) == {1.5}  # never below the easier tier
+
+
+def test_easy_drums_hold_the_default_easy_808s(tmp_path):
+    """The drums' easy tier is the default's easy tier on drum-only material (as the default
+    charts drums alone): the same positions and the same 808 holds, now with kit lanes."""
+    events = kick_808_events()
+    drums = [e for e in events if e["stem"] == "drums"]
+    charts, inp, report = run_split(tmp_path / "s", events)
+    assert report["instruments"]["drums"]["target_nps"]["easy"] == 1.5
+    ref_dir = tmp_path / "ref"
+    ref_dir.mkdir()
+    ref = make_backend("select", "heuristic_v1", dict(DEFAULT_HOLDS)).select(
+        replace(inp, events=drums), ref_dir
+    )
+    by_id = {e["id"]: e for e in events}
+
+    def held(c):
+        return {(n["event"], tuple(n["end_beat"])) for n in c["notes"] if n["type"] == "hold"}
+
+    def starts(c):
+        return {tuple(by_id[n["event"]]["beat"]) for n in c["notes"]}
+
+    d_easy = next(c for c in ref if c["id"] == "easy")
+    s_easy = next(c for c in charts if c["id"] == "drums.easy")
+    assert held(d_easy) and held(s_easy) == held(d_easy)
+    assert starts(s_easy) == starts(d_easy)
+    assert_holds_well_formed(charts, events)
+    # Relative targets alone (0.5.0) give a sparser easy tier (34 starts against 46 here;
+    # on bladee it held 86 of the default's 142 easy 808s).
+    rel, _, _ = run_split(tmp_path / "rel", events, {"tier_targets": {}})
+    assert len(starts(next(c for c in rel if c["id"] == "drums.easy"))) < len(starts(d_easy))
+
+
 def test_hold_metrics_match_within_the_part(tmp_path):
     """Track C's hold metrics per split chart: a drum chart's kick holds against the bass
     part's sustains (the 808s), a vocal chart's against the vocals'; never across parts."""

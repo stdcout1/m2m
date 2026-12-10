@@ -41,6 +41,12 @@ track file.
     agents. Run any model inference that needs more than about 1 GB under the shared lock,
     so two heavy jobs never overlap: `flock "$M2M_SHARED/cache/heavy.lock" <command>`. Cap
     torch at 6 threads (`torch.set_num_threads(6)`). Process songs one at a time.
+    Never wrap an `m2m` command that may separate (`m2m run`, `m2m bench`, or a script that
+    runs the pipeline with a separating profile) in that `flock`: the separator backend
+    (`stems_audio_separator`) takes `shared/cache/heavy.lock` itself around inference, as do
+    SongFormer and Mapperatorinator, so an outer lock on the same file deadlocks the job and
+    blocks every other track's heavy work until it is killed (track SPLIT, 2026-12-09). Use
+    the outer `flock` only for model scripts that do not lock for themselves.
 11. **Licences.** The game and charts are private (`docs/DECISIONS.md`), so non-commercial
     weights may be used and may win the default profile. Still record every licence, and
     still build the permissive variant where your brief asks for one.

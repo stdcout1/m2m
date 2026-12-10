@@ -15,6 +15,17 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    min(`cap` notes per second, `frac` times the instrument's eligible positions per second),
    with the tier's finest subdivision as in heuristic_v1. A sparse bass part keeps its shape
    on every tier instead of being filled to a whole-song target it cannot reach.
+   `tier_targets` (instrument -> tier -> notes per second) replaces a relative target with an
+   absolute one. When that lifts a tier above its relative target, each harder tier without
+   its own keeps its relative spacing between the lifted one and the instrument's activity:
+   lifted + (frac - lifted frac) / (1 - lifted frac) * (activity - lifted), if that is more
+   than its relative target. A tier's target is never below the easier tier's. By default
+   the drums' easy tier takes the default profile's easy target (heuristic_v1's
+   DEFAULT_TIERS, 1.5 per second; 0.6.0): the drums chart is the default's whole-song chart's
+   material, its easy tier then the default's easy positions, and every 808 the default
+   holds in easy is held there too (rule 5). A busy part (from 6 positions per second) keeps
+   its relative ladder; a sparse one (bladee's drums, 3.1) gets the default's easy and its
+   harder tiers spread above it.
 3. Positions per tier: heuristic_v1 with those targets on the instrument's events alone
    (phrases, intensity pacing, repeats, strict subset tiers; one stem, so no layer switching).
 4. Notes per chosen position. Without lanes: heuristic_v1's note (one per position, the other
@@ -35,8 +46,9 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    hold). It chooses which positions hold and until when: a hold ends at its event's measured
    end (`end_beat`), and no other note of the tier starts inside it. A kick holds when the
    lattice gave it a length (track E's `sustain`: the 808 it starts in the bass stem), so the
-   drums chart holds the 808s where the default's whole-song chart does, and the bass chart
-   holds the bass stem's own long notes. With lanes, the hold goes to the held event's lane;
+   drums chart holds the 808s where the default's whole-song chart does (in easy, on the
+   default's easy target, rule 2), and the bass chart holds the bass stem's own long notes.
+   With lanes, the hold goes to the held event's lane;
    chord tones and other pads at its position stay taps, and a held drum lane is kept before
    `drum_priority` (easy: snare and cymbal before the kick) picks the others. (0.2.x used
    Rock Band Network holds on pitched notes only: longer than a dotted 8th above 100 BPM and a
@@ -69,7 +81,7 @@ from pathlib import Path
 
 from m2m import split
 from m2m.backends import select_heuristic
-from m2m.backends.select_heuristic import HeuristicSelector
+from m2m.backends.select_heuristic import DEFAULT_TIERS, HeuristicSelector
 from m2m.jsonio import write_json
 from m2m.stages import BackendInfo, SelectorBackend, StageInputs, register
 from m2m.timebase import BarGrid, TempoMap, beat_to_fraction
@@ -82,6 +94,8 @@ SPLIT_TIERS = [
     {"tier": "expert", "level": 9, "frac": 1.0, "cap": 8.0, "max_divisor": None},
 ]
 DRUM_PRIORITY = ("kick", "snare", "cymbal", "hihat", "tom")
+# The default profile's easy target (heuristic_v1's tiers): the drums' easy tier (rule 2).
+DEFAULT_EASY_NPS = next(t["nps"] for t in DEFAULT_TIERS if t["tier"] == "easy")
 # The default profile's hold settings (profiles/holds_kick808_replace_easy1p5.yaml), for the
 # inner heuristic_v1 runs. `heuristic` replaces them as a whole: repeat them when setting it.
 DEFAULT_HOLDS = {
@@ -97,13 +111,15 @@ class SplitSelector(SelectorBackend):
     key = "split_v1"
     info = BackendInfo(
         name="split selector v1 (heuristic_v1 per instrument)",
+        # 0.6.0: drums' easy tier at the default's easy target, harder tiers spread above
+        #        it (`tier_targets`), so it holds the default's easy 808s;
         # 0.5.0: whole-song charts are heuristic_v1's own on the lattice's events alone (no
         #        split-only events, grid time basis, selector heuristic_v1); an instrument
         #        whose stems are all flagged empty gets no charts;
         # 0.4.0: `instrument` and `lanes` fields (the contract's split charts);
         # 0.3.0: holds from heuristic_v1's planner (the default's settings), kicks included;
         # 0.2.1: `off_grid` may list instruments (same charts otherwise)
-        version="0.5.0",
+        version="0.6.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -131,6 +147,8 @@ class SplitSelector(SelectorBackend):
         "lead_window_bars": 4,
         "lead_switch_margin": 0.2,
         "heuristic": dict(DEFAULT_HOLDS),  # parameters for the inner heuristic_v1 runs
+        # instrument -> tier -> absolute notes per second (rule 2)
+        "tier_targets": {"drums": {"easy": DEFAULT_EASY_NPS}},
     }
 
     # ---------------------------------------------------------------------------------- #
@@ -225,15 +243,7 @@ class SplitSelector(SelectorBackend):
             report["instruments"][inst] = row
             if not row["charted"]:
                 continue
-            tiers = [
-                {
-                    "tier": t["tier"],
-                    "level": t["level"],
-                    "nps": round(min(float(t["cap"]), float(t["frac"]) * nps), 4),
-                    "max_divisor": t.get("max_divisor"),
-                }
-                for t in p["tiers"]
-            ]
+            tiers = self._targets(inst, nps)
             row["target_nps"] = {t["tier"]: t["nps"] for t in tiers}
             d = out_dir / inst
             d.mkdir(parents=True, exist_ok=True)
@@ -250,6 +260,37 @@ class SplitSelector(SelectorBackend):
                 charts.append(c)
         write_json(out_dir / "split.json", report)
         return charts
+
+    def _targets(self, inst: str, nps: float) -> list[dict]:
+        """The instrument's tiers for heuristic_v1 (rule 2), in `tiers` order."""
+        p = self.params
+        fixed = p["tier_targets"].get(inst, {})
+        target: dict[str, float] = {}
+        floor = 0.0
+        pin = None  # (frac, target) of the last tier an absolute target lifted
+        for t in sorted(p["tiers"], key=lambda t: t["level"]):
+            v = fixed.get(t["tier"])
+            frac, cap = float(t["frac"]), float(t["cap"])
+            rel = min(cap, frac * nps)
+            if v is not None:
+                value = float(v)
+                if value > rel and frac < 1:
+                    pin = (frac, value)
+            elif pin is not None:  # keep the relative spacing between the pin and the top
+                f0, t0 = pin
+                value = max(rel, min(cap, t0 + (frac - f0) / (1 - f0) * (nps - t0)))
+            else:
+                value = rel
+            target[t["tier"]] = floor = max(round(value, 4), floor)
+        return [
+            {
+                "tier": t["tier"],
+                "level": t["level"],
+                "nps": target[t["tier"]],
+                "max_divisor": t.get("max_divisor"),
+            }
+            for t in p["tiers"]
+        ]
 
     def _own(self, chart: dict) -> dict:
         chart = copy.deepcopy(chart)
