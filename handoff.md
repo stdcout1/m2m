@@ -22,6 +22,30 @@ not conformance to an existing game's format.
 
 "Done" for version 1 is defined in [Acceptance](#acceptance).
 
+## Where things stand (2026-12-10)
+
+This document is the original plan. It stays as written, except for this section, the
+decisions table and the questions at the end. What was decided since, with the numbers, is in
+`docs/DECISIONS.md`. Each track's report is in `docs/tracks/`.
+
+- **Phases 0 to 3 are done.** Tracks T, S, R were merged and their worktrees removed.
+- **The default profile** separates the stems (BS-RoFormer), charts drums from ADTOF hits
+  timed on the drum stem, and uses the 808s as long notes. Human chart reviews are in
+  `docs/tier_c/bladee.md`.
+- **Split charts.** `--profile split` adds per-instrument charts (`drums.easy` ...
+  `vocals.expert`). The whole-song charts stay byte for byte the default's. Track C is making
+  it the default (the human said yes on 2026-12-10).
+- **Running now:**
+  - **Tracks E and C:** long notes that continue through a kick inside them (the human's
+    rule).
+  - **Track SPLIT** (an Agent-tool subagent): a full-rate Slakh benchmark and the route to
+    RWC-P.
+  - **Track G** (`tracks/G-game-export.md`): `m2m export`, the beatmap package for the
+    human's own game, in our own neutral JSON, per instrument and per drum piece.
+- **Contract changes since Phase 0** (on main, by the coordinator):
+  - charts gained `instrument` and `lanes`;
+  - BENCHMARK.md gained the split metrics and a per-instrument gate.
+
 ## What is in this package
 
 | Path | What it is | Status |
@@ -78,7 +102,7 @@ inference the report makes from that evidence, not a published result; measure i
 | 9 | Licence profiles. `research` (default) may use non-commercial weights, clearly tagged. `permissive_only` must also exist and be benchmarked. | Answered 2026-12-07: the game and charts are private, so non-commercial weights are allowed in the default. See `docs/DECISIONS.md`. |
 | 10 | Python 3.11 for the core. Heavy backends run in their own environments and talk through files. | P |
 | 11 | Offline batch tool. Must run on CPU; GPU optional. | Answered 2026-12-07: CPU only (16 threads, 15 GB RAM, no CUDA). |
-| 12 | Four generic tiers with placeholder densities; `lane` is `null`. | P |
+| 12 | Four generic tiers with placeholder densities; `lane` is `null`. | P. Since 2026-12-09 split charts assign lanes (drum kit, pitch rank); the game's format is our own neutral JSON (track G, the human's choice 2026-12-10). |
 
 ## Rules that hold everything together
 
@@ -362,10 +386,13 @@ the shelf, for drum transcription; training one on E-GMD (CC BY 4.0) is the clea
 
 None of these block Phase 0. Defaults are in the decisions table.
 
-1. Will the game or its charts be distributed or sold? That decides whether
-   non-commercial models may be in the default profile.
-2. What hardware runs this (GPU model and memory, or CPU only)?
+1. Will the game or its charts be distributed or sold? *Answered 2026-12-07: private; see
+   decision 9.*
+2. What hardware runs this (GPU model and memory, or CPU only)? *Answered: CPU only.*
 3. Can you put 10 to 20 of your own MP3s in `shared/datasets/user_songs/`, ideally
-   with human charts (`.osu`, `.sm`) for some? They become the real test set.
+   with human charts (`.osu`, `.sm`) for some? They become the real test set. *One song
+   so far (`bladee.mp3`).*
 4. Which genres matter most? Structure labels trained on pop fail on electronic music.
-5. How many tiers, and roughly how dense, once you know the game?
+   *Open.*
+5. How many tiers, and roughly how dense, once you know the game? *Open; the game's format
+   is being designed by track G.*
