@@ -1,0 +1,15 @@
+# Track C, version 2 (2026-12-10; docs/tracks/C.md, "Taps inside a long note"): split, where the
+# drums chart's normal, hard and expert hold a kick's 808 on the kick lane through the kicks
+# inside it (dropped: the hold's own lane) and keep the snare, hi-hats and cymbals inside it on
+# their lanes. Easy replaces the taps inside, as the whole-song easy. The whole-song charts are
+# split's.
+name: split_drums_absorb
+extends: split
+description: split; the drums chart holds 808s through inner kicks and keeps other pieces on their lanes.
+select:
+  backend: split_v1
+  params:
+    instrument_holds:
+      drums:
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {normal: true, hard: true, expert: true}
