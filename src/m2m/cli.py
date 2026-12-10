@@ -553,15 +553,19 @@ def cmd_audition(a) -> int:
 
 
 def cmd_backends(a) -> int:
-    from m2m import lattice, sustain
+    from m2m import lattice, ring, sustain
     from m2m.stages import REGISTRY, load_backends, load_bias
 
     load_backends()
     problems = []
     timed = [(mid, info) for mid, info in sorted(lattice.REFINE_RULES.values())]
     # Timing models of the lattice that are no stage backend, listed and checked as the
-    # registered ones: (model id, info, how to calibrate). Track E's bass-stem 808 notes.
-    lattice_models = [(sustain.BASS_MODEL_ID, sustain.BASS_INFO, sustain.BASS_CALIBRATE)]
+    # registered ones: (model id, info, how to calibrate). Track E's bass-stem 808 notes and
+    # ring-out ends of drums that ring.
+    lattice_models = [
+        (sustain.BASS_MODEL_ID, sustain.BASS_INFO, sustain.BASS_CALIBRATE),
+        (ring.MODEL_ID, ring.INFO, ring.CALIBRATE),
+    ]
     hints = {mid: hint for mid, _i, hint in lattice_models}
     rows = [
         (f"{stage}.{key}", cls.info)
@@ -576,6 +580,9 @@ def cmd_backends(a) -> int:
             bias = f"  bias {b.bias_ms:+.3f} ms ({b.status}{'' if b.stable else ', unstable'})"
         if mid == sustain.BASS_MODEL_ID and i.measures_time:  # two timing paths, one file
             bias += f"; flux-peak path, attack-start path {sustain.bass_biases()['attack']:+.3f} ms"
+        if mid == ring.MODEL_ID and i.measures_time:  # an end bias per class, one file
+            by = ring.end_biases()["by_class"]
+            bias += "; end bias " + ", ".join(f"{k} {v:+.1f} ms" for k, v in sorted(by.items()))
         if not a.check:
             print(f"{mid:<24} {i.version:<7} {i.license_class:<15} {i.name}{bias}")
     for mid, info in timed:

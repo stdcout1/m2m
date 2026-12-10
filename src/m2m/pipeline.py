@@ -34,6 +34,7 @@ import m2m
 from m2m import audio as audio_io
 from m2m import (
     lattice,
+    ring,
     separation,
     stage0,
     stage6,
@@ -562,6 +563,19 @@ class Pipeline:
                 "license": sustain.BASS_INFO.license,
                 "bias_samples": round(bb["flux"] * sr / 1000.0),
             }
+        if cfg.get("ring"):  # track E: ring-outs of drums that ring (m2m.ring)
+            rb = ring.end_biases()
+            if rb["status"] != "measured":
+                self.notices.append(
+                    f"{ring.MODEL_ID}: end bias {rb['status']}; run {ring.CALIBRATE}"
+                )
+            self.models[ring.MODEL_ID] = {
+                "name": ring.INFO.name,
+                "version": ring.INFO.version,
+                "role": ring.INFO.role,
+                "license": ring.INFO.license,
+                "bias_samples": round(rb["by_class"].get("cymbal", 0.0) * sr / 1000.0),
+            }
         stem_offset_ms = None
         timing_material = None
         if cfg.get("timing_source") is not None:  # track S: m2m.timing_source refines times
@@ -614,6 +628,15 @@ class Pipeline:
                         ),
                     }
                     if cfg.get("sustain")
+                    else {}
+                ),
+                **(
+                    {
+                        "ring_code": sha256_file(Path(ring.__file__)),
+                        "ring_version": ring.VERSION,
+                        "ring_biases": ring.end_biases(),
+                    }
+                    if cfg.get("ring")
                     else {}
                 ),
                 "upstream": [k_audio, k_stems, k_tempo, *k_events],
