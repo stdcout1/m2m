@@ -1,71 +1,71 @@
 {
   "model_id": "events.vocal_voicing",
   "version": "0.1.0",
-  "bias_ms": -3.0839,
-  "bias_samples_at_44100": -136,
-  "n": 298,
-  "mad_ms": 1.643991,
-  "spread_between_cases_ms": 6.122449,
+  "bias_ms": -3.401361,
+  "bias_samples_at_44100": -150,
+  "n": 274,
+  "mad_ms": 1.814059,
+  "spread_between_cases_ms": 5.589569,
   "stable": false,
   "per_case": {
     "Track02056": {
-      "n": 41,
-      "median_ms": -2.131519,
-      "mad_ms": 2.199546
+      "n": 39,
+      "median_ms": -3.265306,
+      "mad_ms": 1.995465
     },
     "Track01932": {
       "n": 17,
-      "median_ms": -6.938776,
-      "mad_ms": 2.60771
+      "median_ms": -4.603175,
+      "mad_ms": 2.086168
     },
     "Track01911": {
-      "n": 40,
-      "median_ms": -2.528345,
-      "mad_ms": 1.031746
+      "n": 36,
+      "median_ms": -2.426304,
+      "mad_ms": 0.952381
     },
     "Track01995": {
-      "n": 27,
-      "median_ms": -8.253968,
-      "mad_ms": 1.950113
+      "n": 25,
+      "median_ms": -7.913832,
+      "mad_ms": 1.723356
     },
     "Track01901": {
-      "n": 31,
-      "median_ms": -3.673469,
-      "mad_ms": 1.70068
+      "n": 25,
+      "median_ms": -4.46712,
+      "mad_ms": 1.746032
     },
     "Track01950": {
-      "n": 27,
-      "median_ms": -2.834467,
-      "mad_ms": 1.904762
+      "n": 25,
+      "median_ms": -4.263039,
+      "mad_ms": 2.60771
     },
     "Track02042": {
-      "n": 27,
-      "median_ms": -2.970522,
-      "mad_ms": 1.85941
+      "n": 22,
+      "median_ms": -2.800454,
+      "mad_ms": 1.848073
     },
     "Track02003": {
-      "n": 45,
-      "median_ms": -2.471655,
-      "mad_ms": 1.201814
+      "n": 44,
+      "median_ms": -2.324263,
+      "mad_ms": 0.997732
     },
     "Track01887": {
-      "n": 33,
-      "median_ms": -2.947846,
-      "mad_ms": 1.678005
+      "n": 29,
+      "median_ms": -3.605442,
+      "mad_ms": 1.632653
     },
     "Track02062": {
-      "n": 10,
-      "median_ms": -2.414966,
-      "mad_ms": 1.043084
+      "n": 12,
+      "median_ms": -3.390023,
+      "mad_ms": 0.918367
     }
   },
   "params": "defaults",
   "dataset": {
-    "name": "tier_b_vocal_construct@0.1.0 (calibration group, true vocal stem, truth.vocal_ref)",
-    "generator_version": "0.1.0",
+    "name": "tier_b_vocal_construct@0.3.0 (calibration group, true vocal stem, truth.vocal_ref)",
+    "generator_version": "0.3.0",
     "cases": ["Track02056", "Track01932", "Track01911", "Track01995", "Track01901", "Track01950", "Track02042", "Track02003", "Track01887", "Track02062"],
     "variant": "flac"
   },
   "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
-  "created_utc": "2026-12-10T20:43:26Z"
+  "created_utc": "2026-12-10T22:53:21Z"
 }

@@ -1,0 +1,71 @@
+{
+  "model_id": "events.vocal_bp_periodic_broad",
+  "version": "0.1.0",
+  "bias_ms": -2.732426,
+  "bias_samples_at_44100": -120,
+  "n": 368,
+  "mad_ms": 2.244898,
+  "spread_between_cases_ms": 6.179138,
+  "stable": false,
+  "per_case": {
+    "Track02056": {
+      "n": 51,
+      "median_ms": -2.698413,
+      "mad_ms": 2.60771
+    },
+    "Track01932": {
+      "n": 24,
+      "median_ms": -4.818594,
+      "mad_ms": 3.526077
+    },
+    "Track01911": {
+      "n": 42,
+      "median_ms": -1.734694,
+      "mad_ms": 1.371882
+    },
+    "Track01995": {
+      "n": 38,
+      "median_ms": -7.902494,
+      "mad_ms": 3.129252
+    },
+    "Track01901": {
+      "n": 37,
+      "median_ms": -3.174603,
+      "mad_ms": 3.151927
+    },
+    "Track01950": {
+      "n": 40,
+      "median_ms": -3.106576,
+      "mad_ms": 2.823129
+    },
+    "Track02042": {
+      "n": 27,
+      "median_ms": -1.723356,
+      "mad_ms": 2.494331
+    },
+    "Track02003": {
+      "n": 55,
+      "median_ms": -2.267574,
+      "mad_ms": 1.020408
+    },
+    "Track01887": {
+      "n": 36,
+      "median_ms": -2.505669,
+      "mad_ms": 2.029478
+    },
+    "Track02062": {
+      "n": 18,
+      "median_ms": -2.063492,
+      "mad_ms": 1.780045
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "tier_b_vocal_construct@0.3.0 (calibration group, true vocal stem, truth.vocal_ref)",
+    "generator_version": "0.3.0",
+    "cases": ["Track02056", "Track01932", "Track01911", "Track01995", "Track01901", "Track01950", "Track02042", "Track02003", "Track01887", "Track02062"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "2026-12-10T22:45:45Z"
+}
