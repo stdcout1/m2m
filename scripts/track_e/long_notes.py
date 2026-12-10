@@ -9,7 +9,8 @@ WORK is the last profile run there, and run.json must name the profile. (A copy 
 WORK/<sid>/{chart,run}.json made then works as WORK later.)
 
 Truth sustained sounds are truth events with a duration, one per (stem, onset) (a pad chord
-is one sound; its end is the latest). On track S's 808 set the 808s carry no duration: each
+is one sound; its end is the latest), after tied bass notes are merged into one sound
+(merge_ties, the convention agreed with track C; --no-ties counts them apart). On track S's 808 set the 808s carry no duration: each
 808 (a pitched kick, or the layered case's bass note) lasts until the next 808 starts, which
 cuts it (synth_808.render), or until it has faded 20 dB, whichever is first (the file's end
 caps both). The 20 dB point counts the case's drive (decay_end_s, agreed with track C, the
@@ -99,7 +100,45 @@ def decay_end_s(case_spec: dict, db: float = RING_OUT_DB) -> float:
     return min(decay_s * math.log(1 / x), 4 * decay_s)
 
 
-def truth_sounds(truth: dict, case_dir: Path) -> list[dict]:
+# Ties (agreed with track C, 2026-12-10; the same rule as C's m2m.chartmetrics.merge_ties): a
+# bass note that starts within TIE_MS of the end of a note of the same stem, class and pitch
+# continues it, so a chain of ties is one sound, where the truth's renderer does not re-attack a
+# tie (truth.synth, truth.egmd; Slakh's sampler does). Trap's 1.5 + 2-beat bass is one 3.5-beat
+# sound; the ear hears no new note at the join.
+TIE_MS = 2.0
+TIE_SOURCES = frozenset({"truth.synth", "truth.egmd"})
+TIE_STEMS = frozenset({"bass"})
+
+
+def merge_ties(events: list[dict], sr: int) -> list[dict]:
+    """The events with each chain of tied notes (TIE_*) replaced by its first note, lasting to
+    the chain's last end. Events without a duration pass unchanged."""
+    tol = TIE_MS * sr / 1000.0
+    out, chains = [], defaultdict(list)
+    for e in events:
+        if (
+            e.get("duration_samples")
+            and e["stem"] in TIE_STEMS
+            and e.get("source") in TIE_SOURCES
+            and e.get("pitch_midi") is not None
+        ):
+            chains[(e["stem"], e["class"], e["pitch_midi"])].append(e)
+        else:
+            out.append(e)
+    for notes in chains.values():
+        notes.sort(key=lambda e: e["sample"])
+        cur, cur_end = notes[0], notes[0]["sample"] + notes[0]["duration_samples"]
+        for e in notes[1:]:
+            if abs(e["sample"] - cur_end) <= tol:
+                cur_end = max(cur_end, e["sample"] + e["duration_samples"])
+                continue
+            out.append({**cur, "duration_samples": cur_end - cur["sample"]})
+            cur, cur_end = e, e["sample"] + e["duration_samples"]
+        out.append({**cur, "duration_samples": cur_end - cur["sample"]})
+    return out
+
+
+def truth_sounds(truth: dict, case_dir: Path, ties: bool = True) -> list[dict]:
     T = TempoMap(truth["tempo_map"]["anchors"])
     case = case_dir / "case.json"
     spec = read_json(case).get("spec", {}) if case.exists() else {}
@@ -119,7 +158,10 @@ def truth_sounds(truth: dict, case_dir: Path) -> list[dict]:
     else:
         out = []
     groups: dict[tuple, dict] = {}
-    for e in truth["events"]:
+    events = truth["events"]
+    if ties:
+        events = merge_ties(events, truth["audio"]["sample_rate"])
+    for e in events:
         if not e.get("duration_samples") or ("decay_s" in spec and e["stem"] == "bass"):
             continue
         k = (e["stem"], e["sample"])
@@ -303,6 +345,7 @@ def main() -> None:
     ap.add_argument("--variants", default=None)
     ap.add_argument("--chart", help="a chart without truth: summary only")
     ap.add_argument("--drum-sustain-stem", default="bass")
+    ap.add_argument("--no-ties", action="store_true", help="count tied truth notes apart")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
@@ -350,7 +393,7 @@ def main() -> None:
         chart = read_json(work / sid / "chart.json")
         truth = read_json(dataset / it["truth"])
         sr = chart["audio"]["sample_rate"]
-        tg = truth_sounds(truth, audio.parent)
+        tg = truth_sounds(truth, audio.parent, ties=not a.no_ties)
         eg = est_sounds(chart["events"], truth["tempo_map"], sr, a.drum_sustain_stem)
         songs.append((tg, eg, sr))
         est_all += eg
@@ -366,6 +409,7 @@ def main() -> None:
             "dataset": index["dataset"],
             "profile": a.profile,
             "variants": sorted(variants) if variants else "all",
+            "ties": "apart" if a.no_ties else f"merged (TIE_MS {TIE_MS}, bass, truth.synth/egmd)",
             "n_items": len(songs),
             "all": score(songs, 0.0),
             "long": score(songs, 1.0),
