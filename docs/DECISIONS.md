@@ -547,3 +547,38 @@ docs/tracks/G.md; format docs/formats/m2m-beatmap.md, guide docs/formats/m2m-bea
 - **Open:** 103 events' `end_beat` lie past the end of the audio (up to 163 ms; Slakh, the 808
   set), sent to track E; the preview page has not been opened in a browser yet.
 
+## Version 2: long notes continue through the kicks inside them (2026-12-10)
+
+The human, on the open long-note questions: "fading 808s are fine" (the 20 dB ring-out stands)
+and "it should continue" (a long note continues through a kick heard inside it, where the 808
+or bass sound goes on). Tracks E and C; docs/tracks/E.md ("Kick lengths that continue through
+kicks inside them") and docs/tracks/C.md ("Version 2: taps inside a long note").
+
+- **Lengths: `m2m.sustain` 0.3.0** (track E, fa7a6e2). A next kick ends a length only where the
+  bass stem starts a sound (`next_hit_needs_onset`, now on). "Starts a sound" is tested against
+  the kick's bleed into the separated bass stem: quiet before, a 3 dB rise, a 3 dB level after
+  the bleed fades, or a shape change of 0.1 (an 808 re-struck at the same pitch). Bleed counted
+  as a start: E-GMD 74 -> 8 of 387 kicks inside a sound, Slakh 32 -> 1 of 328. E-GMD stays free
+  of wrong holds; the 808 set's holds are unchanged (precision 1.00). The lattice cuts lengths
+  and ends at the audio's last sample (track G found 103 past it; now none).
+- **Truth** (agreed by E and C): same-pitch bass notes with no gap (within 2 ms) are one sound
+  on synthesized and E-GMD truth; Slakh's sampler re-attacks, so its notes stay apart. Trap's
+  "2-beat 808s" are the second half of 3.5-beat tied sounds.
+- **Selection: absorb** (track C, heuristic_v1 1.3.1, split_v1 0.7.0, 6e972a3..084f00d). In a
+  single-lane easy tier a drum hold continues through the kicks inside it, which go; in split
+  drum charts (kit lanes, normal up) the kicks inside the hold go and the other pieces stay on
+  their lanes. It ties the previous default on every ranking key (Tier A gates, E-GMD, Slakh
+  `part_timing_p95_ms_tight` and `part_f1_tight_10ms` expert); the human's rule decides the
+  tie. Gains: trap's easy holds back (struct easy 5.5 -> 8.5 holds per song, precision 0.79 ->
+  0.86); Slakh drums expert hold recall at 50 ms 0.11 -> 0.68. Costs: Slakh drums expert recall
+  -0.011 (the inner kicks), drums easy F1@10 0.484 -> 0.473 (significant; easy is not ranked).
+  Density floors and refill lost (density error and hold precision worse). The charts of before
+  stay selectable: `split_no_absorb`, `holds_kick808_replace_easy1p5`; the whole-song-only
+  profile without Basic Pitch is now `holds_kick808_absorb`.
+- **Bladee (150 BPM):** the whole-song charts and every chart but drums are unchanged; drums
+  normal / hard / expert hold 160 / 178 / 178 (99 / 63 / 44 before), every new hold a kick tap
+  that now holds its 808 for 1 to 1.5 beats. Selection is repeatable across Python hash seeds.
+- **Open:** 6 of trap's 24 tied sounds are still cut at 1.5 beats by the shape-change rule at
+  the join (E); 121 of bladee's 202 kick-ended 808s end at a same-pitch kick, which E reads as
+  re-struck 808s (the human's ear can confirm).
+

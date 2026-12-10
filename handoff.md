@@ -37,8 +37,6 @@ decisions table and the questions at the end. What was decided since, with the n
   `--profile holds_kick808_absorb` gives the whole-song charts alone, without Basic Pitch
   (`holds_kick808_replace_easy1p5` before split_v1 0.7.0).
 - **Running now:**
-  - **Tracks E and C:** long notes that continue through a kick inside them (the human's
-    rule).
   - **Track SPLIT** (an Agent-tool subagent): a full-rate Slakh benchmark and the route to
     RWC-P.
 - **Game export (track G, done):** `m2m export` / `m2m run --export` write an `m2m-beatmap`
