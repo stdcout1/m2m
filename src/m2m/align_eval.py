@@ -294,13 +294,14 @@ def render_whole(song: midifile.MidiSong, sf_key: str) -> tuple[Fraction, int, n
 
 def pair_notes(a: midifile.MidiSong, b: midifile.MidiSong) -> dict[int, int]:
     """Note index in `a` -> in `b`, for two versions of one MIDI whose notes differ in time
-    only: by (channel, pitch), in order, where both have the same count."""
+    only: by (track name, pitch), in order, where both have the same count. (Balke's aligned
+    files split some tracks in two and renumber channels; the names stay.)"""
     ka: dict[tuple, list[int]] = {}
     kb: dict[tuple, list[int]] = {}
     for i, nt in enumerate(a.notes):
-        ka.setdefault((nt.channel, nt.pitch), []).append(i)
+        ka.setdefault((a.track_names.get(nt.track, "").strip(), nt.pitch), []).append(i)
     for i, nt in enumerate(b.notes):
-        kb.setdefault((nt.channel, nt.pitch), []).append(i)
+        kb.setdefault((b.track_names.get(nt.track, "").strip(), nt.pitch), []).append(i)
     out = {}
     for k, ia in ka.items():
         ib = kb.get(k, [])
@@ -425,7 +426,7 @@ def cmd_rwc(a) -> int:
         r = eval_rwc(sid, cache)
         v = r["_vocals"]
         print(
-            f"{sid} diag {r['diagnostics']['mean_cost']:.3f}/{r['diagnostics']['bad_share']:.3f} "
+            f"{sid} diag {r['diagnostics']['contrast']:.3f}/{r['diagnostics']['worst_window_contrast']:.3f} "
             f"refined {r['refined_share']:.2f} beats {summarize(r['_beats'])['within_20ms']:.2f} "
             + " ".join(
                 f"{k}:{summarize(v[k]['_errs']).get('within_20ms', 0):.2f}/{v[k]['paired']}"
@@ -486,7 +487,10 @@ def cmd_mismatch(a) -> int:
                 {
                     "md5": m,
                     "kind": kind,
-                    **{k2: d[k2] for k2 in ("mean_cost", "p95_cost", "bad_share", "length_ratio")},
+                    **{
+                        k2: d[k2]
+                        for k2 in ("mean_cost", "contrast", "worst_window_contrast", "length_ratio")
+                    },
                 }
             )
     for f in sorted(cache.glob("*_cut*.npz")):
@@ -496,7 +500,10 @@ def cmd_mismatch(a) -> int:
             {
                 "md5": f.name.split("_")[0],
                 "kind": "cut",
-                **{k2: d[k2] for k2 in ("mean_cost", "p95_cost", "bad_share", "length_ratio")},
+                **{
+                    k2: d[k2]
+                    for k2 in ("mean_cost", "contrast", "worst_window_contrast", "length_ratio")
+                },
             }
         )
     for r in rows:
@@ -532,7 +539,7 @@ def cmd_render(a) -> int:
         s = eval_render(m, data[m], kw, a.seed, Path(a.cache) if a.cache else None)
         print(
             f"{m[:8]} {s['seconds']:6.1f}s render {s['render_s']:5.0f}s align {s['align_s']:5.1f}s "
-            f"diag {s['diagnostics']['mean_cost']:.3f}/{s['diagnostics']['bad_share']:.3f} "
+            f"diag {s['diagnostics']['contrast']:.3f}/{s['diagnostics']['worst_window_contrast']:.3f} "
             + " ".join(
                 f"{p}:{v['fine']['within_10ms']:.2f}/{v['coarse']['within_10ms']:.2f}"
                 for p, v in s["parts"].items()

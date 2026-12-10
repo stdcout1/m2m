@@ -31,9 +31,10 @@ how far to trust it. Four steps:
    the coarse time and says so (`refined: false`).
 4. **Is it the same arrangement?** A MIDI of another arrangement (a missing verse, an extra
    solo, another key) forces DTW through frames that do not match. `diagnostics` reports the
-   path's cost: its mean, and the share of path frames whose cost exceeds BAD_COST, and the
-   length ratio. `accept` applies the limits measured in docs/tracks/B.md (renders aligned to
-   renders, and RWC-P).
+   path's cost against a typical cell's (`contrast`), the same in the path's worst
+   CHECK_WINDOW_S window, and the length ratio. `accept` applies the limits measured in
+   docs/tracks/B.md (renders aligned to renders, to other songs and with a section cut, and
+   RWC-P).
 
 Steps 1 to 3 run in `coarse_align` (1, 2, and the check) and `place_onsets` (3). How
 precise this is was measured, not assumed (docs/tracks/B.md, "The aligner"): on renders
@@ -68,7 +69,7 @@ MIN_PROMINENCE = 0.5
 # made things worse on renders: in rock nearly every pitched onset meets a drum hit, whose rise
 # the band catches (docs/tracks/B.md, "The aligner"). They keep the map's time.
 REFINE_PARTS = frozenset({"drums"})
-BAD_COST = 1.0  # path frames above this cost do not match (renders: p99 about 0.6)
+CHECK_WINDOW_S = 10.0  # the arrangement check's windows, in R's time
 PITCH_LO, PITCH_HI = 24, 108
 
 DRUM_BANDS_HZ = {
@@ -511,6 +512,25 @@ class Alignment:
     diagnostics: dict
 
 
+def contrast(cost: np.ndarray, path: np.ndarray, pc: np.ndarray, sr: int) -> dict:
+    """The path's cost against a typical cell's (the median of the matrix): over the whole
+    path, and in its worst CHECK_WINDOW_S window. Same arrangement: the path is far cheaper
+    than most pairings; another song, or a section the other lacks: nearly as dear."""
+    base = float(np.median(cost[::5, ::5]))
+    w = max(1, int(round(CHECK_WINDOW_S * sr / HOP)))
+    k = path[:, 0] // w
+    sums = np.bincount(k, weights=pc)
+    cnts = np.bincount(k)
+    win = sums[cnts > 0] / cnts[cnts > 0]
+    if len(win) > 2:  # a short last window is too noisy to judge
+        win = win[:-1] if cnts[cnts > 0][-1] < w // 2 else win
+    return {
+        "median_cell_cost": round(base, 4),
+        "contrast": round(float(pc.mean()) / base, 4),
+        "worst_window_contrast": round(float(win.max()) / base, 4),
+    }
+
+
 def coarse_align(yr: np.ndarray, yx: np.ndarray, sr: int) -> Alignment:
     """Steps 1 and 3: the time map from R to X and the path's cost."""
     r0, r1 = active_range(yr, sr)
@@ -526,7 +546,7 @@ def coarse_align(yr: np.ndarray, yx: np.ndarray, sr: int) -> Alignment:
         "length_ratio": round((x1 - x0) / max(1, r1 - r0), 4),
         "mean_cost": round(float(pc.mean()), 4),
         "p95_cost": round(float(np.percentile(pc, 95)), 4),
-        "bad_share": round(float(np.mean(pc > BAD_COST)), 4),
+        **contrast(cost, path, pc, sr),
         "active_r": [r0, r1],
         "active_x": [x0, x1],
     }
@@ -535,16 +555,19 @@ def coarse_align(yr: np.ndarray, yx: np.ndarray, sr: int) -> Alignment:
     return Alignment(tmap, path, diag)
 
 
-ACCEPT = {"bad_share": 0.05, "mean_cost": 0.6, "length_ratio": (0.8, 1.25)}
+ACCEPT = {"contrast": 0.7, "worst_window_contrast": 0.85, "length_ratio": (0.8, 1.25)}
 
 
 def accept(diag: dict, limits: dict = ACCEPT) -> list[str]:
     """Why an alignment is rejected (empty: accepted). Limits: docs/tracks/B.md."""
     why = []
-    if diag["bad_share"] > limits["bad_share"]:
-        why.append(f"{diag['bad_share']:.1%} of the path does not match")
-    if diag["mean_cost"] > limits["mean_cost"]:
-        why.append(f"mean path cost {diag['mean_cost']:.3f}")
+    if diag["contrast"] > limits["contrast"]:
+        why.append(f"the path costs {diag['contrast']:.2f} of a typical pairing")
+    if diag["worst_window_contrast"] > limits["worst_window_contrast"]:
+        why.append(
+            f"a {CHECK_WINDOW_S:g} s stretch costs {diag['worst_window_contrast']:.2f} of a "
+            "typical pairing (a section one of them lacks?)"
+        )
     lo, hi = limits["length_ratio"]
     if not lo <= diag["length_ratio"] <= hi:
         why.append(f"length ratio {diag['length_ratio']:.3f}")

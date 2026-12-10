@@ -102,3 +102,29 @@ below (CPU only, no models, about 1 GB; `tier_b_gigamidi build`, into
    with bootstrap intervals. Run from a detached worktree, so this branch stays editable.
 4. **Rock's losses and fixes,** then a MIDI-to-recording aligner for the human's shortlist
    recordings, with its precision measured on rendered songs with a known warp.
+
+## Status, 2026-12-10 evening (interrupted: usage limit)
+
+Done and committed:
+- Per-genre sets rebuilt at 60 s: `tier_b_rock` and `tier_b_pop` (25 × 60 s each, 0 LMD-matched;
+  `python -I -m m2m.tier_b_gigamidi stats DATASET`); rock_live, electronic and rap are building.
+- `truth.render_soft` and `truth.aligned_midi` are loose in splitmetrics; `split_bench.py run
+  --results-track B`; `split_bench.py parity` (sets side by side, own-song bootstrap, whole-song
+  note precision from the kept charts).
+- The aligner (`m2m.align`), its evaluation (`m2m.align_eval render|rwc|mismatch`) and the builder
+  for the human's recordings (`m2m.tier_b_user_rock build`), tested end to end on a warped render.
+  First numbers (not final): on renders with 8 ms per-note jitter, drums within 5/10/20/50 ms
+  0.64/0.78/0.90/0.97 after refinement; pitched parts take the map (guitar 0.28/0.52/0.82/0.93,
+  bass 0.21/0.39/0.67/0.96). On RWC_P037 the map puts AIST's beats within 20 ms 81 % and 50 ms
+  97 %; vocals against AIST F0 onsets 51 % within 20 ms against Balke's aligned MIDI 59 %.
+  So the aligned truth stays loose (20 and 50 ms), as planned.
+
+Left:
+- Benches (queue from the detached worktree `.worktrees/track-b-bench` at 638d00c): rock and pop
+  with true stems, then rock_live, electronic and rap with true stems, then rock and pop separated.
+  Results under shared/results/B/. SPLIT's `split` results at de07f9c (same chart code) serve for
+  Slakh, RWC-P and Tier A.
+- Calibrate `align.ACCEPT` (contrast limits) from `align_eval mismatch` and the RWC-P run, then
+  rerun `align_eval render` (jitter 8 and 0, cut) and `rwc --n 10` on the final code (renders
+  cached in shared/cache/track_b_align).
+- The parity table, rock's losses, impossibilities, contract diffs and reproduction sections.
