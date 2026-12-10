@@ -8,15 +8,18 @@ event carries `duration_samples` (and `end_beat`) without a new onset: its time 
 For each event of a listed class, on the listed stem's low band (STFT `n_fft`, hop `hop_ms`):
 
 1. The stem must start a sound with the hit: an onset of the band's spectral flux within
-   `onset_ms` of the hit, and the band level right after the hit within `active_db` of the
-   stem's loud level (its 95th percentile over frames above silence).
+   `onset_ms` of the hit that passes the start test below, and the band level right after the
+   hit within `active_db` of the stem's loud level (its 95th percentile over frames above
+   silence). A kick inside a bass sound that goes on gets no length: it is a hit the player
+   hears inside the long note (the human's rule, 2026-12-10: "it should continue").
 2. The sound stops at the first of:
-   - `next_hit`: the next listed hit (a new kick is a hit the player hears, so a kick's hold
-     ends there). With `next_hit_needs_onset`, only a next hit that starts a sound on the
-     stem by test 1's onset rule, so a kick over a bass note that goes on does not end it
-     (off: on struct's trap it merges a note with a same-pitch legato one, docs/tracks/E.md).
+   - `next_hit`: the next listed hit that starts a sound on the stem by test 1's rule
+     (`next_hit_needs_onset`, on since 0.3.0). A kick over a bass sound that goes on does not
+     end it. Off, every next hit ends it (0.2.0: a kick hold ended at the next kick heard).
    - `retrigger`: a band onset at least `guard_ms` after the hit whose level jumps
-     `cut_jump_db` or more, moved by `onset_offset_ms`.
+     `cut_jump_db` or more and which passes the start test, moved by `onset_offset_ms`. With
+     the start test on, an onset within `onset_ms` of a listed hit is that hit's, and the
+     hit's own test decides (`next_hit`): a retrigger is a new sound no hit was found for.
    - `change`: the band's spectral shape changes, at least `change_guard_ms` after the hit,
      while the level is still within `drop_db` of the peak. The change is one minus the
      cosine similarity of the band's magnitude spectra `change_lag_ms` apart, and the cut
@@ -27,6 +30,25 @@ For each event of a listed class, on the listed stem's low band (STFT `n_fft`, h
    - `drop`: the band level staying `drop_db` under its post-attack peak for `hold_ms`.
    - `audio_end`.
 3. Lengths under `min_ms` are dropped.
+
+The start test (0.3.0) tells a new sound from a transient over the sound that goes on, such
+as a kick's bleed into the separated bass stem, which the flux also marks as an onset. At time
+t, with the band level's mean over 60 to 10 ms before t as the level before, the stem starts a
+sound if any of:
+- the level before is more than `start_quiet_db` under the stem's loud level (nothing sounds);
+- the level's peak over the 60 ms from t rises `start_rise_db` or more over it (an attack);
+- the level's mean 60 to 110 ms after t, once a kick's bleed has faded, is `start_after_db`
+  or more over it (a sound that stays louder);
+- the band's shape change reaches `start_change` within 120 ms of t (a new pitch, or an 808's
+  pitch sweep: an 808 retriggered at the same pitch before it has decayed rises less than
+  3 dB).
+A kick's bleed over a held note does none of these: on the separated bass stems at the
+lattice's kicks inside a true sound, the shape change has p95 0.05 on tier_b_slakh_split and
+0.2 on Tier A's struct, the peak rises under 1.2 dB (p95, Slakh and E-GMD), and the level after
+is the level before. Same-pitch notes with no gap and no onset (struct's trap) are one sound
+to the ear and pass none of them; a re-plucked note (Slakh's ties) does. Measured in
+docs/tracks/E.md ("Kick lengths that continue through kicks"). `start_change: null` turns the
+test off (0.2.0: any onset starts a sound).
 
 The flux and the shape change only find where a sound starts or stops; they never move an
 onset. The end is a frame of the band (hop 5 ms) or a measured hit time; its error against
@@ -51,8 +73,8 @@ them.
   sound starts with the hit (an 808 is the kick's body). Elsewhere the stem's own notes
   stand, as their detectors timed them.
 - Its length is the stem's own sound: the rules above with `next_hit_needs_onset`, so a
-  next hit ends it only if the stem starts a sound there (the hit itself keeps its length
-  for the drums chart, which a next kick ends). Its pitch is the stem's strongest peak
+  next hit ends it only if the stem starts a sound there (the hit's own length, since 0.3.0
+  by default). Its pitch is the stem's strongest peak
   between 25 and 300 Hz over 250 ms from 40 ms after the attack (the 808's pitch sweep left
   out), or a sub-octave peak within 10 dB of it.
 - Another detector's note on the stem starting `bass_merge_ms` (from -30 to +80 ms) around
@@ -81,7 +103,9 @@ from m2m.stages import BackendInfo
 
 # 0.1.0: drop 10 dB, no shape change (merged at a41b28e).
 # 0.2.0: shape-change cut, drop 20 dB; next_hit_needs_onset added (off).
-VERSION = "0.2.0"
+# 0.3.0: the start test (bleed-proof "the stem starts a sound") for test 1, next hits and
+#        retriggers; next_hit_needs_onset on, so a kick length runs through a kick inside it.
+VERSION = "0.3.0"
 
 DEFAULTS = {
     "classes": ["kick"],
@@ -101,7 +125,12 @@ DEFAULTS = {
     "guard_ms": 80.0,
     "attack_ms": 60.0,
     "min_ms": 100.0,
-    "next_hit_needs_onset": False,
+    "next_hit_needs_onset": True,
+    # the start test (module docstring); start_change None: any onset starts a sound (0.2.0)
+    "start_quiet_db": 30.0,
+    "start_rise_db": 3.0,
+    "start_after_db": 3.0,
+    "start_change": 0.1,
     # None: no shape-change cut (version 0.1.0's rule)
     "change_cut": 0.15,
     "change_lag_ms": 30.0,
@@ -120,7 +149,8 @@ BASS_MODEL_ID = "lattice.bass808"
 # 0.3.0: timing confidence 0.3 on the attack-start path (was 1.0); a merged event takes the
 #        other note's strength with its pitch (was the hit's). In the lattice the notes are
 #        split-only (main 56f94de's step 4), so whole-song charts are the profile's without.
-BASS_VERSION = "0.3.0"
+# 0.4.0: m2m.sustain 0.3.0's start test decides which hits start a note and where it ends.
+BASS_VERSION = "0.4.0"
 # An attack start's timing confidence: the value bp_attack gives a time from the same rule
 # (events_split_notes), which is also the lattice's for a time no envelope peak refined.
 ATTACK_TIMING_CONFIDENCE = 0.3
@@ -153,6 +183,12 @@ BASS_ATTACK = {
     "quiet_gain_db": 10.0,
 }
 BASS_FLUX = {"n_fft": 1024, "hop_ms": 1.0, "band_hz": (20.0, 1200.0), "radius_ms": 15.0}
+# The start test's windows, ms from the time tested (module docstring): the level before, the
+# attack's peak, the level once a kick's bleed has faded, and the shape change.
+START_BEFORE_MS = (-60.0, -10.0)
+START_PEAK_MS = (0.0, 60.0)
+START_AFTER_MS = (60.0, 110.0)
+START_CHANGE_MS = (0.0, 120.0)
 BASS_PITCH = {"skip_ms": 40.0, "win_ms": 250.0, "band_hz": (25.0, 300.0), "sub_db": 10.0}
 
 
@@ -236,15 +272,48 @@ class Band:
         self.offset = cfg["onset_offset_ms"] * sr / 1000.0
         sounding = self.level[self.level > self.level.max() - 80.0]
         self.loud = float(np.percentile(sounding, 95)) if len(sounding) else 0.0
+        self.start = {k: cfg[k] for k in DEFAULTS if k.startswith("start_")}
+        # whether each onset starts a sound, tested at the time it marks
+        self.onset_new = np.array([self.new_sound(t - self.offset) for t in self.onsets], bool)
 
     def frames(self, ms: float) -> int:
         return max(1, round(ms * self.sr / 1000.0 / self.hop))
 
+    def _window(self, t: float, ms: tuple[float, float]) -> slice:
+        f = int(round(t / self.hop))
+        a, b = (f + int(round(x * self.sr / 1000.0 / self.hop)) for x in ms)
+        return slice(max(0, a), min(len(self.level), b + 1))
+
+    def new_sound(self, t: float) -> bool:
+        """The start test at sample t (module docstring): whether the band starts a sound there
+        rather than carrying the one before under a transient such as a kick's bleed."""
+        c = self.start
+        if c["start_change"] is None:
+            return True
+        lv = self.level
+        w = self._window(t, START_BEFORE_MS)
+        if w.stop <= w.start:
+            return True
+        before = float(lv[w].mean())
+        if before < self.loud - c["start_quiet_db"]:
+            return True
+        w = self._window(t, START_PEAK_MS)
+        if w.stop > w.start and float(lv[w].max()) - before >= c["start_rise_db"]:
+            return True
+        w = self._window(t, START_AFTER_MS)
+        if w.stop > w.start and float(lv[w].mean()) - before >= c["start_after_db"]:
+            return True
+        w = self._window(t, START_CHANGE_MS)
+        return w.stop > w.start and float(self.change[w].max()) >= c["start_change"]
+
     def starts(self, sample: float, within_ms: float) -> bool:
-        """Whether a band onset lies within within_ms of sample."""
+        """Whether a band onset lies within within_ms of sample and the stem starts a sound
+        there by the start test."""
         if len(self.onsets) == 0:
             return False
-        return float(np.min(np.abs(self.onsets - sample))) <= within_ms * self.sr / 1000.0
+        if float(np.min(np.abs(self.onsets - sample))) > within_ms * self.sr / 1000.0:
+            return False
+        return self.new_sound(sample)
 
 
 def lengths(
@@ -255,6 +324,17 @@ def lengths(
     rules, if a list, receives the rule that ended each length (None where there is none)."""
     sr, hop = band.sr, band.hop
     n = len(band.level)
+    # onsets that may cut as a retrigger: a new sound by the start test, and (with the test on)
+    # not at a listed hit, whose own test decides through next_hit
+    cut_ok = band.onset_new & (band.jumps >= cfg["cut_jump_db"])
+    if band.start["start_change"] is not None and len(samples) and len(band.onsets):
+        hits = np.asarray(samples, dtype=float)
+        idx = np.clip(np.searchsorted(hits, band.onsets), 1, len(hits)) - 1
+        near = np.minimum(
+            np.abs(band.onsets - hits[idx]),
+            np.abs(band.onsets - hits[np.minimum(idx + 1, len(hits) - 1)]),
+        )
+        cut_ok &= near > cfg["onset_ms"] * sr / 1000.0
     out: list[int | None] = []
     for k, s in enumerate(samples):
         length, rule = None, None
@@ -264,7 +344,7 @@ def lengths(
             kpk = f + int(np.argmax(band.level[f : a + 1]))
             peak = float(band.level[kpk])
             if peak >= band.loud - cfg["active_db"]:
-                length, rule = _length(k, samples, kpk, peak, band, num_samples, cfg)
+                length, rule = _length(k, samples, kpk, peak, band, num_samples, cfg, cut_ok)
                 if length * 1000.0 / sr < cfg["min_ms"]:
                     length, rule = None, None
         out.append(length)
@@ -274,15 +354,20 @@ def lengths(
 
 
 def _length(
-    k: int, samples: list[int], kpk: int, peak: float, band: Band, num_samples: int, cfg: dict
+    k: int,
+    samples: list[int],
+    kpk: int,
+    peak: float,
+    band: Band,
+    num_samples: int,
+    cfg: dict,
+    cut_ok: np.ndarray,
 ) -> tuple[int, str]:
     s = samples[k]
     sr, hop = band.sr, band.hop
     n = len(band.level)
     ends = [(num_samples - 1, "audio_end")]
-    cuts = band.onsets[
-        (band.onsets >= s + cfg["guard_ms"] * sr / 1000) & (band.jumps >= cfg["cut_jump_db"])
-    ]
+    cuts = band.onsets[(band.onsets >= s + cfg["guard_ms"] * sr / 1000) & cut_ok]
     if len(cuts):
         ends.append((int(round(cuts[0] - band.offset)), "retrigger"))
     for s2 in samples[k + 1 :]:
