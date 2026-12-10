@@ -24,9 +24,10 @@
 #              each variant's bias removed as measured on the calibration group; ci and
 #              BENCHMARK.md rule 2 (rank: p95 tight, then F1 tight at 10 ms); cost per audio
 #              minute. Into shared/cache/track_v/detect/construct_<v>_<sha>/.
-#   landmarks  landmarks.py on the true vocal stems: each key of KEYS and bp_attack (the shipped
-#              split's vocal timing) against every landmark, shift from the calibration group,
-#              errors on the evaluation group; into the same directory.
+#   landmarks  landmarks.py on the true vocal stems: each key of KEYS, bp_attack (the shipped
+#              split's vocal timing) and bp_frame (Basic Pitch's own frame times: the raw times
+#              the refiners start from) against every landmark, shift from the calibration
+#              group, errors on the evaluation group; into the same directory.
 #
 # The tree must be clean for merge, calibrate and bench (no tracked edits while a bench runs).
 set -euo pipefail
@@ -157,7 +158,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
       out="$cache/construct_${vv}_$sha"
       mkdir -p "$out"
       # shellcheck disable=SC2086
-      py -u scripts/track_v/detect/landmarks.py $keys bp_attack --dataset "$data" \
+      py -u scripts/track_v/detect/landmarks.py $keys bp_attack bp_frame --dataset "$data" \
         --score-group evaluation > "$out/landmarks_evaluation.txt"
       echo "landmarks: $out/landmarks_evaluation.txt (code at $sha)"
       ;;
