@@ -128,7 +128,7 @@ the largest |`time_ms` - exact| (at most 0.5), and the share within 5, 10, 20 an
 | `timing` | The time convention, above. |
 | `song_file` | `song.json`. |
 | `parts[]` | One per part, in package order (`full` first, then drums, bass, guitar, piano, vocals, other, lead): `id`, `tiers`, `pieces` (drum pieces with maps), `stem` (its stem file, if included), and the advisory timing figures below. |
-| `maps[]` | One summary per map, enough for a song-select screen: `id`, `file`, `sha256`, `part`, `piece` (null unless a drum-piece map), `tier`, `level`, `difficulty_index`, `lane_count`, `time_basis`, `notes`, `holds`, `nps`, `peak_nps`, `subset_of`, `checks` (count per check that fired). |
+| `maps[]` | One summary per map, enough for a song-select screen: `id`, `file`, `sha256`, `part`, `piece` (null unless a drum-piece map), `tier`, `level`, `difficulty_index`, `lane_count`, `time_basis`, `notes`, `holds`, `nps`, `peak_nps`, `subset_of`, `same_as`, `checks` (count per check that fired). |
 | `stems[]` | With `--stems` / `--export-stems`: every separated stem of the canonical length, charted or not (all of them together stand in for the mix, so a game can drop one part on a miss): `part`, `charted` (the package has maps for it), `file`, `sha256`, `pcm_sha256`, `separator`, `energy` (whether the separator's stem carries usable sound). |
 | `files[]` | Every file but the manifest, with `sha256` and `bytes`. |
 | `provenance` | `canonical_chart` (file name, format, sha256), the chart's `pipeline` record (code version, git sha, profile), `models` (every backend that contributed, with its licence), `exporter` (name and version). |
@@ -144,6 +144,9 @@ numeric difficulty (2, 4, 7, 9 today), `difficulty_index` the order within the p
 piece), from 0. `subset_of` names the next harder map of the same part and piece when every
 note of this map is a sound that map plays or merges: true of every tier the pipeline writes
 today, and what lets a game switch tiers mid-song without notes jumping (adaptive difficulty).
+`same_as` names the next harder map when the two play exactly the same notes (time, lane, type,
+end); drum-piece maps often do (a piece the kit plays in full from `normal` up), and a game can
+show one of them.
 
 **Hit windows (advisory).** `parts[].timing_p95_ms` is the 95th-percentile timing error of the
 part's notes measured by the benchmark (not on this song): drums 7.7 ms, bass 25.7, guitar

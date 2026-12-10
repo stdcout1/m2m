@@ -35,8 +35,8 @@ language can test itself against `tests/fixtures/beatmap/conformance.json`.
   sound in both. So you can switch tiers mid-song at any time: notes already on screen keep
   their identity. The pipeline writes every tier this way today.
 - A piece's tiers may be identical, or its easy tier tiny: the kit's easy tier plays snare and
-  cymbal before the kick and seldom the hi-hat. If two tiers of a piece have the same notes,
-  show one.
+  cymbal before the kick and seldom the hi-hat. When `same_as` names the next tier, the two
+  maps have the same notes: show one.
 
 ## 3. The clock
 

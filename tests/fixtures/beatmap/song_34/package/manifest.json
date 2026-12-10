@@ -99,6 +99,7 @@
       "nps": 1.5333,
       "peak_nps": 3.0,
       "subset_of": "full.normal",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -117,6 +118,7 @@
       "nps": 3.0263,
       "peak_nps": 5.0,
       "subset_of": "full.hard",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -135,6 +137,7 @@
       "nps": 4.1965,
       "peak_nps": 5.0,
       "subset_of": "full.expert",
+      "same_as": "full.expert",
       "checks": {}
     },
     {
@@ -153,6 +156,7 @@
       "nps": 4.1965,
       "peak_nps": 5.0,
       "subset_of": null,
+      "same_as": null,
       "checks": {}
     },
     {
@@ -171,6 +175,7 @@
       "nps": 1.5333,
       "peak_nps": 3.0,
       "subset_of": "drums.normal",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -189,6 +194,7 @@
       "nps": 4.3175,
       "peak_nps": 7.0,
       "subset_of": "drums.hard",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -207,6 +213,7 @@
       "nps": 5.5684,
       "peak_nps": 9.0,
       "subset_of": "drums.expert",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -225,6 +232,7 @@
       "nps": 6.6175,
       "peak_nps": 9.0,
       "subset_of": null,
+      "same_as": null,
       "checks": {}
     },
     {
@@ -243,6 +251,7 @@
       "nps": 0.8877,
       "peak_nps": 2.0,
       "subset_of": "drums.kick.normal",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -261,6 +270,7 @@
       "nps": 1.4526,
       "peak_nps": 3.0,
       "subset_of": "drums.kick.hard",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -279,6 +289,7 @@
       "nps": 1.4526,
       "peak_nps": 3.0,
       "subset_of": "drums.kick.expert",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -297,6 +308,7 @@
       "nps": 1.4526,
       "peak_nps": 3.0,
       "subset_of": null,
+      "same_as": null,
       "checks": {}
     },
     {
@@ -315,6 +327,7 @@
       "nps": 0.8178,
       "peak_nps": 2.0,
       "subset_of": "drums.snare.normal",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -333,6 +346,7 @@
       "nps": 1.2267,
       "peak_nps": 2.0,
       "subset_of": "drums.snare.hard",
+      "same_as": "drums.snare.hard",
       "checks": {}
     },
     {
@@ -351,6 +365,7 @@
       "nps": 1.2267,
       "peak_nps": 2.0,
       "subset_of": "drums.snare.expert",
+      "same_as": "drums.snare.expert",
       "checks": {}
     },
     {
@@ -369,6 +384,7 @@
       "nps": 1.2267,
       "peak_nps": 2.0,
       "subset_of": null,
+      "same_as": null,
       "checks": {}
     },
     {
@@ -387,6 +403,7 @@
       "nps": 0.0,
       "peak_nps": 0.0,
       "subset_of": "drums.hihat.normal",
+      "same_as": null,
       "checks": {
         "empty": 1
       }
@@ -407,6 +424,7 @@
       "nps": 1.8965,
       "peak_nps": 3.0,
       "subset_of": "drums.hihat.hard",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -425,6 +443,7 @@
       "nps": 3.1473,
       "peak_nps": 5.0,
       "subset_of": "drums.hihat.expert",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -443,6 +462,7 @@
       "nps": 4.1965,
       "peak_nps": 5.0,
       "subset_of": null,
+      "same_as": null,
       "checks": {}
     },
     {
@@ -461,6 +481,7 @@
       "nps": 0.6133,
       "peak_nps": 1.0,
       "subset_of": "bass.normal",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -479,6 +500,7 @@
       "nps": 1.2137,
       "peak_nps": 3.0,
       "subset_of": "bass.hard",
+      "same_as": null,
       "checks": {}
     },
     {
@@ -497,6 +519,7 @@
       "nps": 2.2,
       "peak_nps": 5.0,
       "subset_of": "bass.expert",
+      "same_as": null,
       "checks": {
         "hold_release": 8
       }
@@ -517,6 +540,7 @@
       "nps": 3.55,
       "peak_nps": 8.0,
       "subset_of": null,
+      "same_as": null,
       "checks": {
         "hold_release": 16
       }
