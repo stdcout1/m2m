@@ -716,12 +716,18 @@ def test_absorb_drops_the_inner_kick_and_keeps_the_other_pieces(tmp_path):
         a = {i for n in by_tier[easier]["notes"] for i in [n["event"], *n.get("merged_events", [])]}
         h = {i for n in by_tier[harder]["notes"] for i in [n["event"], *n.get("merged_events", [])]}
         assert a <= h
-    # Without hold_absorb the inner kicks stay (lanes alone).
+    # Without hold_absorb the inner kicks stay (lanes alone). The kick shares its slot with a
+    # hi-hat, so the note stays as the hi-hat: count kick events, not notes.
     lanes, _, _ = run_selector(
         tmp_path / "l", events=events, params={**KICK_HOLDS, "hold_overlap": LANES}
     )
     ex = next(c for c in lanes if c["id"] == "expert")
-    assert len(ex["notes"]) > len(expert["notes"])
+
+    def kicks(chart):
+        ids = (i for n in chart["notes"] for i in [n["event"], *n.get("merged_events", [])])
+        return {i for i in ids if by_id[i]["class"] == "kick"}
+
+    assert kicks(expert) < kicks(ex)
 
 
 def test_absorb_in_one_lane_lets_the_808_continue_through_its_kicks(tmp_path):
@@ -752,6 +758,28 @@ def test_absorb_in_one_lane_lets_the_808_continue_through_its_kicks(tmp_path):
     for tier in ("normal", "hard", "expert"):
         a, b_ = (next(c for c in x if c["id"] == tier) for x in (base, absorb))
         assert a == b_
+
+
+def test_absorb_leaves_pitched_holds_alone(tmp_path):
+    """1.3.1: hold_absorb is for a drum hold (a kick inside its 808: the same sound goes on). A
+    pitched note inside a pitched hold is a new note: the vocal at 1.5 inside the 2-beat vocal
+    note at each A bar's start stays, on another lane or as a cost in the replace test."""
+    every = {t: True for t in HOLD_MIN}
+    for name, params in (
+        ("lanes", {**HOLD_MODES["replace"], "hold_overlap": LANES}),
+        ("one_lane", {**HOLD_MODES["replace"], "hold_replace_tiers": list(HOLD_MIN)}),
+    ):
+        base, inp, _ = run_selector(tmp_path / f"{name}_a", params=params)
+        absorb, _, sel = run_selector(
+            tmp_path / f"{name}_b", params={**params, "hold_absorb": every}
+        )
+        by_id = {e["id"]: e for e in inp.events}
+        assert any(
+            by_id[n["event"]]["class"] == "vocal_note"
+            for c in base
+            for _b, _e, n in holds_of(c, by_id)
+        )
+        assert absorb == base and "absorbed" not in sel["holds"]
 
 
 def test_density_floor_bounds_what_holds_replace(tmp_path):

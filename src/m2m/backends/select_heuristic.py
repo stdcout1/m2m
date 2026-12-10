@@ -52,8 +52,9 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    - `hold_density_floor` (a share, or null): the tier replaces the taps inside its holds as
      a `hold_replace_tiers` tier does, without the score test: holds go in score order while
      the tier keeps at least that share of the notes it had before holds;
-   - `hold_absorb`: the hold continues through inner hits of the held event's class (a kick
-     inside a kick's 808, the hold's own lane). With `lanes`, those events are dropped and the
+   - `hold_absorb`: a drum hold continues through inner hits of the held event's class (a kick
+     inside a kick's 808, the hold's own lane; 1.3.1: drum holds only, a pitched note inside a
+     pitched hold is a new note). With `lanes`, those events are dropped and the
      rest stay (other lanes); a note left without events goes. Easier tiers drop them too, so
      each tier's events stay a subset of the next's, and a dropped event never holds. In a
      single-lane replace tier, an inner note with such an event costs nothing in the score
@@ -192,9 +193,10 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
+        # 1.3.1: hold_absorb on drum holds only (the same charts without it);
         # 1.3.0: hold_density_floor, hold_absorb, hold_refill, per-tier hold_budget (the same
         # charts without them)
-        version="1.3.0",
+        version="1.3.1",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -851,7 +853,10 @@ class HeuristicSelector(SelectorBackend):
                     break
                 inside = sorted(b for b in notes if s.beat < b < end)
                 new = s.beat not in notes
-                if inside and absorb and lanes:
+                # Only a drum hit is the held sound going on (a kick inside its 808); a
+                # pitched note inside a pitched hold is a new note.
+                soak = absorb and s.hold["class"] in DRUM_CLASSES
+                if inside and soak and lanes:
                     for b in inside:
                         soaked[b] |= {
                             e["id"] for e in notes[b].events if e["class"] == s.hold["class"]
@@ -863,7 +868,7 @@ class HeuristicSelector(SelectorBackend):
                         displaced += math.fsum(
                             notes[b].score
                             for b in inside
-                            if not (absorb and self._has_class(notes[b], s.hold["class"]))
+                            if not (soak and self._has_class(notes[b], s.hold["class"]))
                         )
                     elif p["hold_truncate"] and inside[0] - s.beat >= min_len:
                         end = inside[0]
