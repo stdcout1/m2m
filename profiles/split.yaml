@@ -1,7 +1,8 @@
 # Split beatmaps, the profile to use (docs/DECISIONS.md, "Version 2: split beatmaps";
 # docs/tracks/SPLIT.md): split_bp_attack_mixed, the winner under the per-instrument gate, without
 # "other", which fails its Tier A gate. One chart set per instrument, `<instrument>.<tier>`:
-# - drums: the default's ADTOF hits and 808 holds, kit lanes;
+# - drums: the default's ADTOF hits and 808 holds, kit lanes; easy at the default's easy target
+#   (split_v1's `tier_targets`), so it holds the 808s the default's easy tier holds;
 # - bass: Basic Pitch notes at the bass stem's attack starts, on the grid;
 # - guitar, piano, vocals: Basic Pitch notes timed by the stem's SuperFlux onsets, off the grid
 #   too. Tier A has no truth for them: they ship ungated, and results say so.

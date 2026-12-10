@@ -6,16 +6,16 @@ associated beatmaps in research papers").
 
 ## Summary
 
-- **Built.** Split charts within the current format (chart ids `<instrument>.<tier>`,
-  `stats.instrument`; the contract change is proposed, decision 1); the selector `split_v1`
-  (Rock Band Network conventions: lower tiers are reductions, lanes by pitch rank per 4-bar
-  window, chord limits per tier, kit lanes for drums; off-grid events per instrument); the
-  benchmark `tier_b_slakh_split` (20 BabySlakh excerpts, CC BY 4.0, truth shifted by each
-  stem's measured renderer latency); per-instrument metrics with corruption checks
-  (`scripts/split_bench.py`); a per-instrument Tier A gate; five approaches as 21 profiles:
-  A transcribe each stem (Basic Pitch), B onsets per stem (SuperFlux), C follow the lead,
-  D each instrument on its measured time, E Basic Pitch's notes timed finer (four new timing
-  backends).
+- **Built.** Split charts (chart ids `<instrument>.<tier>`, and since the coordinator's
+  contract change d9a6710 and `split_v1` 0.4.0 `instrument` and `lanes` on each chart); the
+  selector `split_v1` (Rock Band Network conventions: lower tiers are reductions, lanes by
+  pitch rank per 4-bar window, chord limits per tier, kit lanes for drums; off-grid events
+  per instrument); the benchmark `tier_b_slakh_split` (20 BabySlakh excerpts, CC BY 4.0,
+  truth shifted by each stem's measured renderer latency); per-instrument metrics with
+  corruption checks (`scripts/split_bench.py`); a per-instrument Tier A gate; five
+  approaches as 21 profiles: A transcribe each stem (Basic Pitch), B onsets per stem
+  (SuperFlux), C follow the lead, D each instrument on its measured time, E Basic Pitch's
+  notes timed finer (four new timing backends).
 - **Found.** With the tempo detected, measured time beats the grid on every pitched part
   (D2 − A on bass, guitar, piano: p95 −4.8 to −8.6 ms, beyond the intervals). Moving each
   Basic Pitch note to the nearest SuperFlux onset of its stem (`bp_fluxpair`) is the only
@@ -24,23 +24,37 @@ associated beatmaps in research papers").
   attack start of the bass stem's power (`bp_attack`) gives the best bass F1 everywhere, and on
   the grid the only pitched bass that passes Tier A per instrument. Drums, the same in every
   variant, are best on the grid.
-- **Winner.** As BENCHMARK.md stands: `split_bp_fluxpair_mixed` (E-pair events; drums on the
-  grid, pitched parts off it too). With a per-instrument gate, which I recommend:
-  `split_bp_attack_mixed` without "other" (section 7.5). End to end on 13 separated songs,
-  expert, F1 at 10 ms / timing p95: drums 0.766 / 7.9 ms, bass 0.406 / 22.9 (E-att's on-grid
-  bass 0.477 / 26.5), guitar 0.545 / 30.0, piano 0.781 / 11.0, "other" 0.167 / 39.2. On all
-  20 separated songs (section 6.6) E-att's bass F1 lead is beyond the interval (+0.080
-  [+0.022, +0.160]).
+- **Shipped: `--profile split`** (split_v1 0.6.1, section 6.7). It is `split_bp_attack_mixed`
+  without "other", the winner under the per-instrument gate that the coordinator adopted.
+  - It charts drums, bass, guitar, piano and vocals, and skips an instrument whose stems
+    were flagged empty.
+  - Its whole-song charts are the default's, byte for byte: bladee, 39 Tier A items and the
+    808 set. Its whole-song gate is the default's (2.17 and 2.54 ms).
+  - Drums and bass pass the per-instrument gate. Guitar, piano and vocals ship ungated.
+  - The drums' easy tier takes the default's easy target. On bladee, the 808 set and Tier A
+    it is the default's easy tier and holds every 808 the default holds (bladee 142 of 142).
+    On Slakh it holds 87 of 91. The 4 it misses are in one song, for a reason section 6.7
+    gives.
+- **Winner.** As BENCHMARK.md stood: `split_bp_fluxpair_mixed` (E-pair events; drums on the
+  grid, pitched parts off it too). With a per-instrument gate, which I recommended and the
+  coordinator adopted: `split_bp_attack_mixed` without "other" (section 7.5). End to end on
+  13 separated songs, expert, F1 at 10 ms / timing p95: drums 0.766 / 7.9 ms, bass 0.406 /
+  22.9 (E-att's on-grid bass 0.477 / 26.5), guitar 0.545 / 30.0, piano 0.781 / 11.0,
+  "other" 0.167 / 39.2. On all 20 separated songs (section 6.6) E-att's bass F1 lead is
+  beyond the interval (+0.080 [+0.022, +0.160]).
 - **Holds** (split_v1 0.3.0, section 6.6). Every split chart now holds the way the default
   does: the same planner, and the same lattice with 808 lengths on kicks.
   - Onsets do not move. Pitched parts stay within a note; drums take the default's level gate
     (p95 +0.85 ms [−0.08, +1.61] on true stems). The winners stand.
-  - On bladee the drums chart holds the same 808s as the default in hard and expert. Easy
-    holds 86 of the default's 144, because split easy tiers are sparser.
-  - On track S's 808 set, with the true tempo, the drums chart holds 32 of the default's 37
-    easy 808s, and more than the default in normal and hard.
+  - On bladee the drums chart held the same 808s as the default in hard and expert. Easy
+    held 86 of the default's 144, because split easy tiers were sparser. Since 0.6.0 it
+    holds all of them (section 6.7).
+  - On track S's 808 set, with the true tempo, the drums chart held 32 of the default's 37
+    easy 808s, and more than the default in normal and hard. Since 0.6.0 easy is the
+    default's.
   - The bass chart misses most 808s. On bladee the bass stem's notes start late against the
-    kick. On the 808 set Basic Pitch's confidence leaves no bass chart at all.
+    kick. On the 808 set Basic Pitch's confidence leaves no bass chart at all. Track E will
+    emit bass-stem 808 events, which `split_v1` takes as they are.
   - Hold metrics per instrument and tier are in section 6.6.
 - **Not solved.** "Other" (pads, strings, synths) fails the gate in every variant; vocals have
   no truth; 808 basses sit off the grid; the E backends were tuned on the benchmark's own true
@@ -161,14 +175,16 @@ E, so the approaches differ only in their events.
 
 ### 4.1 Split charts within m2m-chart/0.1
 
-`src/m2m/split.py`. The chart object takes no extra properties, so a split chart is written
-within the format: `id` is `<instrument>.<tier>` ("bass.hard"), `stats.instrument` names the
-instrument, and its notes follow lattice events of that instrument's stem (a `lead` chart:
-any pitched stem). Whole-song charts keep plain tier ids (instrument `mix`). Tiers are ordered
-by `level` within one instrument only: `stage6` and `chartmetrics` now pair consecutive tiers
-per instrument (the only change to shared files, 6 lines). Lanes: drums by kit piece (kick 0,
-snare 1, hi-hat 2, tom 3, cymbal 4, Rock Band's pad order); pitched parts by pitch rank
-(below).
+`src/m2m/split.py`. Since the coordinator's contract change (d9a6710, from decision 1) and
+`split_v1` 0.4.0, a split chart also carries `instrument` and `lanes` (FORMAT.md, I9). The
+rest of this section was written when the chart object took no extra properties, and still
+holds. `id` is `<instrument>.<tier>` ("bass.hard"), `stats.instrument` names the instrument,
+and its notes follow lattice events of that instrument's stem (a `lead` chart: any pitched
+stem). Whole-song charts keep plain tier ids (instrument `mix`). Tiers are ordered by `level`
+within one instrument only: `stage6` and `chartmetrics` pair consecutive tiers per instrument
+(6 lines, then the only change to shared files; section 4.3 adds the split-only layer to the
+lattice, the pipeline and the bench). Lanes: drums by kit piece (kick 0, snare 1, hi-hat 2,
+tom 3, cymbal 4, Rock Band's pad order); pitched parts by pitch rank (below).
 
 ### 4.2 `split_v1`
 
@@ -183,6 +199,17 @@ authoring guidelines where they exist (research report, section D):
   hard 0.7 (5/s), expert 1.0 (8/s); finest subdivision as heuristic_v1 (easy and normal 8th
   notes, hard 16ths). Lower tiers are reductions of expert (strict subsets), never stretched:
   "the space is just as important as the notes".
+- **Drums' easy tier at the default's** (0.6.0). `tier_targets` (instrument → tier → notes per
+  second) replaces a relative target with an absolute one. By default the drums' easy tier
+  takes the default profile's easy target, 1.5 notes per second. Where that lifts easy, normal
+  and hard keep their relative spacing between it and the part's activity, and no tier is
+  below the one under it. A part no denser than 1.5 positions per second leaves no room to
+  spread. There (0.6.1) the harder tiers take their caps and play the whole part, as the
+  default's harder tiers do. In 0.6.0 every tier took 1.5 there, and the four came out
+  nearly the same. A busy drum part (6
+  positions per second or more) is unchanged, because a quarter of it is already 1.5. The reason is the 808s: relative to bladee's sparse
+  drum part (3.1 positions per second), easy was 0.77 notes per second, and its 123 notes
+  could not hold the 142 808s the default holds in easy (section 6.7).
 - **Lanes:** pitched parts get the pitch's rank among the distinct pitches the tier plays in
   its 4-bar window, spread over 3 lanes (easy), 4 (normal), 5 (hard, expert), centred when
   there are fewer pitches than lanes: the same pitch keeps its lane within a window and the
@@ -206,7 +233,32 @@ authoring guidelines where they exist (research report, section D):
 - **Options:** `mix_charts` (keep the whole-song charts, on by default), `lead_chart`,
   `time_basis` and `off_grid` (approach D: `true` for every instrument or, since 0.2.1, the
   list of instruments whose off-grid events are eligible; the composed profiles of section 7
-  use the list).
+  use the list), `instruments` and `tier_targets`.
+- **Stems flagged empty** (0.5.0): an instrument whose every stem the separator flagged
+  without usable energy gets no charts (bladee: guitar and piano).
+
+### 4.3 Split-only events: the whole-song charts stay the default's (0.5.0)
+
+Until 0.4.0 a split profile's Basic Pitch events joined the default's in one lattice and one
+pool. The whole-song charts were then chosen from all of them. On bladee at 150 BPM, E-att
+mixed's easy tier had 238 notes and 70 holds against the default's 236 and 144, and its expert
+tier had 1,196 notes against 495. Now:
+
+- **Lattice.** An event backend marked `split_only: true` in a profile (every split profile's
+  pitched backend) is built as a second layer (`m2m.lattice`, step 4). The other events come
+  out exactly as without it: they are merged, lengthened and snapped among themselves, with
+  ids from e00000. The split-only layer merges and takes lengths within itself. Its bars' feel
+  is voted by every event, and its ids continue after the others'. The file's events array
+  holds both layers, sorted by (sample, id) (FORMAT I5).
+- **Structure and whole-song charts** see only the other events. `split_v1` chooses the
+  whole-song charts with `heuristic_v1` under the default's settings, from those events
+  alone. So a split file's sections and whole-song charts are the default's, byte for byte,
+  and the per-instrument charts are chosen from both layers.
+- **`m2m bench`** leaves split-only events out of a result's event metrics and its event
+  gate. BENCHMARK.md's decision rule 1 gates split charts per instrument instead, and the
+  `.split.json` files hold those numbers.
+- **The marking is not stored** in the chart file, because the schema takes no extra event
+  property. Inside a run it is `StageInputs.split_events` and `RunResult.split_event_ids`.
 
 ## 5. Metrics
 
@@ -803,23 +855,239 @@ against the 808s only (the standard bench's recall also counts the pads).
 - **Drum onsets:** F1 0.933 at 5 to 50 ms, p95 2.2 ms, in both profiles. The per-instrument
   gate passes (expert p99 3.53 ms).
 
-**What remains for holds.**
+**What remained for holds after 0.3.0, and where each item went.**
 
-1. **Easy drums.** To hold every 808 the default holds in easy, the drum part's easy tier needs
-   the default's density. Two ways: an absolute target for drums, or a hold counted as its
-   length in the density target. Not done here, because it changes what "easy" means for a
-   split chart (decision 7).
+1. **Easy drums.** The drum part's easy tier needed the default's density to hold every 808
+   the default holds in easy. Done in 0.6.0 and 0.6.1 with an absolute easy target for drums
+   (section 4.2). Counting a hold's length in density could not get there (section 6.7).
 2. **Bass on 808s.** The bass chart needs the kick's time for an 808: the 808 sounds with the
-   kick, and Basic Pitch places its start late (bladee). On clean 808s it is not confident
-   enough to chart them at all (the 808 set).
-   - A way within the invariants: in the bass pool, a kick that carries an 808 length (track
-     E's sustain, measured in the bass stem) replaces the bass-stem note starting within a few
-     tens of ms after it, or stands alone where Basic Pitch found none. That is a choice
-     between measured events; the lane's pitch comes from the bass note where there is one.
-   - Not built. It needs checking on the 808 set, and on Slakh, where kicks and bass notes
-     also coincide.
-3. **Track E's fix for kick lengths that run past short staccato bass notes.** The split
-   profiles extend the default, so they take the fix with no change here.
+   kick, and Basic Pitch places its start late (bladee). On clean 808s Basic Pitch is not
+   confident enough to chart them at all (the 808 set). The coordinator gave this to track E,
+   which will emit bass-stem 808 events. `split_v1` takes them as bass-stem events, with no
+   change here. The kick stand-in sketched in 0.3.0 was not built.
+3. **Kick lengths that ran past short staccato bass notes.** Fixed by track E's `m2m.sustain`
+   0.2.0, where a kick's length stops where the bass sound stops. The split profiles extend
+   the default, so they took the fix with no change here, and section 6.7 is measured with
+   it.
+
+### 6.7 The shipped profile `split` (split_v1 0.6.1)
+
+After the merge, the coordinator asked for four things:
+
+1. whole-song charts in a split file equal to the default's, byte for byte;
+2. a shipped profile `split`;
+3. an easy drums tier that holds every 808 the default holds;
+4. the bass 808s, which went to track E.
+
+Everything here runs at 0c00ab9, with split_v1 0.6.1, track E's `m2m.sustain` 0.2.0 and
+track C's derived 808 ends. It ran from a detached worktree, reusing each set's work
+directory. The tables are the "shipped profile" blocks of `SPLIT/tables.md`. "0.3.0" below
+means E-att mixed as section 6.6 ran it. 0.6.1 differs from 0.6.0 only on drum parts that
+play at most 1.5 positions per second (section 4.2). Bladee, Tier A and the 808 set have
+none (their sparsest drum parts play 3.1 and 5.3), so their charts are the same in both.
+
+**1. The whole-song charts are the default's.** Section 4.3 has the mechanism.
+
+- **Bladee at 150 BPM.** The split file's whole-song charts, its sections and the default's
+  955 events (of 3,715 in the file) are identical to `--profile default`'s, byte for byte.
+  - Notes and holds per tier, easy to expert: 237 / 142, 440 / 37, 491 / 45 and 495 / 44.
+  - Before (0.4.0), easy had 238 notes and 70 holds, and expert had 1,196 notes.
+- **The same check on the Tier A sets and the 808 set** (`m2m run` with both profiles,
+  at 0c00ab9): identical on all 39 Tier A items (the 11 `tier_a` cases as FLAC and both
+  MP3s, and the 6 `tier_a_struct` songs) and on the 5 cases of the 808 set.
+- **The whole-song gate in `m2m bench`.** `split` failed it at 12.82 and 15.44 ms until
+  `m2m bench` stopped scoring the split-only events with the whole-song ones (section 4.3).
+  Now its result files on `tier_a` and `tier_a_struct` read like the default's:
+  - p99 2.17 and 2.54 ms, gates passed;
+  - F1 at 10 ms 0.676 and 0.705;
+  - p95 1.40 and 1.18 ms.
+
+  On the 808 set its verdict is the default's too: false with the tempo detected, because
+  sine_150 and limited_150 come out at half tempo (75 BPM) in both, and true with the true
+  tempo (p99 3.78 ms).
+- **The per-instrument gate** (BENCHMARK.md, decision rule 1), p99 ms on tight truth, easy
+  and expert:
+
+| set | drums easy | drums expert | bass easy | bass expert |
+|---|---|---|---|---|
+| `tier_a` | 5.22 | 2.34 | 11.00 | 11.42 |
+| `tier_a_struct` | 4.47 | 2.65 | 8.22 | 8.05 |
+| `tier_a_808` (tempo detected) | 3.67 | 3.53 | no chart | no chart |
+
+  All pass. Guitar, piano and vocals have no Tier A truth, so they are not gated, and they
+  ship ungated.
+
+**2. The profile.** `profiles/split.yaml` is `split_bp_attack_mixed` with `instruments:
+[drums, bass, guitar, piano, vocals]`. Run it as `m2m run SONG --out DIR --profile split`.
+
+- An instrument whose stems the separator flagged empty gets no charts. On bladee that is
+  guitar (25.0 dB under the mix in its best band, active in 0.9 % of frames) and piano
+  (−114 dBFS).
+- So bladee gets drums, bass and vocals, beside the default's four whole-song tiers.
+
+**3. Easy drums hold the default's 808s.** On bladee, a kick is the same event with the same
+808 length in both files:
+
+| tier | default: notes / holds | split drums: starts / notes / holds | default's holds kept (same kick, same end) | drums target (notes/s) |
+|---|---|---|---|---|
+| easy | 237 / 142 | 237 / 237 / 142 | 142 of 142 | 1.5 |
+| normal | 440 / 37 | 299 / 495 / 99 | 37 of 37 | 1.93 |
+| hard | 491 / 45 | 384 / 589 / 63 | 45 of 45 | 2.46 |
+| expert | 495 / 44 | 484 / 689 / 44 | 44 of 44 | 3.10 |
+
+- **0.5.0, for comparison.** With relative targets the drums had 125, 219, 337 and 484
+  starts, and easy held 86 of the default's 142 808s.
+- **Why counting length in density could not get there.** The relative easy target allows
+  about 123 notes, fewer than 142 holds. A hold counted as 1 + length/2 notes (track C's
+  `density_err_holds`) costs more of that target, not less.
+- **drums.easy is the default's easy tier:** the same starts and the same holds.
+- **Overlays:** `shared/cache/split/bladee/v06_split/audition_{drums.easy,drums.normal,drums.hard,bass.hard,vocals.hard}.flac`
+  (rendered at 0.6.0, whose charts are 0.6.1's), with the default's easy beside them in
+  `bladee/v05_default/audition_easy.flac`.
+
+Across the sets, drums only. The rates are medians per second of the chart's span. C-density
+counts a hold as 1 + length/2 notes, as track C's `density_err_holds` does:
+
+| set | songs with drums | default's easy holds kept | drums.easy = default's easy | easy starts/s | easy taps/s | easy C-density/s | normal / expert starts/s | tiers rise: starts, C-density |
+|---|---|---|---|---|---|---|---|---|
+| bladee | 1 | 142 of 142 | 1 | 1.51 | 0.61 | 2.19 | 1.91 / 3.09 | 1, 1 |
+| 808 set, tempo detected | 5 | 24 of 24 | 5 | 1.51 | 1.30 | 1.71 | 2.49 / 5.32 | 5, 5 |
+| 808 set, true tempo | 5 | 31 of 31 | 5 | 1.51 | 1.30 | 1.73 | 2.56 / 5.55 | 5, 5 |
+| `tier_a` (33 items) | 16 | 7 of 7 | 16 | 1.50 | 1.50 | 1.50 | 2.53 / 5.42 | 16, 16 |
+| `tier_a_struct` | 6 | 48 of 48 | 6 | 1.49 | 1.48 | 1.49 | 2.72 / 5.97 | 6, 6 |
+| Slakh, true stems | 19 | 43 of 43 | 18 | 1.48 | 1.47 | 1.49 | 1.61 / 2.19 | 19, 18 |
+| Slakh, separated | 19 | 44 of 48 | 17 | 1.47 | 1.47 | 1.48 | 1.66 / 2.16 | 19, 18 |
+
+**Easy still reads as easy.**
+
+- Its finest step is an 8th note (1/2 beat), with one note per position.
+- On every song, easy's starts per second are at or below normal's, which are at or below
+  hard's and expert's.
+- Track C's density rises from easy to expert everywhere but one Slakh song (Track00020, true
+  and separated stems). There the default's own easy tier holds 23 kicks under long bass
+  notes, half the time. Counting length, easy (1.93) comes out above normal (1.79). Counting
+  starts, it is 1.18 per second against 1.61.
+
+**Where easy drums miss.** One song misses, on separated stems only: Track00013 keeps 2 of
+the default's 6 easy holds. No 808 set and no Tier A item misses.
+
+- **The cause.** In easy, the default's `replace` planner may start a hold on a slot of the
+  tier above and drop the taps under it. The default's normal (3 notes per second) has almost
+  every drum position. The split's normal is sparser, relative to the part. On Track00013,
+  separated, it targets 1.92 per second and has 113 of 184 positions. It lacks the four slots
+  where the default's easy starts a hold (beats 26, 42, 74 and 106), so drums.easy plays the
+  next beat as a tap instead.
+- **Sparse drum parts (0.6.1).** 6 of the 19 Slakh drum parts play at most 1.5 positions per
+  second.
+  - In 0.6.0 every tier took 1.5 there, and the four tiers came out nearly the same. Easy
+    then lacked the denser tier above it: on Track00014, separated, it missed 2 of the
+    default's 6 easy holds. Slakh kept 41 of 43 on true stems and 42 of 48 separated.
+  - In 0.6.1 the harder tiers take their caps. On all six songs, on both stem sources, the
+    four drum tiers then hold the default's tiers' positions exactly (Track00014: 39 / 52 /
+    55 / 55 starts on true stems). Slakh keeps 43 of 43 and 44 of 48.
+  - Where the default's own ladder has easy = normal (4 of the 6) or one chart for all four
+    tiers (Track00015, whose easy already plays all 48 positions), the split's does too.
+- **Just above 1.5.** A drum part slightly denser than easy's target leaves the spread little
+  room, so its harder tiers sit close to easy. On Slakh no part plays between 1.40 and 1.95
+  positions per second. Track00017 (2.09) shows it: its normal (target 1.66) has
+  the same 88 positions as easy, against the default's 89 easy starts. It is the one song where
+  drums.easy is not the default's on both stem sources; it has no easy holds to miss.
+- **The alternative: pin normal too.** With normal pinned to the default's 3 notes per
+  second as well (`tier_targets: {drums: {easy: 1.5, normal: 3.0}}`, a profile setting),
+  rerun on the same events:
+  - Every hold is kept: 190 of 190 on bladee and the 19 separated songs (0.6.1: 186). On true
+    stems and the 808 set with the true tempo both keep 74 of 74 (0.6.0: 72).
+  - The top tiers flatten. Normal comes within 5 % of expert's starts on 9 of those 20 songs
+    (0.6.1: 2). Bladee's drums would be 237 / 440 / 479 / 484 starts, against 237 / 299 /
+    384 / 484.
+  - I kept the easy pin alone (decision 7, section 9). It costs 4 holds in one song.
+
+**Onsets: E-att mixed 0.3.0 against `split` 0.6.1** (paired bootstrap over 20 songs, expert;
+`split` − 0.3.0):
+
+| instrument | true stems: timing p95 ms | true stems: F1 at 10 ms | separated: timing p95 ms | separated: F1 at 10 ms |
+|---|---|---|---|---|
+| drums | +0.41 [−0.15, +2.66] | +0.007 [−0.002, +0.018] | +0.26 [−0.09, +2.21] | +0.008 [−0.001, +0.018] |
+| bass | −0.01 [−0.29, +0.63] | −0.003 [−0.007, +0.000] | +0.09 [−0.68, +0.75] | −0.006 [−0.010, −0.001] |
+| guitar | +0.00 [−0.15, +2.84] | −0.003 [−0.007, +0.002] | −0.07 [−1.10, +0.18] | +0.003 [−0.001, +0.007] |
+| piano | +0.00 [−0.08, +0.25] | −0.006 [−0.012, −0.001] | +0.03 [−0.22, +0.26] | −0.005 [−0.011, +0.001] |
+
+- **The pitched parts move by 0.006 F1 or less.** Two moves go beyond the interval: piano
+  on true stems and bass on separated stems. They are an order of magnitude below the leads
+  that decided section 7 (bass +0.080 F1 at 10 ms end to end).
+- **The cause is the sections, not the events.** The pitched events are identical on all 20
+  songs: the same samples, beats, pitches and ends. The sections differ on every song,
+  because structure now sees only the default's events, as the default does. That changes
+  heuristic_v1's phrases, budgets and repeat groups. Split-only ids also now follow the
+  default's, which moves heuristic_v1's ties.
+- **The drums are the default's events.** They are now snapped by the default's events
+  alone (62 of 5,305 re-snapped on true stems), with track E's 0.2.0 lengths (230 kick ends
+  moved). Expert drums find more: recall at 50 ms +0.016 [+0.001, +0.039] on true stems and
+  +0.017 [+0.002, +0.037] separated, because the six sparse parts' expert tiers now play the
+  whole part (0.3.0 targeted their activity, which heuristic_v1's phrase budgets do not fill).
+- **Easy drums get busier.** F1 at 10 ms goes from 0.272 to 0.491 on true stems, +0.22
+  [+0.17, +0.27], and from 0.267 to 0.487 separated. Recall at 50 ms goes from 0.16 to 0.34,
+  and precision at 10 ms from 0.97 to 0.96.
+- **"Other" is no longer charted.**
+
+**Hold metrics per instrument and tier** (track C's definitions as in 6.6: holds, hold
+precision at 10 and 50 ms, hold recall at 50 ms, sustain coverage; `split`, 20 Slakh songs):
+
+| part, tier | true stems: holds | HP 10 | HP 50 | HR 50 | cover | separated: holds | HP 10 | HP 50 | HR 50 | cover |
+|---|---|---|---|---|---|---|---|---|---|---|
+| drums, easy | 43 | 0.581 | 0.767 | 0.246 | 0.275 | 44 | 0.614 | 0.818 | 0.246 | 0.259 |
+| drums, normal | 21 | 0.333 | 0.619 | 0.058 | 0.088 | 20 | 0.300 | 0.600 | 0.052 | 0.079 |
+| drums, hard | 160 | 0.344 | 0.762 | 0.140 | 0.170 | 159 | 0.308 | 0.717 | 0.135 | 0.173 |
+| drums, expert | 134 | 0.299 | 0.746 | 0.114 | 0.144 | 132 | 0.295 | 0.697 | 0.107 | 0.147 |
+| bass, easy | 77 | 0.740 | 0.831 | 0.369 | 0.346 | 84 | 0.690 | 0.810 | 0.348 | 0.362 |
+| bass, expert | 362 | 0.688 | 0.798 | 0.518 | 0.594 | 314 | 0.627 | 0.809 | 0.443 | 0.509 |
+| guitar, expert | 189 | 0.397 | 0.545 | 0.119 | 0.302 | 123 | 0.463 | 0.659 | 0.106 | 0.255 |
+| piano, expert | 415 | 0.412 | 0.417 | 0.254 | 0.539 | 367 | 0.286 | 0.305 | 0.161 | 0.432 |
+| vocals, expert | - | - | - | - | - | 12 | 0.000 | 0.000 | - | - |
+
+- **Drums, easy.** Its holds are the default's easy holds: 43 on true stems (0.3.0: 29),
+  with hold precision at 50 ms 0.767 (0.724) and recall 0.246 (0.145). The 0.3.0 kicks had
+  their lengths before track E's sustain 0.2.0.
+- **Bass, guitar and piano** hold as in 0.3.0: bass expert holds 362, 0.798 and 0.518 on true
+  stems.
+- **Vocals.** The separated vocal stem holds 2 to 12 notes per tier, on songs without vocals.
+
+**The 808 set** (drum holds against the 808s only, each tier; the default's whole-song tiers
+scored the same way with today's metrics):
+
+| tempo | split drums: holds per tier, easy to expert | hold precision at 50 ms | easy: recall at 50 ms, coverage | default: holds per tier | default: precision | default easy: recall, coverage |
+|---|---|---|---|---|---|---|
+| detected | 24, 7, 5, 0 | 1.00 in every tier | 0.600, 0.648 | 24, 3, 1, 0 | 1.00 | 0.600, 0.648 |
+| true (`--oracle tempo`) | 31, 10, 8, 0 | 1.00 | 0.400, 0.449 | 31, 3, 1, 0 | 1.00 | 0.400, 0.449 |
+
+- **Easy is the default's**, hold for hold.
+- **Normal and hard hold more 808s** than the default's, all of them right.
+- **Expert holds none in either**, because the set's hi-hats start inside every 808.
+- **0.3.0, rescored with today's metrics** (copies in
+  `shared/cache/split/scratch/rescored_030/`; kick lengths before sustain 0.2.0): easy held
+  20 with precision 0.85 (tempo detected), and 34 with 0.765 (true tempo).
+- **Drum onsets and gates.** Drum onsets score as before: F1 at 5 to 50 ms 0.933 at expert,
+  p95 2.2 ms. The per-instrument gate passes.
+- **No bass chart yet.** There is still no bass chart on the 808 set, because Basic Pitch is
+  not confident enough on clean 808s (section 6.6). On bladee, bass holds sit at the
+  default's 808s 11, 2, 6 and 9 times, easy to expert. Track E's bass-stem 808 events will
+  feed both.
+
+**4. The bass 808s, with track E.**
+
+- **How they reach the bass chart.** `split_v1` takes any bass-stem event into the bass
+  chart's pool, so E's 808 events need no change here. They are eligible when on the grid
+  (`split` charts the bass on the grid only) and when they pass heuristic_v1's thresholds
+  (confidence at least 0.5, timing confidence at least 0.1).
+- **One thing to check when they land.** From a backend that is not split-only, they also
+  join the default's whole-song pool. They do not merge with `bp_attack`'s split-only bass
+  notes, because each layer merges only within itself. Where both land on one grid position,
+  the bass chart plays one note if the pitches match (one lane). Otherwise it plays a
+  two-note chord from normal up.
+
+**Cost.** 34.8 s per audio minute on true stems (0.3.0: 35.7) and 691.6 separated (691.1),
+with a peak RSS of 826 MB. The split-only layer, the per-instrument targets and the bench
+change add nothing measurable.
 
 ## 7. Winner
 
@@ -935,7 +1203,8 @@ human's call (section 9).
 Run on Tier A, the two composed profiles get their components' numbers on every instrument
 (E-pair mixed: drums 2.60, bass 9.64 and 21.66 ms; E-att mixed: drums 2.60, bass 11.44 and
 8.01 ms; table of section 6.3), and their events' whole-song verdicts: `gates_passed` true
-for `split_bp_fluxpair_mixed` on both sets, false for `split_bp_attack_mixed`.
+for `split_bp_fluxpair_mixed` on both sets, false for `split_bp_attack_mixed`. Since 0.5.0
+a split profile's whole-song charts and verdict are the default's (section 4.3).
 
 The two winners differ only in the bass: E-pair measured's (eligible as written; fails
 `tier_a_struct` at 21.66 ms; F1 at 10 ms 0.646, R 50 0.96) or E-att timed's (passes both
@@ -980,9 +1249,17 @@ On all 20 separated songs (0.3.0, section 6.6), E-att mixed's bass lead on F1 at
 beyond the interval: +0.080 [+0.022, +0.160], with p95 still tied. So BENCHMARK.md's keys pick
 E-att mixed for bass end to end as well. The guitar exception stays (−0.002 [−0.003, −0.000]).
 
-### 7.5 What to ship
+### 7.5 What to ship, and what shipped
 
-- **By BENCHMARK.md as it stands: `split_bp_fluxpair_mixed`.** It is the only eligible
+**Shipped as `profiles/split.yaml`.** The coordinator gated split charts per instrument
+(d9a6710, BENCHMARK.md decision rule 1) and ruled that guitar, piano and vocals ship ungated,
+with results that say so. So the second option below shipped: `split_bp_attack_mixed` without
+"other", as `--profile split`. Since 0.5.0 its whole-song charts are the default's (section
+4.3), and since 0.6.0 its drums' easy tier is the default's easy target (section 4.2).
+Section 6.7 has its numbers. What follows is the recommendation as written before the
+ruling.
+
+- **By BENCHMARK.md as it then stood: `split_bp_fluxpair_mixed`.** It is the only eligible
   profile family's best selection, on true and separated stems, and ahead of D2 and A on the
   bass and piano timing that the E backends were built for.
 - **If split charts are gated per instrument (decision 2): `split_bp_attack_mixed`, without
@@ -1016,6 +1293,7 @@ CPU only (16 threads, torch at 6), from the result files and stage records.
 | composed profiles (section 7), whole bench on true stems, tempo detected | 41.3 (`split_bp_fluxpair_mixed`), 38.2 (`split_bp_attack_mixed`) | 833, 831 MB | run beside two other jobs; E-pair measured in the same conditions: 40.9 |
 | any variant end to end on separated Slakh (13 songs, tempo detected) | 781 to 790 | 813 to 845 MB (bench); separation about 2.4 GB | separation's recorded compute added; it ran beside other jobs |
 | composed profiles at 0.3.0 (holds, the default's lattice), true stems / separated (20 songs) | 37.9 and 35.7 / 691.6 and 691.1 | 827 to 830 MB | holds and the 808 lengths add nothing measurable (0.2.1 on true stems: 41.3, 38.2) |
+| `split` at 0.6.1 (the shipped profile), true stems / separated (20 songs) | 34.8 / 691.6 | 826, 823 MB | the split-only layer and the drums' targets add nothing measurable (E-att mixed 0.3.0: 35.7 / 691.1) |
 | lattice (snapping, merging, per-band drum timing) | 7.1 | | |
 | `heuristic_v1` + `split_v1` | 1.7 | | |
 | A, C, D1, D2 on true stems (Slakh, `--oracle tempo,stems`) | 32 to 35 | 823 to 829 MB | the variants share their detectors; the spread is noise |
@@ -1032,11 +1310,13 @@ ADTOF); Basic Pitch (Apache 2.0), SuperFlux onsets and `split_v1` are permissive
 
 Decisions (the research report's "Five decisions belong to the human" has the detail):
 
-1. **The contract change.** `instrument` and `lanes` on a chart, the I9 checks that go with
+1. **The contract change.** Landed on main (d9a6710); `split_v1` writes both since 0.4.0.
+   `instrument` and `lanes` on a chart, the I9 checks that go with
    them, the split-chart keys and decision rules in BENCHMARK.md, and track `SPLIT` in
    result.schema.json. Until then split charts live in `stats` and ids (section 4.1) and
    results say track `P`. The exact diff is in the track's report to the coordinator.
-2. **Whether split charts are gated per instrument** (section 5). The current rule pools every
+2. **Whether split charts are gated per instrument** (section 5). Decided: per instrument
+   (the coordinator; BENCHMARK.md decision rule 1). The current rule pools every
    event of the profile: it passes the `bp_fluxpair` variants, whose expert bass chart fails
    on `tier_a_struct` and whose "other" chart fails everywhere, and it fails `bp_attack`
    timed, whose bass passes on both sets. Per instrument, the gate decides which instruments
@@ -1060,13 +1340,19 @@ Decisions (the research report's "Five decisions belong to the human" has the de
    `unverified`) and for non-commercial data.
 6. **"Other" and vocals.** No variant charts "other" within the gate at expert, and vocals
    have no truth anywhere. Ship them ungated and say so, or leave them out until there is
-   truth (section 7.3).
-7. **Holds in split charts** (section 6.6). Two choices:
-   - **Easy drums.** Should split easy drums hold every 808 the default holds in easy (on
-     bladee 144, where drums.easy has 123 notes and holds 86 of them)? That needs the
-     default's density for the drum part's easy tier.
-   - **Bass on 808s.** May the kick that starts an 808 stand for the late bass-stem note in
-     the bass chart?
+   truth (section 7.3). Decided: "other" is left out, and guitar, piano and vocals ship
+   ungated.
+7. **Holds in split charts** (sections 6.6 and 6.7).
+   - **Easy drums.** Decided: they hold every 808 the default holds. 0.6.0 gives the drums'
+     easy tier the default's easy target; 0.6.1 gives a part no denser than that target the
+     default's harder tiers as well. On bladee, Tier A and the 808 set drums.easy is the
+     default's easy tier. On Slakh it keeps 87 of 91 of the default's easy holds, and the 4
+     it misses are in one song (Track00013, separated). Pinning normal to the default's 3
+     notes per second as well keeps all of them, but it flattens the top tiers: normal comes
+     within 5 % of expert on 9 of 20 songs (0.6.1: 2), bladee among them (section 6.7).
+     Open: is that worth 4 holds?
+   - **Bass on 808s.** Given to track E, which will emit bass-stem 808 events. The kick
+     stand-in was not built.
 
 Open questions:
 
