@@ -1351,6 +1351,84 @@ guitar and piano). For drums and bass the two are equal.
 - **RWC-P** (section 2.4) was built at 0.2.0 before its runs, so it has no 0.1.0 numbers to
   compare.
 
+### 6.10 RWC-P: recorded songs, separated stems, tempo detected (30 songs)
+
+Ten profiles at 1447f2b on `tier_b_rwc_p_split@0.2.0` (section 2.4): separated stems, tempo
+detected, expert tier. Vocals are scored on the F0-timed notes (`*_tight`: 1,150 of the 3,141
+vocal onsets). Every other part is scored on DTW-aligned MIDI, which is loose (below), so only
+20 and 50 ms mean much there. Full output: `shared/cache/split/scratch/rwcp_*.txt`.
+
+**Vocals, on the F0-timed truth.** `split`, `split_bp_only` and `split_bp_fluxpair_mixed`
+chart the same vocals (Basic Pitch notes timed by `bp_fluxpair`), so they share a row.
+
+| variant (vocal events) | notes | F1t 5 ms | F1t 10 ms | F1t 20 ms | F1t 50 ms | p95 tight (ms) | bias (ms) |
+|---|---|---|---|---|---|---|---|
+| `split` (E-pair measured) | 4,688 | 0.110 [0.090, 0.130] | 0.195 [0.163, 0.227] | 0.318 [0.270, 0.365] | 0.435 [0.377, 0.485] | 34.2 [32.3, 36.3] | +7.9 |
+| E-band measured | 4,657 | 0.125 [0.105, 0.148] | 0.215 [0.181, 0.251] | 0.327 [0.277, 0.373] | 0.437 [0.377, 0.490] | 33.2 [30.9, 35.9] | +10.2 |
+| E-sub measured | 4,656 | 0.102 [0.083, 0.121] | 0.193 [0.161, 0.229] | 0.320 [0.273, 0.368] | 0.438 [0.381, 0.489] | 32.7 [29.0, 34.6] | +11.5 |
+| D2 (Basic Pitch, measured) | 4,689 | 0.089 [0.071, 0.110] | 0.171 [0.142, 0.201] | 0.302 [0.258, 0.347] | 0.428 [0.372, 0.479] | 30.9 [28.8, 32.6] | +12.6 |
+| D1 (Basic Pitch, timed) | 3,182 | 0.064 [0.048, 0.081] | 0.132 [0.109, 0.154] | 0.244 [0.210, 0.279] | 0.363 [0.314, 0.406] | 30.9 [28.6, 33.8] | +13.7 |
+| A (grid) | 3,177 | 0.067 [0.054, 0.082] | 0.127 [0.104, 0.152] | 0.229 [0.196, 0.259] | 0.359 [0.310, 0.399] | 33.0 [30.3, 34.8] | +13.7 |
+| E-pair timed | 3,097 | 0.080 [0.061, 0.100] | 0.147 [0.117, 0.177] | 0.239 [0.198, 0.278] | 0.349 [0.298, 0.395] | 36.6 [33.6, 39.4] | +8.6 |
+| B measured (SuperFlux, no pitch) | 1,265 | 0.138 [0.109, 0.167] | 0.261 [0.229, 0.291] | 0.408 [0.372, 0.440] | 0.562 [0.531, 0.594] | 35.8 [32.8, 37.8] | −8.4 |
+
+- **Rule 2 read on this truth picks E-band measured.**
+  - On tight p95, D1 leads (30.9 ms), tied with D2, A, E-band and E-sub.
+  - The shipped E-pair vocals are out by 3.3 ms [0.6, 5.4], and E-pair timed and B are out
+    too.
+  - In the tied group E-band leads on F1t at 10 ms, beyond every interval: +0.044 [+0.028,
+    +0.059] over D2, +0.022 [+0.008, +0.035] over E-sub, and +0.083 and +0.088 over D1
+    and A.
+  - Against `split`'s vocals alone, E-band ties on p95 (−1.0 ms [−3.0, +1.2]) and leads on
+    F1t at 10 ms (+0.020 [+0.005, +0.037]). On F1 at 20 and 50 ms against all vocal truth
+    the two tie (+0.006 [−0.004, +0.018] and −0.001 [−0.006, +0.005]).
+- **Why this is a departure from the rule.** Rule 2 ranks on truth known to 3 ms. The F0 is
+  sampled every 10 ms, so a voicing onset is known to about ±5 ms, and the leads above are of
+  that size. The F0 also marks where voicing starts. A detector that fires on the consonant
+  before it, as SuperFlux does, shows a negative bias (B −8.4 ms). Only notes that follow
+  silence are paired (37 %), so legato notes are not in this truth. The coordinator should
+  decide whether this ranking counts.
+- **No gate, but the p99 for the record** (BENCHMARK.md gates on Tier A only, which has no
+  vocals): 36.6 to 41.0 ms on every variant at expert, three times the 12 ms gate.
+- **Vocals are the hardest part measured here.** At expert the best F1 at 50 ms against all
+  vocal truth is 0.589, and Basic Pitch charts about 1.5 notes for every truth note.
+  SuperFlux's onsets (B) have the best tight F1 at every tolerance with a quarter of the
+  notes, but no pitch, so no lanes.
+
+**Other parts, against the MIDI.**
+
+- **The MIDI's offset is per song, and two independent references see it** (`rwc_offsets.py`,
+  28 songs with drums):
+  - the median of ADTOF's drum errors against the MIDI runs from −39 to +35 ms per song;
+  - the median of AIST's F0 voicing onsets against the MIDI vocal note-ons moves with it
+    (Pearson r 0.67, Spearman ρ 0.54);
+  - around its own song's median, ADTOF agrees with the MIDI to p50 2.2 ms and p95 15.3 ms.
+  So the MIDI is late or early by a constant per song, plus scatter. Timing at 5 and 10 ms
+  against it measures the alignment, not the chart.
+- **At 50 ms, measured time beats the grid on drums and bass** (F1, separated, tempo
+  detected; `split` against the best variant, paired 95 % intervals):
+
+| part | `split` (time basis) | best at 50 ms | F1 at 50 ms: best − `split` | F1 at 20 ms |
+|---|---|---|---|---|
+| drums | 0.841 (grid) | measured drums (D2, E-band, E-sub, B) 0.868 | +0.027 [+0.009, +0.049] | 0.582 against 0.568 |
+| bass | 0.589 (grid, with the 808 layer) | E-pair mixed (measured) 0.697 | +0.109 [+0.071, +0.148] | 0.338 against 0.278 |
+| guitar | 0.570 (measured) | tied: E-pair mixed, `split`, E-sub | +0.000 | tied |
+| piano | 0.767 (measured) | tied: E-sub, `split`, E-pair, E-band | +0.008 [−0.001, +0.020] | tied |
+
+  - The grid bass charts 2,936 notes and the measured ones about 4,600, against 4,161 truth
+    notes: `split` keeps the bass's on-grid events only. It trades recall for precision, as
+    on Slakh, where its recall at 50 ms was 0.365 below E-pair's (section 7.4). On Slakh the
+    trade won F1 at 10 ms; here, against the MIDI, it loses F1 at 20 and 50 ms.
+  - On guitar, piano and vocals `split` is already measured, and it ties the leaders.
+  - The 808 layer adds 7 bass notes on RWC-P (2,936 against `split_bp_only`'s 2,929), as
+    expected for songs without 808s.
+- **These numbers cannot rank** drums, bass, guitar or piano under rule 2, whose truth must be
+  known to 3 ms. They are a caution for recorded music: the grid-only drums and bass of
+  `split` lose notes that measured time keeps. The measured bass that leads here (E-pair)
+  fails the Tier A gate (section 7.3).
+- **Tempo.** Beat This! trained on RWC pop, so the grid variants' tempo is in-sample here,
+  which flatters the grid if anything.
+
 ## 7. Winner
 
 ### 7.1 The rule, and how it is read here
