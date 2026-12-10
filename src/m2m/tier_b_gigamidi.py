@@ -356,18 +356,24 @@ def catalogue(genre: Genre, log=print) -> dict:
                 **{k: v for k, v in f.items() if k != "ok"},
             }
         )
-    # One version per (artist, title): best match score, then most notes.
-    songs: dict[tuple[str, str], dict] = {}
+    # One version per (artist, title): a version outside LMD-matched first (only those may be
+    # benchmarked), then the best match score, then the most notes. A song keeps a note of
+    # whether any of its versions is LMD-matched (another transcription of it may be in Slakh).
+    groups: dict[tuple[str, str], list[dict]] = {}
     for s in kept:
         key = (artist_key(s["artist"]), title_key(s["title"])) if s["title"] else ("", s["md5"])
-        best = songs.get(key)
-        rank = (s["match_score"] or 0.0, s["notes"])
-        if best is None or rank > (best["match_score"] or 0.0, best["notes"]):
-            if best is not None:
-                s["versions"] = best.get("versions", 1) + 1
-            songs[key] = s
-        else:
-            best["versions"] = best.get("versions", 1) + 1
+        groups.setdefault(key, []).append(s)
+    songs = {}
+    for key, versions in groups.items():
+        best = max(
+            versions,
+            key=lambda v: (not v["lmd_matched"], v["match_score"] or 0.0, v["notes"], v["md5"]),
+        )
+        songs[key] = {
+            **best,
+            "versions": len(versions),
+            "a_version_lmd_matched": any(v["lmd_matched"] for v in versions),
+        }
     out = sorted(songs.values(), key=lambda s: s["md5"])
     log(
         f"{genre.name}: {len(rows)} files, {len(kept)} whole songs, {len(out)} after versions; "
