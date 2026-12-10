@@ -92,11 +92,15 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--manifest", default=str(vc.MANIFEST))
     ap.add_argument("--vocadito", default=None)
+    ap.add_argument("--vocalset", default=None)
     a = ap.parse_args()
     ds, work = Path(a.dataset), Path(a.work)
     manifest = read_json(a.manifest)
     voc = Path(a.vocadito) if a.vocadito else ds.parent / "vocadito_raw" / "x"
-    tracks = vc.read_vocadito(voc)
+    tracks: dict = vc.read_vocadito(voc)
+    if any(s.get("source") == vc.VOCALSET for s in manifest["songs"]):
+        vs = Path(a.vocalset) if a.vocalset else ds.parent / "vocalset_raw" / "x" / "FULL"
+        tracks.update(vc.read_vocalset(vs, read_json(vc.VOCALSET_NOTES)))
     cache: dict = {}
     rows, songs = [], {}
     for song in manifest["songs"]:
@@ -115,13 +119,16 @@ def main() -> None:
             for n in read_json(ds / name / "landmarks.json")["notes"]
         }
         for h, lt, ls in zip(hints, lab_true, lab_sep, strict=True):
-            n = side.get(h["key"], {})
+            n = side.get(h["key"])
+            if n is None:  # a segmented note the build dropped (its onset repeated another's)
+                continue
             if lt.get("chart_time") != n.get("chart_time"):
                 raise AssertionError(f"{name}: true-stem label differs from landmarks.json")
             rows.append(
                 {
                     "song": name,
                     "group": song["group"],
+                    "vocals": song.get("source", "vocadito"),
                     "id": n.get("id"),
                     "source": n.get("source"),
                     "context": lt.get("context"),

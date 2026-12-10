@@ -4,7 +4,7 @@ Run with the core venv, isolated, the dataset path as an argument:
 
     python -I scripts/track_v/truth/vocadito_eval.py label --root shared/datasets/vocadito_raw/x \
         --out shared/cache/track_v/truth/vocadito/clean.rows.json [--variant noise20|room] \
-        [--overrides '{"level_db": 6}']
+        [--overrides '{"level_db": 6}'] [--hints A1]
     python -I scripts/track_v/truth/vocadito_eval.py report \
         --rows shared/cache/track_v/truth/vocadito/clean.rows.json [--base OTHER.rows.json]
 
@@ -132,7 +132,7 @@ def cmd_label(args) -> None:
         }
         pairs = match([n[0] for n in notes["A1"]], [n[0] for n in notes["A2"]], MATCH_S)
         other = {"A1": {i: j for i, j in pairs}, "A2": {j: i for i, j in pairs}}
-        for a in ("A1", "A2"):
+        for a in args.hints.split(","):
             hints = [
                 {"onset": int(round(t * sr)), "pitch_hz": f, "idx": k}
                 for k, (t, f, _d) in enumerate(notes[a])
@@ -323,6 +323,7 @@ def main() -> None:
     a.add_argument("--variant", default="clean")
     a.add_argument("--overrides", default=None)
     a.add_argument("--tracks", default=None)
+    a.add_argument("--hints", default="A1,A2", help="label from these annotators' notes")
     b = sub.add_parser("report")
     b.add_argument("--rows", required=True)
     b.add_argument("--base", default=None)
