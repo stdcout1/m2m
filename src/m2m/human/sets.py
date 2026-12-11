@@ -167,6 +167,153 @@ def osu_inventory(root: Path, keys: int = 4) -> list[dict]:
     return rows
 
 
+OSU_DATASET = "tier_h_osu@0.1.0"
+# The download folders' genres, measured content-blind by scripts/track_h/osu_genres.py
+# (2026-12-11): the share of sets whose mapper tags or source name the genre was 98 to 100 %
+# for the folder's genre, and at most 48 % for any other.
+OSU_GENRES = {
+    "5afa1ca5": "electronic",
+    "496274c1": "pop",
+    "ef2f1dac": "rock",
+    "c85b0510": "hip hop",
+}
+OSU_MIN_AUDIO_S = 90.0
+OSU_MIN_CHARTS = 2
+
+
+def osu_candidates(root: Path, log=print) -> list[dict]:
+    """The scoring set's candidates, content-blind: one per distinct audio file (by its bytes'
+    hash, so a song mapped in two sets counts once), with at least two 4K charts. Ordered per
+    genre by a hash of the song key: the build takes them in this order, batch by batch."""
+    rows = osu_inventory(root)
+    seen: set[str] = set()
+    out = []
+    for r in rows:
+        if "error" in r or len(r["charts"]) < OSU_MIN_CHARTS:
+            continue
+        raw = r["opener"](r["audio"])
+        if raw is None:
+            continue
+        if isinstance(raw, Path):
+            raw = raw.read_bytes()
+        audio_sha = hashlib.sha256(raw).hexdigest()
+        if audio_sha in seen:
+            continue
+        seen.add(audio_sha)
+        set_id = r["set"].split(" ", 1)[0]
+        song_key = f"osu:{r['genre']}:{set_id if set_id.isdigit() else 'x'}:{audio_sha[:12]}"
+        out.append(
+            {
+                "genre": OSU_GENRES.get(r["genre"], r["genre"]),
+                "folder": r["genre"],
+                "song_key": song_key,
+                "audio_sha": audio_sha,
+                "audio_ext": Path(r["audio"]).suffix.lower() or ".mp3",
+                "row": r,
+                "order": hashlib.sha256(song_key.encode()).hexdigest(),
+            }
+        )
+    out.sort(key=lambda c: (c["genre"], c["order"]))
+    log(f"osu candidates: {dict(Counter(c['genre'] for c in out))}")
+    return out
+
+
+def _osu_blind(charts: list, set_hash: str) -> list:
+    """The charts with their file names replaced by a hash (names carry titles)."""
+    return [
+        replace(c, file=hashlib.sha256(f"{set_hash}:{c.file}".encode()).hexdigest()[:12], meta={})
+        for c in charts
+    ]
+
+
+def build_osu(root: Path, out: Path, cache: Path, per_genre: int, log=print) -> dict:
+    """tier_h_osu: the first `per_genre` usable songs of each genre in hash order (a song is
+    usable with at least 90 s of audio), 60 s excerpts. Items already built are kept as they
+    are, so a larger `per_genre` adds a batch. The convention (the human onsets' lag against
+    our envelope) is measured on the train songs over the excerpts. Logs counts only."""
+    cands = osu_candidates(root, log)
+    tmp = cache / "osu_audio"
+    tmp.mkdir(parents=True, exist_ok=True)
+    chosen: dict[str, list] = {}
+    for c in cands:
+        got = chosen.setdefault(c["genre"], [])
+        if len(got) >= per_genre:
+            continue
+        src = tmp / f"{c['audio_sha'][:16]}{c['audio_ext']}"
+        if not src.exists():
+            raw = c["row"]["opener"](c["row"]["audio"])
+            src.write_bytes(raw.read_bytes() if isinstance(raw, Path) else raw)
+        try:
+            pcm, sr, _meta = build.decode(src, cache / "decoded")
+        except Exception:  # noqa: BLE001 - an undecodable file is skipped, counted
+            c["skip"] = "decode"
+            continue
+        if pcm.shape[0] < OSU_MIN_AUDIO_S * sr:
+            c["skip"] = "short"
+            continue
+        charts = _osu_blind(c["row"]["charts"], c["audio_sha"])
+        start, n = build.excerpt_window(charts, sr, pcm.shape[0], Fraction(0))
+        c.update(sr=sr, charts=charts, src=src)
+        c["lag"] = build.song_offset_ms(pcm, sr, charts, span=(start, start + n))
+        del pcm  # one song's audio in memory at a time: it is decoded again (cached) to write
+        got.append(c)
+    skips = Counter(c.get("skip") for c in cands if c.get("skip"))
+    log(f"osu chosen: { {g: len(v) for g, v in chosen.items()} }, skipped: {dict(skips)}")
+    every = [c for v in chosen.values() for c in v]
+    conv = build.convention(
+        [c["lag"] for c in every if build.split_of("osu", c["song_key"]) == "train"]
+    )
+    log(f"convention measured: {conv}")
+    # The convention is frozen at the first build: a later batch must not move the excerpts
+    # (and so the audio our pipeline has already separated) of the items built before it.
+    old = read_json(out / "index.json") if (out / "index.json").exists() else None
+    if old and old.get("dataset") == OSU_DATASET:
+        conv = {**old["convention"], "remeasured": conv}
+        log(f"convention kept from the first build: {conv['offset_ms']}")
+    per_genre_lag = {
+        g: build.convention(
+            [c["lag"] for c in v if build.split_of("osu", c["song_key"]) == "train"]
+        )
+        for g, v in chosen.items()
+    }
+    cases = {}
+    for c in every:
+        iid = build.item_id("osu", c["song_key"])
+        if (out / iid / "case.json").exists() and (out / iid / "human.json").exists():
+            cases[iid] = read_json(out / iid / "case.json")
+            continue
+        pcm, _sr, _meta = build.decode(c["src"], cache / "decoded")
+        cases[iid] = build.write_item(
+            out / iid,
+            dataset=OSU_DATASET,
+            source="osu",
+            song_key=c["song_key"],
+            pcm=pcm,
+            sample_rate=c["sr"],
+            charts=c["charts"],
+            offset_ms=conv["offset_ms"],
+            song_offset=c["lag"],
+            terms=OSU_TERMS,
+            inputs={"audio": c["audio_sha"]},
+            extra={"genre": c["genre"], "folder": c["folder"], "modes": ["mania-4k"]},
+        )
+        del pcm
+    build.write_index(
+        out,
+        OSU_DATASET,
+        cases,
+        {
+            "convention": conv,
+            "convention_per_genre": per_genre_lag,
+            "source": "osu! ranked mania 4K, the human's download (osu-collect 0.6.1)",
+            "builder_version": build.BUILDER_VERSION,
+            "per_genre": per_genre,
+            "genres": {iid: v["genre"] for iid, v in cases.items()},
+        },
+    )
+    return conv
+
+
 # ------------------------------------------------------------------------------------ #
 # BMS: keysounded charts rendered by our own code (m2m.human.render), so note times are exact
 # ------------------------------------------------------------------------------------ #

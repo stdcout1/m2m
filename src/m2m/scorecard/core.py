@@ -19,7 +19,9 @@ charts), the set's exact truth where it has one (BMS: `truth_render.json`).
 - `pair`: f(ours, human, song) -> {key: value}. Our tier against one human chart, for each
   pairing (by name and by density);
 - `ladder`: f(tiers, humans, song) -> {key: value}. A song's four tiers together (tier ->
-  Notes), with the song's human charts.
+  Notes), with the song's human charts;
+- `humans`: f(humans, song) -> {key: value}. The human charts alone (ceilings, a rating's
+  agreement with the human labels), once per song whatever the variant.
 
 Each key declares a direction:
 - `up`, `down`: higher or lower is better;
@@ -44,7 +46,7 @@ import numpy as np
 FAMILIES = ("timing", "closeness", "difficulty", "playability", "musicality", "instrument", "cost")
 DIRECTIONS = ("up", "down", "zero", "one", "band", "check", "info")
 REFS = ("X", "H", "B", "S", "I")
-KINDS = ("chart", "pair", "ladder")
+KINDS = ("chart", "pair", "ladder", "humans")
 TIERS = ("easy", "normal", "hard", "expert")
 
 
@@ -91,6 +93,7 @@ class Song:
     tempo_map: dict | None = None  # ours (chart.json)
     sections: list | None = None  # ours (chart.json)
     truth: dict | None = None  # BMS: truth_render.json
+    events: np.ndarray | None = None  # ours: every event's sample (all stems), sorted
     extra: dict = field(default_factory=dict)
     _audio: object = None
     _env: object = None
@@ -293,14 +296,14 @@ def metric(
     return deco
 
 
-NEEDS = ("lanes", "beats", "holds", "audio", "tempo_map", "sections", "truth")
+NEEDS = ("lanes", "beats", "holds", "audio", "tempo_map", "sections", "truth", "events")
 
 
 def unmet(needs: tuple[str, ...], notes: Notes | None, song: Song) -> list[str]:
     """The needs a metric has that this chart and song cannot meet (the runner then skips the
     metric for it and records why). `lanes`: the chart has lanes; `beats`: every note has an
     exact beat; `holds`: the chart has holds; `audio`: always met; `tempo_map`, `sections`:
-    ours; `truth`: the set has exact truth (BMS)."""
+    ours; `truth`: the set has exact truth (BMS); `events`: our events' samples."""
     out = []
     for need in needs:
         if need == "lanes":
@@ -315,7 +318,7 @@ def unmet(needs: tuple[str, ...], notes: Notes | None, song: Song) -> list[str]:
             ok = notes is not None and bool(notes.holds.any())
         elif need == "audio":
             ok = True
-        elif need in ("tempo_map", "sections", "truth"):
+        elif need in ("tempo_map", "sections", "truth", "events"):
             ok = getattr(song, need) is not None
         else:
             raise ValueError(f"unknown need {need}")

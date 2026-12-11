@@ -1,4 +1,8 @@
-"""Build track H's Tier H sets (docs/tracks/H.md). Usage: build_sets.py sm|bms|ch (run with python -I)."""
+"""Build track H's Tier H sets (docs/tracks/H.md).
+
+Usage: build_sets.py sm|bms|ch|osu [PER_GENRE] (run with python -I). `osu` grows
+tier_h_osu to PER_GENRE songs per genre (default 15), keeping the items already built.
+"""
 
 import sys
 from pathlib import Path
@@ -31,6 +35,12 @@ def main() -> None:
         if out.exists():
             raise SystemExit(f"{out} exists; move it away first")
         sets.build_ch(raw, out, cache)
+    elif which == "osu":
+        per_genre = int(sys.argv[2]) if len(sys.argv) > 2 else 15
+        out = SHARED / "datasets" / "tier_h_osu"
+        sets.build_osu(
+            SHARED / "datasets" / "osu", out, SHARED / "cache" / "track_h" / "osu", per_genre
+        )
     else:
         raise SystemExit(f"unknown set {which}")
 
