@@ -8,6 +8,7 @@ chart with `piece` or `from` does not validate, so these exports pass allow_inva
 from __future__ import annotations
 
 import copy
+import importlib.util
 import math
 import shutil
 from fractions import Fraction
@@ -499,28 +500,21 @@ def test_pitch_audition_sounds_inside_phrases_only(tmp_path):
 # -- the proposed canonical contract --------------------------------------------------- #
 
 
-def test_the_derivation_contract_diff_applies_and_accepts_the_derived_fixture(tmp_path):
-    """docs/tracks/G/derivation-contract.diff, applied to a copy of spec/, accepts the derived
-    fixture chart and refuses a broken link; the current spec refuses `from` and `piece`."""
-    import importlib.util
-    import subprocess
+def test_the_derivation_contract_accepts_the_derived_fixture():
+    """The derivation contract (track G's docs/tracks/G/derivation-contract.diff, applied on main
+    by the coordinator) accepts the derived fixture chart and refuses a link cycle, in the spec's
+    validator and the package's port alike."""
+    from m2m import validate as port
 
     root = Path(__file__).resolve().parents[1]
-    shutil.copytree(root / "spec", tmp_path / "spec")
-    diff = root / "docs" / "tracks" / "G" / "derivation-contract.diff"
-    subprocess.run(["git", "apply", str(diff)], cwd=tmp_path, check=True)
-
-    def validator(path: Path):
-        spec = importlib.util.spec_from_file_location(f"v{abs(hash(path))}", path)
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        return mod
-
-    proposed = validator(tmp_path / "spec" / "validate_chart.py")
-    current = validator(root / "spec" / "validate_chart.py")
+    spec = importlib.util.spec_from_file_location(
+        "spec_validate_v11", root / "spec" / "validate_chart.py"
+    )
+    ref = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ref)
     chart = read_json(DERIVED / "chart.json")
-    assert proposed.validate(chart, strict=True) == []
-    assert current.validate(chart, strict=True)  # until the coordinator applies the diff
+    assert ref.validate(chart, strict=True) == []
+    assert port.validate(chart, strict=True) == []
 
     broken = copy.deepcopy(chart)
     kit = _charts(broken)["drums.hard"]["notes"][0]
@@ -528,4 +522,5 @@ def test_the_derivation_contract_diff_applies_and_accepts_the_derived_fixture(tm
         n for n in _charts(broken)[kit["from"]["chart"]]["notes"] if n["event"] == kit["event"]
     )
     piece_note["from"] = {"chart": "drums.hard", "event": kit["event"]}
-    assert any("cycle" in e for e in proposed.validate(broken, strict=True))
+    assert any("cycle" in e for e in ref.validate(broken, strict=True))
+    assert any("cycle" in e for e in port.validate(broken, strict=True))

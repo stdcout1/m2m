@@ -176,6 +176,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "instrument": { "description": "The part the chart plays: a stem name or 'lead'. Absent: the whole song.", "enum": ["drums", "bass", "vocals", "other", "guitar", "piano", "lead"] },
+        "piece": { "description": "Drum-piece charts (instrument drums): the kit piece the chart plays, selected for that piece alone. Absent: every piece.", "enum": ["kick", "snare", "hihat", "tom", "cymbal"] },
         "lanes": {
           "description": "How notes[].lane is assigned.",
           "type": "object",
@@ -200,7 +201,14 @@
               "type": { "enum": ["tap", "hold"] },
               "end_beat": { "description": "Required for holds.", "$ref": "#/$defs/beat" },
               "lane": { "description": "null until a game defines lanes.", "type": ["integer", "null"], "minimum": 0 },
-              "merged_events": { "description": "Other event ids at the same grid position that this note also represents.", "type": "array", "items": { "type": "string" } }
+              "merged_events": { "description": "Other event ids at the same grid position that this note also represents.", "type": "array", "items": { "type": "string" } },
+              "from": {
+                "description": "The note this one was derived from: the note of `event` in chart `chart` (one way).",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["chart", "event"],
+                "properties": { "chart": { "type": "string" }, "event": { "type": "string" } }
+              }
             }
           }
         },

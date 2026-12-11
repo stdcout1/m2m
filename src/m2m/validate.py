@@ -187,16 +187,19 @@ def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[
     # I9: charts reference real events; holds have an end; (event, lane) is unique;
     #     notes are in time order.
     seen_charts: set[str] = set()
-    seen_tiers: set[tuple[str | None, str]] = set()
+    seen_tiers: set[tuple[str | None, str | None, str]] = set()
     for ci, c in enumerate(doc["charts"]):
         path = f"charts/{ci}"
         if c["id"] in seen_charts:
             err(f"I9 {path}: duplicate id {c['id']!r}")
         seen_charts.add(c["id"])
         inst = c.get("instrument")
-        if (inst, c["tier"]) in seen_tiers:
-            err(f"I9 {path}: duplicate (instrument, tier) {(inst, c['tier'])}")
-        seen_tiers.add((inst, c["tier"]))
+        piece = c.get("piece")
+        if (inst, piece, c["tier"]) in seen_tiers:
+            err(f"I9 {path}: duplicate (instrument, piece, tier) {(inst, piece, c['tier'])}")
+        seen_tiers.add((inst, piece, c["tier"]))
+        if piece is not None and inst != "drums":
+            err(f"I9 {path}: piece {piece!r} on a chart whose instrument is not drums")
         n_lanes = c.get("lanes", {}).get("count")
         if c["selector"] not in models:
             err(f"I9 {path}: selector {c['selector']!r} missing from provenance.models")
@@ -216,6 +219,11 @@ def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[
                     stem = events_by_id[eid]["stem"] if eid in events_by_id else inst
                     if stem != inst:
                         err(f"I9 {npath}: event {eid!r} is on stem {stem!r}, not {inst!r}")
+            if piece is not None:
+                for eid in [n["event"], *n.get("merged_events", [])]:
+                    cls = events_by_id[eid]["class"] if eid in events_by_id else piece
+                    if cls != piece:
+                        err(f"I9 {npath}: event {eid!r} is a {cls!r}, not {piece!r}")
             if n_lanes is not None and n["lane"] is not None and n["lane"] >= n_lanes:
                 err(f"I9 {npath}: lane {n['lane']} not below lanes.count {n_lanes}")
             pair = (n["event"], n["lane"])
@@ -230,6 +238,57 @@ def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[
                     err(f"I9 {npath}: hold without end_beat")
                 elif beat_to_fraction(n["end_beat"]) <= beat_to_fraction(event["beat"]):
                     err(f"I9 {npath}: hold end_beat must be after the event's beat")
+
+    # I9: derived-from links resolve to one note of the same event in another chart; a derived
+    #     hold ends no later than its source; links between charts form no cycle.
+    notes_of: dict[str, dict[str, list[dict]]] = {}
+    for c in doc["charts"]:
+        by_event = notes_of.setdefault(c["id"], {})
+        for n in c["notes"]:
+            by_event.setdefault(n["event"], []).append(n)
+    links: dict[str, set[str]] = {}
+    for ci, c in enumerate(doc["charts"]):
+        for ni, n in enumerate(c["notes"]):
+            link = n.get("from")
+            if link is None:
+                continue
+            npath = f"charts/{ci}/notes/{ni}"
+            if link["chart"] == c["id"] or link["chart"] not in notes_of:
+                err(
+                    f"I9 {npath}: from names chart {link['chart']!r}, not another chart of the file"
+                )
+                continue
+            if link["event"] not in [n["event"], *n.get("merged_events", [])]:
+                err(f"I9 {npath}: from event {link['event']!r} is not this note's event")
+            found = notes_of[link["chart"]].get(link["event"], [])
+            if len(found) != 1:
+                err(
+                    f"I9 {npath}: chart {link['chart']!r} has {len(found)} notes of {link['event']!r}"
+                )
+                continue
+            links.setdefault(c["id"], set()).add(link["chart"])
+            src = found[0]
+            if n["type"] == "hold" and "end_beat" in n:
+                if src["type"] != "hold" or "end_beat" not in src:
+                    err(f"I9 {npath}: a hold derived from a tap")
+                elif beat_to_fraction(n["end_beat"]) > beat_to_fraction(src["end_beat"]):
+                    err(f"I9 {npath}: end_beat after the end_beat of the note it comes from")
+    state: dict[str, int] = {}
+
+    def visit(chart_id: str) -> bool:
+        if state.get(chart_id) == 1:
+            return True
+        if state.get(chart_id) == 2:
+            return False
+        state[chart_id] = 1
+        cyclic = any(visit(nxt) for nxt in sorted(links.get(chart_id, ())))
+        state[chart_id] = 2
+        return cyclic
+
+    for chart_id in sorted(links):
+        if visit(chart_id):
+            err(f"I9 charts: derived-from links form a cycle through {chart_id!r}")
+            break
     return errors
 
 

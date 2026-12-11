@@ -105,6 +105,12 @@ MUTATIONS = [
         d["charts"][0].__setitem__("lanes", {"count": 1, "scheme": "x"}),
         d["charts"][0]["notes"][0].__setitem__("lane", 3),
     ),
+    # derived charts (FORMAT.md, charts: piece, notes[].from)
+    lambda d: d["charts"][0].__setitem__("piece", "kick"),
+    lambda d: d["charts"][0]["notes"][0].__setitem__(
+        "from", {"chart": d["charts"][0]["id"], "event": d["charts"][0]["notes"][0]["event"]}
+    ),
+    lambda d: d["charts"][0]["notes"][0].__setitem__("from", {"chart": "nope", "event": "x"}),
     lambda d: None,
 ]
 

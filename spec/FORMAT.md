@@ -154,6 +154,7 @@ One entry per difficulty tier, and per instrument when the file holds split char
 |---|---|
 | `instrument` | Optional. The part the chart plays: a stem name (`drums`, `bass`, `vocals`, `other`, `guitar`, `piano`) or `lead` (the most salient pitched line, from any pitched stem). Absent: the whole song. Notes of a stem's chart follow events of that stem. |
 | `tier`, `level` | Name and numeric difficulty. The scale belongs to the selector. Tiers are ordered by `level` within one instrument. |
+| `piece` | Optional, with `instrument` `drums` only: the chart plays one kit piece (`kick`, `snare`, `hihat`, `tom`, `cymbal`), chosen for that piece by its own selection. Its notes follow drum events of that class. Absent: the whole kit. |
 | `lanes` | Optional. How `notes[].lane` is assigned: `{"count": n, "scheme": name}`. Schemes: `drum_kit` (kick 0, snare 1, hihat 2, tom 3, cymbal 4), `pitch_rank` (lane order follows pitch within a window of bars; the same pitch keeps its lane in the window). |
 | `time_basis` | `grid`: judge against the event's `beat`. `measured`: judge against its `sample`. |
 | `selector` | Key into `provenance.models`. |
@@ -161,9 +162,14 @@ One entry per difficulty tier, and per instrument when the file holds split char
 | `notes[].type` | `tap` or `hold`. Holds need `end_beat`. |
 | `notes[].lane` | `null` until a game defines lanes. |
 | `notes[].merged_events` | Optional: other events at the same grid position this note stands for. |
+| `notes[].from` | Optional: the note this one was derived from, `{"chart": id, "event": id}`: the note of that event in another chart of the file. A whole-song note names its instrument note; a whole-kit note names its piece note. Links are one way: a source names nothing back, and no chart reaches itself through them. |
 
-Notes are in time order. `(event, lane)` is unique within a chart. `(instrument, tier)`
-is unique within a file.
+Notes are in time order. `(event, lane)` is unique within a chart. `(instrument, piece,
+tier)` is unique within a file. Tiers are ordered by `level` within one instrument and piece.
+
+A derived note never moves and never outlasts its source: `from.event` is the note's own
+`event` or one of its `merged_events`, and a derived hold comes from a hold and ends no later
+than it. Derivation chooses among the source's notes; it creates no time (invariant 2).
 
 Reserved for a later version: notes with no supporting event (human charts contain
 some), scroll and visual effects, lane geometry, curved paths.
@@ -191,7 +197,7 @@ Stage 6 results. Known keys: `global_offset_ms`, `residual_ms.{median_abs,p95_ab
 | I6 | `beat` is a multiple of `1/snap_divisor`. |
 | I7 | `residual_samples` equals `sample - grid_sample(beat)` exactly. |
 | I8 | `beat` is the nearest grid position at that divisor; `on_grid` agrees with the tolerance when one is given; `end_beat` is after `beat`. |
-| I9 | Chart ids are unique; `(instrument, tier)` is unique; notes reference existing events and are in time order; holds have a later `end_beat`; `(event, lane)` is unique; `selector` exists in provenance; the events of a stem's chart (`instrument` other than `lead`), merged ones included, are on that stem; lanes are below `lanes.count`. |
+| I9 | Chart ids are unique; `(instrument, piece, tier)` is unique; notes reference existing events and are in time order; holds have a later `end_beat`; `(event, lane)` is unique; `selector` exists in provenance; the events of a stem's chart (`instrument` other than `lead`), merged ones included, are on that stem; a `piece` chart is a drums chart and its events, merged ones included, are of that class; lanes are below `lanes.count`; `from` names another chart of the file with exactly one note of `from.event`, which is the note's `event` or one of its `merged_events`; a derived hold comes from a hold and its `end_beat` is not after the source's; links between charts form no cycle. |
 
 ## Changing the format
 
