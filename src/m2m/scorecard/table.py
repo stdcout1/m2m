@@ -193,6 +193,8 @@ def family_table(res: Results, family: str, group: str = "whole") -> list[str]:
             kinds.setdefault(k, set()).add(r["kind"])
     for k in keys:
         spec = res.keys[k]
+        if group == "part" and "chart" not in kinds.get(k, ()):
+            continue  # pair, ladder and human-only keys belong to the whole-song table
         cells = []
         for v in res.variants:
             if "pair" in kinds.get(k, ()):
