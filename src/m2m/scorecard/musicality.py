@@ -509,7 +509,8 @@ def loops(notes: Notes, song: Song) -> dict:
         ),
         "pacing_corr": ("up", "S", False, "Spearman over our sections: intensity vs notes/s"),
         "downbeat_coverage": ("band", "S", False, "share of our bar lines that carry a note"),
-        "layer_purity": ("band", "I", False, "share of each 4-bar phrase's notes on its stem"),
+        # info, not band: no human chart carries a stem per note (the sub-agent's report).
+        "layer_purity": ("info", "I", False, "share of each 4-bar phrase's notes on its stem"),
     },
     needs=("tempo_map", "sections"),
     corruption="drop, loop_bar, reverse_density",

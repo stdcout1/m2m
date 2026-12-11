@@ -330,7 +330,7 @@ def test_registry_entries():
         "close_repeat_agreement": ("up", "H"),
         "pacing_corr": ("up", "S"),
         "downbeat_coverage": ("band", "S"),
-        "layer_purity": ("band", "I"),
+        "layer_purity": ("info", "I"),
         "subset_consistency": ("check", "I"),
         "supported_notes": ("check", "I"),
     }

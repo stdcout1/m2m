@@ -165,6 +165,7 @@ def score_item(
             song = core.song(set_dir, item, {"tempo_map": inp.tempo_map, "sections": inp.sections})
             song._audio = inp.audio
             song.events = np.array(sorted({int(e["sample"]) for e in events}), dtype=np.int64)
+            song.extra["events"] = events  # full event records (musicality: supported_notes)
             for m in _metrics("humans"):
                 row = {**base, "variant": None, "kind": "humans", "values": {}}
                 _call(m, (humans, song), None, song, row)
@@ -179,6 +180,12 @@ def score_item(
         charts = replay.select(inp, prof, params)
         replay_s = time.perf_counter() - t0
         whole, part_maps = _notes(charts, events, inp.tempo_map, sr)
+        song.extra["chart_doc"] = {
+            "events": events,
+            "charts": charts,
+            "tempo_map": inp.tempo_map,
+            "sections": inp.sections,
+        }
         vb = {**base, "variant": variant}
         rows.append({**vb, "kind": "cost", "values": {"replay_s": round(replay_s, 3)}})
         groups = [("whole", whole)] + ([("part", part_maps)] if parts else [])

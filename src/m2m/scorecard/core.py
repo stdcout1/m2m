@@ -99,6 +99,7 @@ class Song:
     extra: dict = field(default_factory=dict)
     _audio: object = None
     _env: object = None
+    _mono: object = None
 
     def audio(self):
         """The canonical audio (m2m.audio CanonicalAudio), loaded once."""
@@ -109,7 +110,10 @@ class Song:
         return self._audio
 
     def mono(self) -> np.ndarray:
-        return self.audio().mono()
+        """The mono mixdown, computed once."""
+        if self._mono is None:
+            self._mono = self.audio().mono()
+        return self._mono
 
     def envelope(self):
         """Stage 6's bias-corrected onset envelope of the audio (m2m.stage6), computed once."""
