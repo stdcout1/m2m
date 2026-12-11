@@ -130,7 +130,11 @@ with that difficulty (8 or 9 songs each).
    - The default is too dense in easy (1.5×) and too sparse in expert (0.55×).
    - C's ladder is near the human at the ends (1.14×, 0.94×) but too sparse in normal and hard
      (0.67×, 0.70× of Medium and Hard).
-   - The first search variant: a ladder with denser middle tiers (`min_ratio` and the cap).
+   - The first search variant: denser middle tiers. Equal ratios cannot lift normal and hard
+     without moving easy and expert. Track C's ladder `curve` can (split_v1 0.10.2, commit
+     2184905 on track C's branch; tier k of n at easy × (expert/easy)^((k/(n−1))^curve)). Below 1
+     it lifts normal and hard and leaves the ends. Track C suggests 0.4 to 0.6 for these gaps; I
+     run it once it is on main.
 6. **Holds:** we hold far less than the charters do (hold recall 0.07 to 0.09).
 7. **Timing on exact truth:** the five rules share one event set; their Tier A timing is track
    C's (docs/tracks/C.md), and `other` fails split's Tier A gate (docs/tracks/SPLIT.md). The
