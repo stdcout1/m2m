@@ -1,0 +1,10 @@
+# Track B (docs/tracks/B.md, "Rock's losses"): `split` with repeated bass notes cut where the bass
+# stem attacks again (events.bp_attack_split). On the rock renders Basic Pitch returns many runs of
+# one repeated bass pitch as one long note. The whole-song charts are split's.
+name: split_bass_repeats
+extends: split
+description: split, with repeated bass notes cut where the bass stem attacks again.
+events:
+  - backend: adtof_mix
+  - backend: bp_attack_split
+    split_only: true

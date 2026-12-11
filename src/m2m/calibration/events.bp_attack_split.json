@@ -1,0 +1,31 @@
+{
+  "model_id": "events.bp_attack_split",
+  "version": "0.1.0",
+  "bias_ms": 2.256236,
+  "bias_samples_at_44100": 100,
+  "n": 128,
+  "mad_ms": 1.1678,
+  "spread_between_cases_ms": 3.095238,
+  "stable": false,
+  "per_case": {
+    "tones_bass_120": {
+      "n": 64,
+      "median_ms": -0.056689,
+      "mad_ms": 1.281179
+    },
+    "tones_lead_150": {
+      "n": 64,
+      "median_ms": 3.038549,
+      "mad_ms": 0.566893
+    }
+  },
+  "params": "defaults",
+  "dataset": {
+    "name": "calib_tones@0.1.0",
+    "generator_version": "0.1.0",
+    "cases": ["tones_bass_120", "tones_lead_150"],
+    "variant": "flac"
+  },
+  "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
+  "created_utc": "2026-12-10T23:56:30Z"
+}

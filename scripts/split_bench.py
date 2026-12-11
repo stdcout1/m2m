@@ -34,6 +34,11 @@ but the file has no chart of it is a presence miss, not a recall miss. So two fi
 different songs. `--charted-by-all` (compare, rank, ci) keeps, per instrument, only the songs
 that every file charting the instrument charts.
 
+`parity`: sets side by side (track B's genre parity): per instrument, one row per split file
+on its own dataset, pooled values with percentile bootstrap 95% intervals over that file's own
+songs; with `@DATASET`, also the whole-song chart's note precision at every tolerance (against
+all truth onsets, and against the tight ones), from the charts `run` kept.
+
 `gate`: the Tier A timing gate per instrument. bench/BENCHMARK.md gates a profile on the
 p99 of its events' timing on clean cases; a split chart is judged at its notes' times, so
 here each instrument's chart is gated on its own: p99 of |error - bias| of its notes matched
@@ -48,6 +53,7 @@ Usage:
   split_bench.py gate A.split.json ... --dataset D [--tier expert] [--names a,b,...]
   split_bench.py rank A.split.json B.split.json ... [--keys timing_p95_ms,f1_10ms] [--names ...]
   split_bench.py ci A.split.json B.split.json ... [--keys f1_5ms,...] [--tier expert]
+  split_bench.py parity NAME=A.split.json[@DATASET] ... [--keys ...] [--tier expert]
   (compare, rank and ci take --charted-by-all)
 """
 
@@ -121,9 +127,9 @@ def cmd_run(a) -> int:
         out_root=staging,
         keep_work=Path(a.work),
         reuse_work=True,
-        notes="; ".join(x for x in ("track SPLIT", a.notes) if x),
+        notes="; ".join(x for x in (f"track {a.results_track}", a.notes) if x),
     )
-    result_path = results_dir() / "SPLIT" / result["variant"] / staged.name
+    result_path = results_dir() / a.results_track / result["variant"] / staged.name
     result_path.parent.mkdir(parents=True, exist_ok=True)
     for f in (staged, staged.with_name(staged.stem + ".items.json")):
         shutil.move(f, result_path.parent / f.name)
@@ -535,6 +541,143 @@ def cmd_ci(a) -> int:
     return 0
 
 
+def _whole_song_rows(doc: dict, dataset: Path, tier: str) -> dict[str, dict]:
+    """Per song: the whole-song chart's notes matched to every truth onset (chartmetrics'
+    note precision), from the charts `run` kept."""
+    from m2m import chartmetrics
+
+    index = {i["id"]: i for i in read_json(dataset / "index.json")["items"]}
+    out = {}
+    for item_id in doc["songs"]:
+        keep = CHARTS / doc["variant"] / f"{item_id.replace('/', '__')}.json.gz"
+        if not keep.exists() or item_id not in index:
+            continue
+        with gzip.open(keep, "rt") as fh:
+            chart = json.load(fh)
+        truth = read_json(dataset / index[item_id]["truth"])
+        c = next((c for c in chart["charts"] if c["id"] == tier), None)
+        if c is None:
+            continue
+        by_id = {e["id"]: e for e in chart["events"]}
+        notes = chartmetrics.note_times(c, by_id, chart["tempo_map"])
+        onsets = np.array([e["sample"] for e in truth["events"]], dtype=np.float64)
+        tight = np.array(
+            [e["sample"] for e in truth["events"] if e.get("source") not in sm.LOOSE_SOURCES],
+            dtype=np.float64,
+        )
+        r = chartmetrics.onset_match(notes, onsets, chart["audio"]["sample_rate"])
+        out[item_id] = {"all": r, "n_truth": len(onsets), "n_tight": len(tight)}
+        if len(tight):
+            out[item_id]["tight"] = chartmetrics.onset_match(
+                notes, tight, chart["audio"]["sample_rate"]
+            )
+    return out
+
+
+def _whole_pooled(rows: list[dict]) -> dict:
+    n = sum(r["n"] for r in rows)
+    return {
+        f"P{t}": (sum(r["matched"][t] for r in rows) / n if n else None) for t in sm.TOLERANCES_MS
+    }
+
+
+def cmd_parity(a) -> int:
+    """Per instrument, one row per (name, split file, dataset): pooled values with 95%
+    percentile bootstrap intervals over that file's own songs (`parity`). Files on different
+    datasets are compared side by side, not paired: the interval is each row's own."""
+    entries = []
+    for spec in a.files:
+        name, rest = spec.split("=", 1)
+        path, dataset = rest.split("@", 1) if "@" in rest else (rest, None)
+        entries.append((name, load(path), Path(dataset) if dataset else None))
+    keys = a.keys.split(",")
+    rng = np.random.default_rng(a.seed)
+
+    def cell(point, boots, key):
+        v = point.get(key)
+        rkey = key.replace("f1_", "recall_").replace("precision_", "recall_")
+        if v is None or ("tight" in key and point.get(rkey, 0) is None):
+            return "-"  # no truth of that kind (a tight key on a loose set: 0 would mislead)
+        fmt = "{:.1f}" if key.startswith("timing_") else "{:.3f}"
+        b = [x[key] for x in boots if x.get(key) is not None]
+        out = fmt.format(v)
+        if len(b) >= a.boot // 2:
+            out += f" [{fmt.format(np.percentile(b, 2.5))}, {fmt.format(np.percentile(b, 97.5))}]"
+        return out
+
+    print(
+        f"Tier {a.tier}; pooled over each set's songs; 95% percentile intervals from {a.boot} "
+        "bootstrap draws of that set's songs.\n"
+    )
+    insts = [
+        i for i in (*split.INSTRUMENTS, split.LEAD) if any(i in d["summary"] for _, d, _ in entries)
+    ]
+    for inst in insts:
+        lines = []
+        for name, d, _ in entries:
+            cases = sorted(d["songs"])
+            per = {c: _rows(d, inst, a.tier, [c]) for c in cases}
+            have = [c for c in cases if per[c]]
+            if not have:
+                continue
+            point = sm.pooled([r for c in have for r in per[c]])
+            boots = [
+                sm.pooled([r for k in rng.integers(0, len(have), len(have)) for r in per[have[k]]])
+                for _ in range(a.boot)
+            ]
+            lines.append(
+                f"| {name} | {len(have)} | {point['n_truth']} | {point['n_chart']} | "
+                + " | ".join(cell(point, boots, k) for k in keys)
+                + " |"
+            )
+        if lines:
+            print(f"**{inst}**\n")
+            print("| set | songs | truth | notes | " + " | ".join(keys) + " |")
+            print("|---|---|---|---|" + "---|" * len(keys))
+            print("\n".join(lines) + "\n")
+    whole = [(n, d, ds) for n, d, ds in entries if ds is not None]
+    if whole:
+        print(
+            f"**whole-song chart ({a.tier})**: note precision against every truth onset "
+            "(and against the tight ones, where at least half the truth is tight)\n"
+        )
+        wk = [f"P{t}" for t in sm.TOLERANCES_MS]
+        print(
+            "| set | songs | notes | "
+            + " | ".join(wk)
+            + " | "
+            + " | ".join(f"tight {k}" for k in wk)
+            + " |"
+        )
+        print("|---|---|---|" + "---|" * (2 * len(wk)))
+        for name, d, ds in whole:
+            rows = _whole_song_rows(d, ds, a.tier)
+            if not rows:
+                continue
+            ids = sorted(rows)
+            cells = []
+            tight_share = sum(rows[i]["n_tight"] for i in ids) / max(
+                1, sum(rows[i]["n_truth"] for i in ids)
+            )
+            for which in ("all", "tight"):
+                have = [i for i in ids if which in rows[i]]
+                if not have or (which == "tight" and tight_share < 0.5):  # mostly loose truth
+                    cells += ["-"] * len(wk)
+                    continue
+                pt = _whole_pooled([rows[i][which] for i in have])
+                bs = [
+                    _whole_pooled(
+                        [rows[have[k]][which] for k in rng.integers(0, len(have), len(have))]
+                    )
+                    for _ in range(a.boot)
+                ]
+                cells += [cell(pt, bs, k) for k in wk]
+            n = sum(rows[i]["all"]["n"] for i in ids)
+            print(f"| {name} | {len(ids)} | {n} | " + " | ".join(cells) + " |")
+        print()
+    return 0
+
+
 def cmd_gate(a) -> int:
     """Per-instrument Tier A timing gate (module docstring, `gate`)."""
     docs = [load(p) for p in a.files]
@@ -575,6 +718,17 @@ def main(argv=None) -> int:
     r.add_argument("--cases")
     r.add_argument("--variants", help="dataset variants (e.g. flac); default all")
     r.add_argument("--notes")
+    r.add_argument(
+        "--results-track", default="SPLIT", help="folder under shared/results (track B: B)"
+    )
+    pa = sub.add_parser("parity", help="sets side by side, each bootstrapped over its songs")
+    pa.add_argument(
+        "files", nargs="+", help="NAME=FILE.split.json[@DATASET] (DATASET: whole-song rows)"
+    )
+    pa.add_argument("--tier", default="expert")
+    pa.add_argument("--boot", type=int, default=1000)
+    pa.add_argument("--seed", type=int, default=0)
+    pa.add_argument("--keys", default="f1_5ms,f1_10ms,f1_20ms,f1_50ms,f1_tight_5ms,f1_tight_10ms")
     c = sub.add_parser("compare")
     c.add_argument("a")
     c.add_argument("b")
@@ -625,6 +779,7 @@ def main(argv=None) -> int:
         "gate": cmd_gate,
         "rank": cmd_rank,
         "ci": cmd_ci,
+        "parity": cmd_parity,
     }
     return cmds[a.cmd](a)
 

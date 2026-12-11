@@ -1,0 +1,13 @@
+# Track B (docs/tracks/B.md, "Rock's losses"): `split` with the bass eligible off the grid, at its
+# measured time, as guitar, piano and vocals already are. On the rock renders 46 % of the
+# bass candidates sit more than the lattice's tau behind the beat grid (median +8.6 ms) while the
+# drums sit on it, so `split` never charts them. Events and whole-song charts are split's.
+name: split_bass_offgrid
+extends: split
+description: split, with bass notes eligible off the grid at their measured times.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [bass, guitar, piano, vocals]
+    instruments: [drums, bass, guitar, piano, vocals]
