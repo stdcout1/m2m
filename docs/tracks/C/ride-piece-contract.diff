@@ -1,0 +1,144 @@
+diff -ruN a/spec/canonical-chart.schema.json b/spec/canonical-chart.schema.json
+--- a/spec/canonical-chart.schema.json
++++ b/spec/canonical-chart.schema.json
+@@ -176,7 +176,7 @@
+       "properties": {
+         "id": { "type": "string", "minLength": 1 },
+         "instrument": { "description": "The part the chart plays: a stem name or 'lead'. Absent: the whole song.", "enum": ["drums", "bass", "vocals", "other", "guitar", "piano", "lead"] },
+-        "piece": { "description": "Drum-piece charts (instrument drums): the kit piece the chart plays, selected for that piece alone. Absent: every piece.", "enum": ["kick", "snare", "hihat", "tom", "cymbal"] },
++        "piece": { "description": "Drum-piece charts (instrument drums): the kit piece the chart plays, selected for that piece alone; `ride` plays the cymbal hits named rides, `cymbal` the others. Absent: every piece.", "enum": ["kick", "snare", "hihat", "ride", "tom", "cymbal"] },
+         "lanes": {
+           "description": "How notes[].lane is assigned.",
+           "type": "object",
+diff -ruN a/spec/FORMAT.md b/spec/FORMAT.md
+--- a/spec/FORMAT.md
++++ b/spec/FORMAT.md
+@@ -154,7 +154,7 @@
+ |---|---|
+ | `instrument` | Optional. The part the chart plays: a stem name (`drums`, `bass`, `vocals`, `other`, `guitar`, `piano`) or `lead` (the most salient pitched line, from any pitched stem). Absent: the whole song. Notes of a stem's chart follow events of that stem. |
+ | `tier`, `level` | Name and numeric difficulty. The scale belongs to the selector. Tiers are ordered by `level` within one instrument. |
+-| `piece` | Optional, with `instrument` `drums` only: the chart plays one kit piece (`kick`, `snare`, `hihat`, `tom`, `cymbal`), chosen for that piece by its own selection. Its notes follow drum events of that class. Absent: the whole kit. |
++| `piece` | Optional, with `instrument` `drums` only: the chart plays one kit piece (`kick`, `snare`, `hihat`, `ride`, `tom`, `cymbal`), chosen for that piece by its own selection. Its notes follow drum events of that class; a `ride` chart's follow `cymbal` events, the hits named rides (track E's crash/ride name for a cymbal hit), and a `cymbal` chart's the other cymbal hits (crashes). Absent: the whole kit. |
+ | `lanes` | Optional. How `notes[].lane` is assigned: `{"count": n, "scheme": name}`. Schemes: `drum_kit` (kick 0, snare 1, hihat 2, tom 3, cymbal 4), `pitch_rank` (lane order follows pitch within a window of bars; the same pitch keeps its lane in the window). |
+ | `time_basis` | `grid`: judge against the event's `beat`. `measured`: judge against its `sample`. |
+ | `selector` | Key into `provenance.models`. |
+@@ -197,7 +197,7 @@
+ | I6 | `beat` is a multiple of `1/snap_divisor`. |
+ | I7 | `residual_samples` equals `sample - grid_sample(beat)` exactly. |
+ | I8 | `beat` is the nearest grid position at that divisor; `on_grid` agrees with the tolerance when one is given; `end_beat` is after `beat`. |
+-| I9 | Chart ids are unique; `(instrument, piece, tier)` is unique; notes reference existing events and are in time order; holds have a later `end_beat`; `(event, lane)` is unique; `selector` exists in provenance; the events of a stem's chart (`instrument` other than `lead`), merged ones included, are on that stem; a `piece` chart is a drums chart and its events, merged ones included, are of that class; lanes are below `lanes.count`; `from` names another chart of the file with exactly one note of `from.event`, which is the note's `event` or one of its `merged_events`; a derived hold comes from a hold and its `end_beat` is not after the source's; links between charts form no cycle. |
++| I9 | Chart ids are unique; `(instrument, piece, tier)` is unique; notes reference existing events and are in time order; holds have a later `end_beat`; `(event, lane)` is unique; `selector` exists in provenance; the events of a stem's chart (`instrument` other than `lead`), merged ones included, are on that stem; a `piece` chart is a drums chart and its events, merged ones included, are of that class (a `ride` chart's: `cymbal`); lanes are below `lanes.count`; `from` names another chart of the file with exactly one note of `from.event`, which is the note's `event` or one of its `merged_events`; a derived hold comes from a hold and its `end_beat` is not after the source's; links between charts form no cycle. |
+ 
+ ## Changing the format
+ 
+diff -ruN a/spec/test_validate_chart.py b/spec/test_validate_chart.py
+--- a/spec/test_validate_chart.py
++++ b/spec/test_validate_chart.py
+@@ -70,6 +70,23 @@
+     assert any(e.startswith(rule) for e in errors), errors
+ 
+ 
++def _ride_chart(doc, cls):
++    """A drums `ride` piece chart of one drum event, made of class `cls`."""
++    ev = next(e for e in doc["events"] if e["stem"] == "drums")
++    ev["class"] = cls
++    chart = copy.deepcopy(doc["charts"][0])
++    chart.update(id="drums.ride.easy", instrument="drums", piece="ride")
++    chart.pop("lanes", None)
++    chart["notes"] = [{"event": ev["id"], "type": "tap", "lane": None}]
++    doc["charts"].append(chart)
++
++
++def test_a_ride_piece_chart_plays_cymbal_hits():
++    assert errors_after(lambda d: _ride_chart(d, "cymbal")) == []
++    errors = errors_after(lambda d: _ride_chart(d, "kick"))
++    assert any(e.startswith("I9") and "'cymbal'" in e for e in errors), errors
++
++
+ def test_beat_round_trip_and_canonical_form():
+     assert fraction_to_beat(F(-1, 2)) == [-1, 1, 2]
+     assert beat_to_fraction([-1, 1, 2]) == F(-1, 2)
+diff -ruN a/spec/validate_chart.py b/spec/validate_chart.py
+--- a/spec/validate_chart.py
++++ b/spec/validate_chart.py
+@@ -29,6 +29,10 @@
+ 
+ SCHEMA_PATH = Path(__file__).with_name("canonical-chart.schema.json")
+ 
++# A drum-piece chart's events are of the piece's class; the ride's are cymbal hits (track E's
++# crash/ride name for a cymbal hit; FORMAT.md, charts: piece).
++PIECE_CLASS = {"ride": "cymbal"}
++
+ # --------------------------------------------------------------------------- #
+ # Reference timebase (normative)
+ # --------------------------------------------------------------------------- #
+@@ -325,10 +329,11 @@
+                     if stem != inst:
+                         err(f"I9 {npath}: event {eid!r} is on stem {stem!r}, not {inst!r}")
+             if piece is not None:
++                want = PIECE_CLASS.get(piece, piece)
+                 for eid in [n["event"], *n.get("merged_events", [])]:
+-                    cls = events_by_id[eid]["class"] if eid in events_by_id else piece
+-                    if cls != piece:
+-                        err(f"I9 {npath}: event {eid!r} is a {cls!r}, not {piece!r}")
++                    cls = events_by_id[eid]["class"] if eid in events_by_id else want
++                    if cls != want:
++                        err(f"I9 {npath}: event {eid!r} is a {cls!r}, not {want!r}")
+             if n_lanes is not None and n["lane"] is not None and n["lane"] >= n_lanes:
+                 err(f"I9 {npath}: lane {n['lane']} not below lanes.count {n_lanes}")
+             pair = (n["event"], n["lane"])
+diff -ruN a/src/m2m/schemas/canonical-chart.schema.json b/src/m2m/schemas/canonical-chart.schema.json
+--- a/src/m2m/schemas/canonical-chart.schema.json
++++ b/src/m2m/schemas/canonical-chart.schema.json
+@@ -176,7 +176,7 @@
+       "properties": {
+         "id": { "type": "string", "minLength": 1 },
+         "instrument": { "description": "The part the chart plays: a stem name or 'lead'. Absent: the whole song.", "enum": ["drums", "bass", "vocals", "other", "guitar", "piano", "lead"] },
+-        "piece": { "description": "Drum-piece charts (instrument drums): the kit piece the chart plays, selected for that piece alone. Absent: every piece.", "enum": ["kick", "snare", "hihat", "tom", "cymbal"] },
++        "piece": { "description": "Drum-piece charts (instrument drums): the kit piece the chart plays, selected for that piece alone; `ride` plays the cymbal hits named rides, `cymbal` the others. Absent: every piece.", "enum": ["kick", "snare", "hihat", "ride", "tom", "cymbal"] },
+         "lanes": {
+           "description": "How notes[].lane is assigned.",
+           "type": "object",
+diff -ruN a/src/m2m/validate.py b/src/m2m/validate.py
+--- a/src/m2m/validate.py
++++ b/src/m2m/validate.py
+@@ -15,6 +15,10 @@
+ 
+ from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat, is_canonical_beat
+ 
++# A drum-piece chart's events are of the piece's class; the ride's are cymbal hits (track E's
++# crash/ride name for a cymbal hit; FORMAT.md, charts: piece).
++PIECE_CLASS = {"ride": "cymbal"}
++
+ 
+ @cache
+ def chart_schema() -> dict:
+@@ -220,10 +224,11 @@
+                     if stem != inst:
+                         err(f"I9 {npath}: event {eid!r} is on stem {stem!r}, not {inst!r}")
+             if piece is not None:
++                want = PIECE_CLASS.get(piece, piece)
+                 for eid in [n["event"], *n.get("merged_events", [])]:
+-                    cls = events_by_id[eid]["class"] if eid in events_by_id else piece
+-                    if cls != piece:
+-                        err(f"I9 {npath}: event {eid!r} is a {cls!r}, not {piece!r}")
++                    cls = events_by_id[eid]["class"] if eid in events_by_id else want
++                    if cls != want:
++                        err(f"I9 {npath}: event {eid!r} is a {cls!r}, not {want!r}")
+             if n_lanes is not None and n["lane"] is not None and n["lane"] >= n_lanes:
+                 err(f"I9 {npath}: lane {n['lane']} not below lanes.count {n_lanes}")
+             pair = (n["event"], n["lane"])
+diff -ruN a/tests/test_timebase_port.py b/tests/test_timebase_port.py
+--- a/tests/test_timebase_port.py
++++ b/tests/test_timebase_port.py
+@@ -107,6 +107,10 @@
+     ),
+     # derived charts (FORMAT.md, charts: piece, notes[].from)
+     lambda d: d["charts"][0].__setitem__("piece", "kick"),
++    lambda d: (
++        d["charts"][0].__setitem__("instrument", "drums"),
++        d["charts"][0].__setitem__("piece", "ride"),
++    ),
+     lambda d: d["charts"][0]["notes"][0].__setitem__(
+         "from", {"chart": d["charts"][0]["id"], "event": d["charts"][0]["notes"][0]["event"]}
+     ),

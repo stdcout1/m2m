@@ -55,9 +55,223 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   The clips (`combined.flac`) wait for the human; the default is unchanged (profile
   `v4_pulse_lead`). Drum-piece charts are now charts of the file and every derived note carries
   `from` (split_v1 0.9.0, track G's items). Section "Version 4".
+- **Version 5, crash and ride on separate lanes (2026-12-11):** option `ride_lane` (split_v1
+  0.10.1, off by default; profile `split_ride_lane`) puts the ride on the hi-hat's lane, keeps
+  the crash on the cymbal's, never holds a ride, and keeps the ride taps under a crash's hold.
+  It reads track E's crash/ride names (E20, stubbed). On 25 rock renders with names from the
+  truth, the option moves 527 expert rides to lane 2 and brings back 163 that crash holds had
+  swallowed; on the "Long notes" lattice it brings back 293. Every crash hold stays, and
+  same-lane overlap is 0 in every tier. Easy changes only lanes. The ride gets its own piece
+  chart, `drums.ride.*` (spec diff `docs/tracks/C/ride-piece-contract.diff`), and `m2m.replay`
+  replays a selection on a cached song. Section "Version 5".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 5: crash and ride on separate lanes (2026-12-11)
+
+Brief (coordinator, main past `9b0390d`). The human answered two clips:
+
+- **`combined.flac` (`pulse_lead`):** "I like it, but try other option as well". A new track
+  will build an external target for the whole-song chart (human-made charts and a closeness
+  number) and run these rules against it. So `pulse_lead` stays out of the default, and the
+  rules and the replay should be easy to drive from outside.
+- **Track E's ridden crash clip (Dream On):** "Long notes, ride stays". Each crash of a ridden
+  pattern holds to the next crash, and the ride taps under it stay taps.
+
+On a keyboard a tap cannot sit on the lane being held. So the task:
+
+- the ride goes on the hi-hat's lane, and the crash stays on the cymbal's;
+- build against a stub of track E's crash/ride name per cymbal hit (E20);
+- a hi-hat and a ride at one position become one note;
+- propose where the ride's piece chart goes, as a spec diff;
+- report per tier; leave the default as it is.
+
+**The default is unchanged.** The new option is `ride_lane` (split_v1 0.10.1, heuristic_v1
+1.4.2), off by default; profile `split_ride_lane` is `split` with it on. With it off, the charts
+are identical to main's: 40 cached songs (Tier A, Tier A 808, rock) were replayed with main's
+code and with this branch, stats included.
+
+### What was built (split_v1 0.10.0 `76fa5ea`, 0.10.1 `3d1ab24`)
+
+**Where the names come from.** Track E's E20 adds an event field `cymbal`, with value `crash`
+or `ride`, on a `cymbal` event; the class stays `cymbal`. Until the spec has the field, E
+writes the names in the lattice stats, `35_lattice/lattice.json` → `ring` → `cymbal` =
+{event id: `crash` | `ride`}. E confirmed the path and key. The selector reads both
+(`m2m.split.cymbal_labels`, `with_cymbal_kinds`), and the field wins. A missing name means
+unknown, which goes on the crash's lane. The select stage's cache key includes the lattice's,
+so new names invalidate it.
+
+With `ride_lane`:
+
+1. **The ride is its own kit piece** (`m2m.split.drum_piece`) on lane 2, the hi-hat's. A crash,
+   or a cymbal without a name, stays on lane 4.
+2. **A ride never holds.** The drums chart holds `[kick, cymbal]`; the crash keeps the
+   cymbal's place there, and the ride does not.
+3. **A drum hold absorbs the hits on its own lane** (heuristic_v1 1.4.1). Before, it absorbed
+   its own class, so a crash's hold swallowed the ride taps under it (both class `cymbal`). Now
+   they stay, as taps on lane 2.
+4. **Easy changes only lanes** (1.4.2). In easy no note starts inside a hold
+   (`hold_overlap: none`), so a ride cannot stay under a crash's hold there. Easy keeps the
+   class rule and ranks the ride where the cymbal was (`drum_priority`).
+5. **A hi-hat and a ride at one position are one note** on lane 2: the ride's, with the
+   hi-hat in `merged_events` (the ride ranks before the hi-hat). More generally, two hits on
+   one kit lane now merge into that lane's note.
+6. **Piece charts.** With `piece_charts` (the version 3 profiles) the ride gets
+   `drums.ride.*`, and the kit chart built from the pieces puts it on lane 2.
+
+Other changes:
+
+- **The game export** (track G's format) writes ride maps, `drums.ride.<tier>`. A note's
+  `piece` is `ride` when its piece chart says so, or when it is a cymbal note on the ride's lane
+  in `stats.lanes.map`. The beatmap note `piece` enum gains `ride`, without a format version
+  bump (track G's call). The preview has a ride colour.
+- **`m2m.splitmetrics`:** a lane scores against every truth class it carries; the ride's lane
+  carries hi-hat and cymbal.
+- **Tests:** `tests/test_ride_lane.py` (12 tests) on a ridden pattern, 16 bars of a crash on 1
+  and 3 over ride eighths. Crash holds keep the ride taps under them, on two lanes, with 0
+  same-lane overlap. The field and the lattice stats give the same charts. Without the option a
+  named ride changes nothing. Easy differs only in lanes. Ride piece charts and ride maps are
+  written, and a ride map filtered from the kit map partitions it.
+
+### Proposal: the ride gets its own piece chart (`drums.ride.*`)
+
+A piece chart names one physical piece. The ride is a different sound from the hi-hat, and
+the human heard it as one. Reasons:
+
+- **I9 stays one simple rule per piece:** a piece chart's events are of the piece's class, and
+  a ride chart's are cymbal hits named rides.
+- **Lanes are the kit chart's business:** a 6-lane layout later needs no data change, only
+  another lane map.
+- **The game gets a ride map** to practise the ride alone.
+
+Joining the hi-hat's chart would put two pieces in `drums.hihat.*`. The `hihat` piece would
+then have to accept cymbal events named rides, and the piece would no longer name a sound.
+
+The spec diff is `docs/tracks/C/ride-piece-contract.diff` (`git apply` on main). It changes:
+
+- the chart `piece` enum: `ride` added, in the spec and in its `src/m2m/schemas` copy;
+- `FORMAT.md`'s `piece` row and I9;
+- both validators: I9 with `PIECE_CLASS = {"ride": "cymbal"}`;
+- one contract test (a ride chart of cymbal hits is valid, of a kick is not) and one port
+  mutation.
+
+Applied to a scratch copy of this branch, the contract, port, ride, derive and beatmap tests
+pass (117). Today a ride piece chart fails only the schema's enum (tested). Track E will add,
+with its field's diff, the check that a ride chart's events are named `ride`.
+
+### Results: 25 separated rock renders (`tier_b_rock`)
+
+**Setup.** Track B's separated work dirs (`shared/cache/track_b/m_rock_sep_split`, BS-RoFormer
+SW stems) were copied with `cp -al` to `shared/cache/track_c/work_v5_rock_mv3` and `_mv2`. Their
+lattice was recomputed at `76fa5ea` under main's `split` lattice, with the drum events alone
+(`adtof_mix`):
+
+- **`mv3`:** the default ring, a crash needs three of four cues;
+- **`mv2`:** `ring.crash.min_votes: 2`, track E's "Long notes" clip.
+
+The charts are split_v1's drums chart (`instruments: [drums]`), replayed with the option off
+and on (`m2m.replay`). Both runs used the same names.
+
+**The names are a stub from the truth**, until E20 lands. Each detected cymbal hit takes the
+piece of the nearest truth cymbal event within 50 ms, by its General MIDI note (track E's
+per-event notes, `shared/cache/track_e/v3/pieces/tier_b_rock.json`): crash, china or splash
+make a crash; ride or bell make a ride. Of 1391 detected cymbal hits:
+
+- 719 are rides, all in 6 songs;
+- 393 are crashes;
+- 182 have no truth cymbal within 50 ms;
+- 97 are in songs whose truth names no cymbal.
+
+The last two groups have no name and stay on the crash's lane.
+
+Per tier, over all 25 songs, with the option off → on:
+
+- **Rides to lane 2:** ride notes that were on lane 4 and change lane. No other note changes
+  lane.
+- **Rides back:** rides that a crash's hold absorbed before and that are now taps; in brackets,
+  those under a crash hold in that tier.
+- **Crash holds:** holds on lane 4, with their total seconds.
+- **Overlap:** a note starting inside a hold on its own lane.
+
+| lattice | tier | notes | rides to lane 2 | rides back | crash holds (s) | overlap |
+|---|---|---|---|---|---|---|
+| mv3 | easy | 1915 → 1915 | 130 | 2 (0)¹ | 93 → 93 (185) | 0 → 0 |
+| mv3 | normal | 5242 → 5327 | 296 | 85 (73) | 122 → 122 (341) | 0 → 0 |
+| mv3 | hard | 6785 → 6907 | 393 | 122 (122) | 167 → 167 (376) | 0 → 0 |
+| mv3 | expert | 8094 → 8257 | 527 | 163 (163) | 175 → 175 (399) | 0 → 0 |
+| mv2 | easy | 1914 → 1914 | 119 | 2 (0)¹ | 103 → 103 (197) | 0 → 0 |
+| mv2 | normal | 5177 → 5329 | 227 | 154 (140)² | 133 → 133 (354) | 0 → 0 |
+| mv2 | hard | 6759 → 6978 | 296 | 219 (219) | 210 → 209³ (408) | 0 → 0 |
+| mv2 | expert | 8022 → 8315 | 397 | 293 (293) | 220 → 219³ (428) | 0 → 0 |
+
+Dream On (`356dd782d0a4`, track E's clip; 84 rides, 35 crashes):
+
+| lattice | tier | notes | rides to lane 2 | rides back | crash holds (s) |
+|---|---|---|---|---|---|
+| mv3 | easy / normal / hard / expert | 86 / 175 / 215 / 240 → 86 / 178 / 219 / 245 | 19 / 62 / 72 / 73 | 0 / 3 / 4 / 5 | 2 / 2 / 9 / 9 (3 / 3 / 9 / 9) |
+| mv2 | easy / normal / hard / expert | 74 / 155 / 188 / 212 → 74 / 178 / 219 / 245 | 15 / 40 / 45 / 45 | 0 / 25 / 31 / 33 | 10 / 10 / 20 / 20 (14 / 14 / 24 / 24) |
+
+Notes:
+
+1. **Easy's 2 rides** replace 2 kicks, on one song (`a85f2ca35ccb`). Before, a harder tier's
+   crash hold absorbed those rides, and the tiers nest, so easy took the kick at that
+   position. Now the ride is in every tier, and easy ranks it before the kick.
+2. **Two toms in normal** (Dream On) go into a note's merged events. At a position with a
+   kick, a ride and a tom, normal plays two hits, and the ride that came back takes the tom's
+   place.
+3. **One hold fewer** was a ride's (1.25 beats, `a85f2ca35ccb`): a ride never holds now, so
+   it is a tap.
+
+What the numbers show:
+
+- **The option holds the crash and keeps the ride** exactly where the human's clip asks for
+  it. With the "Long notes" lattice the crash holds swallowed 293 ride taps in expert, 33 of
+  them in Dream On; with the option they come back on lane 2, and every crash hold stays.
+- **Same-lane overlap is 0** in every tier, on both lattices, with the option off and on.
+- **No hi-hat and ride sounded together** in these charts (the drummers ride one or the
+  other), so nothing merged; the unit test covers the merge.
+- **No time moves:** the option changes lanes, and which events notes follow.
+
+**Caveats.** The names come from the truth. E20 will name some hits wrongly. A ride left
+without a name stays on the crash's lane, where a crash's hold can absorb it as before.
+
+### The replay, for the external target (`f231315`)
+
+`m2m.replay` replays a selection on a cached work dir, without running an analysis stage:
+
+```python
+from m2m import replay
+
+# the charts the select stage would write
+charts = replay.replay(work_dir, "split_ride_lane")
+# one whole-song rule's tiers: tier -> chart
+tiers = replay.whole_song(work_dir, "pulse_lead", {"derive": {"lead_share": 0.6}})
+# the inputs (StageInputs), to change before selecting
+inp = replay.inputs(work_dir)
+charts = replay.select(inp, "split", {"ride_lane": True})
+```
+
+- **Parameters:** `params` go over the profile's selector parameters; a key replaces the
+  profile's value, as `extends` does. `whole_song` takes a `derive` key over the derive
+  settings, and uses `v3_layered`'s piece charts and ladder.
+- **Nothing is written to the work dir:** the selector's reports go to a temporary folder
+  unless `out_dir` says otherwise.
+- **Checked:** on the 50 runs above (25 songs, two lattices), its charts equal the select
+  stage's stored `50_charts`, up to the 6-decimal rounding of stats floats.
+- **Caveat:** a later run with other lattice or event settings rewrites the work dir's lattice
+  in place, so replay on a `cp -al` copy.
+- **The stub:** `replace(inp, events=split.with_cymbal_kinds(inp.events, names))` gives the
+  events their names before `select`.
+
+### Open items
+
+- **E20:** track E's classifier writes names at the path read here, after its ring end fix
+  (`m2m.ring` 0.3.1). Then the measurement can be rerun on E's names instead of the truth's.
+- **The default:** the coordinator's decision, after the human hears E's clip 3
+  (`3_crash_holds_ride_taps`).
+- **The spec diff** is the coordinator's. The beatmap note `piece` enum gained `ride` without a
+  format version bump: track G's call.
 
 ## Version 4: one whole-song rule from the human's ear; piece charts and links (2026-12-11)
 
@@ -2280,3 +2494,10 @@ rule `pulse_lead` and the profile `v4_pulse_lead`) and `19d9cf4` (the profile's 
 The clips, the `v4_*` folders and the window overlaps are selections at `e889d86`, replayed on
 the version 3 runs' events. The benches and the paired bootstraps ran on a clean tree at
 `19d9cf4`.
+
+Version 5: rebased onto main past `9b0390d` (`3a7a3ff`). `76fa5ea` (`ride_lane`, split_v1
+0.10.0, heuristic_v1 1.4.1, the exporter's ride maps, the profile `split_ride_lane`), `3d1ab24`
+(easy changes only lanes, split_v1 0.10.1, heuristic_v1 1.4.2) and `f231315` (`m2m.replay`).
+The two rock lattices ran at `76fa5ea` with this section's scratch profiles (the `src/m2m/replay.py`
+and its test untracked then; no source file changed during the runs). The per-tier numbers are
+selections at `3d1ab24` replayed on them.
