@@ -45,9 +45,334 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   Tier A gates and every invariant. Where pitched notes are detected late (Slakh, B's rock
   renders) the derived chart is less tight than today's: `prominent` and `pulse_changes` cost
   least, `melody` most. The auditions wait for the human's ear. Section "Version 3".
+- **Version 4, one whole-song rule (2026-12-11):** the human picked `pulse_changes` on bladee,
+  `layered` on RWC_P037 and "a mix of both" on Highway to Hell. One rule, `pulse_lead`, matches
+  all three. It plays kick, snare and crash under the leading part that is not drums, taking
+  turns per phrase. In the three easy windows it is closest to the pick: 0.62 with
+  `pulse_changes` on bladee, 0.65 with `layered` on RWC_P037, and 0.38 and 0.65 with the two on
+  Highway to Hell, against 0.21 between them. Its timing cost lies between the two rules' on
+  Slakh and rock, and at 5 ms it is highest on Tier A, where it plays the most pitched notes.
+  The clips (`combined.flac`) wait for the human; the default is unchanged (profile
+  `v4_pulse_lead`). Drum-piece charts are now charts of the file and every derived note carries
+  `from` (split_v1 0.9.0, track G's items). Section "Version 4".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 4: one whole-song rule from the human's ear; piece charts and links (2026-12-11)
+
+Brief (coordinator, main `72f682f`; `docs/DECISIONS.md`, "Version 2: the human's ear on
+whole-song rules and crash long notes"). The human heard the four version 3 rules in 12 s easy
+windows (`shared/cache/ear_check/2026-12-11/whole_song_rule/`) and chose a different one per
+song:
+
+- bladee 37 to 49 s: `pulse_changes`;
+- RWC_P037 22 to 34 s: `layered`;
+- Highway to Hell 129 to 141 s: "mix of 1 and 3", that is `layered` and `pulse_changes`.
+
+Nobody picked `prominent` or `melody`. The tasks were:
+
+1. one rule that reproduces all three picks, or a measured choice between `layered` and
+   `pulse_changes`, with clips at the same windows;
+2. track G's two items: piece charts as charts of the file, and `from` on every derived note.
+
+**The default is unchanged.** Everything here ran at `e889d86` on a clean tree unless it names
+another commit.
+
+### For the human: the new clip
+
+`pulse_lead` is one rule for all three songs:
+
+- **The pulse:** every kick, snare and crash note.
+- **The leader:** per phrase, `layered`'s leading part, chosen only among the parts that are
+  not drums (vocals, bass, guitar, piano).
+- **Turns:** in each phrase, half of the notes that come first are the pulse's and half the
+  leader's, each its best notes first.
+
+The clip of each song is `combined.flac` beside the other four, at the same window and looped
+twice like them:
+
+| song | clip |
+|---|---|
+| bladee (37 to 49 s) | `shared/cache/ear_check/2026-12-11/whole_song_rule/bladee/combined.flac` |
+| RWC_P037 (22 to 34 s) | `shared/cache/ear_check/2026-12-11/whole_song_rule/rwc_p037/combined.flac` |
+| Highway to Hell (129 to 141 s) | `shared/cache/ear_check/2026-12-11/whole_song_rule/highway_to_hell/combined.flac` |
+
+Whole-song auditions and previews, as for version 3 (`audition_full.<tier>.flac`,
+`package/preview.html`), in `shared/cache/track_c/`:
+
+| song | folder |
+|---|---|
+| bladee (150 BPM) | `v4_bladee_pulse_lead_bpm150/` |
+| RWC_P037 | `v4_rwc_p037_pulse_lead/` |
+| Highway to Hell | `v4_rock_5638e191461f_pulse_lead/` |
+| Fortunate Son | `v4_rock_d245dc86a385_pulse_lead/` |
+
+What to listen for:
+
+- **bladee:** the 808 kicks and the vocal, as in `pulse_changes`, without `layered`'s hi-hat run
+  at 44 to 46 s.
+- **RWC_P037:** the guitar riff with snare and crashes, as in `layered`. Two kicks come in at
+  29 to 32 s, and the vocal notes of `pulse_changes` are gone.
+- **Highway to Hell:** the guitar riff and the kick and snare in about equal parts.
+
+### One rule: `pulse_lead` (split_v1 0.9.0, `e889d86`)
+
+**Why the picks differ.** In the three windows the human's choices split on what fills the easy
+budget (about 17 notes in 12 s):
+
+- bladee: `layered` spends five notes on a hi-hat run (43.9 to 46 s). `pulse_changes` plays
+  808 kicks, the vocal and the bass there.
+- RWC_P037: `layered` plays the guitar riff with snare and crashes. `pulse_changes` plays
+  kicks and vocal notes instead.
+- Highway to Hell: `layered` is the guitar riff (14 of 17 notes), `pulse_changes` mostly kick
+  and snare.
+
+So the human kept the drums' pulse (kick, snare, crash), not the hi-hat, and the leading
+melodic part, not the drums as leader. That is "the layered leader over the pulse_changes
+backbone", with the leader taken among the parts that are not drums.
+
+**The rule** (`m2m.backends.derive`, rule `pulse_lead`):
+
+1. The pulse: every note of the drums chart whose class is kick, snare or cymbal
+   (`pulse_classes`). There is no crash/ride split yet: track E names only `cymbal`.
+2. The leader: per phrase, `layered`'s own choice (the part whose best notes score highest,
+   kept unless another beats it by 10 %), among the parts other than the drums
+   (`lead_exclude`). Its layer bonus is not added: the scores stay as they are.
+3. Both come first (they get `rule_lift`). Per phrase they take turns
+   (`_interleave`):
+   - the pulse's notes in its own score order, and the leader's in its own;
+   - each class's rank i is placed at (i + 1/2) / share, with share `lead_share` 0.5 for the pulse;
+   - so half of every phrase's first notes are the pulse's and half the leader's.
+4. A position both play takes the note of the one that placed it. Everything else is
+   version 3's: the ladder, repeats sharing scores and the lift, holds stopping at the next note.
+
+**Overlap with the picks** (easy, the clip windows, Jaccard on events; the rules replayed on
+the events of the v3 runs, the ones the human heard):
+
+| window (pick) | n | `layered` | `prominent` | `pulse_changes` | `melody` | `layered` vs `pulse_changes` |
+|---|---|---|---|---|---|---|
+| bladee 37 to 49 s (`pulse_changes`) | 17 | 0.36 | 0.31 | **0.62** | 0.48 | 0.48 |
+| RWC_P037 22 to 34 s (`layered`) | 14 | **0.65** | 0.07 | 0.33 | 0.03 | 0.33 |
+| Highway to Hell 129 to 141 s (both) | 16 | **0.38** | 0.68 | **0.65** | 0.22 | 0.21 |
+
+Notes per part in the windows:
+
+| window | `pulse_lead` | the pick |
+|---|---|---|
+| bladee | kick 7, vocals 10 | `pulse_changes`: kick 7, vocals 6, bass 3, hi-hat 1 |
+| RWC_P037 | guitar 6, snare 3, crash 3, kick 2 | `layered`: guitar 6, snare 3, crash 3, bass 1, vocals 1 |
+| Highway to Hell | guitar 6, kick 6, snare 3, crash 1 | `layered`: guitar 14, kick, snare, crash; `pulse_changes`: kick 6, snare 4, guitar 4, bass 2, crash 1 |
+
+- **Each window lands nearest its pick.** In Highway to Hell, the "mix", `pulse_lead` shares
+  0.38 with `layered` and 0.65 with `pulse_changes`, against 0.21 between those two.
+- **In Highway to Hell `prominent` is as close (0.68).** That window's `prominent` was already
+  a mix of the two (0.38 and 0.65), and the human did not pick it. The window alone does not
+  tell `pulse_lead` from `prominent` there; the other two do (0.07 and 0.31).
+- **In normal (the same windows) the picture holds:**
+  - bladee: 0.47 with `layered`, 0.71 with `pulse_changes`;
+  - RWC_P037: 0.56 and 0.27;
+  - Highway to Hell: 0.50 and 0.76.
+
+Over whole songs (easy, all notes), `pulse_lead` sits between the two everywhere:
+
+| song | with `layered` | with `pulse_changes` | `layered` vs `pulse_changes` |
+|---|---|---|---|
+| bladee | 0.47 | 0.52 | 0.38 |
+| RWC_P037 | 0.45 | 0.36 | 0.29 |
+| Highway to Hell | 0.50 | 0.65 | 0.36 |
+| Fortunate Son (not judged) | 0.40 | 0.58 | 0.27 |
+
+On bladee's whole song the easy chart is vocals 56 %, kick 38 %. `pulse_changes` is kick 43 %,
+vocals 30 %, bass 21 %; `layered` is vocals 57 %, kick 24 %, hi-hat 13 %. The window the human
+heard is nearer `pulse_changes` than the whole song is.
+
+**What was tried** (easy windows, Jaccard with `layered` / `pulse_changes`; the pick in bold
+must be the larger):
+
+| variant | bladee (**P**) | RWC_P037 (**L**) | Highway to Hell (both) |
+|---|---|---|---|
+| pulse (kick, snare) and leader first alike, by score, with layer bonus | 0.26 / 0.31 | 0.42 / 0.17 | 0.89 / 0.17 |
+| the same without the bonus | 0.31 / 0.36 | 0.35 / 0.35 | 0.74 / 0.27 |
+| turns at 0.5, pulse kick and snare | 0.36 / 0.55 | 0.29 / 0.35 | 0.38 / 0.57 |
+| turns at 0.5, pulse kick, snare and crash, with bonus | 0.36 / 0.55 | 0.50 / 0.42 | 0.43 / 0.57 |
+| the same with `pulse_changes`' changes in the pulse | 0.31 / 0.42 | 0.35 / 0.35 | 0.43 / 0.57 |
+| turns at 0.45, without bonus | 0.31 / 0.36 | 0.47 / 0.33 | 0.57 / 0.43 |
+| turns at 0.55, without bonus | 0.36 / 0.55 | 0.65 / 0.33 | 0.32 / 0.74 |
+| **`pulse_lead`: turns at 0.5, kick, snare and crash, without bonus** | 0.36 / **0.62** | **0.65** / 0.33 | 0.38 / 0.65 |
+
+- **Alike, the leader wins.** The leader has 3 to 5 times as many notes as the pulse (bladee
+  759 against 237), so first-alike becomes `melody` on bladee and `layered` on rock.
+- **Turns are needed, and so is the crash.** The crash is what RWC_P037's pick plays where
+  the kick-and-snare pulse played kicks.
+- **The share is a balance, not a fit.** At 0.45 bladee loses its lean, at 0.55 Highway to
+  Hell leans to `pulse_changes`; 0.5 is the even split the human's "mix" names.
+- **Soft or exact turns.** The first version added the turns to the scores, so a strong score
+  could still jump a turn. The rule now orders by turn alone. Every window is the same except
+  bladee, which moved from 0.55 to 0.62 with `pulse_changes`.
+
+### Results: the timing cost
+
+**Gates and invariants** (`m2m bench --profile v4_pulse_lead` at `19d9cf4`, clean tree; result
+files in `shared/results/C/v4_pulse_lead/` and `v4_pulse_lead+oracle_stems/`):
+
+- **`tier_a` and `tier_a_struct` pass every gate** (timing p99 2.2 and 2.5 ms).
+- **`tier_a_808` fails, as today's default and every version 3 rule did.** The tempo stage finds
+  75 BPM on `sine_150` and `limited_150` (octave_ok 0.6), which is not selection.
+- **No invariant breaks.** My checker gives 0 errors on 33 + 6 + 5 Tier A, 20 Slakh and 5 rock
+  charts. It checks that derived notes are source notes with their `from`, that holds are cut,
+  that tiers nest (per piece too) and that the drums chart is its pieces'.
+
+**Paired comparison.** Each rule's selection was replayed on the same cached events (the bench
+work dirs, main's lattice), so the rules are paired song by song. "Today" is `split` as on main.
+Whole-song charts, precision within 5 / 10 / 20 / 50 ms and timing p95:
+
+| set | rule | notes e / x | P easy 5/10/20/50 | p95 e ms | P expert 5/10/20/50 | p95 x ms |
+|---|---|---|---|---|---|---|
+| Tier A (11) | today | 25 / 78 | 1.000/1.000/1.000/1.000 | 0.2 | 0.998/1.000/1.000/1.000 | 1.5 |
+|  | `layered` | 17 / 80 | 0.995/1.000/1.000/1.000 | 1.5 | 0.956/0.969/0.977/0.981 | 1.9 |
+|  | `pulse_changes` | 17 / 80 | 0.956/0.989/1.000/1.000 | 3.4 | 0.916/0.958/0.977/0.981 | 7.5 |
+|  | `pulse_lead` | 17 / 80 | 0.918/0.984/1.000/1.000 | 7.1 | 0.902/0.954/0.976/0.981 | 7.7 |
+| struct (6) | today | 152 / 594 | 1.000/1.000/1.000/1.000 | 0.5 | 0.998/0.999/1.000/1.000 | 1.3 |
+|  | `layered` | 102 / 621 | 0.975/0.990/0.995/1.000 | 2.0 | 0.944/0.956/0.958/0.964 | 2.1 |
+|  | `pulse_changes` | 102 / 621 | 0.956/0.989/0.998/1.000 | 4.5 | 0.926/0.952/0.957/0.964 | 3.6 |
+|  | `pulse_lead` | 102 / 621 | 0.947/0.987/0.995/1.000 | 5.0 | 0.924/0.951/0.956/0.964 | 3.9 |
+| Slakh (20) | today | 71 / 135 | 0.934/0.989/0.995/0.996 | 5.0 | 0.873/0.946/0.957/0.962 | 5.5 |
+|  | `layered` | 59 / 336 | 0.829/0.926/0.977/0.992 | 11.7 | 0.587/0.701/0.779/0.872 | 29.6 |
+|  | `pulse_changes` | 59 / 336 | 0.885/0.955/0.985/0.992 | 7.8 | 0.607/0.711/0.782/0.872 | 29.8 |
+|  | `pulse_lead` | 59 / 336 | 0.876/0.940/0.979/0.991 | 10.3 | 0.597/0.704/0.780/0.872 | 29.6 |
+| rock (5) | today | 271 / 668 | 0.994/1.000/1.000/1.000 | 2.1 | 0.968/0.989/0.990/0.990 | 3.5 |
+|  | `layered` | 184 / 1293 | 0.838/0.946/0.974/0.996 | 9.8 | 0.574/0.694/0.739/0.872 | 36.2 |
+|  | `pulse_changes` | 184 / 1293 | 0.928/0.964/0.984/0.997 | 6.4 | 0.595/0.700/0.742/0.874 | 35.9 |
+|  | `pulse_lead` | 184 / 1293 | 0.893/0.968/0.990/0.997 | 7.4 | 0.582/0.696/0.740/0.872 | 36.0 |
+
+`pulse_lead` minus each rule, precision within 10 ms (* if the 95 % interval excludes 0):
+
+| set | against | easy | normal | hard | expert |
+|---|---|---|---|---|---|
+| Tier A (11) | `layered` | -0.016 [-0.033, +0.000] | -0.016 [-0.036, +0.000] | -0.014 [-0.032, +0.000] | -0.015 [-0.025, -0.006]* |
+|  | `pulse_changes` | -0.005 [-0.030, +0.016] | +0.000 [+0.000, +0.000] | +0.002 [+0.000, +0.006] | -0.003 [-0.006, +0.000] |
+| struct (6) | `layered` | -0.003 [-0.007, +0.000] | -0.005 [-0.011, +0.000] | -0.004 [-0.007, -0.001]* | -0.005 [-0.011, +0.000]* |
+|  | `pulse_changes` | -0.002 [-0.011, +0.004] | -0.004 [-0.008, +0.000] | -0.001 [-0.003, +0.000] | -0.001 [-0.002, +0.000] |
+| Slakh (20) | `layered` | +0.014 [+0.000, +0.037] | +0.010 [+0.000, +0.026] | +0.003 [-0.002, +0.011] | +0.003 [-0.001, +0.010] |
+|  | `pulse_changes` | -0.015 [-0.036, +0.002] | -0.017 [-0.036, -0.001]* | -0.016 [-0.034, -0.001]* | -0.007 [-0.014, -0.001]* |
+| rock (5) | `layered` | +0.023 [+0.003, +0.048]* | +0.009 [-0.001, +0.025] | +0.007 [+0.002, +0.015]* | +0.002 [+0.000, +0.005] |
+|  | `pulse_changes` | +0.004 [-0.002, +0.011] | -0.011 [-0.021, -0.004]* | -0.012 [-0.023, -0.004]* | -0.004 [-0.007, -0.001]* |
+
+`pulse_lead` minus each rule, timing p95 (ms) (* if the 95 % interval excludes 0):
+
+| set | against | easy | normal | hard | expert |
+|---|---|---|---|---|---|
+| Tier A (11) | `layered` | +5.6 [+1.0, +6.9]* | +4.5 [+0.2, +5.5]* | +5.0 [+0.4, +6.2]* | +5.8 [+1.7, +6.6]* |
+|  | `pulse_changes` | +3.7 [-0.4, +4.7] | -0.0 [-0.5, +1.3] | -0.2 [-0.6, +0.7] | +0.2 [-0.1, +2.3] |
+| struct (6) | `layered` | +3.0 [+0.6, +4.0]* | +2.5 [+0.4, +3.6]* | +2.9 [+0.7, +3.7]* | +1.8 [+0.5, +4.2]* |
+|  | `pulse_changes` | +0.5 [-0.7, +1.0] | +0.3 [-0.2, +0.9] | +0.3 [-0.1, +0.4] | +0.3 [-0.1, +0.7] |
+| Slakh (20) | `layered` | -1.4 [-3.7, -0.4]* | -1.4 [-3.0, -0.0]* | -0.5 [-1.2, +0.4] | +0.0 [-0.2, +0.2] |
+|  | `pulse_changes` | +2.5 [-0.6, +3.3] | +2.4 [-0.2, +3.3] | +2.8 [+0.0, +3.6]* | -0.2 [-0.7, +0.3] |
+| rock (5) | `layered` | -2.5 [-9.4, +0.1] | -1.5 [-3.7, +0.1] | -2.0 [-2.0, -0.0]* | -0.2 [-0.8, +0.1] |
+|  | `pulse_changes` | +1.0 [-5.6, +2.4] | +2.1 [+0.1, +3.3]* | +1.3 [+0.1, +3.6]* | +0.0 [-1.1, +0.3] |
+
+On `tier_a_808` all three rules tie at 10 ms in every tier: 1.000 from easy to hard and 0.988
+in expert. `pulse_lead` is lower only at 5 ms: easy 0.992, expert 0.984, against 1.000 and
+0.988.
+
+- **Expert plays every position in all three rules.** They differ only in whose note plays a
+  position that several parts share: by at most 0.015 at 10 ms (0.05 at 5 ms on Tier A).
+- **On Slakh and rock, `pulse_lead` lies between the two rules it combines.** It does so in
+  timing p95 in every tier. In precision it does too, except in rock's easy tier at 10 and
+  20 ms, where it is the tightest of the three.
+  - At 10 ms in easy: Slakh 0.940, between `layered` 0.926 and `pulse_changes` 0.955; rock
+    0.968, against 0.946 and 0.964.
+  - `pulse_changes` costs least elsewhere: more of its notes are drums, and drum onsets are the
+    tight ones.
+- **On Tier A, `pulse_lead` costs most at 5 ms**: 0.918 in easy against 0.956 and 0.995. At
+  10 ms the gap closes (0.984 against 0.989 and 1.000), and from 20 ms all three tie. The cause
+  is the share of pitched notes. Its easy chart takes about 20 % of its notes from bass and
+  piano, against 15 % in `pulse_changes` and 4 % in `layered` (which leads with drums there).
+  On Tier A the drums are near exact and the pitched onsets a few ms late, as in version 3.
+- **Paired, song by song:**
+  - On Tier A and struct, `pulse_lead` is looser than `layered` (p95 +2 to +6 ms, every interval
+    excludes 0) and ties `pulse_changes` (no interval excludes 0).
+  - On Slakh and rock it is tighter than `layered` where the intervals separate them: Slakh p95
+    -1.4 ms in easy and normal, rock +0.023 at 10 ms in easy and +0.007 in hard.
+  - On Slakh and rock it is looser than `pulse_changes` from normal up: -0.011 to -0.017 at
+    10 ms in normal and hard, every interval excluding 0.
+  - In easy, the tier the human heard, no interval against `pulse_changes` excludes 0 on any
+    set.
+- **This is the version 3 finding again.** The derived chart takes each note's time from its
+  instrument chart, so a rule costs what its pitched share costs.
+
+### Piece charts and links (track G's two items; split_v1 0.9.0, `7b0a1d5`)
+
+The derivation contract is on main (`2e37ac3`): charts may carry `piece`, notes `from: {chart,
+event}`, and I9 checks both. split_v1 with `piece_charts` now writes them:
+
+- **Piece charts are charts of the file.** `drums.<piece>.<tier>`, `instrument` drums, `piece`,
+  tier, level, time basis, selector and stats, after the drums charts. A piece with no note in
+  any tier is left out. A piece with notes keeps its empty easier tiers (the tom on Highway to
+  Hell has notes in expert only), so its maps keep their difficulty index. `stats.pieces` is gone.
+- **Every derived note names its source.** A kit note names its piece note, and a whole-song
+  note names the instrument note of its tier. `Source.chart` already held the id, so it is one
+  line each in `_kit_notes` and `_derived_notes`.
+- **The rest of the code sees what it saw before.** `split.group_by_instrument` leaves piece
+  charts out unless asked (`pieces=True`). So split metrics, stage 6's main chart and the hold
+  rows are unchanged. `split.consecutive_tiers` also pairs each piece's tiers, so stage 6 now
+  reports `subset_of_next` per piece.
+- **The exporter reads piece charts from the charts list only.** Its `stats.pieces` branch and
+  the links it inferred from the derivation's rule are removed: the chart carries both now.
+  `source.piece_chart` is no longer written. It stays in the map schema, marked as written only
+  by 1.1.0 exporters before this change, so packages already written still validate.
+- **Golden packages** (`python -m m2m.beatmap.conformance --write`). Only `split_v1` changed,
+  and `cases/sync_mismatch`, which is built from it:
+  - Its chart is now in the new shape: piece charts with every tier, and `from` on derived notes.
+  - Every note is the same: `conformance.json`, which holds each map's `core_sha256`, did not
+    change.
+  - The piece maps' `source` is now the piece chart (`drums.kick.easy`, no `piece_chart`; the
+    empty `drums.hihat.easy` lost its `filter`).
+  - The manifest's title changed. Its two warnings "fewer than 16 notes; exported as the drums
+    maps' source" are gone, since canonical piece charts are exported without them. The map
+    files' sha256 changed accordingly.
+  - `derived`, `example`, `song_34` and `song_tempo_change` are byte for byte the same.
+- **End to end.** Tier A song_34 with oracle inputs (`v3_pulse_changes`) gives 24 charts, of
+  them 12 piece charts. It validates strictly with 589 links. The package's reader checks the
+  same 589 links. Stage 6 finds every piece's tiers nested.
+
+### How the clips and folders were made
+
+- **Every clip and v4 folder is a replay on v3's events.** The selection (split_v1 0.9.0 at
+  `e889d86`) ran on the cached lattice events of the v3 runs, the events the human heard. So
+  `combined.flac` differs from the other four clips only by its rule.
+- **The replay is the run's selection.** On all four songs, `layered` and `pulse_changes`
+  replayed this way give v3's audition charts note for note, in every tier. The chart's
+  provenance names `v4_pulse_lead` and this commit, and a warning says it is a replay.
+- **The cutter reproduces the old clips.** It first cut each existing clip again from its v3
+  audition, and every one matched bit for bit.
+- **A fresh `m2m run --profile v4_pulse_lead` today does not give these charts.** Its lattice
+  is main's, with track E's sustain 0.4.0: the rock renders lose v3's spurious 808 kick holds,
+  and RWC_P037's 808 bass notes change. Those runs are kept beside the replays as
+  `v4_rwc_p037_pulse_lead_main`, `v4_rock_5638e191461f_pulse_lead_main` and
+  `v4_rock_d245dc86a385_pulse_lead_main`.
+- **bladee could not be run.** My first run after the rebase, under `v3_layered` (which now
+  inherits `split`'s new vocal settings), replaced its Basic Pitch cache in my work dir and then
+  failed on the stub. Its folder is the replay alone.
+
+### Open items
+
+- **The human's ear on `combined.flac`.** If they choose it, make it the default by setting
+  `mix_rule: pulse_lead` with `piece_charts` and `ladder` in `split`, as `v4_pulse_lead` does.
+  Its base would then be `split` with track V's vocals, not `split_vocal_fluxpair`.
+- **Crash and ride.** The pulse includes every `cymbal`. A ride pattern would be in it too until
+  track E names crash and ride apart (also the DECISIONS item on crash long notes).
+- **`prominent`** matched the "mix" window as well as `pulse_lead` did. If the human hears no
+  difference there, the other two windows still separate them.
+- **The version 3 profiles moved with `split`.** They extend `split`, which now carries track
+  V's vocals and new Basic Pitch stem settings. So `v3_*` no longer reproduces the version 3 runs;
+  `split_vocal_fluxpair` holds their events, and `v4_pulse_lead` extends it.
+- **The share 0.5 rests on three windows.** 0.45 and 0.55 each lose one pick (table above). More
+  windows judged by ear would say whether a song-level share (for example from the vocal's
+  share of the mix) is worth having.
+- **The timing cost is upstream, as in version 3.** Pitched onsets are late on Slakh and the
+  rock renders, and a rule costs what its pitched share costs.
 
 ## Version 3: the human's game design (2026-12-10)
 
@@ -1948,3 +2273,10 @@ split_v1 0.8.2). The rule candidates' results and every audition ran on a clean 
 share with `d3d6b35` (neither later commit touches them). One rock `split` run started 25 s before
 `d3d6b35` was committed and is stamped `51d3a3c-dirty`; it was rerun clean, and the clean run is
 the one reported.
+
+Version 4: rebased onto main `72f682f`. `7b0a1d5` (piece charts as charts of the file and `from`
+on every derived note, split_v1 0.9.0, the exporter reading them, the goldens), `e889d86` (the
+rule `pulse_lead` and the profile `v4_pulse_lead`) and `19d9cf4` (the profile's comment only).
+The clips, the `v4_*` folders and the window overlaps are selections at `e889d86`, replayed on
+the version 3 runs' events. The benches and the paired bootstraps ran on a clean tree at
+`19d9cf4`.

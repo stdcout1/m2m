@@ -105,14 +105,88 @@
       "time_basis": "measured",
       "selector": "select.split_v1",
       "notes": [
-        {"event": "e00001", "type": "tap", "lane": null, "merged_events": ["e00000"]},
-        {"event": "e00006", "type": "tap", "lane": null, "merged_events": ["e00005"]},
-        {"event": "v00177", "type": "hold", "lane": null, "end_beat": [7, 0, 1], "merged_events": ["e00012", "e00011", "e00177"]},
-        {"event": "e00015", "type": "tap", "lane": null, "merged_events": ["e00014"]},
-        {"event": "v00186", "type": "hold", "lane": null, "end_beat": [10, 0, 1], "merged_events": ["e00021", "e00020"]},
-        {"event": "e00024", "type": "tap", "lane": null, "merged_events": ["e00023"]},
-        {"event": "e00027", "type": "tap", "lane": null, "merged_events": ["e00026", "v00193"]},
-        {"event": "e00030", "type": "tap", "lane": null, "merged_events": ["e00029", "e00196"]}
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00000"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00005"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "v00177",
+          "type": "hold",
+          "lane": null,
+          "end_beat": [7, 0, 1],
+          "merged_events": ["e00012", "e00011", "e00177"],
+          "from": {
+            "chart": "vocals.easy",
+            "event": "v00177"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00014"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "v00186",
+          "type": "hold",
+          "lane": null,
+          "end_beat": [10, 0, 1],
+          "merged_events": ["e00021", "e00020"],
+          "from": {
+            "chart": "vocals.easy",
+            "event": "v00186"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00023"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00026", "v00193"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00029", "e00196"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00030"
+          }
+        }
       ],
       "stats": {
         "notes": 8,
@@ -136,16 +210,107 @@
       "time_basis": "measured",
       "selector": "select.split_v1",
       "notes": [
-        {"event": "e00000", "type": "tap", "lane": null, "merged_events": ["e00001"]},
-        {"event": "e00005", "type": "tap", "lane": null, "merged_events": ["e00006"]},
-        {"event": "e00009", "type": "tap", "lane": null},
-        {"event": "v00177", "type": "hold", "lane": null, "end_beat": [7, 0, 1], "merged_events": ["e00011", "e00012", "e00177"]},
-        {"event": "e00014", "type": "tap", "lane": null, "merged_events": ["e00015"]},
-        {"event": "e00017", "type": "tap", "lane": null, "merged_events": ["e00018", "v00182"]},
-        {"event": "v00186", "type": "hold", "lane": null, "end_beat": [10, 0, 1], "merged_events": ["e00020", "e00021", "e00186"]},
-        {"event": "e00023", "type": "tap", "lane": null, "merged_events": ["e00024", "v00189"]},
-        {"event": "e00026", "type": "tap", "lane": null, "merged_events": ["e00027", "v00193"]},
-        {"event": "e00029", "type": "tap", "lane": null, "merged_events": ["e00030", "e00196"]}
+        {
+          "event": "e00000",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00001"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00000"
+          }
+        },
+        {
+          "event": "e00005",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00006"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00005"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "v00177",
+          "type": "hold",
+          "lane": null,
+          "end_beat": [7, 0, 1],
+          "merged_events": ["e00011", "e00012", "e00177"],
+          "from": {
+            "chart": "vocals.normal",
+            "event": "v00177"
+          }
+        },
+        {
+          "event": "e00014",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00015"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00014"
+          }
+        },
+        {
+          "event": "e00017",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00018", "v00182"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00017"
+          }
+        },
+        {
+          "event": "v00186",
+          "type": "hold",
+          "lane": null,
+          "end_beat": [10, 0, 1],
+          "merged_events": ["e00020", "e00021", "e00186"],
+          "from": {
+            "chart": "vocals.normal",
+            "event": "v00186"
+          }
+        },
+        {
+          "event": "e00023",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00024", "v00189"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00023"
+          }
+        },
+        {
+          "event": "e00026",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00027", "v00193"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00026"
+          }
+        },
+        {
+          "event": "e00029",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00030", "e00196"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00029"
+          }
+        }
       ],
       "stats": {
         "notes": 10,
@@ -169,21 +334,153 @@
       "time_basis": "measured",
       "selector": "select.split_v1",
       "notes": [
-        {"event": "e00000", "type": "tap", "lane": null, "merged_events": ["e00001"]},
-        {"event": "e00002", "type": "tap", "lane": null},
-        {"event": "e00004", "type": "tap", "lane": null},
-        {"event": "e00005", "type": "tap", "lane": null, "merged_events": ["e00006"]},
-        {"event": "e00009", "type": "tap", "lane": null},
-        {"event": "e00012", "type": "hold", "lane": null, "end_beat": [7, 0, 1], "merged_events": ["e00177", "v00177", "e00011"]},
-        {"event": "e00181", "type": "hold", "lane": null, "end_beat": [8, 0, 1], "merged_events": ["v00181", "e00014", "e00015"]},
-        {"event": "e00017", "type": "tap", "lane": null, "merged_events": ["e00018", "v00182"]},
-        {"event": "e00186", "type": "tap", "lane": null, "merged_events": ["v00186", "e00020", "e00021"]},
-        {"event": "e00022", "type": "tap", "lane": null},
-        {"event": "e00188", "type": "tap", "lane": null, "merged_events": ["v00188", "e00023", "e00024", "e00189", "v00189"]},
-        {"event": "e00025", "type": "tap", "lane": null},
-        {"event": "e00026", "type": "tap", "lane": null, "merged_events": ["e00027", "v00193"]},
-        {"event": "e00028", "type": "tap", "lane": null},
-        {"event": "e00196", "type": "hold", "lane": null, "end_beat": [13, 0, 1], "merged_events": ["v00196", "e00029", "e00030"]}
+        {
+          "event": "e00000",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00001"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00000"
+          }
+        },
+        {
+          "event": "e00002",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00002"
+          }
+        },
+        {
+          "event": "e00004",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00004"
+          }
+        },
+        {
+          "event": "e00005",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00006"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00005"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "hold",
+          "lane": null,
+          "end_beat": [7, 0, 1],
+          "merged_events": ["e00177", "v00177", "e00011"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00181",
+          "type": "hold",
+          "lane": null,
+          "end_beat": [8, 0, 1],
+          "merged_events": ["v00181", "e00014", "e00015"],
+          "from": {
+            "chart": "bass.hard",
+            "event": "e00181"
+          }
+        },
+        {
+          "event": "e00017",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00018", "v00182"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00017"
+          }
+        },
+        {
+          "event": "e00186",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["v00186", "e00020", "e00021"],
+          "from": {
+            "chart": "bass.hard",
+            "event": "e00186"
+          }
+        },
+        {
+          "event": "e00022",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00022"
+          }
+        },
+        {
+          "event": "e00188",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["v00188", "e00023", "e00024", "e00189", "v00189"],
+          "from": {
+            "chart": "bass.hard",
+            "event": "e00188"
+          }
+        },
+        {
+          "event": "e00025",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00025"
+          }
+        },
+        {
+          "event": "e00026",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00027", "v00193"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00026"
+          }
+        },
+        {
+          "event": "e00028",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00028"
+          }
+        },
+        {
+          "event": "e00196",
+          "type": "hold",
+          "lane": null,
+          "end_beat": [13, 0, 1],
+          "merged_events": ["v00196", "e00029", "e00030"],
+          "from": {
+            "chart": "bass.hard",
+            "event": "e00196"
+          }
+        }
       ],
       "stats": {
         "notes": 15,
@@ -207,25 +504,187 @@
       "time_basis": "measured",
       "selector": "select.split_v1",
       "notes": [
-        {"event": "e00000", "type": "tap", "lane": null, "merged_events": ["e00001"]},
-        {"event": "e00002", "type": "tap", "lane": null},
-        {"event": "e00004", "type": "tap", "lane": null},
-        {"event": "e00005", "type": "tap", "lane": null, "merged_events": ["e00006"]},
-        {"event": "e00007", "type": "tap", "lane": null},
-        {"event": "e00009", "type": "tap", "lane": null},
-        {"event": "e00177", "type": "tap", "lane": null, "merged_events": ["v00177", "e00011", "e00012"]},
-        {"event": "e00013", "type": "tap", "lane": null},
-        {"event": "e00181", "type": "tap", "lane": null, "merged_events": ["v00181", "e00014", "e00015"]},
-        {"event": "e00016", "type": "tap", "lane": null},
-        {"event": "e00017", "type": "tap", "lane": null, "merged_events": ["e00018", "e00182", "e00183", "v00182", "v00183"]},
-        {"event": "e00019", "type": "tap", "lane": null},
-        {"event": "e00186", "type": "tap", "lane": null, "merged_events": ["v00186", "e00020", "e00021"]},
-        {"event": "e00022", "type": "tap", "lane": null},
-        {"event": "e00188", "type": "tap", "lane": null, "merged_events": ["v00188", "e00023", "e00024", "e00189", "v00189"]},
-        {"event": "e00025", "type": "tap", "lane": null},
-        {"event": "e00026", "type": "tap", "lane": null, "merged_events": ["e00027", "e00192", "e00193", "v00192", "v00193"]},
-        {"event": "e00028", "type": "tap", "lane": null},
-        {"event": "e00196", "type": "hold", "lane": null, "end_beat": [13, 0, 1], "merged_events": ["v00196", "e00029", "e00030"]}
+        {
+          "event": "e00000",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00001"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00000"
+          }
+        },
+        {
+          "event": "e00002",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00002"
+          }
+        },
+        {
+          "event": "e00004",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00004"
+          }
+        },
+        {
+          "event": "e00005",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00006"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00005"
+          }
+        },
+        {
+          "event": "e00007",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00007"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "e00177",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["v00177", "e00011", "e00012"],
+          "from": {
+            "chart": "bass.expert",
+            "event": "e00177"
+          }
+        },
+        {
+          "event": "e00013",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00013"
+          }
+        },
+        {
+          "event": "e00181",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["v00181", "e00014", "e00015"],
+          "from": {
+            "chart": "bass.expert",
+            "event": "e00181"
+          }
+        },
+        {
+          "event": "e00016",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00016"
+          }
+        },
+        {
+          "event": "e00017",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00018", "e00182", "e00183", "v00182", "v00183"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00017"
+          }
+        },
+        {
+          "event": "e00019",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00019"
+          }
+        },
+        {
+          "event": "e00186",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["v00186", "e00020", "e00021"],
+          "from": {
+            "chart": "bass.expert",
+            "event": "e00186"
+          }
+        },
+        {
+          "event": "e00022",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00022"
+          }
+        },
+        {
+          "event": "e00188",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["v00188", "e00023", "e00024", "e00189", "v00189"],
+          "from": {
+            "chart": "bass.expert",
+            "event": "e00188"
+          }
+        },
+        {
+          "event": "e00025",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00025"
+          }
+        },
+        {
+          "event": "e00026",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00027", "e00192", "e00193", "v00192", "v00193"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00026"
+          }
+        },
+        {
+          "event": "e00028",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00028"
+          }
+        },
+        {
+          "event": "e00196",
+          "type": "hold",
+          "lane": null,
+          "end_beat": [13, 0, 1],
+          "merged_events": ["v00196", "e00029", "e00030"],
+          "from": {
+            "chart": "bass.expert",
+            "event": "e00196"
+          }
+        }
       ],
       "stats": {
         "notes": 19,
@@ -249,14 +708,86 @@
       "time_basis": "measured",
       "selector": "select.split_v1",
       "notes": [
-        {"event": "e00001", "type": "tap", "lane": 0, "merged_events": ["e00000"]},
-        {"event": "e00006", "type": "tap", "lane": 0, "merged_events": ["e00005"]},
-        {"event": "e00012", "type": "tap", "lane": 0, "merged_events": ["e00011"]},
-        {"event": "e00015", "type": "tap", "lane": 1, "merged_events": ["e00014"]},
-        {"event": "e00021", "type": "tap", "lane": 0, "merged_events": ["e00020"]},
-        {"event": "e00024", "type": "tap", "lane": 1, "merged_events": ["e00023"]},
-        {"event": "e00027", "type": "tap", "lane": 1, "merged_events": ["e00026"]},
-        {"event": "e00030", "type": "tap", "lane": 0, "merged_events": ["e00029"]}
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": 0,
+          "merged_events": ["e00000"],
+          "from": {
+            "chart": "drums.kick.easy",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": 0,
+          "merged_events": ["e00005"],
+          "from": {
+            "chart": "drums.kick.easy",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "tap",
+          "lane": 0,
+          "merged_events": ["e00011"],
+          "from": {
+            "chart": "drums.kick.easy",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": 1,
+          "merged_events": ["e00014"],
+          "from": {
+            "chart": "drums.snare.easy",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": 0,
+          "merged_events": ["e00020"],
+          "from": {
+            "chart": "drums.kick.easy",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": 1,
+          "merged_events": ["e00023"],
+          "from": {
+            "chart": "drums.snare.easy",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": 1,
+          "merged_events": ["e00026"],
+          "from": {
+            "chart": "drums.snare.easy",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": 0,
+          "merged_events": ["e00029"],
+          "from": {
+            "chart": "drums.kick.easy",
+            "event": "e00030"
+          }
+        }
       ],
       "stats": {
         "notes": 38,
@@ -278,29 +809,7 @@
           }
         },
         "chord_notes": 0,
-        "rule": "layered",
-        "pieces": {
-          "kick": {
-            "chart": "drums.kick.easy",
-            "holds": 0,
-            "notes": [
-              {"event": "e00001", "type": "tap", "lane": null},
-              {"event": "e00006", "type": "tap", "lane": null},
-              {"event": "e00012", "type": "tap", "lane": null},
-              {"event": "e00021", "type": "tap", "lane": null},
-              {"event": "e00030", "type": "tap", "lane": null}
-            ]
-          },
-          "snare": {
-            "chart": "drums.snare.easy",
-            "holds": 0,
-            "notes": [
-              {"event": "e00015", "type": "tap", "lane": null},
-              {"event": "e00024", "type": "tap", "lane": null},
-              {"event": "e00027", "type": "tap", "lane": null}
-            ]
-          }
-        }
+        "rule": "layered"
       },
       "instrument": "drums",
       "lanes": {
@@ -315,25 +824,177 @@
       "time_basis": "measured",
       "selector": "select.split_v1",
       "notes": [
-        {"event": "e00000", "type": "tap", "lane": 2},
-        {"event": "e00001", "type": "tap", "lane": 0},
-        {"event": "e00005", "type": "tap", "lane": 2},
-        {"event": "e00006", "type": "tap", "lane": 0},
-        {"event": "e00009", "type": "tap", "lane": 2},
-        {"event": "e00011", "type": "tap", "lane": 2},
-        {"event": "e00012", "type": "tap", "lane": 0},
-        {"event": "e00014", "type": "tap", "lane": 2},
-        {"event": "e00015", "type": "tap", "lane": 1},
-        {"event": "e00017", "type": "tap", "lane": 2},
-        {"event": "e00018", "type": "tap", "lane": 1},
-        {"event": "e00020", "type": "tap", "lane": 2},
-        {"event": "e00021", "type": "tap", "lane": 0},
-        {"event": "e00023", "type": "tap", "lane": 2},
-        {"event": "e00024", "type": "tap", "lane": 1},
-        {"event": "e00026", "type": "tap", "lane": 2},
-        {"event": "e00027", "type": "tap", "lane": 1},
-        {"event": "e00029", "type": "tap", "lane": 2},
-        {"event": "e00030", "type": "tap", "lane": 0}
+        {
+          "event": "e00000",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00000"
+          }
+        },
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.normal",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00005",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00005"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.normal",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "e00011",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00011"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.normal",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00014",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00014"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.normal",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00017",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00017"
+          }
+        },
+        {
+          "event": "e00018",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.normal",
+            "event": "e00018"
+          }
+        },
+        {
+          "event": "e00020",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00020"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.normal",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00023",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00023"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.normal",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00026",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00026"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.normal",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00029",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00029"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.normal",
+            "event": "e00030"
+          }
+        }
       ],
       "stats": {
         "notes": 55,
@@ -355,46 +1016,7 @@
           }
         },
         "chord_notes": 52,
-        "rule": "layered",
-        "pieces": {
-          "kick": {
-            "chart": "drums.kick.normal",
-            "holds": 0,
-            "notes": [
-              {"event": "e00001", "type": "tap", "lane": null},
-              {"event": "e00006", "type": "tap", "lane": null},
-              {"event": "e00012", "type": "tap", "lane": null},
-              {"event": "e00021", "type": "tap", "lane": null},
-              {"event": "e00030", "type": "tap", "lane": null}
-            ]
-          },
-          "snare": {
-            "chart": "drums.snare.normal",
-            "holds": 0,
-            "notes": [
-              {"event": "e00015", "type": "tap", "lane": null},
-              {"event": "e00018", "type": "tap", "lane": null},
-              {"event": "e00024", "type": "tap", "lane": null},
-              {"event": "e00027", "type": "tap", "lane": null}
-            ]
-          },
-          "hihat": {
-            "chart": "drums.hihat.normal",
-            "holds": 0,
-            "notes": [
-              {"event": "e00000", "type": "tap", "lane": null},
-              {"event": "e00005", "type": "tap", "lane": null},
-              {"event": "e00009", "type": "tap", "lane": null},
-              {"event": "e00011", "type": "tap", "lane": null},
-              {"event": "e00014", "type": "tap", "lane": null},
-              {"event": "e00017", "type": "tap", "lane": null},
-              {"event": "e00020", "type": "tap", "lane": null},
-              {"event": "e00023", "type": "tap", "lane": null},
-              {"event": "e00026", "type": "tap", "lane": null},
-              {"event": "e00029", "type": "tap", "lane": null}
-            ]
-          }
-        }
+        "rule": "layered"
       },
       "instrument": "drums",
       "lanes": {
@@ -409,30 +1031,223 @@
       "time_basis": "measured",
       "selector": "select.split_v1",
       "notes": [
-        {"event": "e00000", "type": "tap", "lane": 2},
-        {"event": "e00001", "type": "tap", "lane": 0},
-        {"event": "e00002", "type": "tap", "lane": 2},
-        {"event": "e00004", "type": "tap", "lane": 2},
-        {"event": "e00005", "type": "tap", "lane": 2},
-        {"event": "e00006", "type": "tap", "lane": 0},
-        {"event": "e00009", "type": "tap", "lane": 2},
-        {"event": "e00011", "type": "tap", "lane": 2},
-        {"event": "e00012", "type": "hold", "lane": 0, "end_beat": [7, 0, 1]},
-        {"event": "e00014", "type": "tap", "lane": 2},
-        {"event": "e00015", "type": "tap", "lane": 1},
-        {"event": "e00017", "type": "tap", "lane": 2},
-        {"event": "e00018", "type": "tap", "lane": 1},
-        {"event": "e00020", "type": "tap", "lane": 2},
-        {"event": "e00021", "type": "tap", "lane": 0},
-        {"event": "e00022", "type": "tap", "lane": 2},
-        {"event": "e00023", "type": "tap", "lane": 2},
-        {"event": "e00024", "type": "tap", "lane": 1},
-        {"event": "e00025", "type": "tap", "lane": 2},
-        {"event": "e00026", "type": "tap", "lane": 2},
-        {"event": "e00027", "type": "tap", "lane": 1},
-        {"event": "e00028", "type": "tap", "lane": 2},
-        {"event": "e00029", "type": "tap", "lane": 2},
-        {"event": "e00030", "type": "tap", "lane": 0}
+        {
+          "event": "e00000",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00000"
+          }
+        },
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.hard",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00002",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00002"
+          }
+        },
+        {
+          "event": "e00004",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00004"
+          }
+        },
+        {
+          "event": "e00005",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00005"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.hard",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "e00011",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00011"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "hold",
+          "lane": 0,
+          "end_beat": [7, 0, 1],
+          "from": {
+            "chart": "drums.kick.hard",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00014",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00014"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.hard",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00017",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00017"
+          }
+        },
+        {
+          "event": "e00018",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.hard",
+            "event": "e00018"
+          }
+        },
+        {
+          "event": "e00020",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00020"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.hard",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00022",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00022"
+          }
+        },
+        {
+          "event": "e00023",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00023"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.hard",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00025",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00025"
+          }
+        },
+        {
+          "event": "e00026",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00026"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.hard",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00028",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00028"
+          }
+        },
+        {
+          "event": "e00029",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00029"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.hard",
+            "event": "e00030"
+          }
+        }
       ],
       "stats": {
         "notes": 78,
@@ -454,51 +1269,7 @@
           }
         },
         "chord_notes": 60,
-        "rule": "layered",
-        "pieces": {
-          "kick": {
-            "chart": "drums.kick.hard",
-            "holds": 1,
-            "notes": [
-              {"event": "e00001", "type": "tap", "lane": null},
-              {"event": "e00006", "type": "tap", "lane": null},
-              {"event": "e00012", "type": "hold", "lane": null, "end_beat": [7, 0, 1]},
-              {"event": "e00021", "type": "tap", "lane": null},
-              {"event": "e00030", "type": "tap", "lane": null}
-            ]
-          },
-          "snare": {
-            "chart": "drums.snare.hard",
-            "holds": 0,
-            "notes": [
-              {"event": "e00015", "type": "tap", "lane": null},
-              {"event": "e00018", "type": "tap", "lane": null},
-              {"event": "e00024", "type": "tap", "lane": null},
-              {"event": "e00027", "type": "tap", "lane": null}
-            ]
-          },
-          "hihat": {
-            "chart": "drums.hihat.hard",
-            "holds": 0,
-            "notes": [
-              {"event": "e00000", "type": "tap", "lane": null},
-              {"event": "e00002", "type": "tap", "lane": null},
-              {"event": "e00004", "type": "tap", "lane": null},
-              {"event": "e00005", "type": "tap", "lane": null},
-              {"event": "e00009", "type": "tap", "lane": null},
-              {"event": "e00011", "type": "tap", "lane": null},
-              {"event": "e00014", "type": "tap", "lane": null},
-              {"event": "e00017", "type": "tap", "lane": null},
-              {"event": "e00020", "type": "tap", "lane": null},
-              {"event": "e00022", "type": "tap", "lane": null},
-              {"event": "e00023", "type": "tap", "lane": null},
-              {"event": "e00025", "type": "tap", "lane": null},
-              {"event": "e00026", "type": "tap", "lane": null},
-              {"event": "e00028", "type": "tap", "lane": null},
-              {"event": "e00029", "type": "tap", "lane": null}
-            ]
-          }
-        }
+        "rule": "layered"
       },
       "instrument": "drums",
       "lanes": {
@@ -513,34 +1284,258 @@
       "time_basis": "measured",
       "selector": "select.split_v1",
       "notes": [
-        {"event": "e00000", "type": "tap", "lane": 2},
-        {"event": "e00001", "type": "tap", "lane": 0},
-        {"event": "e00002", "type": "tap", "lane": 2},
-        {"event": "e00004", "type": "tap", "lane": 2},
-        {"event": "e00005", "type": "tap", "lane": 2},
-        {"event": "e00006", "type": "tap", "lane": 0},
-        {"event": "e00007", "type": "tap", "lane": 2},
-        {"event": "e00009", "type": "tap", "lane": 2},
-        {"event": "e00011", "type": "tap", "lane": 2},
-        {"event": "e00012", "type": "tap", "lane": 0},
-        {"event": "e00013", "type": "tap", "lane": 2},
-        {"event": "e00014", "type": "tap", "lane": 2},
-        {"event": "e00015", "type": "tap", "lane": 1},
-        {"event": "e00016", "type": "tap", "lane": 2},
-        {"event": "e00017", "type": "tap", "lane": 2},
-        {"event": "e00018", "type": "tap", "lane": 1},
-        {"event": "e00019", "type": "tap", "lane": 2},
-        {"event": "e00020", "type": "tap", "lane": 2},
-        {"event": "e00021", "type": "tap", "lane": 0},
-        {"event": "e00022", "type": "tap", "lane": 2},
-        {"event": "e00023", "type": "tap", "lane": 2},
-        {"event": "e00024", "type": "tap", "lane": 1},
-        {"event": "e00025", "type": "tap", "lane": 2},
-        {"event": "e00026", "type": "tap", "lane": 2},
-        {"event": "e00027", "type": "tap", "lane": 1},
-        {"event": "e00028", "type": "tap", "lane": 2},
-        {"event": "e00029", "type": "tap", "lane": 2},
-        {"event": "e00030", "type": "tap", "lane": 0}
+        {
+          "event": "e00000",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00000"
+          }
+        },
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.expert",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00002",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00002"
+          }
+        },
+        {
+          "event": "e00004",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00004"
+          }
+        },
+        {
+          "event": "e00005",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00005"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.expert",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00007",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00007"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "e00011",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00011"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.expert",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00013",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00013"
+          }
+        },
+        {
+          "event": "e00014",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00014"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.expert",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00016",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00016"
+          }
+        },
+        {
+          "event": "e00017",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00017"
+          }
+        },
+        {
+          "event": "e00018",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.expert",
+            "event": "e00018"
+          }
+        },
+        {
+          "event": "e00019",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00019"
+          }
+        },
+        {
+          "event": "e00020",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00020"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.expert",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00022",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00022"
+          }
+        },
+        {
+          "event": "e00023",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00023"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.expert",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00025",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00025"
+          }
+        },
+        {
+          "event": "e00026",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00026"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.expert",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00028",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00028"
+          }
+        },
+        {
+          "event": "e00029",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00029"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.expert",
+            "event": "e00030"
+          }
+        }
       ],
       "stats": {
         "notes": 104,
@@ -562,55 +1557,7 @@
           }
         },
         "chord_notes": 60,
-        "rule": "layered",
-        "pieces": {
-          "kick": {
-            "chart": "drums.kick.expert",
-            "holds": 0,
-            "notes": [
-              {"event": "e00001", "type": "tap", "lane": null},
-              {"event": "e00006", "type": "tap", "lane": null},
-              {"event": "e00012", "type": "tap", "lane": null},
-              {"event": "e00021", "type": "tap", "lane": null},
-              {"event": "e00030", "type": "tap", "lane": null}
-            ]
-          },
-          "snare": {
-            "chart": "drums.snare.expert",
-            "holds": 0,
-            "notes": [
-              {"event": "e00015", "type": "tap", "lane": null},
-              {"event": "e00018", "type": "tap", "lane": null},
-              {"event": "e00024", "type": "tap", "lane": null},
-              {"event": "e00027", "type": "tap", "lane": null}
-            ]
-          },
-          "hihat": {
-            "chart": "drums.hihat.expert",
-            "holds": 0,
-            "notes": [
-              {"event": "e00000", "type": "tap", "lane": null},
-              {"event": "e00002", "type": "tap", "lane": null},
-              {"event": "e00004", "type": "tap", "lane": null},
-              {"event": "e00005", "type": "tap", "lane": null},
-              {"event": "e00007", "type": "tap", "lane": null},
-              {"event": "e00009", "type": "tap", "lane": null},
-              {"event": "e00011", "type": "tap", "lane": null},
-              {"event": "e00013", "type": "tap", "lane": null},
-              {"event": "e00014", "type": "tap", "lane": null},
-              {"event": "e00016", "type": "tap", "lane": null},
-              {"event": "e00017", "type": "tap", "lane": null},
-              {"event": "e00019", "type": "tap", "lane": null},
-              {"event": "e00020", "type": "tap", "lane": null},
-              {"event": "e00022", "type": "tap", "lane": null},
-              {"event": "e00023", "type": "tap", "lane": null},
-              {"event": "e00025", "type": "tap", "lane": null},
-              {"event": "e00026", "type": "tap", "lane": null},
-              {"event": "e00028", "type": "tap", "lane": null},
-              {"event": "e00029", "type": "tap", "lane": null}
-            ]
-          }
-        }
+        "rule": "layered"
       },
       "instrument": "drums",
       "lanes": {
@@ -760,6 +1707,437 @@
       }
     },
     {
+      "tier": "easy",
+      "level": 2,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 38,
+        "holds": 0,
+        "target_nps": 1.5,
+        "nps": 1.533333,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 0
+      },
+      "instrument": "drums",
+      "id": "drums.kick.easy",
+      "piece": "kick",
+      "notes": [
+        {"event": "e00001", "type": "tap", "lane": null},
+        {"event": "e00006", "type": "tap", "lane": null},
+        {"event": "e00012", "type": "tap", "lane": null},
+        {"event": "e00021", "type": "tap", "lane": null},
+        {"event": "e00030", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "easy",
+      "level": 2,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 38,
+        "holds": 0,
+        "target_nps": 1.5,
+        "nps": 1.533333,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 0
+      },
+      "instrument": "drums",
+      "id": "drums.snare.easy",
+      "piece": "snare",
+      "notes": [
+        {"event": "e00015", "type": "tap", "lane": null},
+        {"event": "e00024", "type": "tap", "lane": null},
+        {"event": "e00027", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "normal",
+      "level": 4,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 55,
+        "holds": 0,
+        "target_nps": 2.219,
+        "nps": 2.219298,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 52
+      },
+      "instrument": "drums",
+      "id": "drums.kick.normal",
+      "piece": "kick",
+      "notes": [
+        {"event": "e00001", "type": "tap", "lane": null},
+        {"event": "e00006", "type": "tap", "lane": null},
+        {"event": "e00012", "type": "tap", "lane": null},
+        {"event": "e00021", "type": "tap", "lane": null},
+        {"event": "e00030", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "normal",
+      "level": 4,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 55,
+        "holds": 0,
+        "target_nps": 2.219,
+        "nps": 2.219298,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 52
+      },
+      "instrument": "drums",
+      "id": "drums.snare.normal",
+      "piece": "snare",
+      "notes": [
+        {"event": "e00015", "type": "tap", "lane": null},
+        {"event": "e00018", "type": "tap", "lane": null},
+        {"event": "e00024", "type": "tap", "lane": null},
+        {"event": "e00027", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "normal",
+      "level": 4,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 55,
+        "holds": 0,
+        "target_nps": 2.219,
+        "nps": 2.219298,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 52
+      },
+      "instrument": "drums",
+      "id": "drums.hihat.normal",
+      "piece": "hihat",
+      "notes": [
+        {"event": "e00000", "type": "tap", "lane": null},
+        {"event": "e00005", "type": "tap", "lane": null},
+        {"event": "e00009", "type": "tap", "lane": null},
+        {"event": "e00011", "type": "tap", "lane": null},
+        {"event": "e00014", "type": "tap", "lane": null},
+        {"event": "e00017", "type": "tap", "lane": null},
+        {"event": "e00020", "type": "tap", "lane": null},
+        {"event": "e00023", "type": "tap", "lane": null},
+        {"event": "e00026", "type": "tap", "lane": null},
+        {"event": "e00029", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "hard",
+      "level": 7,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 78,
+        "holds": 2,
+        "target_nps": 3.1178,
+        "nps": 3.147369,
+        "span_s": 24.782608,
+        "max_divisor": 4,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.kick.hard",
+      "piece": "kick",
+      "notes": [
+        {"event": "e00001", "type": "tap", "lane": null},
+        {"event": "e00006", "type": "tap", "lane": null},
+        {"event": "e00012", "type": "hold", "lane": null, "end_beat": [7, 0, 1]},
+        {"event": "e00021", "type": "tap", "lane": null},
+        {"event": "e00030", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "hard",
+      "level": 7,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 78,
+        "holds": 2,
+        "target_nps": 3.1178,
+        "nps": 3.147369,
+        "span_s": 24.782608,
+        "max_divisor": 4,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.snare.hard",
+      "piece": "snare",
+      "notes": [
+        {"event": "e00015", "type": "tap", "lane": null},
+        {"event": "e00018", "type": "tap", "lane": null},
+        {"event": "e00024", "type": "tap", "lane": null},
+        {"event": "e00027", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "hard",
+      "level": 7,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 78,
+        "holds": 2,
+        "target_nps": 3.1178,
+        "nps": 3.147369,
+        "span_s": 24.782608,
+        "max_divisor": 4,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.hihat.hard",
+      "piece": "hihat",
+      "notes": [
+        {"event": "e00000", "type": "tap", "lane": null},
+        {"event": "e00002", "type": "tap", "lane": null},
+        {"event": "e00004", "type": "tap", "lane": null},
+        {"event": "e00005", "type": "tap", "lane": null},
+        {"event": "e00009", "type": "tap", "lane": null},
+        {"event": "e00011", "type": "tap", "lane": null},
+        {"event": "e00014", "type": "tap", "lane": null},
+        {"event": "e00017", "type": "tap", "lane": null},
+        {"event": "e00020", "type": "tap", "lane": null},
+        {"event": "e00022", "type": "tap", "lane": null},
+        {"event": "e00023", "type": "tap", "lane": null},
+        {"event": "e00025", "type": "tap", "lane": null},
+        {"event": "e00026", "type": "tap", "lane": null},
+        {"event": "e00028", "type": "tap", "lane": null},
+        {"event": "e00029", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "expert",
+      "level": 9,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 104,
+        "holds": 0,
+        "target_nps": 4.1963,
+        "nps": 4.196491,
+        "span_s": 24.782608,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.kick.expert",
+      "piece": "kick",
+      "notes": [
+        {"event": "e00001", "type": "tap", "lane": null},
+        {"event": "e00006", "type": "tap", "lane": null},
+        {"event": "e00012", "type": "tap", "lane": null},
+        {"event": "e00021", "type": "tap", "lane": null},
+        {"event": "e00030", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "expert",
+      "level": 9,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 104,
+        "holds": 0,
+        "target_nps": 4.1963,
+        "nps": 4.196491,
+        "span_s": 24.782608,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.snare.expert",
+      "piece": "snare",
+      "notes": [
+        {"event": "e00015", "type": "tap", "lane": null},
+        {"event": "e00018", "type": "tap", "lane": null},
+        {"event": "e00024", "type": "tap", "lane": null},
+        {"event": "e00027", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "expert",
+      "level": 9,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 104,
+        "holds": 0,
+        "target_nps": 4.1963,
+        "nps": 4.196491,
+        "span_s": 24.782608,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.hihat.expert",
+      "piece": "hihat",
+      "notes": [
+        {"event": "e00000", "type": "tap", "lane": null},
+        {"event": "e00002", "type": "tap", "lane": null},
+        {"event": "e00004", "type": "tap", "lane": null},
+        {"event": "e00005", "type": "tap", "lane": null},
+        {"event": "e00007", "type": "tap", "lane": null},
+        {"event": "e00009", "type": "tap", "lane": null},
+        {"event": "e00011", "type": "tap", "lane": null},
+        {"event": "e00013", "type": "tap", "lane": null},
+        {"event": "e00014", "type": "tap", "lane": null},
+        {"event": "e00016", "type": "tap", "lane": null},
+        {"event": "e00017", "type": "tap", "lane": null},
+        {"event": "e00019", "type": "tap", "lane": null},
+        {"event": "e00020", "type": "tap", "lane": null},
+        {"event": "e00022", "type": "tap", "lane": null},
+        {"event": "e00023", "type": "tap", "lane": null},
+        {"event": "e00025", "type": "tap", "lane": null},
+        {"event": "e00026", "type": "tap", "lane": null},
+        {"event": "e00028", "type": "tap", "lane": null},
+        {"event": "e00029", "type": "tap", "lane": null}
+      ]
+    },
+    {
       "time_basis": "measured",
       "selector": "select.split_v1",
       "stats": {
@@ -888,6 +2266,37 @@
         {"event": "v00193", "type": "tap", "lane": null},
         {"event": "v00196", "type": "hold", "lane": null, "end_beat": [13, 0, 1]}
       ]
+    },
+    {
+      "tier": "easy",
+      "level": 2,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 55,
+        "holds": 0,
+        "target_nps": 2.219,
+        "nps": 2.219298,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 52
+      },
+      "instrument": "drums",
+      "id": "drums.hihat.easy",
+      "piece": "hihat",
+      "notes": []
     }
   ],
   "provenance": {

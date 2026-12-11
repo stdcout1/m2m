@@ -249,16 +249,17 @@ no note the kit map does not play, and moves none. So:
 A piece gets maps when its hardest tier has at least 16 notes (`--min-piece-notes`, the split
 selector's own presence rule); otherwise the manifest's `warnings` say so.
 
-Selected piece charts (track C, version 3). When the kit chart carries the selector's own piece
-charts (`stats.pieces` of `drums.<tier>`: split_v1 with `piece_charts` selects a chart per piece
-and makes the kit chart from them), `drums.<piece>.<tier>` is that piece chart, and its
-`source.piece_chart` names it (no `source.filter`). The relation turns around: every kit note
-is in its piece's map at the same tier, with the same time, type and end, and a piece map may
-hold notes the kit map leaves out (`drum_max_hits`, the kit's own density). Every such piece
-chart with a note is exported, however few its notes (the 16-note rule above is the filter's):
-the kit notes link to it, and a band that splits the kit by piece needs every piece. A piece
-below 16 notes in its hardest tier gets a warning, and an easier tier of it may be empty (the
-check `empty`).
+Drum-piece charts. When the canonical chart has drum-piece charts (charts with `piece`,
+spec/FORMAT.md; track C's split_v1 with `piece_charts` selects a chart per piece and makes the
+kit chart from them), `drums.<piece>.<tier>` is that piece chart (`source.chart` names it, no
+`source.filter`), and nothing is filtered. The relation turns around: every kit note is in its
+piece's map at the same tier, with the same time, type and end (its `from` names it), and a
+piece map may hold notes the kit map leaves out (`drum_max_hits`, the kit's own density). Every
+piece chart is exported, however few its notes (the 16-note rule above is the filter's): the
+kit notes link to it, and a band that splits the kit by piece needs every piece. An easier tier
+of a sparse piece may be empty (the check `empty`). `source.piece_chart` (1.1.0 exporters
+before the canonical piece charts, when split_v1 carried them in `stats.pieces`) is no longer
+written.
 
 ### Playability checks
 
@@ -302,15 +303,14 @@ them.
 Use: a band game can show which instrument a whole-song note belongs to; a kit note's piece
 note says which piece map a player of `drums.kick.*` would also see.
 
-Where the links come from:
-- a canonical note's `from` (`{"chart", "event"}`), the shape proposed in
-  `docs/tracks/G/derivation-contract.diff` (with charts' `piece`), once it is in `spec/`;
-- until then, track C's derived charts (split_v1 with `piece_charts` and `mix_rule`, the `v3_*`
-  profiles), which carry no link field. Their rule fixes each note's source: a whole-song note
-  is the note of its event in the instrument chart of the same tier, a kit note the note of its
-  event in the piece chart of the same tier (`m2m.backends.derive`). The exporter links every
-  such note and refuses a chart where a note has no source, or more than one. The default
-  profile derives nothing, so its packages have no links.
+Where the links come from: a canonical note's `from` (`{"chart", "event"}`, spec/FORMAT.md since
+2e37ac3), translated from chart id to map id. Track C's derived charts (split_v1 with
+`piece_charts` and `mix_rule`, the `v3_*` profiles) write it on every derived note: a
+whole-song note names the note of its event in the instrument chart of the same tier, a kit
+note the note of its event in the piece chart of the same tier (`m2m.backends.derive`). The
+exporter makes no link of its own. (Before that, 1.1.0 inferred these links from the
+derivation's rule, for charts that carried none.) The default profile derives nothing, so its
+packages have no links.
 
 On track C's charts of bladee (150 BPM) and Highway to Hell (track B's render), every derived
 note is linked under each of the four rules: 1,871 whole-song and 1,610 kit notes on bladee,

@@ -276,7 +276,7 @@ def hold_scores(doc: dict, truth_doc: dict, case_spec: dict | None = None) -> di
     out: dict = {}
     for c in doc["charts"]:
         inst = split.chart_instrument(c)
-        if inst in (split.MIX, split.LEAD):
+        if inst in (split.MIX, split.LEAD) or c.get("piece"):
             continue
         stem = chartmetrics.DRUM_SUSTAIN_STEM if inst == "drums" else inst
         own = [x for x in sustains if x[2] == stem]

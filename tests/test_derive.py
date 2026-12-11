@@ -36,9 +36,11 @@ def ids(c: dict) -> set[str]:
 
 
 def by_inst(charts: list[dict]) -> dict[str, dict[str, dict]]:
+    """{instrument or drums.<piece>: {tier: chart}}."""
     out: dict[str, dict[str, dict]] = {}
     for c in charts:
-        out.setdefault(split.chart_instrument(c), {})[c["tier"]] = c
+        key = ".".join(x for x in (split.chart_instrument(c), c.get("piece")) if x)
+        out.setdefault(key, {})[c["tier"]] = c
     return out
 
 
@@ -150,7 +152,8 @@ def test_derived_charts_validate(derived):
 
 def test_whole_song_notes_are_instrument_chart_notes(derived):
     """Every whole-song note is a note of an instrument chart of its tier (same event, so the
-    same time); a hold keeps its source's end or stops at the next note."""
+    same time), which its `from` names; a hold keeps its source's end or stops at the next
+    note."""
     _rule, charts, inp, _ = derived
     by_id = {e["id"]: e for e in [*inp.events, *(inp.split_events or [])]}
     groups = by_inst(charts)
@@ -160,12 +163,19 @@ def test_whole_song_notes_are_instrument_chart_notes(derived):
         src = {
             n["event"]: n
             for inst, cs in groups.items()
-            if inst != split.MIX
+            if inst in split.INSTRUMENTS
+            for n in cs[tier]["notes"]
+        }
+        chart_of = {
+            n["event"]: cs[tier]["id"]
+            for inst, cs in groups.items()
+            if inst in split.INSTRUMENTS
             for n in cs[tier]["notes"]
         }
         beats = sorted({beat_to_fraction(by_id[n["event"]]["beat"]) for n in mix["notes"]})
         for n in mix["notes"]:
             assert n["event"] in src, (tier, n)
+            assert n["from"] == {"chart": chart_of[n["event"]], "event": n["event"]}
             assert n["lane"] is None
             if n["type"] != "hold":
                 continue
@@ -188,32 +198,46 @@ def test_tiers_nest_by_event_everywhere(derived):
 
 
 def test_drums_chart_is_made_from_its_piece_charts(derived):
-    """Every drums-chart note is its piece chart's note at the same tier (event, type, end), on
-    its piece's lane; the piece charts nest; a held kick keeps its whole 808 on its lane."""
+    """The piece charts are charts of the file (`drums.<piece>.<tier>`, `piece`), after the
+    drums charts. Every drums-chart note is its piece chart's note at the same tier (event,
+    type, end), which its `from` names, on its piece's lane; the piece charts nest; a held
+    kick keeps its whole 808 on its lane."""
     _rule, charts, inp, report = derived
     by_id = {e["id"]: e for e in inp.events}
-    drums = by_inst(charts)["drums"]
+    groups = by_inst(charts)
+    drums = groups["drums"]
     assert report["instruments"]["drums"]["pieces"]["cymbal"]["charted"]  # one crash is enough
-    pieces = drums["expert"]["stats"]["pieces"]
+    pieces = [k.split(".")[1] for k in groups if k.startswith("drums.")]
     assert {"kick", "snare", "hihat", "cymbal"} <= set(pieces)
-    for c in drums.values():
+    ids_in_order = [c["id"] for c in charts]
+    assert max(ids_in_order.index(f"drums.{t}") for t in TIERS) < min(
+        ids_in_order.index(f"drums.{p}.{t}") for p in pieces for t in TIERS
+    )
+    for piece in pieces:
+        for tier in TIERS:
+            pc = groups[f"drums.{piece}"][tier]
+            assert (pc["id"], pc["instrument"], pc["piece"]) == (
+                f"drums.{piece}.{tier}",
+                "drums",
+                piece,
+            )
+            assert pc["level"] == drums[tier]["level"]
+            assert all(by_id[n["event"]]["class"] == piece for n in pc["notes"])
+    for tier, c in drums.items():
         assert c["lanes"] == {"count": 5, "scheme": "drum_kit"}
+        assert "pieces" not in c["stats"]
         own = {
             n["event"]: (piece, n)
-            for piece, pc in c["stats"]["pieces"].items()
-            for n in pc["notes"]
+            for piece in pieces
+            for n in groups[f"drums.{piece}"][tier]["notes"]
         }
         for n in c["notes"]:
             piece, pn = own[n["event"]]
+            assert n["from"] == {"chart": f"drums.{piece}.{tier}", "event": n["event"]}
             assert (
                 n["lane"] == split.DRUM_LANES[piece] == split.DRUM_LANES[by_id[n["event"]]["class"]]
             )
             assert (n["type"], n.get("end_beat")) == (pn["type"], pn.get("end_beat"))
-    for piece in pieces:
-        for easier, harder in zip(TIERS, TIERS[1:], strict=False):
-            a = {n["event"] for n in drums[easier]["stats"]["pieces"][piece]["notes"]}
-            b = {n["event"] for n in drums[harder]["stats"]["pieces"][piece]["notes"]}
-            assert a <= b, (piece, easier)
     holds = [n for c in drums.values() for n in c["notes"] if n["type"] == "hold"]
     assert holds and all(n["lane"] == split.DRUM_LANES["kick"] for n in holds)
     for n in holds:
@@ -272,7 +296,7 @@ def test_v3_profiles_repeat_splits_settings():
     """A profile's `select` replaces its parent's whole: the candidates repeat split's settings
     and differ from each other only in the rule."""
     base = load_profile("split").select.params
-    for rule in RULES:
+    for rule in ("layered", "prominent", "pulse_changes", "melody"):
         cand = load_profile(f"v3_{rule}").select.params
         assert cand["mix_rule"] == rule
         for k, v in base.items():
@@ -280,6 +304,56 @@ def test_v3_profiles_repeat_splits_settings():
         assert {k: v for k, v in cand.items() if k != "mix_rule"} == V3
     whole = load_profile("v3_whole_cut").select.params
     assert whole["hold_mode"] == "fit" and whole["hold_truncate"] and whole["ladder"]
+
+
+def test_v4_profile_is_v3_with_pulse_lead_on_v3s_events():
+    """v4_pulse_lead: v3_layered's selection with the rule `pulse_lead`, over the event
+    backends of the v3 runs (split_vocal_fluxpair), so it reuses their Basic Pitch caches."""
+    v4 = load_profile("v4_pulse_lead")
+    assert {k: v for k, v in v4.select.params.items() if k != "mix_rule"} == V3
+    assert v4.select.params["mix_rule"] == "pulse_lead"
+    assert v4.resolved()["events"] == load_profile("split_vocal_fluxpair").resolved()["events"]
+
+
+def _slot(beat, phrase=0):
+    from m2m.backends.select_heuristic import Slot
+
+    return Slot(Fraction(beat), 0, [], phrase=phrase)
+
+
+def test_pulse_lead_takes_turns_per_phrase():
+    """`_interleave`: per phrase the pulse has `lead_share` of the first slots, each class in
+    its own score order; a slot plays the note of the class that placed it; whatever is in
+    neither class comes after both."""
+    pool = [_slot(b) for b in range(10)]
+    ev = {b: {"id": f"e{b}"} for b in range(10)}
+    mine = {Fraction(b): [Source("x", "c", {}, ev[b])] for b in range(10)}
+    pulse = {f"e{b}" for b in range(4)}  # the best scores
+    lead = {f"e{b}" for b in range(4, 8)}
+    shared = {Fraction(b): 5.0 - 0.1 * b for b in range(10)}
+    sets = {"pulse": pulse, "lead": lead}
+    for share, want in ((0.5, 2), (0.75, 3), (0.25, 1)):
+        d = Deriver({"rule": "pulse_lead", "lead_share": share})
+        lift, prefer = d._interleave(pool, mine, shared, sets)
+        order = sorted(pool, key=lambda s: -(shared[s.beat] + lift[s.beat]))
+        top4 = [f"e{s.beat}" for s in order[:4]]
+        assert sum(e in pulse for e in top4) == want, share
+        assert [f"e{s.beat}" for s in order[-2:]] == ["e8", "e9"]  # neither: last
+        assert all(prefer[Fraction(b)] is pulse for b in range(4))
+        assert all(prefer[Fraction(b)] is lead for b in range(4, 8))
+        # within a class, its own score order
+        assert [e for e in map(lambda s: f"e{s.beat}", order) if e in lead] == sorted(lead)
+
+
+def test_pulse_lead_plays_the_pulse_and_a_part_that_is_not_drums(tmp_path):
+    """On the fixture: every easy whole-song note is the pulse (kick, snare, crash) or the
+    phrase's leader, never the drums as leader; both have notes."""
+    charts, inp, _ = run_split(tmp_path, kick_808_events(), v3_params("pulse_lead"))
+    by_id = {e["id"]: e for e in [*inp.events, *(inp.split_events or [])]}
+    mix = by_inst(charts)[split.MIX]["easy"]
+    pulse = [n for n in mix["notes"] if by_id[n["event"]]["class"] in ("kick", "snare", "cymbal")]
+    rest = [by_id[n["event"]]["stem"] for n in mix["notes"] if n not in pulse]
+    assert pulse and rest and "drums" not in rest
 
 
 def test_deriver_single_lane_merges_the_other_sources(tmp_path):
@@ -349,7 +423,7 @@ def test_repeats_share_the_rules_lift(tmp_path, monkeypatch):
     still score the same in both choruses, as repeated sections share the lift as they share
     scores, so a repeat keeps its positions."""
 
-    def first_chorus_offbeats(self, inp, top, slots, bars, tm, diag):
+    def first_chorus_offbeats(self, inp, top, slots, bars, tm, diag, phrases=()):
         return {
             x.event["id"]
             for s in slots
@@ -391,7 +465,8 @@ def test_export_takes_the_selected_piece_charts(tmp_path):
         names = kit["lanes"]["names"]
         for n in kit["notes"]:
             pm = by[f"drums.{names[n['lane']]}.{tier}"]
-            assert pm["source"]["piece_chart"] == f"drums.{names[n['lane']]}.{tier}"
+            assert pm["source"]["chart"] == pm["id"] and "filter" not in pm["source"]
+            assert n["from"] == {"map": pm["id"], "event": n["event"]}
             same = [
                 x for x in pm["notes"] if x["event"] == n["event"] and x["time_ms"] == n["time_ms"]
             ]

@@ -15,9 +15,8 @@
     "names": ["snare"]
   },
   "source": {
-    "chart": "drums.expert",
-    "selector": "select.split_v1",
-    "piece_chart": "drums.snare.expert"
+    "chart": "drums.snare.expert",
+    "selector": "select.split_v1"
   },
   "stats": {
     "notes": 4,

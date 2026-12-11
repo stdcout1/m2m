@@ -230,14 +230,17 @@ def test_a_hold_cut_at_the_next_note_releases_on_that_press():
 
 
 def test_split_v1_derived_notes_link_to_their_sources():
-    """A chart in split_v1's shape validates today and carries no link; the exporter links
-    every whole-song note to the same-tier instrument note of its event and every kit note
-    to its piece note, at the same time."""
+    """A chart in split_v1's shape validates strictly: drum-piece charts, and every derived
+    note names its source (`from`). The package carries each link over: a whole-song note to
+    the same-tier instrument note of its event, a kit note to its piece note, at the same
+    time."""
     from m2m.validate import validate
 
     chart = read_json(FIXTURES / "split_v1" / "chart.json")
     assert validate(chart, strict=True) == []
-    assert not any("from" in n for c in chart["charts"] for n in c["notes"])
+    for c in chart["charts"]:
+        derived = c.get("instrument") in (None, "drums") and not c.get("piece")
+        assert all(("from" in n) == derived for n in c["notes"]), c["id"]
     pkg = load_package(FIXTURES / "split_v1" / "package")
     maps = {mid: pkg.load_map(mid) for mid in pkg.map_ids()}
     linked = 0
@@ -256,30 +259,29 @@ def test_split_v1_derived_notes_link_to_their_sources():
                 assert src["part"] == n.detail["part"] and not src.get("piece")
             else:
                 assert src["piece"] == n.detail["piece"]
-                assert maps[link["map"]].doc["source"]["piece_chart"] == link["map"]
+                assert maps[link["map"]].doc["source"]["chart"] == link["map"]
     assert linked == pkg.check_links() > 0
 
 
 def test_split_v1_piece_maps_are_exported_however_few_their_notes(tmp_path):
     """The kit is made from its piece charts, so every one is exported (the links need them),
-    with a warning where the min_piece_notes rule of filtered piece maps would drop it."""
+    where the min_piece_notes rule of filtered piece maps would drop it."""
     chart = read_json(FIXTURES / "split_v1" / "chart.json")
     res = _export(chart, tmp_path, min_piece_notes=1000)
-    pieces = {m["piece"] for m in res.manifest["maps"] if m.get("piece")}
-    kit = _charts(chart)["drums.expert"]["stats"]["pieces"]
-    assert pieces == {p for p, x in kit.items() if x["notes"]}
-    assert any("exported as the drums maps' source" in w for w in res.manifest["warnings"])
+    maps = {m["id"] for m in res.manifest["maps"] if m.get("piece")}
+    assert maps == {c["id"] for c in chart["charts"] if c.get("piece")}
     assert load_package(tmp_path / "pkg").check_links() > 0
 
 
 def test_a_derived_note_without_a_source_is_refused(tmp_path):
+    """A whole-song note whose source note is gone: its link resolves to no note."""
     chart = read_json(FIXTURES / "split_v1" / "chart.json")
     full = _charts(chart)["hard"]
     victim = full["notes"][0]["event"]
     for c in chart["charts"]:
         if c.get("instrument") and c["tier"] == "hard":
             c["notes"] = [n for n in c["notes"] if n["event"] != victim]
-    with pytest.raises(ExportError, match="note of 0 source maps"):
+    with pytest.raises(ExportError, match="0 notes of it"):
         _export(chart, tmp_path)
 
 

@@ -15,9 +15,8 @@
     "names": ["kick"]
   },
   "source": {
-    "chart": "drums.easy",
-    "selector": "select.split_v1",
-    "piece_chart": "drums.kick.easy"
+    "chart": "drums.kick.easy",
+    "selector": "select.split_v1"
   },
   "stats": {
     "notes": 5,

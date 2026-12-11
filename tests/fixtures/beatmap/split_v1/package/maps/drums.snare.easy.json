@@ -15,9 +15,8 @@
     "names": ["snare"]
   },
   "source": {
-    "chart": "drums.easy",
-    "selector": "select.split_v1",
-    "piece_chart": "drums.snare.easy"
+    "chart": "drums.snare.easy",
+    "selector": "select.split_v1"
   },
   "stats": {
     "notes": 3,

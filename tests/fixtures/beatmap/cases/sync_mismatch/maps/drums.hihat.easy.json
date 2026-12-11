@@ -15,11 +15,8 @@
     "names": ["hihat"]
   },
   "source": {
-    "chart": "drums.easy",
-    "selector": "select.split_v1",
-    "filter": {
-      "piece": "hihat"
-    }
+    "chart": "drums.hihat.easy",
+    "selector": "select.split_v1"
   },
   "stats": {
     "notes": 0,

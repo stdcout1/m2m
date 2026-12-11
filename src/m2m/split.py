@@ -43,11 +43,15 @@ def chart_instrument(chart: dict) -> str:
     return head if dot and head in CHARTED else MIX
 
 
-def group_by_instrument(charts: Iterable[dict]) -> dict[str, list[dict]]:
+def group_by_instrument(charts: Iterable[dict], pieces: bool = False) -> dict[str, list[dict]]:
     """Charts per instrument, each list sorted by level (easiest first); MIX first, then
-    CHARTED order, then any other name."""
+    CHARTED order, then any other name. Drum-piece charts (a `piece`: spec/FORMAT.md; the
+    sources of a drums chart, track C) are left out, or with `pieces` in their instrument's
+    list."""
     groups: dict[str, list[dict]] = {}
     for c in charts:
+        if c.get("piece") and not pieces:
+            continue
         groups.setdefault(chart_instrument(c), []).append(c)
     order = {name: i for i, name in enumerate((MIX, *CHARTED))}
     return {
@@ -57,9 +61,18 @@ def group_by_instrument(charts: Iterable[dict]) -> dict[str, list[dict]]:
 
 
 def consecutive_tiers(charts: Iterable[dict]) -> list[tuple[dict, dict]]:
-    """(easier, harder) pairs of consecutive tiers within each instrument."""
+    """(easier, harder) pairs of consecutive tiers within each instrument, then within each
+    drum piece."""
+    charts = list(charts)
     pairs = []
     for group in group_by_instrument(charts).values():
+        pairs += list(zip(group, group[1:], strict=False))
+    by_piece: dict[tuple[str, str], list[dict]] = {}
+    for c in charts:
+        if c.get("piece"):
+            by_piece.setdefault((chart_instrument(c), c["piece"]), []).append(c)
+    for group in by_piece.values():
+        group.sort(key=lambda c: c["level"])
         pairs += list(zip(group, group[1:], strict=False))
     return pairs
 

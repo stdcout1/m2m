@@ -86,12 +86,14 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    piece charts of that tier (m2m.backends.derive with kit lanes): positions paced as
    heuristic_v1 at the drums' targets, at each one its piece notes on their lanes
    (`drum_max_hits`, a held lane first, then `drum_priority`), holds as in the piece chart.
-   The contract has no piece field, so the piece charts ride in the drums chart's
-   `stats.pieces`; the beatmap export takes them as the drum-piece maps.
+   The piece charts are charts of the file (`drums.<piece>.<tier>`, `instrument` drums,
+   `piece`; spec/FORMAT.md), after the drums charts; a piece with no note in any tier is left
+   out. Each drums-chart note names its piece note (`from`); the beatmap export makes the
+   drum-piece maps from the piece charts.
 10. Derived whole-song charts (`mix_rule`): in place of rule 7's, the whole-song charts per tier
    from the instrument charts of that tier (lead excluded) by a rule of derive.RULES: one
-   lane, every note an instrument chart's note, a long note stopping at the next note; their
-   time basis is the instruments'. Tiers: the ladder over the positions the instrument charts
+   lane, every note an instrument chart's note (`from` names it), a long note stopping at the
+   next note; their time basis is the instruments'. Tiers: the ladder over the positions the instrument charts
    play, or `heuristic`'s tiers without it.
 A chord tone that a harder tier merged into another note on its lane (pitch-rank lanes put two
 pitches on one lane when its window holds more pitches) is merged in the easier tiers too, so
@@ -164,7 +166,11 @@ class SplitSelector(SelectorBackend):
         # 0.8.0: `ladder` (tier targets from each part's activity), `piece_charts` (the drums
         #        chart made from drum-piece charts), `mix_rule` (the whole-song charts made from
         #        the instrument charts; m2m.backends.derive); the same charts without them;
-        version="0.8.2",
+        # 0.9.0: with `piece_charts`, the piece charts are charts of the file (`piece`), not
+        #        `stats.pieces`; derived notes name their source (`from`), as the contract
+        #        allows since 2e37ac3; `mix_rule: pulse_lead` (version 4); the same notes
+        #        otherwise, and the default's charts;
+        version="0.9.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -315,8 +321,11 @@ class SplitSelector(SelectorBackend):
             pool = [{**e, "on_grid": True} if off(e) else e for e in evs]
             by_id = {e["id"]: e for e in evs}
             kit = inst == "drums" and p["piece_charts"]
+            piece_charts: list[dict] = []
             if kit:  # rule 9
-                sub = self._kit_from_pieces(inp, pool, eligible, span, tiers, d, row, by_id)
+                sub, piece_charts = self._kit_from_pieces(
+                    inp, pool, eligible, span, tiers, d, row, by_id
+                )
             else:
                 sub = self._inner(tiers, inst).select(replace(inp, events=pool), d)
             mine = []
@@ -332,7 +341,7 @@ class SplitSelector(SelectorBackend):
                 mine.append(c)
             if p["lanes"] and not kit:
                 row["chord_tones_nested"] = self._nest_chords(mine, by_id)
-            charts += mine
+            charts += mine + piece_charts
         if p["mix_charts"] and p["mix_rule"]:  # rule 10: from the instrument charts
             d = out_dir / "mix"
             d.mkdir(parents=True, exist_ok=True)
@@ -342,9 +351,13 @@ class SplitSelector(SelectorBackend):
 
     # -- derived charts (0.8.0) ---------------------------------------------------------- #
 
-    def _kit_from_pieces(self, inp, pool, eligible, span, tiers, d, row, by_id) -> list[dict]:
+    def _kit_from_pieces(
+        self, inp, pool, eligible, span, tiers, d, row, by_id
+    ) -> tuple[list[dict], list[dict]]:
         """Rule 9: a chart per drum piece (heuristic_v1 on that piece's hits, the drums'
-        holds), then the drums chart per tier from the pieces' charts of that tier."""
+        holds), then the drums chart per tier from the pieces' charts of that tier. Returns
+        the drums charts and the piece charts (DRUM_LANES order, then tier), each a chart of
+        the file; a piece with no note in any tier is left out."""
         p = self.params
         pieces: dict[str, dict[str, dict]] = {}
         rows = {}
@@ -382,32 +395,30 @@ class SplitSelector(SelectorBackend):
         }
         params = {k: v for k, v in params.items() if k in Deriver.defaults}
         res = Deriver(params).derive(inp, sources, tiers, d)
-        out = []
-        for t in tiers:
-            name = t["tier"]
-            stats = dict(res[name]["stats"])
-            stats["pieces"] = {
-                piece: {
-                    "chart": f"drums.{piece}.{name}",
-                    "target_nps": cs[name]["stats"]["target_nps"],
-                    "nps": cs[name]["stats"]["nps"],
-                    "holds": cs[name]["stats"]["holds"],
-                    "notes": cs[name]["notes"],
-                }
-                for piece, cs in pieces.items()
+        made = []
+        for piece, cs in pieces.items():
+            if not any(c["notes"] for c in cs.values()):
+                continue
+            for t in tiers:
+                c = self._own(cs[t["tier"]])
+                c["id"] = f"drums.{piece}.{t['tier']}"
+                c["instrument"] = "drums"
+                c["piece"] = piece
+                c["stats"]["instrument"] = "drums"
+                made.append(c)
+        kit = [
+            {
+                "id": t["tier"],
+                "tier": t["tier"],
+                "level": t["level"],
+                "time_basis": p["time_basis"],
+                "selector": self.model_id,
+                "notes": res[t["tier"]]["notes"],
+                "stats": res[t["tier"]]["stats"],
             }
-            out.append(
-                {
-                    "id": name,
-                    "tier": name,
-                    "level": t["level"],
-                    "time_basis": p["time_basis"],
-                    "selector": self.model_id,
-                    "notes": res[name]["notes"],
-                    "stats": stats,
-                }
-            )
-        return out
+            for t in tiers
+        ]
+        return kit, made
 
     @staticmethod
     def _kit_lanes(chart: dict) -> None:
@@ -422,7 +433,7 @@ class SplitSelector(SelectorBackend):
         sources: dict[str, list[Source]] = defaultdict(list)
         for c in charts:
             inst = c.get("instrument")
-            if inst in (None, split.LEAD):
+            if inst in (None, split.LEAD) or c.get("piece"):
                 continue
             for n in c["notes"]:
                 sources[c["tier"]].append(Source(inst, c["id"], n, by_id[n["event"]]))

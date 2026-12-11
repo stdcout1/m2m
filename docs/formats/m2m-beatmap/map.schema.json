@@ -110,7 +110,7 @@
         },
         "piece_chart": {
           "type": "string",
-          "description": "1.1: the selector's own piece chart this drum-piece map is (track C's split_v1 with piece_charts; the drums chart is made from it): its name, drums.<piece>.<tier>. Such a map has no filter."
+          "description": "1.1.0 exporters before canonical piece charts: the selector's own piece chart this drum-piece map is (track C's split_v1 with piece_charts, from stats.pieces): its name, drums.<piece>.<tier>. No longer written: a canonical piece chart is the map's source.chart."
         }
       }
     },
