@@ -17,7 +17,8 @@ weights (the human, 2026-12-11), over the headlines the set can measure; the tab
   same key (BMS: exact attacks). Missing elsewhere.
 - closeness: `close_f1_50ms` paired by density as a share of the human ceiling
   (`close_ceiling_f1_50ms`), capped at 1.
-- difficulty: band score of `sr` per tier.
+- difficulty: band score of `sr_1lane` (osu!mania's rating on one lane: our whole-song tiers
+  have none yet) per tier, against the human charts of the same tier on the set.
 - playability: the mean of the share of our maps with no hard violation and the band score of
   `flam_rate`.
 - musicality: the mean of the band scores of `coverage_gap_s` and `notes_in_silence`.
@@ -127,7 +128,7 @@ def headline_per_song(res: Results, family: str, variant: str) -> dict[str, floa
         ceil = res.per_song("close_ceiling_f1_50ms", kind="humans")
         return {i: min(1.0, f1[i] / ceil[i]) for i in f1 if ceil.get(i)}
     if family == "difficulty":
-        return res.band_per_song("sr", variant)
+        return res.band_per_song("sr_1lane", variant)
     if family == "playability":
         ok: dict[str, list] = defaultdict(list)
         for r in res.select(kind="chart", variant=variant):
