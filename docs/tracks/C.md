@@ -37,9 +37,333 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   up. Both tie the charts of before on the ranking keys; trap gets back its 18 chorus holds, and
   Slakh drums hold recall at 50 ms rises from 0.11 to 0.68. Section "Version 2: taps inside a
   long note".
+- **Version 3, the human's game design (2026-12-10):** the drum-piece charts make the drums
+  chart and the instrument charts make the whole-song chart (split_v1 0.8.2, off by default).
+  There are four rules for "significant": `layered`, `prominent`, `pulse_changes` and `melody`.
+  A tier ladder gives every part easy at 1 note per second, expert every note and hard
+  halfway between in ratio; whole-song long notes stop at the next note. All four pass the
+  Tier A gates and every invariant. Where pitched notes are detected late (Slakh, B's rock
+  renders) the derived chart is less tight than today's: `prominent` and `pulse_changes` cost
+  least, `melody` most. The auditions wait for the human's ear. Section "Version 3".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 3: the human's game design (2026-12-10)
+
+Brief (coordinator, from `docs/DECISIONS.md`, "Version 2: the human's game design"; main
+`6f2cf9f`). In the human's words:
+
+- "a one way relation, where the 4 lanes's maps get mapped into a full one which holds the most
+  significant/changing notes". This works at two levels ("both levels"): the drum-piece maps
+  make the drums chart, and the instrument charts make the whole-song chart.
+- "on the full it should get cut but on the split ... same logic to 808s on the full, it should
+  stop, but on the lane splitting, there is value of it".
+
+Play is band and single player, both first-class, on a keyboard. Track C's part was the selection
+side: the derivation at both levels, 3 or 4 rules for "significant", long notes, four tiers with
+a wider spread, and drum holds. **The default is unchanged: the human picks a rule by ear
+first.** Every result here ran at `d3d6b35` on a clean tree unless it names another commit.
+
+### For the human: what to listen to
+
+Four candidate rules for the whole-song chart. They play the same number of notes in each tier;
+they differ in which notes come first.
+
+| rule | what comes first |
+|---|---|
+| `layered` | today's notion: per phrase, the part whose best notes score highest |
+| `prominent` | per beat, the part you hear loudest at that moment |
+| `pulse_changes` | every kick and snare, plus every note where something new starts in its part |
+| `melody` | the vocals, else the strongest pitched part (not bass), per bar |
+
+The auditions are click overlays of the whole-song chart, `audition_full.<tier>.flac` for easy,
+normal, hard and expert. Each folder also has `package/preview.html`, the beatmap preview (load
+the folder's `audio.flac` into the page for sound). The
+`layered` folders add the drums chart (`audition_drums.easy.flac`, `audition_drums.expert.flac`),
+which is the same under every rule. All under `shared/cache/track_c/`:
+
+| song | folders |
+|---|---|
+| bladee (150 BPM) | `v3_bladee_<rule>_bpm150/` |
+| RWC_P037 | `v3_rwc_p037_<rule>/` |
+| Highway to Hell (AC/DC, B's render) | `v3_rock_5638e191461f_<rule>/` |
+| Fortunate Son (CCR, B's render) | `v3_rock_d245dc86a385_<rule>/` |
+
+Which part plays the easy whole-song chart (notes; easy is about 1 note per second):
+
+| song | `layered` | `prominent` | `pulse_changes` | `melody` |
+|---|---|---|---|---|
+| bladee (159) | drums 61, bass 7, vocals 91 | drums 29, bass 29, vocals 101 | drums 78, bass 33, vocals 48 | drums 11, bass 4, vocals 144 |
+| RWC_P037 (45) | drums 15, guitar 22, vocals 5, bass 3 | vocals 24, drums 20, guitar 1 | drums 27, vocals 9, guitar 5, bass 4 | vocals 37, guitar 3, drums 5 |
+| Highway to Hell (181) | guitar 138, drums 41, bass 2 | guitar 87, drums 92, bass 2 | drums 115, guitar 58, bass 8 | guitar 167, drums 14 |
+| Fortunate Son (129) | guitar 90, drums 33, bass 6 | guitar 64, drums 65 | drums 94, guitar 23, bass 12 | guitar 122, drums 6, bass 1 |
+
+B's rock renders have no singing: the vocal melody is rendered as an instrument and counted as
+`other`, which no part charts, so `melody` falls to the guitar there.
+
+What the numbers say, before you listen:
+
+- **The derived chart is less tight wherever the pitched parts are detected late.** Every note
+  of the derived chart is a note of an instrument chart, at that note's time. On Slakh and the
+  rock renders the pitched parts' onsets are late: on Highway to Hell and Fortunate Son the
+  median guitar onset is 26 to 29 ms after the true one, the bass 4 to 24 ms, the drums 0.1 to
+  0.4 ms. So a rule that puts pitched notes first plays them late. Today's whole-song chart
+  picks from the main events and leans on the drums.
+- **On Tier A (synthetic songs, detected events) the cost is small**, and
+  `prominent` is the closest to today's chart (below).
+- **Among the four, `prominent` and `pulse_changes` cost least timing, `melody` the most.**
+  On struct `prominent` changes no timing key significantly; on Slakh `pulse_changes` costs
+  least (drums come first, and the drums are well timed); on rock the two tie. `prominent`
+  keeps repeats best on Tier A and rock.
+- **In expert the four play the same positions**: expert takes every one. They differ only in
+  which part's note plays a shared position.
+
+### What was built
+
+- **The derivation (`m2m.backends.derive`, split_v1 0.8.x).**
+  - A derived chart chooses among the notes of its source charts of the same tier. Every note
+    it writes is a source note with the same event, so the same time; it never creates or moves
+    a time.
+  - Slots are the hardest tier's source notes grouped by grid position. A tier chooses among the
+    slots of the tier above that have a source note of its own tier. A slot plays one source
+    note in every tier, chosen in the easiest tier that has it, so the tiers nest by event.
+  - Pacing is heuristic_v1's: phrases, intensity weights, repeats sharing scores (and, since
+    `d3d6b35`, the rule's lift), each tier's target and finest subdivision.
+- **Level 1: the drums chart from piece charts (`piece_charts`).**
+  - Each kit piece (kick, snare, hi-hat, tom, cymbal) gets its own chart: heuristic_v1 on that
+    piece's hits, with the drums' hold settings, and targets from the piece's own activity.
+  - The drums chart takes, per tier, positions paced at the drums' targets. At each position it
+    plays that tier's piece notes on their lanes, up to `drum_max_hits` (1, 2, 3, 3): first
+    those an easier tier played there (so tiers nest), then a held lane, then `drum_priority`.
+    Holds keep the piece chart's end, so an 808 goes on through the other lanes.
+  - The contract has no piece field, so the piece charts ride in `drums.<tier>`'s
+    `stats.pieces`. The beatmap export now takes them as the drum-piece maps
+    (`source.piece_chart`; `docs/formats/m2m-beatmap.md` says so). Before, it filtered the kit
+    map.
+- **Level 2: the whole-song chart from the instrument charts (`mix_rule`).**
+  - Single lane, one note per chosen position: the rule's note, then a hold, then the best
+    score. The position's other source events go to `merged_events`.
+  - A long note keeps its source's end but stops at the next note. It is a tap when that leaves
+    less than the tier's minimum (1.5, 1.5, 1, 1 beats). This replaces `hold_absorb` in the
+    whole-song chart; lane charts keep absorb with lanes.
+- **The rules** (`derive.RULES`). A rule's notes lift their slot's score by 10, more than any
+  score, so a phrase's budget takes them first, best score first.
+  - `prominent` was first written per bar by mean power. On bladee and RWC_P037 the vocals led
+    96 % and 94 % of the bars, so it gave the same chart as `melody`. Per beat, by the A-weighted
+    level of the loudest 23 ms frame (`74a8fa7`), the vocals lead 60 % of bladee's beats, the
+    bass 25 % and the drums 15 %. On RWC_P037 the vocals lead 61 % and the drums 34 %.
+- **The tier ladder (`m2m.ladder`; split_v1 and heuristic_v1 `ladder`).** The same steps for
+  every part, drum piece and whole-song chart, from its activity A (eligible positions per
+  second):
+  - easy: 1 note per second, at most A / 3;
+  - expert: A, every eligible position (`all`: no pacing);
+  - normal and hard: in equal ratios between, easy × r and easy × r², with
+    r = (A / easy)^(1/3).
+
+  Phrase budgets round over the whole tier (`alloc_rounding: total`), so a sparse piece keeps
+  its share in easy. Rounding per phrase gave bladee's snare piece no easy note.
+- **Drum holds sit on the drum that rings.**
+  - Hold classes are kick, cymbal and hi-hat. A cymbal or hi-hat holds once track E gives it a
+    length; none has one yet, so every drum hold today is a kick.
+  - `hold_require` (heuristic_v1 1.4.0) lets a kick hold only when its event carries track E's
+    808 field. It is ready and unset until E names the field.
+  - Until then RWC_P037, with a bass guitar, keeps 5, 6, 20 and 26 kick holds in its drums
+    tiers; bladee, with an 808, has 65 to 178.
+- **Fixes on the way.**
+  - Pitch-rank lanes could put two chord tones on one lane in expert, so hard played an event
+    that expert only merged. Easier tiers now merge such a tone too (`_nest_chords`).
+  - The kit lanes did not nest on 2 of 20 Slakh songs: easy played a cymbal alone, and normal
+    preferred kick and snare. Each tier now keeps what an easier tier played (`51d3a3c`).
+  - Repeated sections now share the rule's lift as they share scores (`d3d6b35`). This changed
+    one struct song's easy chart (repeat 0.50 to 0.67); most of the repeat loss below is the
+    sources'.
+- **Profiles.** Candidates `v3_layered`, `v3_prominent`, `v3_pulse_changes` and `v3_melody`:
+  `split` with piece charts, the ladder and a rule. Whole-song alone (no Basic Pitch):
+  `holds_kick808_cut` (long notes cut, the old tiers) and `v3_whole_cut` (with the ladder).
+- **Tests** (`tests/test_derive.py`, 32). For every rule:
+  - derived notes are source notes of the tier;
+  - whole-song holds end at their source's end or the next note;
+  - tiers nest by event in every part;
+  - the drums chart's notes are its piece charts'.
+
+  Also: the export takes the piece charts; the ladder, `all`, total rounding and
+  `hold_require` work; kit lanes keep what an easier tier played; repeats share the lift; and
+  without the new settings the charts are as before.
+
+### The ladder, measured
+
+Whole-song notes per second, mean over songs (positions / span; `v3_boot.py` replays):
+
+| set | today easy / normal / hard / expert | ladder easy / normal / hard / expert | expert / hard, today → ladder |
+|---|---|---|---|
+| Tier A (11) | 0.68 / 1.24 / 2.02 / 2.17 | 0.46 / 0.76 / 1.30 / 2.22 | 1.07 → 1.70 |
+| struct (6) | 1.44 / 3.00 / 4.99 / 5.94 | 1.00 / 1.82 / 3.29 / 6.19 | 1.19 → 1.88 |
+| 808 (5) | 1.52 / 2.75 / 4.79 / 5.60 | 0.99 / 1.79 / 3.16 / 5.73 | 1.17 → 1.81 |
+| Slakh (20) | 1.19 / 1.82 / 2.24 / 2.36 | 0.98 / 1.64 / 2.90 / 5.60 | 1.05 → 1.93 |
+| rock (5) | 1.42 / 2.82 / 3.71 / 3.74 | 1.00 / 1.91 / 3.62 / 7.09 | 1.01 → 1.96 |
+| bladee | 1.49 / 2.76 / 3.08 / 3.11 (notes 237 / 440 / 491 / 495) | 1.00 / 1.86 / 3.47 / 6.50 (159 / 297 / 553 / 1035) | 1.01 → 1.87 |
+| RWC_P037 | | 1.00 / 2.25 / 5.10 / 11.49 (45 / 101 / 229 / 516) | |
+
+Tier A's easy is under 1 because its click tracks are sparse (A < 3, so easy is A / 3).
+
+Per part, the ladder gives the same steps. Bladee, notes per second:
+
+| part | easy | normal | hard | expert |
+|---|---|---|---|---|
+| drums | 0.99 | 1.44 | 2.01 | 3.16 |
+| bass | 0.47 | 0.69 | 0.99 | 1.44 |
+| vocals | 1.00 | 1.58 | 2.46 | 4.53 |
+
+Where a part's notes sit off the grid at fine positions, the lower tiers' finest subdivision
+(2, 2, 4) caps them below the target. RWC_P037's vocals reach 1.11 notes per second in normal
+against 1.51. Slakh's vocals stem (false notes; Slakh has no singing) reaches 0.11 / 0.12 / 0.35
+/ 2.42.
+
+### Results
+
+Gates (rule 1): every candidate passes every Tier A gate on `tier_a` and `tier_a_struct`. On
+`tier_a_808` every variant fails, today's default included (`9009eb7`): the tempo stage finds
+75 BPM on `sine_150` and `limited_150`, which is not selection. The derived charts break no
+invariant on any set (my checker over every chart: derived notes are source notes, holds cut,
+tiers nest, the drums chart is its pieces'): 0 errors on 33 + 6 + 5 Tier A, 20 Slakh and 5
+rock charts per rule.
+
+Whole-song charts, bench at `d3d6b35` against today's default (`split070_s030` at `9009eb7`;
+rock: `split` at `d3d6b35`). Notes per song and precision within 5 / 10 / 20 / 50 ms in expert:
+
+| set | variant | notes e / n / h / x | P@10 e / n / h / x | P x 5 / 10 / 20 / 50 | timing p95 x ms | repeat |
+|---|---|---|---|---|---|---|
+| Tier A (33) | today | 25/44/73/78 | 1.000/1.000/1.000/1.000 | 0.998/1.000/1.000/1.000 | 1.6 | 0.989 |
+|  | `layered` | 17/28/47/79 | 1.000/0.998/0.990/0.978 | 0.964/0.978/0.982/0.985 | 1.9 | 0.935 |
+|  | `prominent` | 17/28/47/79 | 1.000/1.000/0.994/0.979 | 0.977/0.979/0.982/0.985 | 1.4 | 0.951 |
+|  | `pulse_changes` | 17/28/47/79 | 0.995/0.992/0.984/0.971 | 0.934/0.971/0.982/0.985 | 5.3 | 0.928 |
+|  | `melody` | 17/28/47/79 | 0.989/0.991/0.984/0.970 | 0.929/0.970/0.982/0.985 | 5.9 | 0.910 |
+| struct (6) | today | 146/305/506/594 | 1.000/1.000/1.000/0.999 | 0.998/0.999/1.000/1.000 | 1.3 | 0.945 |
+|  | `layered` | 102/184/330/621 | 0.990/0.995/0.989/0.957 | 0.944/0.957/0.958/0.964 | 2.1 | 0.895 |
+|  | `prominent` | 102/184/330/621 | 0.997/0.998/0.991/0.958 | 0.947/0.958/0.959/0.964 | 1.9 | 0.905 |
+|  | `pulse_changes` | 102/184/330/621 | 0.989/0.994/0.987/0.952 | 0.928/0.952/0.957/0.964 | 3.5 | 0.898 |
+|  | `melody` | 102/184/330/621 | 0.974/0.984/0.982/0.949 | 0.917/0.949/0.956/0.964 | 4.9 | 0.884 |
+| Slakh (20) | today | 67/103/128/135 | 0.991/0.984/0.949/0.946 | 0.873/0.946/0.957/0.962 | 5.5 | 0.515 |
+|  | `layered` | 58/98/173/334 | 0.925/0.921/0.871/0.704 | 0.588/0.704/0.783/0.876 | 29.6 | 0.499 |
+|  | `prominent` | 58/98/173/334 | 0.946/0.943/0.883/0.711 | 0.601/0.711/0.785/0.876 | 29.8 | 0.512 |
+|  | `pulse_changes` | 58/98/173/334 | 0.954/0.948/0.891/0.714 | 0.609/0.714/0.785/0.876 | 29.8 | 0.499 |
+|  | `melody` | 58/98/173/334 | 0.900/0.906/0.865/0.699 | 0.579/0.699/0.779/0.876 | 29.8 | 0.522 |
+| rock (5) | today | 254/510/664/668 | 1.000/1.000/0.990/0.989 | 0.968/0.989/0.990/0.990 | 3.5 | 0.954 |
+|  | `layered` | 184/350/662/1292 | 0.945/0.933/0.864/0.694 | 0.575/0.694/0.739/0.872 | 36.2 | 0.765 |
+|  | `prominent` | 184/350/662/1292 | 0.951/0.943/0.877/0.698 | 0.602/0.698/0.741/0.872 | 36.0 | 0.804 |
+|  | `pulse_changes` | 184/350/662/1292 | 0.965/0.954/0.885/0.700 | 0.596/0.700/0.742/0.874 | 36.0 | 0.766 |
+|  | `melody` | 184/350/662/1292 | 0.916/0.908/0.849/0.690 | 0.568/0.690/0.738/0.872 | 36.2 | 0.731 |
+
+Paired bootstrap (1000 draws over songs, candidate minus today's default), the keys that
+separate the rules (* if the 95 % interval excludes 0):
+
+| set | key | `layered` | `prominent` | `pulse_changes` | `melody` |
+|---|---|---|---|---|---|
+| struct | precision_10ms.easy | -0.010 [-0.029, +0.000] | -0.003 [-0.007, +0.000] | -0.011 [-0.027, +0.000] | -0.026 [-0.062, +0.000] |
+|  | timing_p95 ms.easy | +1.455 [+0.612, +5.078]* | +1.008 [-0.067, +4.498] | +3.474 [+1.215, +6.520]* | +6.266 [+2.257, +9.463]* |
+|  | timing_p95 ms.hard | +1.239 [+0.057, +4.906]* | +0.727 [-0.694, +4.616] | +3.932 [+1.272, +6.326]* | +4.734 [+1.450, +6.480]* |
+|  | repeat.easy | -0.085 [-0.144, -0.027]* | -0.073 [-0.119, -0.023]* | -0.063 [-0.115, -0.010]* | -0.105 [-0.194, -0.027]* |
+|  | timing_p95 ms.expert | +0.846 [-0.483, +2.320] | +0.619 [-0.873, +2.277] | +2.196 [+0.215, +5.648]* | +3.591 [+0.588, +6.251]* |
+| Slakh | precision_10ms.easy | -0.066 [-0.133, -0.023]* | -0.045 [-0.081, -0.014]* | -0.037 [-0.065, -0.012]* | -0.091 [-0.190, -0.031]* |
+|  | timing_p95 ms.easy | +7.013 [+2.040, +12.430]* | +4.718 [+1.340, +8.510]* | +2.807 [+0.370, +6.442]* | +9.268 [+2.640, +13.949]* |
+|  | timing_p95 ms.hard | +11.882 [+3.545, +15.214]* | +9.159 [+2.692, +14.574]* | +8.592 [+2.464, +14.088]* | +13.048 [+3.388, +15.813]* |
+|  | repeat.easy | -0.057 [-0.223, +0.108] | -0.017 [-0.149, +0.075] | -0.036 [-0.149, +0.123] | +0.015 [-0.033, +0.075] |
+|  | timing_p95 ms.expert | +24.122 [+19.932, +27.572]* | +24.309 [+20.045, +27.826]* | +24.331 [+20.142, +27.566]* | +24.291 [+20.143, +27.692]* |
+| rock | precision_10ms.easy | -0.055 [-0.136, -0.008]* | -0.049 [-0.135, +0.000] | -0.035 [-0.092, -0.002]* | -0.084 [-0.184, -0.013]* |
+|  | timing_p95 ms.easy | +7.996 [+3.020, +14.703]* | +4.132 [+1.082, +15.057]* | +4.252 [+1.732, +14.252]* | +14.852 [+4.079, +15.871]* |
+|  | timing_p95 ms.hard | +10.320 [+2.675, +17.619]* | +7.929 [+2.270, +17.104]* | +7.959 [+2.514, +16.663]* | +12.430 [+2.854, +18.068]* |
+|  | repeat.easy | -0.228 [-0.412, -0.077]* | -0.081 [-0.217, -0.002]* | -0.207 [-0.316, -0.103]* | -0.277 [-0.522, -0.067]* |
+|  | timing_p95 ms.expert | +32.629 [+25.154, +36.594]* | +32.422 [+25.147, +36.204]* | +32.430 [+25.898, +36.693]* | +32.660 [+25.098, +36.475]* |
+
+Per instrument (`split_score.py`: precision and recall per tier, F1 in expert), the laddered
+parts and the derived drums chart against today's:
+
+**tier_b_slakh_split**: per instrument, easy / normal / hard / expert
+
+| part | variant | sha | P@10 | R@10 | F1 expert 5/10/20/50 ms | notes/song |
+|---|---|---|---|---|---|---|
+| bass | split070_s030 | 9009eb7 | 0.86/0.87/0.84/0.69 | 0.15/0.25/0.38/0.48 | 0.37/0.57/0.64/0.70 | 23/38/59/91 |
+| bass | v3_layered | d3d6b35 | 0.88/0.87/0.84/0.68 | 0.19/0.27/0.37/0.50 | 0.38/0.58/0.65/0.72 | 29/40/59/97 |
+| drums | split070_s030 | 9009eb7 | 0.96/0.95/0.93/0.91 | 0.31/0.39/0.47/0.57 | 0.63/0.70/0.73/0.73 | 70/88/109/135 |
+| drums | v3_layered | d3d6b35 | 0.96/0.97/0.94/0.91 | 0.17/0.26/0.38/0.58 | 0.63/0.70/0.73/0.74 | 39/57/86/137 |
+| guitar | split070_s030 | 9009eb7 | 0.61/0.64/0.62/0.55 | 0.11/0.21/0.32/0.46 | 0.30/0.50/0.60/0.74 | 45/82/129/207 |
+| guitar | v3_layered | d3d6b35 | 0.61/0.64/0.63/0.54 | 0.10/0.18/0.31/0.48 | 0.31/0.51/0.61/0.75 | 42/71/122/221 |
+| piano | split070_s030 | 9009eb7 | 0.87/0.86/0.85/0.80 | 0.21/0.37/0.57/0.76 | 0.45/0.78/0.86/0.87 | 33/60/95/134 |
+| piano | v3_layered | d3d6b35 | 0.88/0.87/0.85/0.80 | 0.24/0.37/0.55/0.82 | 0.47/0.81/0.88/0.90 | 39/59/89/144 |
+| vocals | split070_s030 | 9009eb7 | 0.00/0.00/0.00/0.00 | -/-/-/- | 0.00/0.00/0.00/0.00 | 4/6/15/52 |
+| vocals | v3_layered | d3d6b35 | 0.00/0.00/0.00/0.00 | -/-/-/- | 0.00/0.00/0.00/0.00 | 5/6/15/82 |
+
+**tier_b_rock_whole**: per instrument, easy / normal / hard / expert
+
+| part | variant | sha | P@10 | R@10 | F1 expert 5/10/20/50 ms | notes/song |
+|---|---|---|---|---|---|---|
+| bass | split+oracle_stems | d3d6b35 | 0.87/0.88/0.84/0.71 | 0.06/0.12/0.19/0.25 | 0.33/0.37/0.41/0.48 | 39/72/122/195 |
+| bass | v3_layered+oracle_stems | d3d6b35 | 0.88/0.88/0.84/0.68 | 0.09/0.12/0.19/0.26 | 0.32/0.38/0.42/0.49 | 54/77/121/207 |
+| drums | split+oracle_stems | d3d6b35 | 1.00/1.00/1.00/0.99 | 0.37/0.55/0.74/0.95 | 0.93/0.97/0.97/0.97 | 255/374/501/653 |
+| drums | v3_layered+oracle_stems | d3d6b35 | 1.00/1.00/1.00/0.99 | 0.25/0.39/0.62/0.97 | 0.94/0.98/0.98/0.98 | 170/267/419/664 |
+| guitar | split+oracle_stems | d3d6b35 | 0.70/0.67/0.58/0.45 | 0.17/0.30/0.39/0.47 | 0.27/0.46/0.61/0.73 | 221/399/601/962 |
+| guitar | v3_layered+oracle_stems | d3d6b35 | 0.78/0.68/0.59/0.44 | 0.15/0.24/0.36/0.48 | 0.27/0.46/0.61/0.73 | 171/315/542/977 |
+| piano | split+oracle_stems | d3d6b35 | 0.98/0.98/0.98/0.97 | 0.19/0.34/0.52/0.73 | 0.64/0.83/0.85/0.85 | 116/210/324/464 |
+| piano | v3_layered+oracle_stems | d3d6b35 | 0.98/0.98/0.98/0.97 | 0.24/0.36/0.52/0.77 | 0.67/0.86/0.88/0.88 | 150/225/322/489 |
+
+Read: the drums chart made from piece charts loses nothing at expert (F1 at 10 ms 0.70 to 0.70
+on Slakh, 0.97 to 0.98 on rock) and plays fewer easy notes (39 against 70 per song on Slakh),
+since easy is now 1 per second.
+
+Long notes in the whole-song chart: in the derived charts the cut is built in (tested: a hold
+ends at its source's end or the next note). For runs without Basic Pitch,
+`holds_kick808_cut` changes no timing key: precision and timing p95 are identical to today's on
+every set. `v3_whole_cut` moves them only through the ladder's note counts (rock hard precision
+at 10 ms 0.990 to 1.000; E-GMD easy 0.859 to 0.889). Holds per song, easy / normal / hard /
+expert:
+
+| set | `holds_kick808_absorb` (today) | `holds_kick808_cut` | `v3_whole_cut` |
+|---|---|---|---|
+| struct | 8.5 / 0.0 / 1.3 / 1.3 | 8.5 / 0.0 / 1.3 / 1.3 | 9.5 / 6.8 / 7.7 / 1.3 |
+| 808 | 4.8 / 0.6 / 0.2 / 0.0 | 4.4 / 0.6 / 0.4 / 0.0 | 2.4 / 4.8 / 7.6 / 0.0 |
+| rock | 12.6 / 0.2 / 9.6 / 9.6 | 1.8 / 0.6 / 15.4 / 15.4 | 7.0 / 3.0 / 62.2 / 15.4 |
+
+On rock, easy's long notes mostly stop at a note inside them and become taps once cut (easy
+notes 254 to 271 per song). Tier A and E-GMD have none. Today's struct and 808 rows ran at
+`9009eb7`, the cut rows at `74a8fa7` (these profiles do not use the derivation); rock all at
+`d3d6b35`.
+
+### Why the rules cost timing on Slakh and rock
+
+On Slakh `melody`, easy: 146 of 1167 notes are drum hits, 351 pitched notes at a position the
+drums also hit, and 670 pitched notes alone. The rule chooses the pitched note, and its time is
+the pitched detector's. On the rock renders the pitched onsets are late at the source (median
+24 to 29 ms, the bass on Fortunate Son 4 ms). Many fall outside the grid tolerance and out of
+every chart: Highway to Hell's bass chart keeps 65 positions in expert against 219 true notes,
+41 of them within 10 ms of one. The same lateness makes the instrument charts repeat poorly on rock
+(Highway to Hell guitar 0.22 to 0.44, bass 0.21 to 0.45), and the derived chart inherits it.
+Today's whole-song chart is mostly drums and keeps 0.95.
+
+Two ways out, neither built:
+
+- upstream, the pitched onsets' timing (the `bp_attack` bias warns that it is unstable);
+- in the derivation, play the best-timed source note at a shared position, keeping the rule's
+  choice of positions (about 30 % of Slakh `melody` easy notes).
+
+### Open items
+
+- **The human's pick** (`mix_rule`). Making one the default means `split` gains
+  `piece_charts: true`, `ladder` and `mix_rule`, and `cli.WHOLE_SONG_PROFILE` becomes
+  `v3_whole_cut`.
+- **Contract:** a `piece` field (or `drums.<piece>.<tier>` chart ids), so piece charts stop
+  riding in `stats.pieces`. The coordinator's call.
+- **Track G's code:** the exporter now takes the selected piece charts
+  (`src/m2m/beatmap/export.py`, `build_maps`). G should review it.
+- **Track E:** the 808 field's name, to set `hold_require: {kick: {<field>: <value>}}`, and the
+  cymbal lengths.
+- **Upstream timing:** the rock renders' pitched onsets are 24 to 29 ms late (above).
+- **Expert density:** RWC_P037's whole-song expert is 11.5 notes per second, every eligible
+  position. `ladder.expert_cap` caps it if the human finds it too much; it is unset.
+- **Rock `other`:** the vocal melody of B's renders is `other`, which no part charts.
+- **E-GMD** has no Basic Pitch cache for the split charts, so only the whole-song profiles ran
+  there (`74a8fa7`): `v3_whole_cut` plays 32 / 46 / 69 / 109 notes per song against
+  49 / 70 / 90 / 109, precision at 10 ms in easy 0.889 against 0.859.
 
 ## Version 2: the default writes split charts (2026-12-10)
 
@@ -1615,3 +1939,12 @@ as `9f1d958..5ab6968`, dropped out). `31721e8` (the inner-tap options, ties, `ho
 candidates keep split's settings), `6e972a3` (absorb on drum holds only, heuristic_v1 1.3.1) and
 `9009eb7` (the default, split_v1 0.7.0). Results ran on clean trees at `bcd9f10`, `97211b6` and
 `9009eb7`, as named in that section.
+
+Version 3: rebased onto main `1aba759`. `72c5d07` (the derivation, the ladder, the profiles, the
+exporter's piece charts), `74a8fa7` (`prominent` per beat by peak level), `51d3a3c` (kit lanes
+keep an easier tier's notes, split_v1 0.8.1) and `d3d6b35` (repeats share the rule's lift,
+split_v1 0.8.2). The rule candidates' results and every audition ran on a clean tree at
+`d3d6b35`; the whole-song-only profiles on Tier A, struct, 808 and E-GMD at `74a8fa7`, which they
+share with `d3d6b35` (neither later commit touches them). One rock `split` run started 25 s before
+`d3d6b35` was committed and is stamped `51d3a3c-dirty`; it was rerun clean, and the clean run is
+the one reported.
