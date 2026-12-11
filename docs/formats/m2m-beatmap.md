@@ -226,6 +226,13 @@ no note the kit map does not play, and moves none. So:
 A piece gets maps when its hardest tier has at least 16 notes (`--min-piece-notes`, the split
 selector's own presence rule); otherwise the manifest's `warnings` say so.
 
+Selected piece charts (track C, version 3). When the kit chart carries the selector's own piece
+charts (`stats.pieces` of `drums.<tier>`: split_v1 with `piece_charts` selects a chart per piece
+and makes the kit chart from them), `drums.<piece>.<tier>` is that piece chart, and its
+`source.piece_chart` names it (no `source.filter`). The relation turns around: every kit note
+is in its piece's map at the same tier, with the same time, type and end, and a piece map may
+hold notes the kit map leaves out (`drum_max_hits`, the kit's own density).
+
 ### Playability checks
 
 Reported, never fixed: the exporter does not move, drop or add a note (the pipeline's

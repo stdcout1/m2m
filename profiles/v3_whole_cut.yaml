@@ -1,0 +1,17 @@
+# Track C, version 3 (docs/tracks/C.md, "Version 3"): the whole-song charts alone (no Basic
+# Pitch), as the human designed them where no instrument charts exist to make them from:
+# holds_kick808_cut (a long note stops at the next note) with the tier ladder (m2m.ladder: easy
+# about 1 note per second, expert every eligible position, normal and hard in equal ratios
+# between) and phrase budgets rounded over the whole tier.
+name: v3_whole_cut
+extends: holds_kick808_cut
+description: whole-song charts alone, holds cut at the next note, the tier ladder.
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: fit
+    hold_truncate: true
+    hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+    hold_drum_classes: [kick, cymbal, hihat]
+    ladder: {easy_nps: 1.0, min_ratio: 3.0, expert_cap: null}
+    alloc_rounding: total

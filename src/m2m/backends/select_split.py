@@ -76,6 +76,26 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    (of `lead_instruments`) with the most salient eligible events (sum of strength times
    confidence), kept unless another beats it by `lead_switch_margin`; heuristic_v1 then
    chooses among those events only.
+8. Ladder (0.8.0, `ladder`; track C, docs/tracks/C.md "Version 3"): m2m.ladder's targets over
+   each part's activity replace rule 2's (`tier_targets` still override a tier): easy about 1
+   note per second, expert every eligible position, normal and hard in equal ratios between,
+   for every instrument, drum piece and derived whole-song chart alike.
+9. Piece charts (`piece_charts`): one chart per drum-kit piece, heuristic_v1 on that piece's
+   hits (the drums' holds; targets from the piece's own activity; a piece with fewer than
+   `piece_min_slots` eligible positions gets none), and the drums chart per tier made from the
+   piece charts of that tier (m2m.backends.derive with kit lanes): positions paced as
+   heuristic_v1 at the drums' targets, at each one its piece notes on their lanes
+   (`drum_max_hits`, a held lane first, then `drum_priority`), holds as in the piece chart.
+   The contract has no piece field, so the piece charts ride in the drums chart's
+   `stats.pieces`; the beatmap export takes them as the drum-piece maps.
+10. Derived whole-song charts (`mix_rule`): in place of rule 7's, the whole-song charts per tier
+   from the instrument charts of that tier (lead excluded) by a rule of derive.RULES: one
+   lane, every note an instrument chart's note, a long note stopping at the next note; their
+   time basis is the instruments'. Tiers: the ladder over the positions the instrument charts
+   play, or `heuristic`'s tiers without it.
+A chord tone that a harder tier merged into another note on its lane (pitch-rank lanes put two
+pitches on one lane when its window holds more pitches) is merged in the easier tiers too, so
+the tiers nest by event (0.8.0).
 """
 
 from __future__ import annotations
@@ -86,10 +106,12 @@ from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
-from m2m import split
-from m2m.backends import select_heuristic
+from m2m import ladder, split
+from m2m.backends import derive, select_heuristic
+from m2m.backends.derive import Deriver, Source
 from m2m.backends.select_heuristic import DEFAULT_TIERS, HeuristicSelector
 from m2m.jsonio import write_json
+from m2m.ladder import ladder_targets
 from m2m.stages import BackendInfo, SelectorBackend, StageInputs, register
 from m2m.timebase import BarGrid, TempoMap, beat_to_fraction
 
@@ -139,7 +161,10 @@ class SplitSelector(SelectorBackend):
         # 0.4.0: `instrument` and `lanes` fields (the contract's split charts);
         # 0.3.0: holds from heuristic_v1's planner (the default's settings), kicks included;
         # 0.2.1: `off_grid` may list instruments (same charts otherwise)
-        version="0.7.0",
+        # 0.8.0: `ladder` (tier targets from each part's activity), `piece_charts` (the drums
+        #        chart made from drum-piece charts), `mix_rule` (the whole-song charts made from
+        #        the instrument charts; m2m.backends.derive); the same charts without them;
+        version="0.8.2",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -172,30 +197,44 @@ class SplitSelector(SelectorBackend):
         "instrument_holds": DEFAULT_INSTRUMENT_HOLDS,
         # instrument -> tier -> absolute notes per second (rule 2)
         "tier_targets": {"drums": {"easy": DEFAULT_EASY_NPS}},
+        # rule 8 (0.8.0): {easy_nps, min_ratio, expert_cap} (derive.ladder_targets), or None
+        "ladder": None,
+        # rule 9: the drums chart from drum-piece charts (one per kit piece with enough hits)
+        "piece_charts": False,
+        "piece_min_slots": 1,  # a piece with fewer eligible positions gets no chart
+        # rule 10: the whole-song charts from the instrument charts, by this rule (derive.RULES),
+        # or None (rule 7: heuristic_v1's own)
+        "mix_rule": None,
+        "derive": {},  # derive.Deriver settings over `heuristic` (switch_db, melody_parts, ...)
     }
 
     # ---------------------------------------------------------------------------------- #
 
     def code_files(self) -> list[Path]:
-        """heuristic_v1 and m2m.split decide these charts too: part of the cache key."""
+        """heuristic_v1, m2m.split and the derivation decide these charts too: the cache key."""
         files = {*super().code_files(), Path(select_heuristic.__file__), Path(split.__file__)}
-        return sorted(files)
+        return sorted({*files, Path(derive.__file__), Path(ladder.__file__)})
 
     def inner_backends(self) -> list:
-        """The whole-song charts' selector (rule 7), for provenance.models."""
-        return [self._inner()] if self.params["mix_charts"] else []
+        """The whole-song charts' selector (rule 7), for provenance.models; derived whole-song
+        charts (rule 10) are this selector's own."""
+        p = self.params
+        return [self._inner()] if p["mix_charts"] and not p["mix_rule"] else []
 
     def _inner(self, tiers: list[dict] | None = None, inst: str | None = None) -> HeuristicSelector:
         """heuristic_v1 with this selector's settings; `tiers=None` gives the whole-song
         (MIX) selector, exactly heuristic_v1 with `heuristic` parameters. An instrument's
         `instrument_holds` go over `heuristic` for its charts."""
+        return HeuristicSelector(self._inner_params(tiers, inst))
+
+    def _inner_params(self, tiers: list[dict] | None = None, inst: str | None = None) -> dict:
         params = copy.deepcopy(self.params["heuristic"])
         if inst is not None:
             params.update(copy.deepcopy(self.params["instrument_holds"].get(inst) or {}))
         if tiers is not None:
             params["tiers"] = tiers
             params["time_basis"] = self.params["time_basis"]
-        return HeuristicSelector(params)
+        return params
 
     def _stems(self, inst: str) -> set[str]:
         return set(self.params["stems_of"].get(inst, [inst]))
@@ -240,7 +279,7 @@ class SplitSelector(SelectorBackend):
             "instruments": {},
         }
 
-        if p["mix_charts"]:  # rule 7: heuristic_v1's own charts on inp.events alone
+        if p["mix_charts"] and not p["mix_rule"]:  # rule 7: heuristic_v1's own, inp.events alone
             d = out_dir / "mix"
             d.mkdir(parents=True, exist_ok=True)
             charts += self._inner().select(replace(inp, split_events=None), d)
@@ -274,23 +313,170 @@ class SplitSelector(SelectorBackend):
             d = out_dir / inst
             d.mkdir(parents=True, exist_ok=True)
             pool = [{**e, "on_grid": True} if off(e) else e for e in evs]
-            sub = self._inner(tiers, inst).select(replace(inp, events=pool), d)
             by_id = {e["id"]: e for e in evs}
+            kit = inst == "drums" and p["piece_charts"]
+            if kit:  # rule 9
+                sub = self._kit_from_pieces(inp, pool, eligible, span, tiers, d, row, by_id)
+            else:
+                sub = self._inner(tiers, inst).select(replace(inp, events=pool), d)
+            mine = []
             for c in sub:
                 c = self._own(c)
                 c["id"] = split.chart_id(inst, c["tier"])
                 c["stats"]["instrument"] = inst
                 c["instrument"] = inst  # FORMAT.md, charts: instrument (since d9a6710)
-                if p["lanes"]:
+                if kit:
+                    self._kit_lanes(c)
+                elif p["lanes"]:
                     self._lanes(c, inst, by_id, bars)
-                charts.append(c)
+                mine.append(c)
+            if p["lanes"] and not kit:
+                row["chord_tones_nested"] = self._nest_chords(mine, by_id)
+            charts += mine
+        if p["mix_charts"] and p["mix_rule"]:  # rule 10: from the instrument charts
+            d = out_dir / "mix"
+            d.mkdir(parents=True, exist_ok=True)
+            charts = self._derived_mix(inp, charts, events, span, d, report) + charts
         write_json(out_dir / "split.json", report)
         return charts
 
+    # -- derived charts (0.8.0) ---------------------------------------------------------- #
+
+    def _kit_from_pieces(self, inp, pool, eligible, span, tiers, d, row, by_id) -> list[dict]:
+        """Rule 9: a chart per drum piece (heuristic_v1 on that piece's hits, the drums'
+        holds), then the drums chart per tier from the pieces' charts of that tier."""
+        p = self.params
+        pieces: dict[str, dict[str, dict]] = {}
+        rows = {}
+        for piece in split.DRUM_LANES:
+            pev = [e for e in pool if e["class"] == piece]
+            positions = {beat_to_fraction(e["beat"]) for e in pev if eligible(e)}
+            nps = len(positions) / span
+            r = {"events": len(pev), "eligible_positions": len(positions), "nps": round(nps, 4)}
+            r["charted"] = len(positions) >= p["piece_min_slots"]
+            rows[piece] = r
+            if not r["charted"]:
+                continue
+            ptiers = self._targets(f"drums.{piece}", nps)
+            r["target_nps"] = {t["tier"]: t["nps"] for t in ptiers}
+            dd = d / piece
+            dd.mkdir(parents=True, exist_ok=True)
+            sub = self._inner(ptiers, "drums").select(replace(inp, events=pev), dd)
+            pieces[piece] = {c["tier"]: c for c in sub}
+        row["pieces"] = rows
+        sources = {
+            t["tier"]: [
+                Source(piece, f"drums.{piece}.{t['tier']}", n, by_id[n["event"]])
+                for piece, cs in pieces.items()
+                for n in cs[t["tier"]]["notes"]
+            ]
+            for t in tiers
+        }
+        params = {
+            **self._inner_params(tiers, "drums"),
+            **copy.deepcopy(p["derive"]),
+            "rule": "layered",
+            "lanes": "drum_kit",
+            "drum_max_hits": p["drum_max_hits"],
+            "drum_priority": p["drum_priority"],
+        }
+        params = {k: v for k, v in params.items() if k in Deriver.defaults}
+        res = Deriver(params).derive(inp, sources, tiers, d)
+        out = []
+        for t in tiers:
+            name = t["tier"]
+            stats = dict(res[name]["stats"])
+            stats["pieces"] = {
+                piece: {
+                    "chart": f"drums.{piece}.{name}",
+                    "target_nps": cs[name]["stats"]["target_nps"],
+                    "nps": cs[name]["stats"]["nps"],
+                    "holds": cs[name]["stats"]["holds"],
+                    "notes": cs[name]["notes"],
+                }
+                for piece, cs in pieces.items()
+            }
+            out.append(
+                {
+                    "id": name,
+                    "tier": name,
+                    "level": t["level"],
+                    "time_basis": p["time_basis"],
+                    "selector": self.model_id,
+                    "notes": res[name]["notes"],
+                    "stats": stats,
+                }
+            )
+        return out
+
+    @staticmethod
+    def _kit_lanes(chart: dict) -> None:
+        chart["stats"]["lanes"] = {"scheme": "drum_kit", "map": dict(split.DRUM_LANES)}
+        chart["lanes"] = {"count": len(split.DRUM_LANES), "scheme": "drum_kit"}
+        chart["stats"]["chord_notes"] = len(chart["notes"]) - chart["stats"]["positions"]
+
+    def _derived_mix(self, inp, charts, events, span, d, report) -> list[dict]:
+        """Rule 10: the whole-song charts per tier from the instrument charts of that tier."""
+        p = self.params
+        by_id = {e["id"]: e for e in events}
+        sources: dict[str, list[Source]] = defaultdict(list)
+        for c in charts:
+            inst = c.get("instrument")
+            if inst in (None, split.LEAD):
+                continue
+            for n in c["notes"]:
+                sources[c["tier"]].append(Source(inst, c["id"], n, by_id[n["event"]]))
+        base = (
+            p["tiers"]
+            if p["ladder"] is not None
+            else self.params["heuristic"].get("tiers", DEFAULT_TIERS)
+        )
+        hardest = max(base, key=lambda t: t["level"])["tier"]
+        positions = {beat_to_fraction(x.event["beat"]) for x in sources.get(hardest, [])}
+        activity = len(positions) / span
+        if p["ladder"] is not None:
+            tiers = ladder_targets(activity, p["tiers"], **p["ladder"])
+        else:
+            tiers = [dict(t) for t in base]
+        params = {
+            **self._inner_params(tiers),
+            **copy.deepcopy(p["derive"]),
+            "rule": p["mix_rule"],
+            "lanes": None,
+            "stems_of": {i: sorted(self._stems(i)) for i in p["instruments"]},
+        }
+        params = {k: v for k, v in params.items() if k in Deriver.defaults}
+        res = Deriver(params).derive(inp, sources, tiers, d)
+        report["mix"] = {
+            "rule": p["mix_rule"],
+            "activity_nps": round(activity, 4),
+            "target_nps": {t["tier"]: t["nps"] for t in tiers},
+        }
+        return [
+            {
+                "id": t["tier"],
+                "tier": t["tier"],
+                "level": t["level"],
+                "time_basis": p["time_basis"],
+                "selector": self.model_id,
+                "notes": res[t["tier"]]["notes"],
+                "stats": res[t["tier"]]["stats"],
+            }
+            for t in tiers
+        ]
+
     def _targets(self, inst: str, nps: float) -> list[dict]:
-        """The instrument's tiers for heuristic_v1 (rule 2), in `tiers` order."""
+        """The instrument's tiers for heuristic_v1 (rule 2), in `tiers` order; with `ladder`
+        (rule 8), derive.ladder_targets over its activity, `tier_targets` over them."""
         p = self.params
         fixed = p["tier_targets"].get(inst, {})
+        if p["ladder"] is not None:
+            tiers = ladder_targets(nps, p["tiers"], **p["ladder"])
+            for t in tiers:
+                if t["tier"] in fixed:
+                    t["nps"] = float(fixed[t["tier"]])
+                    t.pop("all", None)
+            return tiers
         target: dict[str, float] = {}
         floor = 0.0
         pin = None  # (frac, target) of the last tier an absolute target lifted
@@ -411,6 +597,42 @@ class SplitSelector(SelectorBackend):
         chart["notes"] = [n for _s, _i, n in out]
         chart["stats"]["chord_notes"] = len(chart["notes"]) - len(positions)
         chart["stats"]["holds"] = sum(1 for n in chart["notes"] if n["type"] == "hold")
+
+    @staticmethod
+    def _nest_chords(charts: list[dict], by_id: dict) -> int:
+        """Tiers nest by event (0.8.0): a chord tone of an easier tier that the next harder
+        tier merged into another note (two pitches on one lane of its window) is merged into
+        the note it shares its position with. Returns how many notes that moved."""
+        order = sorted(charts, key=lambda c: -c["level"])
+        moved = 0
+        for harder, easier in zip(order, order[1:], strict=False):
+            played = {n["event"] for n in harder["notes"]}
+            at: dict = defaultdict(list)
+            for n in easier["notes"]:
+                at[tuple(by_id[n["event"]]["beat"])].append(n)
+            gone = set()
+            for notes in at.values():
+                head = next((n for n in notes if n["event"] in played), None)
+                for n in notes:
+                    if n["event"] in played or head is None:
+                        continue
+                    head["merged_events"] = list(
+                        dict.fromkeys(
+                            [
+                                *head.get("merged_events", []),
+                                n["event"],
+                                *n.get("merged_events", []),
+                            ]
+                        )
+                    )
+                    gone.add(id(n))
+            if gone:
+                moved += len(gone)
+                easier["notes"] = [n for n in easier["notes"] if id(n) not in gone]
+                st = easier["stats"]
+                st["chord_notes"] = st.get("chord_notes", 0) - len(gone)
+                st["holds"] = sum(1 for n in easier["notes"] if n["type"] == "hold")
+        return moved
 
     @staticmethod
     def _held(note: dict, e: dict) -> dict:

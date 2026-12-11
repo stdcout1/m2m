@@ -1,0 +1,32 @@
+# Track C, version 3 (docs/tracks/C.md, "Version 3"; DECISIONS, "Version 2: the human's game
+# design"). A candidate for the human's ear: `split` with
+# - piece charts: one chart per drum piece, and the drums chart per tier made from them;
+# - the whole-song charts per tier made from the instrument charts by the rule `melody`
+#   (the vocals, else the strongest pitched part, first); a long note there stops at the next note;
+# - the tier ladder: easy about 1 note per second (at most a third of the part's activity),
+#   expert every eligible position, normal and hard in equal ratios between, for every part;
+# - drum holds ready for the drum that rings: cymbal and hi-hat hits hold once they carry a
+#   length (track E), kicks keep their 808 holds;
+# - phrase budgets rounded over the whole tier (`alloc_rounding: total`), so a sparse part (a
+#   drum piece with a few crashes) keeps its share of notes in easy.
+# The `select` block repeats split's settings: a profile's `select` replaces its parent's.
+name: v3_melody
+extends: split
+description: "version 3 candidate: whole song from the instrument charts (melody), drums from piece charts, tier ladder."
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    instruments: [drums, bass, guitar, piano, vocals]
+    ladder: {easy_nps: 1.0, min_ratio: 3.0, expert_cap: null}
+    tier_targets: {}
+    piece_charts: true
+    mix_rule: melody
+    heuristic:
+      hold_mode: replace
+      hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+      hold_replace_tiers: [easy]
+      hold_drum_classes: [kick, cymbal, hihat]
+      hold_absorb: {easy: true}
+      alloc_rounding: total
