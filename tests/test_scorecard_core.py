@@ -85,3 +85,54 @@ def test_from_ours_times_by_basis_and_holds_on_the_grid():
     grid = core.from_ours({**chart, "time_basis": "grid"}, events, tempo_map, 48000)
     assert grid.start.tolist() == [24000, 48000]
     assert np.all(grid.end[grid.holds] == 72000)
+
+
+def _toy(n=64, sr=1000, lanes=4):
+    start = np.arange(n, dtype=np.int64) * 250 + 1000
+    return core.Notes(
+        id="t",
+        source="ours",
+        sample_rate=sr,
+        start=start,
+        end=np.where(np.arange(n) % 8 == 0, start + 200, -1),
+        lane=np.arange(n) % lanes,
+        beat=[Fraction(i, 2) for i in range(n)],
+        n_lanes=lanes,
+        tier="hard",
+    )
+
+
+def test_corruptions_do_what_they_say():
+    from m2m.scorecard import corrupt
+
+    n = _toy()
+    assert np.all(corrupt.shift(n, 15).start - n.start == 15)
+    assert len(corrupt.drop(n, 0.5)) == 32
+    assert len(corrupt.double(n)) == 128
+    looped = corrupt.loop_bar(n, 1000)
+    assert len(looped) == len(n) and len(set(np.diff(looped.start[looped.lane == 0]))) == 1
+    assert not corrupt.drop_holds(n).holds.any()
+    assert np.all(corrupt.halve_holds(n).end[n.holds] - n.start[n.holds] == 100)
+    assert np.all(corrupt.mirror_lanes(n).lane == 3 - n.lane[np.lexsort((3 - n.lane, n.start))])
+    assert sorted(corrupt.shuffle_lanes(n).start.tolist()) == n.start.tolist()
+    dense = core.Notes(
+        id="d",
+        source="ours",
+        sample_rate=1000,
+        start=np.concatenate([np.arange(0, 8000, 100), np.arange(8000, 16000, 1000)]),
+        end=np.full(88, -1),
+        lane=np.zeros(88, dtype=np.int64),
+    )
+    rev = corrupt.reverse_density(dense)
+    assert (rev.start < 8000).sum() < (rev.start >= 8000).sum()
+    swapped = corrupt.swap_tiers({"easy": n, "expert": corrupt.drop(n, 0.5)})
+    assert len(swapped["easy"]) == 32 and swapped["easy"].tier == "easy"
+
+
+def test_unmet_needs():
+    n = _toy()
+    song = core.Song(item="x", sample_rate=1000, num_samples=100000, audio_path=None)
+    assert core.unmet(("lanes", "beats", "holds", "audio"), n, song) == []
+    assert core.unmet(("tempo_map", "truth"), n, song) == ["tempo_map", "truth"]
+    n.lane[0] = -1
+    assert core.unmet(("lanes",), n, song) == ["lanes"]

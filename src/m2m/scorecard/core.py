@@ -250,7 +250,7 @@ class Metric:
     kind: str
     keys: tuple[Key, ...]
     fn: Callable
-    needs: tuple[str, ...] = ()
+    needs: tuple[str, ...] = ()  # NEEDS
     corruption: str = ""  # the corruption test that guards it (tests/test_scorecard_*.py)
 
 
@@ -270,6 +270,8 @@ def metric(
     headline) or (direction, ref, headline, doc). A key name is unique across the scorecard."""
     if family not in FAMILIES or kind not in KINDS:
         raise ValueError(f"bad family or kind: {family}, {kind}")
+    if any(n not in NEEDS for n in needs):
+        raise ValueError(f"unknown needs {needs}")
 
     def deco(fn: Callable) -> Callable:
         ks = []
@@ -289,6 +291,37 @@ def metric(
         return fn
 
     return deco
+
+
+NEEDS = ("lanes", "beats", "holds", "audio", "tempo_map", "sections", "truth")
+
+
+def unmet(needs: tuple[str, ...], notes: Notes | None, song: Song) -> list[str]:
+    """The needs a metric has that this chart and song cannot meet (the runner then skips the
+    metric for it and records why). `lanes`: the chart has lanes; `beats`: every note has an
+    exact beat; `holds`: the chart has holds; `audio`: always met; `tempo_map`, `sections`:
+    ours; `truth`: the set has exact truth (BMS)."""
+    out = []
+    for need in needs:
+        if need == "lanes":
+            ok = notes is not None and bool(notes.n_lanes) and bool(np.all(notes.lane >= 0))
+        elif need == "beats":
+            ok = (
+                notes is not None
+                and notes.beat is not None
+                and all(b is not None for b in notes.beat)
+            )
+        elif need == "holds":
+            ok = notes is not None and bool(notes.holds.any())
+        elif need == "audio":
+            ok = True
+        elif need in ("tempo_map", "sections", "truth"):
+            ok = getattr(song, need) is not None
+        else:
+            raise ValueError(f"unknown need {need}")
+        if not ok:
+            out.append(need)
+    return out
 
 
 # ------------------------------------------------------------------------------------ #
