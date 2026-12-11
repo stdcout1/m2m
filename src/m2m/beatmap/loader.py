@@ -111,6 +111,11 @@ def _check_header(doc: dict, document: str, where: str) -> None:
         raise BeatmapError(f"{where}: expected a {document} document, got {doc.get('document')!r}")
 
 
+def _point(sync: dict) -> tuple:
+    """A sync point's identity: its reference and bias (its note is prose)."""
+    return (sync.get("reference"), float(sync.get("bias_ms", 0)))
+
+
 def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -287,6 +292,14 @@ class Package:
             self.pitch = list(self.manifest.get("pitch") or [])
             for e in self.pitch:
                 check_relative_path(e["file"])
+            for row in self.manifest.get("parts", []):
+                given = row.get("sync")
+                want = self._timing_sync(row["id"])
+                if given is not None and _point(given) != _point(want):
+                    raise BeatmapError(
+                        f"{path}: sync point of part {row['id']!r} {_point(given)} differs from "
+                        f"the timing block's {_point(want)}"
+                    )
         except (KeyError, TypeError) as e:
             raise BeatmapError(f"{path}: malformed manifest ({type(e).__name__}: {e})") from e
 
@@ -304,6 +317,23 @@ class Package:
     def audio_path(self) -> Path | None:
         f = (self.manifest.get("audio") or {}).get("file")
         return self.root / check_relative_path(f) if f else None
+
+    def _timing_sync(self, part: str) -> dict:
+        t = self.manifest.get("timing") or {}
+        per = (t.get("sync_per_part") or {}).get(part)
+        if per is not None:
+            return dict(per)
+        return {"reference": t.get("sync_reference"), "bias_ms": t.get("sync_bias_ms", 0)}
+
+    def sync_point(self, part: str) -> dict:
+        """What point of a sound a part's times mark: {reference, bias_ms[, note]} (format 1.1:
+        a part listed in timing.sync_per_part marks its own, e.g. vocals at the vowel onset;
+        every other part timing.sync_reference). For a whole-song or lead note, ask for the
+        note's own part (`Note.detail["part"]`)."""
+        row = next((p for p in self.manifest.get("parts", []) if p.get("id") == part), None)
+        if row is not None and row.get("sync") is not None:
+            return dict(row["sync"])
+        return self._timing_sync(part)
 
     def map_ids(self) -> list[str]:
         return [m["id"] for m in self.maps]

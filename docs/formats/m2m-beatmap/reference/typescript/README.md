@@ -95,6 +95,8 @@ for (const ph of lines?.phrases ?? []) {
 await pkg.checkLinks();                     // every `from` link resolves; returns the count
 const hold = map.notes.find((n) => n.type === "hold");
 hold?.detail.release_window_ms;             // [early, late] ms around end_time_ms
+hold?.detail.end_kind;                      // kick, 808, bass_note, cymbal, selector, or none
+pkg.syncPoint("vocals").reference;          // "perceptual_attack": vocals mark the vowel onset
 ```
 
 Beats, for engines that work in them (`tempo.ts`):

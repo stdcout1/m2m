@@ -192,7 +192,8 @@
         "map": "drums.kick.hard",
         "event": "e00012"
       },
-      "release_window_ms": [109, 109]
+      "release_window_ms": [114, 114],
+      "end_kind": "kick"
     },
     {
       "time_ms": 3643,

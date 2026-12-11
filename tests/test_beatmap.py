@@ -153,6 +153,7 @@ REASONS = {
     "band": r"band slot .* names no map",
     "pitch": r"pitch frame",
     "link": r"link to",
+    "sync": r"sync point of part",
 }
 
 
@@ -184,6 +185,12 @@ def test_conformance_cases_with_the_reference_loader():
                     lines = pkg.load_pitch(part)
                     assert len(lines.phrases) == want["phrases"]
                     assert sum(len(ph.frames.sample) for ph in lines.phrases) == want["frames"]
+                for part, want in case["sync"].items():
+                    got = pkg.sync_point(part)
+                    assert (got["reference"], got["bias_ms"]) == (
+                        want["reference"],
+                        want["bias_ms"],
+                    ), (case["id"], part)
         elif case["stage"] == "manifest":
             with pytest.raises(BeatmapError, match=REASONS[case["reason"]]):
                 load_package(root)

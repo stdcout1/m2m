@@ -13,8 +13,9 @@
  *     pkg.audioFile;  // play this file (relative to the manifest); time 0 is its first frame
  *
  * Format 1.1 adds, all optional to use: `pkg.bandSlots` (the parts several players can take at
- * once), `await pkg.loadPitch("vocals")` (pitch lines for a microphone, or null) and
- * `await pkg.checkLinks()` (every derived-from link resolves).
+ * once), `await pkg.loadPitch("vocals")` (pitch lines for a microphone, or null),
+ * `await pkg.checkLinks()` (every derived-from link resolves) and `pkg.syncPoint(part)` (what
+ * point of a sound a part's times mark: vocals may mark the vowel onset).
  *
  * Compatibility (the format's policy): a reader of major version 1 reads every 1.y document
  * and ignores fields it does not know; it refuses another major version.
@@ -77,6 +78,8 @@ export interface NoteDetail {
   from?: { map: string; event: string };
   /** 1.1, holds: suggested [early, late] release window in ms around end_time_ms. */
   release_window_ms?: [number, number];
+  /** 1.1, holds: kick, 808, bass_note, cymbal (a measured length) or selector; absent: unmeasured. */
+  end_kind?: string;
   ext?: Extensions;
   [field: string]: unknown;
 }
@@ -183,6 +186,31 @@ export interface TimingConvention {
   measured?: { times: number; max_error_ms: number; within_ms: Record<string, number> };
   sync_reference?: string | null;
   sync_bias_ms?: number;
+  /** 1.1: parts whose times mark another point than sync_reference (e.g. vocals). */
+  sync_per_part?: Record<string, SyncPoint>;
+}
+
+/** What point of a sound a time marks (m2m-chart sync_convention). */
+export interface SyncPoint {
+  reference: string | null;
+  bias_ms: number;
+  note?: string;
+}
+
+/** 1.1: the measured accuracy of one kind of hold end (track E). */
+export interface EndAccuracy {
+  kind: string;
+  holds: number;
+  lengths?: string;
+  /** Added to the release window; null where the error exceeds 100 ms for 5 % of ends or more. */
+  margin_ms: number | null;
+  measured: {
+    set: string;
+    pairs: number;
+    end_within_ms: Record<string, number>;
+    end_err_signed_median_ms: number;
+    end_err_p95_ms?: number;
+  }[];
 }
 
 export interface PartEntry {
@@ -197,10 +225,14 @@ export interface PartEntry {
   release?: {
     base_ms: number;
     beat_fraction: [number, number];
-    end_timing_p95_ms: number | null;
-    end_timing_measured: boolean;
-    end_timing_source?: string | null;
+    holds?: number;
+    end_accuracy?: EndAccuracy[];
+    holds_ended_by_selector?: number;
+    holds_unmeasured?: number;
+    end_accuracy_source?: string | null;
   };
+  /** 1.1: what point of a sound this part's times mark. */
+  sync?: SyncPoint;
   stem?: string | null;
 }
 
@@ -528,6 +560,20 @@ export function parseManifest(doc: unknown, where = "manifest.json"): ManifestDo
     );
     checkRelativePath((e as Obj).file as string, where);
   });
+  const parts = doc.parts ?? [];
+  need(Array.isArray(parts), where, "'parts' must be an array");
+  const timing = isObject(doc.timing) ? doc.timing : {};
+  for (const row of parts as unknown[]) {
+    need(isObject(row) && typeof row.id === "string", where, "a part needs a string 'id'");
+    if (row.sync == null) continue;
+    const given = pointKey(row.sync as Obj);
+    const want = pointKey(timingSync(timing, row.id as string));
+    need(
+      given === want,
+      where,
+      `sync point of part ${JSON.stringify(row.id)} ${given} differs from the timing block's ${want}`,
+    );
+  }
   const files = doc.files ?? [];
   need(Array.isArray(files), where, "'files' must be an array");
   files.forEach((f: unknown, i) => {
@@ -538,6 +584,17 @@ export function parseManifest(doc: unknown, where = "manifest.json"): ManifestDo
     );
   });
   return doc as unknown as ManifestDocument;
+}
+
+function timingSync(timing: Obj, part: string): Obj {
+  const per = isObject(timing.sync_per_part) ? timing.sync_per_part[part] : undefined;
+  if (isObject(per)) return per;
+  return { reference: timing.sync_reference ?? null, bias_ms: timing.sync_bias_ms ?? 0 };
+}
+
+/** A sync point's identity: its reference and bias (its note is prose). */
+function pointKey(p: Obj): string {
+  return JSON.stringify([p.reference ?? null, Number(p.bias_ms ?? 0)]);
 }
 
 /** The song document: header, and the arrays a game walks (tempo, timing points, beats). */
@@ -765,6 +822,17 @@ export class Package {
   /** 1.1: the parts several players can take at once (empty before 1.1). */
   get bandSlots(): BandSlot[] {
     return [...(this.manifest.band?.slots ?? [])];
+  }
+
+  /**
+   * 1.1: what point of a sound a part's times mark (a part listed in timing.sync_per_part marks
+   * its own, e.g. vocals at the vowel onset; every other part timing.sync_reference). For a
+   * whole-song or lead note, ask for the note's own part (`note.part`).
+   */
+  syncPoint(part: string): SyncPoint {
+    const row = (this.manifest.parts ?? []).find((p) => p.id === part);
+    if (row?.sync) return { ...row.sync };
+    return timingSync((this.manifest.timing ?? {}) as unknown as Obj, part) as unknown as SyncPoint;
   }
 
   /** 1.1: a part's pitch lines, or null when the package has none. */

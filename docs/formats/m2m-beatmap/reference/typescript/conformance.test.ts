@@ -58,6 +58,8 @@ interface Case {
   /** 1.1: derived-from links a reader finds, and pitch lines per part. */
   links?: number;
   pitch?: Record<string, { phrases: number; frames: number }>;
+  /** 1.1: each part's sync point. */
+  sync?: Record<string, { reference: string | null; bias_ms: number }>;
 }
 
 const conformance = JSON.parse(readFileSync(join(FIXTURES, "conformance.json"), "utf8")) as {
@@ -80,6 +82,7 @@ const REASONS: Record<string, RegExp> = {
   band: /band slot .* names no map/,
   pitch: /pitch frame/,
   link: /link to/,
+  sync: /sync point of part/,
 };
 
 function rejectsFor(c: Case): RegExp | typeof BeatmapError {
@@ -125,6 +128,10 @@ describe("conformance.json", () => {
             assert.ok(lines, `pitch lines of ${part}`);
             assert.equal(lines.phrases.length, want.phrases);
             assert.equal(lines.phrases.reduce((a, ph) => a + ph.frames.sample.length, 0), want.frames);
+          }
+          for (const [part, want] of Object.entries(c.sync ?? {})) {
+            const got = pkg.syncPoint(part);
+            assert.deepEqual([got.reference, got.bias_ms], [want.reference, want.bias_ms], part);
           }
         }
       } else if (c.stage === "manifest") {

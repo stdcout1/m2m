@@ -35,7 +35,8 @@
       }
     },
     "sync_reference": "onset_strength_peak",
-    "sync_bias_ms": 0
+    "sync_bias_ms": 0,
+    "sync_per_part": {}
   },
   "song_file": "song.json",
   "parts": [
@@ -54,9 +55,16 @@
       "release": {
         "base_ms": 100,
         "beat_fraction": [1, 4],
-        "end_timing_p95_ms": null,
-        "end_timing_measured": false,
-        "end_timing_source": null
+        "holds": 2,
+        "end_accuracy": [],
+        "holds_ended_by_selector": 0,
+        "holds_unmeasured": 2,
+        "end_accuracy_source": null
+      },
+      "sync": {
+        "reference": "onset_strength_peak",
+        "bias_ms": 0,
+        "note": "Times mark the peak of the onset-strength envelope of each attack."
       },
       "stem": null
     }

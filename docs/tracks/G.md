@@ -12,12 +12,12 @@ builds on: band and single player are both first-class; keyboard input with 3 to
 vocal player picks microphone or buttons; releases are judged loosely (about 100 ms or a
 fraction of a beat); the whole-song chart becomes a one-way derivation of the instrument charts,
 and the drum chart a derivation of the piece charts (track C builds them). Rebased on main
-(1aba759) first.
+(1aba759) first, then on bd6e755 after tracks E, C, V and B merged (below, "After the merges").
 
 **Summary.**
 - **Format 1.1.0**, all additive: a 1.0 reader reads 1.1 packages. Golden packages, the
-  conformance suite (17 cases, 3 new rejects and a new `derived` package) and both reference
-  readers follow it.
+  conformance suite (19 cases: 4 new rejects, and new `derived` and `split_v1` packages) and
+  both reference readers follow it.
 - **Pitch lines for a microphone** (`pitch/vocals.json`): the vocal stem's F0 contour, per
   phrase, one frame every 10 ms, from **CREPE tiny** (torchcrepe 0.0.24, MIT). On RWC-P's 30
   separated vocal stems against AIST's hand-corrected F0, CREPE tiny beats pYIN (librosa, ISC)
@@ -35,11 +35,103 @@ and the drum chart a derivation of the piece charts (track C builds them). Rebas
   may choose (any tier), its inputs (`buttons`, plus `microphone` where pitch lines exist), and
   its stem. The guide covers muting a missed part (measured below) and keeping parts in sync.
 - **Derived-from links**: `notes[].from: {map, event}`, one way, checked by the exporter and both
-  readers. The canonical shape is a contract diff for the coordinator to agree with track C:
-  `docs/tracks/G/derivation-contract.diff`.
+  readers. Track C's derived charts get them from the derivation's own rule. Every derived note
+  is linked on bladee and on Highway to Hell, under all four rules. The canonical shape is a
+  contract diff for the coordinator: `docs/tracks/G/derivation-contract.diff`. C's charts,
+  converted to it, validate with no error.
 - **Releases**: every hold carries `release_window_ms: [early, late]`, the larger of 100 ms and
-  a quarter beat, cut at the hold's start and at the next note on the lane. `parts[].release`
-  holds the rule and a `null` end accuracy, until track E reports one.
+  a quarter beat plus the measured error of its kind of end, cut at the hold's start and at
+  the next note on the lane. `parts[].release.end_accuracy` carries track E's measured end
+  accuracy per kind: kick and 808 ends, Basic Pitch bass notes, cymbal ring-outs.
+- **Sync point per part**: vocals now mark the vowel onset (track V). Each part states its point
+  (`parts[].sync`, `timing.sync_per_part`), and the readers return it per part.
+
+### After the merges (rebased on bd6e755, 2026-12-11)
+
+The coordinator's follow-up: rebase onto main with tracks E, C, V and B merged, and reconcile.
+
+- **Conflicts.**
+  - `src/m2m/beatmap/export.py`: kept C's source of the drum-piece maps (`stats.pieces`,
+    `source.piece_chart`) beside my canonical piece charts, with the 1.1 additions on top.
+    `docs/formats/m2m-beatmap.md` merged without a conflict.
+  - `src/m2m/cli.py`: kept E's ring model and my pitch trackers in `m2m backends`.
+  - C's `source.piece_chart` was not in the map schema, so a strict check refused it once a
+    fixture exercised it. It is in the schema now.
+- **Piece maps of a derived kit.** C's exporter still dropped a piece whose hardest tier has
+  fewer than 16 notes, as the 1.0 filter does. With C's piece charts that breaks two things: the
+  kit notes taken from that piece would link to nothing, and a band splitting the kit by piece
+  would miss it. So when the kit is made from piece charts, every piece chart with a note is
+  exported, with a warning under 16 notes. On Highway to Hell that is the tom: 14 notes, in
+  expert only, so its easier tiers are empty maps (the check `empty`).
+- **Links from C's derivation.** C's charts carry no link field, but the derivation fixes each
+  note's source. A whole-song note is the note of its event in the instrument chart of the same
+  tier (lead excluded); a kit note is the note of its event in the piece chart of the same tier.
+  - The exporter recognises the two derived kinds by `stats.rule`, which only
+    `m2m.backends.derive` writes: with `stats.pieces` on a drums chart, or `stats.parts` on a
+    whole-song chart, from `select.split_v1`.
+  - It links every such note. A note found in no source map, or in several, is an export error.
+    The default profile derives nothing, so its packages have no links.
+  - Coverage, at bd6e755, `v3_<rule>` profiles, bladee at `--bpm 150` and Highway to Hell with
+    its true stems (as C ran them), `shared/cache/track_g/v3/`:
+
+    | Song | Rules | Whole-song notes linked | Kit notes linked | Links checked by the reader |
+    |---|---|---|---|---|
+    | bladee (150 BPM) | layered, prominent, pulse_changes, melody | 1,871 / 1,871 each | 1,610 / 1,610 each | 3,481 each |
+    | Highway to Hell (track B's render `5638e191461f`) | the same four | 2,270 / 2,270 each | 1,199 / 1,199 each | 3,469 each |
+
+    Kit notes come from kick, snare and hi-hat on bladee, and from all five pieces on the
+    render. Whole-song notes come from drums, bass and vocals on bladee, and from drums, bass
+    and guitar on the render (B's renders chart their vocal melody as `other`, which no part
+    charts).
+- **The derivation contract.** I applied the diff to a copy of bd6e755's `spec/`. It applies,
+  and I regenerated it there, so the hunks match bd6e755 exactly; only the offsets moved. Then I
+  converted C's eight charts above to its shape (piece charts out of `stats.pieces` into charts
+  with `piece`, and `from` on every derived note, by the same rule). Each validates with 0
+  errors under the proposed validator: links, the derived-hold rule, piece classes,
+  `(instrument, piece, tier)` uniqueness, no cycles. C's charts as they are validate under both
+  the current and the proposed spec. **What C's charts would need for the contract** (nothing
+  else the diff assumes is missing):
+  1. Piece charts as charts of the file: `id` `drums.<piece>.<tier>`, `instrument` `drums`,
+     `piece`, `tier`, `level`, `time_basis`, `selector`, `stats`, instead of riding in
+     `stats.pieces`. Empty ones can be left out (the tom's easier tiers).
+  2. `from: {chart, event}` on each derived note. `Source.chart` in `m2m.backends.derive`
+     already holds that chart id (`drums.<piece>.<tier>` for kit notes, the instrument chart's
+     id for whole-song notes), so this is one line each in `_derived_notes` and `_kit_notes`.
+- **Release accuracy (track E).** `parts[].release.end_accuracy` lists, per kind of end present
+  in the part, E's figures from "Ends at a loose tolerance": the test set, pairs, share within
+  5/10/20/50/100 ms, and signed median. Each hold names its kind (`end_kind`).
+  - The kinds are the lengths from a measured backend: `kick` (one sound with the 808), `808`
+    (`lattice.bass808`), `bass_note` (Basic Pitch), and `cymbal` (`lattice.ring`, which is off by
+    default, so cymbals only hold when it is on).
+  - Guitar, piano, vocal and other Basic Pitch lengths, and hi-hat ring-outs, are counted as
+    unmeasured. So are holds the selector stopped at the next note (`selector`), whose end is
+    the next press.
+  - The window adds the kind's `margin_ms`: kick 4.7 ms (E's measured p95) and 808 5 ms (96.6 %
+    within 5 ms; E reports no p95 for it). Basic Pitch bass notes (73 to 76 % within 100 ms) and
+    cymbals have no tolerance holding 95 %, so their margin is null and nothing is added.
+  - The guide advises not failing those holds on their release. The 1.1 fields
+    `end_timing_p95_ms`, `end_timing_measured` and `end_timing_source` are replaced (1.1.0 was
+    not released).
+  - On bladee (layered): the drums' 910 holds are all `kick`, and the bass's 433 are 426 `808`
+    and 7 `bass_note`. Of the whole-song chart's 150, 47 were stopped by the selector. On the
+    render, no kick holds (sustain 0.4.0: no 808), 53 `bass_note` holds in the bass, and 66
+    unmeasured guitar holds.
+- **Sync point per part (track V's contract).** `split` now times vocals at the vowel onset,
+  and the chart says so in `sync_convention.per_instrument.vocals` (`perceptual_attack`).
+  - The manifest copied only the chart-level `sync_reference`, which misstated the vocals.
+  - Now `parts[].sync` gives each part its point: its `per_instrument` entry, else the chart's
+    own. `timing.sync_per_part` copies the overrides, and `timing.sync_reference` stays the
+    chart's own for 1.0 readers.
+  - A whole-song or `lead` note marks the point of its own `part` (the note field, now written
+    for `lead` too). This matters for C's derived whole-song charts, which carry vocal notes.
+  - Both readers return `sync_point(part)` / `syncPoint(part)`, and refuse a manifest whose
+    `parts[].sync` contradicts `timing` (reject case `sync_mismatch`, reason `sync`).
+  - On bladee, vocals map to `perceptual_attack` and full, drums and bass to `attack_start`.
+- **Conformance.** A new golden package, `split_v1`, is song_34 in split_v1's derived shape: piece
+  charts in `stats.pieces`, whole-song charts from the same-tier instrument charts, and a vocals
+  part marked `perceptual_attack`. It validates strictly under today's contract. The exporter
+  links all 131 of its derived notes. The conformance cases give every part's `sync`, and both
+  readers check it.
 
 ### Vocals for a microphone
 
@@ -241,8 +333,9 @@ right); not listened to by the human yet.
   It does not bump `m2m-chart/0.1`: the schema's `format` is a constant, so a bump would refuse
   every cached chart; the coordinator decides.
 - **Exporter support now**: canonical piece charts are exported as `drums.<piece>.<tier>`
-  (`source.chart`, no filter); without them the 1.0 filter still applies. `from` is translated
-  chart id to map id. Tested on the `derived` golden fixture: song_34's first 6 s with piece
+  (`source.chart`, no filter). So are C's piece charts in `stats.pieces` (`source.piece_chart`).
+  Without either, the 1.0 filter still applies. `from` is translated chart id to map id. C's
+  derived charts are linked by their rule (above, "After the merges"). Tested on the `derived` golden fixture: song_34's first 6 s with piece
   charts, kit-to-piece links, a vocals part (bass notes two octaves up) with synthetic pitch
   lines, and whole-song-to-instrument links (139 links in 27 maps).
 - The patched validator caught a flaw in my own first fixture: piece notes kept the kit note's
@@ -252,12 +345,11 @@ right); not listened to by the human yet.
 ### Releases
 
 - Per hold, `release_window_ms: [early, late]`: `w = ceil(max(100 ms, beat/4 at the hold's
-  end) + end p95)`; `early = min(w, hold length)`; `late = min(w, gap to the next note on the
-  lane)`, so 0 where the next press is the release (`hold_release`). At 138 BPM, `w` = 109 ms.
-- `parts[].release`: `base_ms` 100, `beat_fraction` [1, 4], `end_timing_p95_ms` `null`,
-  `end_timing_measured` false. **Track E's end accuracy goes into `END_P95_MS` in
-  `src/m2m/beatmap/export.py`** (ms per part, with `END_P95_SOURCE`): the windows widen by it
-  and the manifest says measured. Nothing else changes.
+  end) + margin of its end_kind)`; `early = min(w, hold length)`; `late = min(w, gap to the
+  next note on the lane)`, so 0 where the next press is the release (`hold_release`). At 138
+  BPM, `w` = 109 ms, and 114 ms for a kick or 808 end.
+- `parts[].release`: `base_ms` 100, `beat_fraction` [1, 4], and track E's end accuracy per kind
+  (`END_ACCURACY` in `src/m2m/beatmap/export.py`; above, "After the merges").
 - The guide: a release inside the window completes the hold; holding past it completes it too;
   an early release scores a partial hold, not a miss.
 
@@ -273,8 +365,8 @@ right); not listened to by the human yet.
 | `src/m2m/beatmap/loader.py`, `reference/typescript/m2m-beatmap.ts` | `band_slots`/`bandSlots`, `load_pitch`/`loadPitch`, `check_links`/`checkLinks`, link and path checks. |
 | `src/m2m/beatmap/audition.py` | `render_pitch`: the pitch lines as a tone. |
 | `src/m2m/schemas/beatmap/` | manifest and map 1.1 fields; new `pitch.schema.json` (copies in `docs/formats/m2m-beatmap/`). |
-| `src/m2m/beatmap/conformance.py`, `tests/fixtures/beatmap/` | The `derived` golden package; reject cases `dangling_link`, `band_unknown_map`, `pitch_unvoiced_with_pitch`. |
-| `tests/test_beatmap_v11.py` | 18 tests: links, piece charts, release windows, band, pitch lines, phrases, gate, bias, both trackers (skipped without their env), the cache, the audition, the contract diff. |
+| `src/m2m/beatmap/conformance.py`, `tests/fixtures/beatmap/` | The `derived` and `split_v1` golden packages; reject cases `dangling_link`, `band_unknown_map`, `pitch_unvoiced_with_pitch`, `sync_mismatch`. |
+| `tests/test_beatmap_v11.py` | 22 tests: links (canonical and from C's derivation), piece charts, release windows and end kinds, sync points, band, pitch lines, phrases, gate, bias, both trackers (skipped without their env), the cache, the audition, the contract diff. |
 | `src/m2m/cli.py` | `--pitch`, `--vocal-stem`; `audition PKG --pitch PART`; trackers in `m2m backends`. |
 
 **Reproduce** (version 2):
@@ -293,12 +385,13 @@ m2m audition shared/cache/track_g/v2/rwc_p048_pkg --pitch vocals --mode split
 
 ### Open items for the coordinator (version 2)
 
-1. **The derivation contract** (`docs/tracks/G/derivation-contract.diff`), to agree with track
-   C's design: field names (`piece`, `from.chart`, `from.event`), whether a derived note may
-   name a merged event, and whether to bump `m2m-chart/0.1`. The exporter and both readers
-   already handle the shape; if C's differs, only `_note` in the exporter and the fixture
-   change.
-2. **Track E's end accuracy**: one number per part into `END_P95_MS`.
+1. **The derivation contract** (`docs/tracks/G/derivation-contract.diff`, regenerated on
+   bd6e755): your review against C's code, and whether to bump `m2m-chart/0.1`. C's charts
+   need the two changes listed in "After the merges" to carry it. Once they do, the exporter
+   takes the links from the chart and the rule-based linking becomes a fallback.
+2. **The release margin for Basic Pitch bass ends.** E reports no 95th percentile for them, and
+   fewer than 95 % lie within 100 ms, so the windows add nothing and the guide asks for leniency.
+   If E publishes per-kind percentiles, `END_ACCURACY` takes them.
 3. **Lines follow the whole vocal stem**, backing vocals included (voicing false alarm 0.5
    against AIST's lead). A lead-only line would need a lead/backing split or a lead-melody
    model; the judging advice tolerates it meanwhile.

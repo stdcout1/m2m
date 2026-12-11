@@ -35,7 +35,8 @@
       }
     },
     "sync_reference": "attack_start",
-    "sync_bias_ms": 0
+    "sync_bias_ms": 0,
+    "sync_per_part": {}
   },
   "song_file": "song.json",
   "parts": [
@@ -54,9 +55,16 @@
       "release": {
         "base_ms": 100,
         "beat_fraction": [1, 4],
-        "end_timing_p95_ms": null,
-        "end_timing_measured": false,
-        "end_timing_source": null
+        "holds": 0,
+        "end_accuracy": [],
+        "holds_ended_by_selector": 0,
+        "holds_unmeasured": 0,
+        "end_accuracy_source": null
+      },
+      "sync": {
+        "reference": "attack_start",
+        "bias_ms": 0,
+        "note": "Each sample marks the first sample of a sound: detector biases are measured against synthetic events whose ground truth is the sound's first sample (m2m calibrate)."
       },
       "stem": null
     },
@@ -75,9 +83,38 @@
       "release": {
         "base_ms": 100,
         "beat_fraction": [1, 4],
-        "end_timing_p95_ms": null,
-        "end_timing_measured": false,
-        "end_timing_source": null
+        "holds": 4,
+        "end_accuracy": [
+          {
+            "kind": "kick",
+            "holds": 4,
+            "lengths": "a kick's length from the 808 it is one sound with (m2m.sustain 0.4.0)",
+            "margin_ms": 4.7,
+            "measured": [
+              {
+                "set": "808 set",
+                "pairs": 225,
+                "end_within_ms": {
+                  "5": 0.96,
+                  "10": 0.978,
+                  "20": 0.982,
+                  "50": 0.982,
+                  "100": 0.987
+                },
+                "end_err_signed_median_ms": -1.3,
+                "end_err_p95_ms": 4.7
+              }
+            ]
+          }
+        ],
+        "holds_ended_by_selector": 0,
+        "holds_unmeasured": 0,
+        "end_accuracy_source": "docs/tracks/E.md, \"Ends at a loose tolerance\" (shared/results/E/ends/*__df41a8c.json, shared/results/E/ring/*__ba914ab.json)"
+      },
+      "sync": {
+        "reference": "attack_start",
+        "bias_ms": 0,
+        "note": "Each sample marks the first sample of a sound: detector biases are measured against synthetic events whose ground truth is the sound's first sample (m2m calibrate)."
       },
       "stem": null
     },
@@ -96,9 +133,69 @@
       "release": {
         "base_ms": 100,
         "beat_fraction": [1, 4],
-        "end_timing_p95_ms": null,
-        "end_timing_measured": false,
-        "end_timing_source": null
+        "holds": 37,
+        "end_accuracy": [
+          {
+            "kind": "808",
+            "holds": 16,
+            "lengths": "an 808 note on the bass stem (lattice.bass808)",
+            "margin_ms": 5,
+            "measured": [
+              {
+                "set": "808 set",
+                "pairs": 207,
+                "end_within_ms": {
+                  "5": 0.966,
+                  "10": 0.981,
+                  "20": 0.986,
+                  "50": 0.986,
+                  "100": 0.986
+                },
+                "end_err_signed_median_ms": -1.4
+              }
+            ]
+          },
+          {
+            "kind": "bass_note",
+            "holds": 21,
+            "lengths": "a Basic Pitch bass note (events.bp_attack)",
+            "margin_ms": null,
+            "measured": [
+              {
+                "set": "Slakh test split",
+                "pairs": 3099,
+                "end_within_ms": {
+                  "5": 0.053,
+                  "10": 0.105,
+                  "20": 0.191,
+                  "50": 0.46,
+                  "100": 0.726
+                },
+                "end_err_signed_median_ms": 47.6
+              },
+              {
+                "set": "BabySlakh",
+                "pairs": 1703,
+                "end_within_ms": {
+                  "5": 0.097,
+                  "10": 0.173,
+                  "20": 0.289,
+                  "50": 0.544,
+                  "100": 0.763
+                },
+                "end_err_signed_median_ms": 35.2
+              }
+            ]
+          }
+        ],
+        "holds_ended_by_selector": 0,
+        "holds_unmeasured": 0,
+        "end_accuracy_source": "docs/tracks/E.md, \"Ends at a loose tolerance\" (shared/results/E/ends/*__df41a8c.json, shared/results/E/ring/*__ba914ab.json)"
+      },
+      "sync": {
+        "reference": "attack_start",
+        "bias_ms": 0,
+        "note": "Each sample marks the first sample of a sound: detector biases are measured against synthetic events whose ground truth is the sound's first sample (m2m calibrate)."
       },
       "stem": null
     }
@@ -227,7 +324,7 @@
     {
       "id": "drums.hard",
       "file": "maps/drums.hard.json",
-      "sha256": "9984cdb60aafbd356c18fd99e702d397ab18563b3bd7cd8b6c054d525c1a31c6",
+      "sha256": "1a00b784f9c987d133539b321a01cd11f580896b84d0736b7033bf28dd9360fa",
       "part": "drums",
       "piece": null,
       "tier": "hard",
@@ -307,7 +404,7 @@
     {
       "id": "drums.kick.hard",
       "file": "maps/drums.kick.hard.json",
-      "sha256": "6e55b28c385cca52ee0c10e9e6c0ee53b36ce6f760749e6f0c967433cae39c81",
+      "sha256": "acf7b44043f7f12015a601d307b7407f769320fbc708ab29c4310b883d045252",
       "part": "drums",
       "piece": "kick",
       "tier": "hard",
@@ -549,7 +646,7 @@
     {
       "id": "bass.hard",
       "file": "maps/bass.hard.json",
-      "sha256": "5ab041a59efbed910ce04943b32c9da4ed8ad26d149913d54e3f43d1184241fe",
+      "sha256": "f1b9747f073b60e92777e75fd29b88ff92cc4565e10adb5c7538effd7bcbe11d",
       "part": "bass",
       "piece": null,
       "tier": "hard",
@@ -571,7 +668,7 @@
     {
       "id": "bass.expert",
       "file": "maps/bass.expert.json",
-      "sha256": "4fe02a8a6ac551cace103b57aeb8eb2b94461f22ee5abf57a23d45979a427bc3",
+      "sha256": "32bf17b07850763ff81531aac145676ab24c35954dd79af3d37f611dd0f02f6c",
       "part": "bass",
       "piece": null,
       "tier": "expert",
@@ -608,11 +705,11 @@
     {"file": "maps/full.expert.json", "sha256": "0306515de304854d38abb2dab0ff0eec4968d689395e4bf765cf76903fbb25e4", "bytes": 25445},
     {"file": "maps/drums.easy.json", "sha256": "cd21e63993696f52491dc32fdb8043e50aae526038db4e7ec2d2a82ed133ea31", "bytes": 9626},
     {"file": "maps/drums.normal.json", "sha256": "92e788654793d05b4b608b9b6eda0996c6dd1f19c81d7c600a3630378b2868d3", "bytes": 23245},
-    {"file": "maps/drums.hard.json", "sha256": "9984cdb60aafbd356c18fd99e702d397ab18563b3bd7cd8b6c054d525c1a31c6", "bytes": 29741},
+    {"file": "maps/drums.hard.json", "sha256": "1a00b784f9c987d133539b321a01cd11f580896b84d0736b7033bf28dd9360fa", "bytes": 29781},
     {"file": "maps/drums.expert.json", "sha256": "584d0ee85daa057e70277251f43576bb27bcb2bc5cb5e1ad267a7337b2ac9ba2", "bytes": 34979},
     {"file": "maps/drums.kick.easy.json", "sha256": "6d0800f7fe21d10665f86ac96c891da4f9ca50ca81b06b760eee36192472300d", "bytes": 5874},
     {"file": "maps/drums.kick.normal.json", "sha256": "d7371e1f1867fd2aa12ae0eec84f484d33292f7ce165f353eb5418e0304c0e67", "bytes": 8468},
-    {"file": "maps/drums.kick.hard.json", "sha256": "6e55b28c385cca52ee0c10e9e6c0ee53b36ce6f760749e6f0c967433cae39c81", "bytes": 8494},
+    {"file": "maps/drums.kick.hard.json", "sha256": "acf7b44043f7f12015a601d307b7407f769320fbc708ab29c4310b883d045252", "bytes": 8534},
     {"file": "maps/drums.kick.expert.json", "sha256": "11e683295fc442c95f62ccdbb60fd8e748454e090bea94e885b49622dbaa5fb5", "bytes": 8292},
     {"file": "maps/drums.snare.easy.json", "sha256": "546581a816d6f81c86ece9b663a0f863b9748a2c680616e9189ad85df4098940", "bytes": 4630},
     {"file": "maps/drums.snare.normal.json", "sha256": "ff54f48f453844b160105db877bcc8d923a4c5e626e90479b47936ac87ba6913", "bytes": 5873},
@@ -624,8 +721,8 @@
     {"file": "maps/drums.hihat.expert.json", "sha256": "0dbaf3abbf45b43ff123da7671704cede324057b6eb7a8c65ea2e7ac012c255e", "bytes": 22566},
     {"file": "maps/bass.easy.json", "sha256": "a0f34d71f9c61a351830906b883814d0b323d08e4e006d3c52e515762fbce190", "bytes": 3219},
     {"file": "maps/bass.normal.json", "sha256": "5d0ed43c87bb228d039e1e58736b7a58f790eea5b7f79ac0a0e1bc34b6698ea2", "bytes": 5656},
-    {"file": "maps/bass.hard.json", "sha256": "5ab041a59efbed910ce04943b32c9da4ed8ad26d149913d54e3f43d1184241fe", "bytes": 12107},
-    {"file": "maps/bass.expert.json", "sha256": "4fe02a8a6ac551cace103b57aeb8eb2b94461f22ee5abf57a23d45979a427bc3", "bytes": 17817}
+    {"file": "maps/bass.hard.json", "sha256": "f1b9747f073b60e92777e75fd29b88ff92cc4565e10adb5c7538effd7bcbe11d", "bytes": 12484},
+    {"file": "maps/bass.expert.json", "sha256": "32bf17b07850763ff81531aac145676ab24c35954dd79af3d37f611dd0f02f6c", "bytes": 18269}
   ],
   "provenance": {
     "canonical_chart": {

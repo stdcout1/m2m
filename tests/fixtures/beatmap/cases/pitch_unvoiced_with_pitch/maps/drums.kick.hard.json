@@ -39,7 +39,7 @@
   "notes": [
     {"time_ms": 600, "lane": 0, "type": "tap", "sample": 26458, "beat": [0, 0, 1], "event": "e00001", "piece": "kick", "strength": 0.752, "confidence": 0.752, "timing_confidence": 1.0, "on_grid": true},
     {"time_ms": 1905, "lane": 0, "type": "tap", "sample": 83991, "beat": [3, 0, 1], "event": "e00006", "piece": "kick", "strength": 0.784, "confidence": 0.784, "timing_confidence": 1.0, "on_grid": true},
-    {"time_ms": 3210, "lane": 0, "type": "hold", "end_time_ms": 3644, "sample": 141561, "end_sample": 160705, "beat": [6, 0, 1], "end_beat": [7, 0, 1], "event": "e00012", "piece": "kick", "strength": 0.712, "confidence": 0.712, "timing_confidence": 1.0, "on_grid": true, "release_window_ms": [109, 109]},
+    {"time_ms": 3210, "lane": 0, "type": "hold", "end_time_ms": 3644, "sample": 141561, "end_sample": 160705, "beat": [6, 0, 1], "end_beat": [7, 0, 1], "event": "e00012", "piece": "kick", "strength": 0.712, "confidence": 0.712, "timing_confidence": 1.0, "on_grid": true, "release_window_ms": [114, 114], "end_kind": "kick"},
     {"time_ms": 4515, "lane": 0, "type": "tap", "sample": 199097, "beat": [9, 0, 1], "event": "e00021", "piece": "kick", "strength": 0.862, "confidence": 0.862, "timing_confidence": 1.0, "on_grid": true},
     {"time_ms": 5819, "lane": 0, "type": "tap", "sample": 256617, "beat": [12, 0, 1], "event": "e00030", "piece": "kick", "strength": 0.805, "confidence": 0.805, "timing_confidence": 1.0, "on_grid": true}
   ]

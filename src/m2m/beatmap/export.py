@@ -40,6 +40,7 @@ from __future__ import annotations
 import json
 import math
 import shutil
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
@@ -84,13 +85,69 @@ TIMING_P95_SOURCE = (
 BASE_WINDOWS_MS = {"perfect": 20, "great": 50, "good": 90, "miss": 135}
 # Releases are judged loosely (the human, docs/DECISIONS.md "Version 2: the human's game
 # design": "about 100 ms or a fraction of a beat"): the larger of RELEASE_BASE_MS and
-# RELEASE_BEAT_FRACTION of the beat at the hold's end, plus the part's measured end error.
+# RELEASE_BEAT_FRACTION of the beat at the hold's end, plus the measured error of the hold's
+# kind of end (END_ACCURACY's margin_ms).
 RELEASE_BASE_MS = 100
 RELEASE_BEAT_FRACTION = Fraction(1, 4)
-# 95th-percentile error of measured note ends, per part, once track E reports it (empty until
-# then: the windows above stand alone and the manifest says the ends are not measured).
-END_P95_MS: dict[str, float] = {}
-END_P95_SOURCE = None
+# Track E's measured end accuracy, per kind of length (a hold's kind is its event's: _end_kind).
+# End error = estimate minus true end, over lengths whose start pairs with a true sound's
+# within 50 ms; the share within 5/10/20/50/100 ms and the signed median, as E reports them.
+# margin_ms is what a release window adds for the chart's own end error: the measured 95th
+# percentile, else the smallest of E's tolerances holding at least 95 % of the ends; None where
+# none up to 100 ms does (no margin is added, and the manifest says the window does not cover
+# the error). Only lengths from a measured backend have a kind: kick and 808 ends, Basic Pitch
+# bass notes, and cymbal ring-outs (lattice.ring, off by default).
+END_ACCURACY_SOURCE = (
+    'docs/tracks/E.md, "Ends at a loose tolerance" (shared/results/E/ends/*__df41a8c.json, '
+    "shared/results/E/ring/*__ba914ab.json)"
+)
+
+
+def _ends(set_: str, pairs: int, within: tuple, median: float, p95: float | None = None) -> dict:
+    row = {
+        "set": set_,
+        "pairs": pairs,
+        "end_within_ms": dict(zip(("5", "10", "20", "50", "100"), within, strict=True)),
+        "end_err_signed_median_ms": median,
+    }
+    if p95 is not None:
+        row["end_err_p95_ms"] = p95
+    return row
+
+
+END_ACCURACY: dict[str, dict] = {
+    "kick": {
+        "lengths": "a kick's length from the 808 it is one sound with (m2m.sustain 0.4.0)",
+        "margin_ms": 4.7,
+        "measured": [_ends("808 set", 225, (0.960, 0.978, 0.982, 0.982, 0.987), -1.3, 4.7)],
+    },
+    "808": {
+        "lengths": "an 808 note on the bass stem (lattice.bass808)",
+        "margin_ms": 5,
+        "measured": [_ends("808 set", 207, (0.966, 0.981, 0.986, 0.986, 0.986), -1.4)],
+    },
+    "bass_note": {
+        "lengths": "a Basic Pitch bass note (events.bp_attack)",
+        "margin_ms": None,
+        "measured": [
+            _ends("Slakh test split", 3099, (0.053, 0.105, 0.191, 0.460, 0.726), 47.6),
+            _ends("BabySlakh", 1703, (0.097, 0.173, 0.289, 0.544, 0.763), 35.2),
+        ],
+    },
+    "cymbal": {
+        "lengths": "a cymbal's ring-out on the drum stem (lattice.ring, off by default)",
+        "margin_ms": None,
+        "measured": [
+            _ends("E-GMD, full pipeline", 845, (0.710, 0.757, 0.834, 0.908, 0.930), -0.7),
+            _ends(
+                "Slakh test split, full pipeline", 327, (0.272, 0.315, 0.465, 0.523, 0.578), -9.1
+            ),
+        ],
+    },
+}
+# A hold whose end the selector set (a whole-song long note stopping at the next note), not
+# its sound's end.
+END_BY_SELECTOR = "selector"
 # Parts several players cannot take beside the others: the whole song plays every stem's
 # sounds, and `lead` follows the most salient pitched line of any stem.
 NOT_BAND = (FULL, "lead")
@@ -355,7 +412,7 @@ def _note(song: _Song, chart: dict, note: dict, lane: int, part: str, detail: st
         if end is not None:
             n["end_beat"] = list(note["end_beat"])
         n["event"] = ev["id"]
-        if part == FULL:
+        if part in NOT_BAND:  # several stems' notes: each keeps its own (and its sync point)
             n["part"] = ev["stem"]
         piece = _piece_of(ev)
         if piece is not None:
@@ -586,23 +643,57 @@ def _hit_windows(part: str) -> dict:
     }
 
 
-def _release(part: str) -> dict:
-    p95 = END_P95_MS.get(part)
+def _end_kind(ev: dict, note: dict) -> str | None:
+    """What a hold's end is: a kind of END_ACCURACY (a measured length), END_BY_SELECTOR (the
+    selector ended it elsewhere than its event's end), or None (a length track E has not
+    measured: Basic Pitch notes of other parts, hi-hat ring-outs, ...)."""
+    if ev.get("end_beat") is None or list(note["end_beat"]) != list(ev["end_beat"]):
+        return END_BY_SELECTOR
+    cls, stem = ev.get("class"), ev.get("stem")
+    models = set((ev.get("source") or "").split("+"))
+    if cls == "kick":
+        return "kick"
+    if cls == "cymbal":
+        return "cymbal"
+    if stem == "bass" and "lattice.bass808" in models:
+        return "808"  # time and length from lattice.bass808 (merged with bp_attack's pitch)
+    if stem == "bass" and models == {"events.bp_attack"}:
+        return "bass_note"
+    return None
+
+
+def _release(holds: dict) -> dict:
+    """A part's release rule and the measured accuracy of its holds' ends (`holds`: kind ->
+    holds of the part's maps)."""
+    kinds = [k for k in END_ACCURACY if holds.get(k)]
     return {
         "base_ms": RELEASE_BASE_MS,
         "beat_fraction": [RELEASE_BEAT_FRACTION.numerator, RELEASE_BEAT_FRACTION.denominator],
-        "end_timing_p95_ms": p95,
-        "end_timing_measured": p95 is not None,
-        "end_timing_source": END_P95_SOURCE if p95 is not None else None,
+        "holds": sum(holds.values()),
+        "end_accuracy": [
+            {
+                "kind": k,
+                "holds": holds[k],
+                "lengths": END_ACCURACY[k]["lengths"],
+                "margin_ms": END_ACCURACY[k]["margin_ms"],
+                "measured": END_ACCURACY[k]["measured"],
+            }
+            for k in kinds
+        ],
+        "holds_ended_by_selector": holds.get(END_BY_SELECTOR, 0),
+        "holds_unmeasured": holds.get(None, 0),
+        "end_accuracy_source": END_ACCURACY_SOURCE if kinds else None,
     }
 
 
-def _release_windows(m: dict, song: _Song) -> None:
-    """`release_window_ms` [early, late] on every hold of a map: the larger of RELEASE_BASE_MS
-    and RELEASE_BEAT_FRACTION of the beat at the hold's end, plus the part's measured end error
-    (when known), rounded up; early no longer than the hold, late not past the next note's
-    start on its lane (that press is the release)."""
-    p95 = END_P95_MS.get(m["part"], 0.0)
+def _release_windows(m: dict, song: _Song) -> Counter:
+    """`end_kind` and `release_window_ms` [early, late] on every hold of a map: the window is
+    the larger of RELEASE_BASE_MS and RELEASE_BEAT_FRACTION of the beat at the hold's end, plus
+    the margin of its kind of end (END_ACCURACY; none for an unmeasured end, an end the
+    selector set, or a kind whose error exceeds 100 ms), rounded up; early no longer than the
+    hold, late not past the next note's start on its lane (that press is the release). Returns
+    the map's holds per kind."""
+    kinds: Counter = Counter()
     starts: dict[int, list[int]] = {}
     for n in m["notes"]:
         starts.setdefault(n["lane"], []).append(n["time_ms"])
@@ -611,16 +702,22 @@ def _release_windows(m: dict, song: _Song) -> None:
     for n in m["notes"]:
         if n["type"] != "hold":
             continue
+        kind = _end_kind(song.events[n["event"]], n)
+        kinds[kind] += 1
+        margin = (END_ACCURACY.get(kind) or {}).get("margin_ms") or 0
         end = song.tm.sample_exact(beat_to_fraction(n["end_beat"]))
         beat_ms = Fraction(60_000) / song.tm.bpm_at_sample(end, song.sr)
         w = math.ceil(
-            max(Fraction(RELEASE_BASE_MS), RELEASE_BEAT_FRACTION * beat_ms) + Fraction(p95)
+            max(Fraction(RELEASE_BASE_MS), RELEASE_BEAT_FRACTION * beat_ms) + Fraction(str(margin))
         )
         early = min(w, n["end_time_ms"] - n["time_ms"])
         lane = starts[n["lane"]]
         k = next((t for t in lane if t > n["time_ms"]), None)
         late = w if k is None else max(0, min(w, k - n["end_time_ms"]))
         n["release_window_ms"] = [early, late]
+        if kind is not None:
+            n["end_kind"] = kind
+    return kinds
 
 
 def _vocal_contour(chart: dict, opts: ExportOptions, result: ExportResult):
@@ -722,6 +819,22 @@ def _pitch_doc(song: _Song, c) -> dict:
     }
 
 
+def _sync_points(chart: dict) -> tuple[dict, dict[str, dict]]:
+    """The chart's sync point and the parts that mark another (spec/FORMAT.md, sync_convention:
+    `per_instrument` overrides `reference` and `bias_ms` for the named chart instruments; a
+    part is its instrument). A part's sync point is its entry, else the chart's."""
+    sc = chart.get("sync_convention") or {}
+
+    def point(x: dict) -> dict:
+        out = {"reference": x.get("reference"), "bias_ms": x.get("bias_ms", 0)}
+        if x.get("note"):
+            out["note"] = x["note"]
+        return out
+
+    per = {k: point(v) for k, v in sorted((sc.get("per_instrument") or {}).items())}
+    return point(sc), per
+
+
 def _band(parts: list[dict], maps: list[dict], pitch_entries: list[dict]) -> dict:
     """The parts several players can take at once: one slot per part (the whole song and
     `lead` excepted), each holding every map of that part."""
@@ -812,8 +925,18 @@ def build_maps(chart: dict, opts: ExportOptions) -> tuple[list[dict], list[str]]
                 mine = [{**n, "lane": 0} for n in notes if _note_piece(song, n, lanes) == piece]
                 per_tier.append((c, mine, None))
             hardest = max(per_tier, key=lambda x: x[0]["level"])
-            if len(hardest[1]) < opts.min_piece_notes:
-                total = len(hardest[1])
+            total = len(hardest[1])
+            if any(own for _c, _m, own in per_tier):
+                # The kit is made from these piece charts: each is exported, as the source of
+                # the kit notes it gave (their links), however few notes it has.
+                if not any(mine for _c, mine, _o in per_tier):
+                    continue
+                if total < opts.min_piece_notes:
+                    notices.append(
+                        f"drums.{piece}: {total} notes in {hardest[0]['id']}, fewer than "
+                        f"{opts.min_piece_notes}; its maps are exported as the drums maps' source"
+                    )
+            elif total < opts.min_piece_notes:
                 if total:
                     notices.append(
                         f"drums.{piece}: no piece maps ({total} notes in {hardest[0]['id']}, "
@@ -826,7 +949,63 @@ def build_maps(chart: dict, opts: ExportOptions) -> tuple[list[dict], list[str]]
                 if own:
                     doc["source"]["piece_chart"] = own
                 maps.append(doc)
+    _derived_links(chart, maps, notices)
     return maps, notices
+
+
+def _derivation(chart: dict) -> str | None:
+    """How split_v1 made a chart from other charts (track C, version 3), when it did:
+    "pieces" (a drums chart from its piece charts, which ride in `stats.pieces`) or
+    "instruments" (a whole-song chart from the instrument charts of its tier). Both write
+    `stats.rule`, which no other chart has (m2m.backends.derive)."""
+    st = chart.get("stats") or {}
+    if chart.get("selector") != "select.split_v1" or st.get("rule") is None:
+        return None
+    if chart.get("instrument") == "drums" and isinstance(st.get("pieces"), dict):
+        return "pieces"
+    if chart.get("instrument") is None and isinstance(st.get("parts"), dict):
+        return "instruments"
+    return None
+
+
+def _derived_links(chart: dict, maps: list[dict], notices: list[str]) -> None:
+    """`from` on the notes of maps made by a derivation whose notes carry no link (the chart
+    contract has no link field yet: docs/tracks/G/derivation-contract.diff). The derivation's
+    own rule says where each note came from: every note is a note of exactly one source chart
+    of its tier, with the same event (m2m.backends.derive). A note found in no source map, or
+    in more than one, is an error: the chart is not what it says."""
+    kinds = {c["id"]: k for c in chart["charts"] if (k := _derivation(c))}
+    for m in maps:
+        kind = kinds.get(m["source"]["chart"])
+        if kind is None or m["piece"] is not None or any("from" in n for n in m["notes"]):
+            continue
+        if kind == "pieces":
+            pool = [
+                x
+                for x in maps
+                if x["source"].get("piece_chart") and x["source"]["chart"] == m["source"]["chart"]
+            ]
+            if not pool:
+                notices.append(f"{m['id']}: its piece maps are not exported; no links")
+                continue
+        else:
+            pool = [
+                x
+                for x in maps
+                if x["piece"] is None and x["part"] not in NOT_BAND and x["tier"] == m["tier"]
+            ]
+        index: dict[str, list[str]] = defaultdict(list)
+        for x in pool:
+            for n in x["notes"]:
+                index[n["event"]].append(x["id"])
+        for n in m["notes"]:
+            found = index.get(n["event"], [])
+            if len(found) != 1:
+                raise ExportError(
+                    f"{m['id']}: the note at {n['time_ms']} ms (event {n['event']}) is a note "
+                    f"of {len(found)} source maps ({kind}); a derived note comes from exactly one"
+                )
+            n["from"] = {"map": found[0], "event": n["event"]}
 
 
 def _map_doc(chart, part, piece, index, lanes, notes, filt) -> dict:
@@ -884,8 +1063,9 @@ def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = Non
         derived_from, link_checks = check_links(maps)
     except LinkError as e:
         raise ExportError(f"derived-from links: {e}") from None
+    holds: dict[str, Counter] = defaultdict(Counter)
     for m in maps:
-        _release_windows(m, song)
+        holds[m["part"]].update(_release_windows(m, song))
 
     # Pitch lines for a microphone: the vocal stem's measured contour and phrases.
     pitch_doc = None
@@ -1041,12 +1221,14 @@ def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = Non
             {"file": s["file"], "sha256": s["sha256"], "bytes": (out / s["file"]).stat().st_size}
         )
 
+    sync_top, sync_parts = _sync_points(chart)
     parts = []
     for part in dict.fromkeys(m["part"] for m in maps):
         pieces = list(dict.fromkeys(m["piece"] for m in maps if m["part"] == part and m["piece"]))
         tiers = list(dict.fromkeys(m["tier"] for m in maps if m["part"] == part))
         row = {"id": part, "tiers": tiers, "pieces": pieces, **_hit_windows(part)}
-        row["release"] = _release(part)
+        row["release"] = _release(holds[part])
+        row["sync"] = sync_parts.get(part, sync_top)
         stem = next((s["file"] for s in stems if s["part"] == part), None)
         row["stem"] = stem
         parts.append(row)
@@ -1074,8 +1256,9 @@ def export_package(chart_path: Path, out: Path, opts: ExportOptions | None = Non
                 "max_error_ms": float(worst),
                 "within_ms": {str(t): (within[t] / count if count else 1.0) for t in TOLERANCES_MS},
             },
-            "sync_reference": chart.get("sync_convention", {}).get("reference"),
-            "sync_bias_ms": chart.get("sync_convention", {}).get("bias_ms", 0),
+            "sync_reference": sync_top["reference"],
+            "sync_bias_ms": sync_top["bias_ms"],
+            "sync_per_part": sync_parts,
         },
         "song_file": "song.json",
         "parts": parts,

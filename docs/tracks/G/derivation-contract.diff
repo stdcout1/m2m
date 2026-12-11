@@ -1,6 +1,6 @@
 --- a/spec/canonical-chart.schema.json
 +++ b/spec/canonical-chart.schema.json
-@@ -162,6 +162,7 @@
+@@ -176,6 +176,7 @@
        "properties": {
          "id": { "type": "string", "minLength": 1 },
          "instrument": { "description": "The part the chart plays: a stem name or 'lead'. Absent: the whole song.", "enum": ["drums", "bass", "vocals", "other", "guitar", "piano", "lead"] },
@@ -8,7 +8,7 @@
          "lanes": {
            "description": "How notes[].lane is assigned.",
            "type": "object",
-@@ -186,7 +187,14 @@
+@@ -200,7 +201,14 @@
                "type": { "enum": ["tap", "hold"] },
                "end_beat": { "description": "Required for holds.", "$ref": "#/$defs/beat" },
                "lane": { "description": "null until a game defines lanes.", "type": ["integer", "null"], "minimum": 0 },
@@ -26,7 +26,7 @@
          },
 --- a/spec/FORMAT.md
 +++ b/spec/FORMAT.md
-@@ -151,6 +151,7 @@
+@@ -154,6 +154,7 @@
  |---|---|
  | `instrument` | Optional. The part the chart plays: a stem name (`drums`, `bass`, `vocals`, `other`, `guitar`, `piano`) or `lead` (the most salient pitched line, from any pitched stem). Absent: the whole song. Notes of a stem's chart follow events of that stem. |
  | `tier`, `level` | Name and numeric difficulty. The scale belongs to the selector. Tiers are ordered by `level` within one instrument. |
@@ -34,7 +34,7 @@
  | `lanes` | Optional. How `notes[].lane` is assigned: `{"count": n, "scheme": name}`. Schemes: `drum_kit` (kick 0, snare 1, hihat 2, tom 3, cymbal 4), `pitch_rank` (lane order follows pitch within a window of bars; the same pitch keeps its lane in the window). |
  | `time_basis` | `grid`: judge against the event's `beat`. `measured`: judge against its `sample`. |
  | `selector` | Key into `provenance.models`. |
-@@ -158,9 +159,14 @@
+@@ -161,9 +162,14 @@
  | `notes[].type` | `tap` or `hold`. Holds need `end_beat`. |
  | `notes[].lane` | `null` until a game defines lanes. |
  | `notes[].merged_events` | Optional: other events at the same grid position this note stands for. |
@@ -51,7 +51,7 @@
  
  Reserved for a later version: notes with no supporting event (human charts contain
  some), scroll and visual effects, lane geometry, curved paths.
-@@ -188,7 +194,7 @@
+@@ -191,7 +197,7 @@
  | I6 | `beat` is a multiple of `1/snap_divisor`. |
  | I7 | `residual_samples` equals `sample - grid_sample(beat)` exactly. |
  | I8 | `beat` is the nearest grid position at that divisor; `on_grid` agrees with the tolerance when one is given; `end_beat` is after `beat`. |

@@ -170,10 +170,37 @@
             "string",
             "null"
           ],
-          "description": "What point of a sound a time marks (m2m-chart sync_convention): attack_start, onset_strength_peak, perceptual_attack."
+          "description": "What point of a sound a time marks (m2m-chart sync_convention): attack_start, onset_strength_peak, perceptual_attack. 1.1: the chart's own value; a part listed in sync_per_part marks its own (parts[].sync)."
         },
         "sync_bias_ms": {
           "type": "number"
+        },
+        "sync_per_part": {
+          "type": "object",
+          "description": "1.1: parts whose times mark another point than sync_reference (the canonical chart's sync_convention.per_instrument), e.g. vocals at the vowel onset. A whole-song or lead note marks the point of its own part (notes[].part).",
+          "additionalProperties": {
+            "type": "object",
+            "description": "1.1: what point of a sound this part's times mark: the canonical chart's sync_convention.per_instrument entry for the part, else its top-level value.",
+            "required": [
+              "reference",
+              "bias_ms"
+            ],
+            "properties": {
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "attack_start, onset_strength_peak or perceptual_attack (m2m-chart sync_convention)."
+              },
+              "bias_ms": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -228,7 +255,11 @@
           },
           "release": {
             "type": "object",
-            "description": "1.1: the suggested release window of this part's holds (advisory): the larger of base_ms and beat_fraction of the beat at the hold's end, plus end_timing_p95_ms when measured. Each hold carries the result as release_window_ms.",
+            "description": "1.1: the release rule of this part's holds (advisory) and the measured accuracy of their ends. A hold's window is the larger of base_ms and beat_fraction of the beat at its end, plus its kind's margin_ms; each hold carries the result as release_window_ms.",
+            "required": [
+              "base_ms",
+              "beat_fraction"
+            ],
             "properties": {
               "base_ms": {
                 "type": "integer",
@@ -244,21 +275,121 @@
                 "maxItems": 2,
                 "description": "[numerator, denominator] of a beat."
               },
-              "end_timing_p95_ms": {
-                "type": [
-                  "number",
-                  "null"
-                ],
-                "description": "Measured 95th-percentile error of this part's hold ends; null until measured."
+              "holds": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Holds in this part's maps (every tier and piece)."
               },
-              "end_timing_measured": {
-                "type": "boolean"
+              "end_accuracy": {
+                "type": "array",
+                "description": "Per kind of measured end among this part's holds (notes[].end_kind).",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "holds",
+                    "margin_ms",
+                    "measured"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "description": "kick, 808, bass_note, cymbal: an open enumeration."
+                    },
+                    "holds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "lengths": {
+                      "type": "string"
+                    },
+                    "margin_ms": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "description": "Added to the window for the chart's own end error: the measured 95th percentile, or the smallest tolerance holding at least 95 % of the ends; null where none up to 100 ms does (no margin added: the window does not cover the chart's error)."
+                    },
+                    "measured": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "set",
+                          "pairs",
+                          "end_within_ms",
+                          "end_err_signed_median_ms"
+                        ],
+                        "properties": {
+                          "set": {
+                            "type": "string"
+                          },
+                          "pairs": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "end_within_ms": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "description": "Share of ends within 5, 10, 20, 50 and 100 ms of the true end."
+                          },
+                          "end_err_signed_median_ms": {
+                            "type": "number",
+                            "description": "Estimate minus true end."
+                          },
+                          "end_err_p95_ms": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
               },
-              "end_timing_source": {
+              "holds_ended_by_selector": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Holds whose end the selector set (a whole-song long note stopping at the next note), not their sound's end."
+              },
+              "holds_unmeasured": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Holds whose kind of end has no measurement."
+              },
+              "end_accuracy_source": {
                 "type": [
                   "string",
                   "null"
                 ]
+              }
+            }
+          },
+          "sync": {
+            "type": "object",
+            "description": "1.1: what point of a sound this part's times mark: the canonical chart's sync_convention.per_instrument entry for the part, else its top-level value.",
+            "required": [
+              "reference",
+              "bias_ms"
+            ],
+            "properties": {
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "attack_start, onset_strength_peak or perceptual_attack (m2m-chart sync_convention)."
+              },
+              "bias_ms": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
               }
             }
           }

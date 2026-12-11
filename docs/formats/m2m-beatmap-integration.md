@@ -71,6 +71,14 @@ median of the differences) and store the result per device. Apply it at runtime:
 `judged_input_time = input_time - audio_offset`, and draw notes `visual_offset` earlier. Never
 write it into the package.
 
+**What a time marks (format 1.1).** Every time marks the sync point of its part:
+`parts[].sync.reference` (or `sync_point(part)` / `syncPoint(part)` in the reference readers).
+Today that is the attack start for every part but vocals, which mark the vowel onset
+(`perceptual_attack`): where a listener hears the sung note begin, after the consonant. Judge
+a vocals note at its `time_ms` as it stands: the vowel onset is the moment a player sings
+along to. A whole-song map mixes parts; each of its notes marks the point of its own `part`.
+Nothing needs shifting unless your game defines notes at another point of the sound.
+
 **Exact timing.** `time_ms` is within 0.5 ms of the exact time. If you schedule hit sounds by
 sample, use `sample` (and `audio.sample_rate`) instead.
 
@@ -90,11 +98,20 @@ sample-accurate.
 - **Chords**: several notes share `time_ms` on different lanes; judge each lane separately.
 - **Holds**: judge the press at `time_ms` like a tap; then the player must keep holding until
   `end_time_ms`. Judge the release loosely: each hold carries `release_window_ms: [early,
-  late]`, the larger of 100 ms and a quarter beat (plus the part's measured end error once
-  known), cut so that it never reaches before the hold's start or past the next note on the lane.
-  A release inside `[end_time_ms - early, end_time_ms + late]` completes the hold; still
-  holding after `end_time_ms + late` completes it too (do not punish holding on). Release earlier
-  than the window: score the hold up to the release, as a partial hold, rather than as a miss.
+  late]`, the larger of 100 ms and a quarter beat plus the measured end error of its kind
+  (`end_kind`: about 5 ms for kick and 808 ends), cut so that it never reaches before the hold's
+  start or past the next note on the lane. A release inside `[end_time_ms - early, end_time_ms
+  + late]` completes the hold; still holding after `end_time_ms + late` completes it too (do
+  not punish holding on). Release earlier than the window: score the hold up to the release, as
+  a partial hold, rather than as a miss.
+- **Ends the chart cannot place well.** Where `parts[].release.end_accuracy` gives a kind a
+  null `margin_ms`, a tenth or more of its ends are over 100 ms off. Today that is Basic Pitch
+  bass notes (`end_kind` `bass_note`): 73 to 76 % within 100 ms, ending a median 35 to 48 ms
+  late. Cymbal ring-outs are the same, when `lattice.ring` is on. A hold without `end_kind`
+  has an end nobody has measured (guitar, piano, vocals). For all of these, do not fail a hold
+  on its release: count any release from `end_time_ms - early` on as complete, and score an
+  earlier one as a partial hold. Holds with `end_kind` `kick`, `808` or `selector` can be judged
+  as above.
 - **A hold that runs into the next note** (the check `hold_release`, common: an 808 rings
   until the next kick): the hold ends where the next note on its lane starts. Treat a release
   within the release window before `end_time_ms` as complete, and let the next press both end

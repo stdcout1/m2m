@@ -107,6 +107,10 @@
         "filter": {
           "type": "object",
           "description": "Drum-piece maps: {\"piece\": ...}, the filter applied to the chart."
+        },
+        "piece_chart": {
+          "type": "string",
+          "description": "1.1: the selector's own piece chart this drum-piece map is (track C's split_v1 with piece_charts; the drums chart is made from it): its name, drums.<piece>.<tier>. Such a map has no filter."
         }
       }
     },
@@ -321,7 +325,7 @@
         },
         "part": {
           "type": "string",
-          "description": "Full-song maps: the stem the note's sound came from."
+          "description": "Full-song and lead maps: the part (stem) the note's sound came from; its times mark that part's sync point (manifest parts[].sync, timing.sync_per_part)."
         },
         "piece": {
           "enum": [
@@ -391,6 +395,10 @@
           "minItems": 2,
           "maxItems": 2,
           "description": "1.1, holds: suggested [early, late] release window in ms around end_time_ms (advisory)."
+        },
+        "end_kind": {
+          "type": "string",
+          "description": "1.1, holds: what the end is: a kind of measured length (kick, 808, bass_note, cymbal; accuracy in the manifest's parts[].release.end_accuracy) or selector (the selector ended the hold before its sound, at the next note). Absent: a length without a measurement."
         },
         "ext": {
           "$ref": "#/$defs/ext"

@@ -12,7 +12,10 @@ tests/fixtures/beatmap/conformance.json:
 - small cases derived from the example package: a newer minor version with unknown fields
   everywhere (must load, same notes), a newer major version, a wrong format name, a map whose
   bytes do not match the manifest's sha256, a hold without an end, a lane out of range (must
-  each be rejected at the stated stage).
+  each be rejected at the stated stage). `split_v1` (format 1.1) is song_34 in the shape
+  track C's split_v1 writes (piece charts in `stats.pieces`, whole-song charts derived from
+  the instrument charts, no link field): the exporter links each derived note to its source,
+  and the vocals mark their own sync point.
 
 core_sha256 of a map: SHA-256 of UTF-8 text with one line per note, in file order,
 "<time_ms> <lane> <type> <end_time_ms or ->\\n".
@@ -34,7 +37,7 @@ import numpy as np
 from m2m.beatmap import FORMAT_VERSION
 from m2m.beatmap.export import ExportOptions, _write, dumps, export_package
 from m2m.jsonio import read_json
-from m2m.timebase import TempoMap, beat_to_fraction
+from m2m.timebase import TempoMap, beat_to_fraction, fraction_to_beat
 
 ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = ROOT / "tests" / "fixtures" / "beatmap"
@@ -49,6 +52,11 @@ GOLDEN = {
     "derived": (
         "tests/fixtures/beatmap/derived/chart.json",
         "Tier A song_34, derived (format 1.1: links, pieces, vocals, pitch lines)",
+    ),
+    "split_v1": (
+        "tests/fixtures/beatmap/split_v1/chart.json",
+        "Tier A song_34, split_v1's derived charts (format 1.1: links from the derivation, "
+        "piece charts in stats.pieces, the vocals' own sync point)",
     ),
 }
 PIECES = ("kick", "snare", "hihat", "tom", "cymbal")
@@ -170,6 +178,94 @@ def derived_chart(chart: dict, until_s: float = 6.0) -> dict:
     return c
 
 
+def split_v1_chart(chart: dict, until_s: float = 6.0) -> dict:
+    """song_34's first `until_s` seconds in the shape split_v1 writes with `piece_charts` and
+    `mix_rule` (track C, version 3; m2m.backends.derive), which the chart contract allows
+    today: no `piece` field and no links (synthetic, for the conformance suite; the rules are
+    simplified and this is not a selector's output):
+
+    - each `drums.<tier>` keeps its notes and carries its piece charts in `stats.pieces`
+      (`{"chart": "drums.<piece>.<tier>", "notes": [...]}`, the kit's notes of that piece);
+    - the vocals part of `derived_chart`, which `sync_convention.per_instrument` says marks the
+      vowel onset (`perceptual_attack`);
+    - the whole-song chart of each tier made from that tier's instrument charts: per position
+      one source note (a hold first, then drums, bass, vocals), the others' events merged; a
+      long note stops at the next position, and is a tap when less than a beat is left; time
+      basis measured, as its sources'. Both derived kinds write `stats.rule`."""
+    c = derived_chart(chart, until_s)
+    c.pop("validation", None)
+    for x in c["charts"]:
+        for n in x["notes"]:
+            n.pop("from", None)
+    pieces = [x for x in c["charts"] if x.get("piece")]
+    c["charts"] = [x for x in c["charts"] if not x.get("piece")]
+    for e in c["events"]:
+        if e["stem"] == "vocals":
+            e["source"] = "events.bp_attack"
+    events = {e["id"]: e for e in c["events"]}
+    for kit in (x for x in c["charts"] if x.get("instrument") == "drums"):
+        mine = [x for x in pieces if x["tier"] == kit["tier"]]
+        kit["stats"] = {
+            **kit["stats"],
+            "rule": "layered",
+            "pieces": {
+                x["piece"]: {
+                    "chart": x["id"],
+                    "holds": sum(1 for n in x["notes"] if n["type"] == "hold"),
+                    "notes": x["notes"],
+                }
+                for x in mine
+            },
+        }
+    inst = [x for x in c["charts"] if x.get("instrument")]
+    order = {"drums": 0, "bass": 1, "vocals": 2}
+    for full in (x for x in c["charts"] if not x.get("instrument")):
+        at: dict = {}
+        for x in (x for x in inst if x["tier"] == full["tier"]):
+            for n in x["notes"]:
+                b = beat_to_fraction(events[n["event"]]["beat"])
+                at.setdefault(b, []).append((order[x["instrument"]], x["instrument"], n))
+        beats = sorted(at)
+        notes, parts = [], {}
+        for i, b in enumerate(beats):
+            cands = sorted(at[b], key=lambda t: (t[2]["type"] != "hold", t[0], t[2]["event"]))
+            _o, part, src = cands[0]
+            note = {"event": src["event"], "type": "tap", "lane": None}
+            if src["type"] == "hold":
+                end = beat_to_fraction(src["end_beat"])
+                if i + 1 < len(beats) and beats[i + 1] < end:
+                    end = beats[i + 1]  # it stops at the next note
+                if end - b >= 1:
+                    note["type"], note["end_beat"] = "hold", fraction_to_beat(end)
+            merged = list(src.get("merged_events", []))
+            for _o2, _p, x in cands[1:]:
+                merged += [x["event"], *x.get("merged_events", [])]
+            merged = list(dict.fromkeys(m for m in merged if m != src["event"]))
+            if merged:
+                note["merged_events"] = merged
+            notes.append(note)
+            parts[part] = parts.get(part, 0) + 1
+        notes.sort(key=lambda n: (events[n["event"]]["sample"], n["event"]))
+        full["notes"] = notes
+        full["time_basis"] = "measured"
+        full["selector"] = "select.split_v1"
+        full["stats"] = {
+            **full["stats"],
+            "notes": len(notes),
+            "holds": sum(1 for n in notes if n["type"] == "hold"),
+            "rule": "layered",
+            "parts": dict(sorted(parts.items())),
+        }
+    c["sync_convention"]["per_instrument"] = {
+        "vocals": {
+            "reference": "perceptual_attack",
+            "bias_ms": 0,
+            "note": "synthetic fixture: the vocals part's times stand for vowel onsets",
+        }
+    }
+    return c
+
+
 def _piece_note(n: dict, piece: str, events: dict) -> dict:
     """A kit note as its piece chart's note: no lane, merged events of that piece only."""
     out = {**n, "lane": None}
@@ -227,6 +323,8 @@ def export_golden(name: str, out: Path) -> dict:
         # fixture does not validate strictly.
         opts.allow_invalid = True
         opts.pitch_contour = synthetic_contour(read_json(ROOT / src))
+    if name == "split_v1":
+        opts.pitch = "off"  # no vocal stem; the derived package has the pitch lines
     res = export_package(ROOT / src, out, opts)
     return res.manifest
 
@@ -245,7 +343,15 @@ def _links_and_pitch(pkg_dir: Path) -> dict:
             "phrases": len(doc["phrases"]),
             "frames": sum(len(ph["frames"]["sample"]) for ph in doc["phrases"]),
         }
-    return {"links": links, "pitch": pitch}
+    t = manifest["timing"]
+    per = t.get("sync_per_part") or {}
+    top = {"reference": t.get("sync_reference"), "bias_ms": t.get("sync_bias_ms", 0)}
+    names = sorted({p["id"] for p in manifest.get("parts", [])} | set(per))
+    sync = {
+        p: {k: v for k, v in (per.get(p) or top).items() if k in ("reference", "bias_ms")}
+        for p in names
+    }
+    return {"links": links, "pitch": pitch, "sync": sync}
 
 
 def _expect_ok(pkg_dir: Path) -> dict:
@@ -532,12 +638,37 @@ def build_derived_cases(golden_derived: Path, out: Path) -> list[dict]:
     return cases
 
 
+def build_sync_cases(golden: Path, out: Path) -> list[dict]:
+    """Reader cases of format 1.1's sync points, derived from the `split_v1` package."""
+    d = out / "sync_mismatch"
+    shutil.copytree(golden, d)
+    m = read_json(d / "manifest.json")
+    row = next(p for p in m["parts"] if p["id"] == "vocals")
+    row["sync"] = {"reference": "attack_start", "bias_ms": 0}
+    _write(d / "manifest.json", m)
+    return [
+        {
+            "id": "sync_mismatch",
+            "package": "cases/sync_mismatch",
+            "expect": "reject",
+            "reason": "sync",
+            "stage": "manifest",
+            "why": "a part's sync point must be the timing block's for that part",
+        }
+    ]
+
+
 def build(fixtures: Path = FIXTURES) -> dict:
     """Every golden package and case under `fixtures`, and conformance.json."""
     derived = fixtures / "derived" / "chart.json"
     derived.parent.mkdir(parents=True, exist_ok=True)
     derived.write_text(
         dumps(derived_chart(read_json(fixtures / "song_34" / "chart.json"))), encoding="utf-8"
+    )
+    v3 = fixtures / "split_v1" / "chart.json"
+    v3.parent.mkdir(parents=True, exist_ok=True)
+    v3.write_text(
+        dumps(split_v1_chart(read_json(fixtures / "song_34" / "chart.json"))), encoding="utf-8"
     )
     golden = []
     for name in GOLDEN:
@@ -557,13 +688,15 @@ def build(fixtures: Path = FIXTURES) -> dict:
         )
     cases = build_cases(fixtures / "example" / "package", fixtures / "cases")
     cases += build_derived_cases(fixtures / "derived" / "package", fixtures / "cases")
+    cases += build_sync_cases(fixtures / "split_v1" / "package", fixtures / "cases")
     doc = {
         "about": "m2m-beatmap reader conformance (src/m2m/beatmap/conformance.py). A reader "
         "loads each package's manifest, then each listed map; a 1.1 reader also loads each "
         "pitch-line document ('pitch': phrases and frames per part) and checks every "
         "derived-from link ('links': how many). 'reject' cases must fail at 'stage' "
         "(manifest, map, pitch or links), for 'reason' (version, format, checksum, hold_end, "
-        "lane, integer, note_type, path, band, pitch, link). core_sha256: SHA-256 of one line "
+        "lane, integer, note_type, path, band, pitch, link, sync). 'sync': each part's sync "
+        "point (reference, bias_ms), which a 1.1 reader returns for the part. core_sha256: SHA-256 of one line "
         "per note, '<time_ms> <lane> <type> <end_time_ms or ->\\n'.",
         "format_version": FORMAT_VERSION,
         "cases": golden + cases,

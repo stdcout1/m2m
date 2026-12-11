@@ -22,14 +22,16 @@ from m2m import vocal_pitch as vp
 from m2m.beatmap import schema
 from m2m.beatmap.conformance import FIXTURES, synthetic_contour
 from m2m.beatmap.export import (
+    END_ACCURACY,
     ExportError,
     ExportOptions,
+    _end_kind,
     _release_windows,
     _Song,
     export_package,
     ms,
 )
-from m2m.beatmap.loader import load_package
+from m2m.beatmap.loader import BeatmapError, load_package
 from m2m.jsonio import read_json, write_json
 
 DERIVED = FIXTURES / "derived"
@@ -142,41 +144,177 @@ def test_a_derived_hold_longer_than_its_source_is_reported(tmp_path):
 
 
 def test_every_hold_carries_its_suggested_release_window():
-    pkg = load_package(DERIVED / "package")
-    beat_ms = Fraction(60_000, 138)  # song_34: 138 BPM throughout
-    w = math.ceil(max(Fraction(100), beat_ms / 4))  # the larger of 100 ms and a quarter beat
-    assert w == 109
-    holds = 0
-    for e in pkg.maps:
-        notes = pkg.load_map(e["id"]).notes
-        for n in notes:
-            if not n.is_hold:
-                assert "release_window_ms" not in n.detail
-                continue
-            holds += 1
-            nxt = min(
-                (m.time_ms for m in notes if m.lane == n.lane and m.time_ms > n.time_ms),
-                default=None,
-            )
-            late = w if nxt is None else max(0, min(w, nxt - n.end_time_ms))
-            assert n.detail["release_window_ms"] == [min(w, n.end_time_ms - n.time_ms), late]
-    assert holds > 0
-    for p in pkg.manifest["parts"]:
-        assert p["release"] == {
-            "base_ms": 100,
-            "beat_fraction": [1, 4],
-            "end_timing_p95_ms": None,
-            "end_timing_measured": False,
-            "end_timing_source": None,
-        }
+    """The larger of 100 ms and a quarter beat, plus the margin of the hold's kind of end
+    (track E's measured accuracy); early within the hold, late up to the next note on the
+    lane. Each part's release block counts its holds per kind."""
+    from collections import Counter
+
+    for name in ("derived", "split_v1"):
+        pkg = load_package(FIXTURES / name / "package")
+        beat_ms = Fraction(60_000, 138)  # song_34: 138 BPM throughout
+        base = max(Fraction(100), beat_ms / 4)  # the larger of 100 ms and a quarter beat
+        assert math.ceil(base) == 109
+        kinds: dict[str, Counter] = {}
+        for e in pkg.maps:
+            notes = pkg.load_map(e["id"]).notes
+            for n in notes:
+                if not n.is_hold:
+                    assert "release_window_ms" not in n.detail
+                    assert "end_kind" not in n.detail
+                    continue
+                kind = n.detail.get("end_kind")
+                kinds.setdefault(e["part"], Counter())[kind] += 1
+                margin = (END_ACCURACY.get(kind) or {}).get("margin_ms") or 0
+                w = math.ceil(base + Fraction(str(margin)))
+                nxt = min(
+                    (m.time_ms for m in notes if m.lane == n.lane and m.time_ms > n.time_ms),
+                    default=None,
+                )
+                late = w if nxt is None else max(0, min(w, nxt - n.end_time_ms))
+                assert n.detail["release_window_ms"] == [min(w, n.end_time_ms - n.time_ms), late]
+        for p in pkg.manifest["parts"]:
+            r, got = p["release"], kinds.get(p["id"], Counter())
+            assert (r["base_ms"], r["beat_fraction"]) == (100, [1, 4])
+            assert r["holds"] == sum(got.values())
+            assert {a["kind"]: a["holds"] for a in r["end_accuracy"]} == {
+                k: v for k, v in got.items() if k in END_ACCURACY
+            }
+            assert r["holds_ended_by_selector"] == got.get("selector", 0)
+            assert r["holds_unmeasured"] == got.get(None, 0)
+            for a in r["end_accuracy"]:
+                assert a["margin_ms"] == END_ACCURACY[a["kind"]]["margin_ms"]
+                assert a["measured"] and r["end_accuracy_source"].startswith("docs/tracks/E.md")
+    # split_v1 has kick, 808 and Basic Pitch bass holds: each kind's margin shows.
+    assert {a["kind"] for p in pkg.manifest["parts"] for a in p["release"]["end_accuracy"]} >= {
+        "kick",
+        "808",
+        "bass_note",
+    }
+
+
+def test_end_kind_follows_the_length_s_source():
+    ev = {"end_beat": [2, 0, 1], "stem": "drums", "class": "kick", "source": "events.adtof_mix"}
+    note = {"end_beat": [2, 0, 1]}
+    assert _end_kind(ev, note) == "kick"
+    assert _end_kind({**ev, "class": "cymbal"}, note) == "cymbal"
+    assert _end_kind({**ev, "class": "hihat"}, note) is None  # no measurement yet
+    bass = {**ev, "stem": "bass", "class": "note"}
+    assert _end_kind({**bass, "source": "lattice.bass808"}, note) == "808"
+    assert _end_kind({**bass, "source": "events.bp_attack+lattice.bass808"}, note) == "808"
+    assert _end_kind({**bass, "source": "events.bp_attack"}, note) == "bass_note"
+    assert _end_kind({**bass, "stem": "vocals", "source": "events.bp_attack"}, note) is None
+    assert _end_kind(ev, {"end_beat": [1, 1, 2]}) == "selector"  # stopped at the next note
+    assert END_ACCURACY["bass_note"]["margin_ms"] is None  # 73-76 % within 100 ms: no margin
+    assert END_ACCURACY["kick"]["margin_ms"] == 4.7
 
 
 def test_a_hold_cut_at_the_next_note_releases_on_that_press():
     song = _Song(read_json(DERIVED / "chart.json"))
-    hold = {"time_ms": 1000, "end_time_ms": 1400, "lane": 0, "type": "hold", "end_beat": [4, 0, 1]}
+    ev = next(e for e in song.events.values() if e.get("end_beat") is None)
+    hold = {
+        "time_ms": 1000,
+        "end_time_ms": 1400,
+        "lane": 0,
+        "type": "hold",
+        "end_beat": [4, 0, 1],
+        "event": ev["id"],
+    }
     m = {"part": "full", "notes": [hold, {"time_ms": 1400, "lane": 0, "type": "tap"}]}
-    _release_windows(m, song)
+    assert _release_windows(m, song) == {"selector": 1}
     assert hold["release_window_ms"] == [109, 0]
+    assert hold["end_kind"] == "selector"
+
+
+# -- split_v1's derived charts (track C, version 3) ---------------------------------------- #
+
+
+def test_split_v1_derived_notes_link_to_their_sources():
+    """A chart in split_v1's shape validates today and carries no link; the exporter links
+    every whole-song note to the same-tier instrument note of its event and every kit note
+    to its piece note, at the same time."""
+    from m2m.validate import validate
+
+    chart = read_json(FIXTURES / "split_v1" / "chart.json")
+    assert validate(chart, strict=True) == []
+    assert not any("from" in n for c in chart["charts"] for n in c["notes"])
+    pkg = load_package(FIXTURES / "split_v1" / "package")
+    maps = {mid: pkg.load_map(mid) for mid in pkg.map_ids()}
+    linked = 0
+    for mid, bm in maps.items():
+        e = pkg.entry(mid)
+        derived = e["part"] == "full" or (e["part"] == "drums" and not e.get("piece"))
+        for n in bm.notes:
+            link = n.detail.get("from")
+            assert (link is not None) == derived, (mid, n.time_ms)
+            if link is None:
+                continue
+            linked += 1
+            src = pkg.entry(link["map"])
+            assert src["tier"] == e["tier"]
+            if e["part"] == "full":
+                assert src["part"] == n.detail["part"] and not src.get("piece")
+            else:
+                assert src["piece"] == n.detail["piece"]
+                assert maps[link["map"]].doc["source"]["piece_chart"] == link["map"]
+    assert linked == pkg.check_links() > 0
+
+
+def test_split_v1_piece_maps_are_exported_however_few_their_notes(tmp_path):
+    """The kit is made from its piece charts, so every one is exported (the links need them),
+    with a warning where the min_piece_notes rule of filtered piece maps would drop it."""
+    chart = read_json(FIXTURES / "split_v1" / "chart.json")
+    res = _export(chart, tmp_path, min_piece_notes=1000)
+    pieces = {m["piece"] for m in res.manifest["maps"] if m.get("piece")}
+    kit = _charts(chart)["drums.expert"]["stats"]["pieces"]
+    assert pieces == {p for p, x in kit.items() if x["notes"]}
+    assert any("exported as the drums maps' source" in w for w in res.manifest["warnings"])
+    assert load_package(tmp_path / "pkg").check_links() > 0
+
+
+def test_a_derived_note_without_a_source_is_refused(tmp_path):
+    chart = read_json(FIXTURES / "split_v1" / "chart.json")
+    full = _charts(chart)["hard"]
+    victim = full["notes"][0]["event"]
+    for c in chart["charts"]:
+        if c.get("instrument") and c["tier"] == "hard":
+            c["notes"] = [n for n in c["notes"] if n["event"] != victim]
+    with pytest.raises(ExportError, match="note of 0 source maps"):
+        _export(chart, tmp_path)
+
+
+# -- sync points ------------------------------------------------------------------------ #
+
+
+def test_each_part_carries_its_sync_point():
+    """sync_convention.per_instrument: vocals mark the vowel onset; every other part the
+    chart's own point. A whole-song note names its part, whose point it marks."""
+    pkg = load_package(FIXTURES / "split_v1" / "package")
+    t = pkg.manifest["timing"]
+    assert (t["sync_reference"], t["sync_bias_ms"]) == ("attack_start", 0)
+    assert set(t["sync_per_part"]) == {"vocals"}
+    rows = {p["id"]: p["sync"] for p in pkg.manifest["parts"]}
+    assert rows["vocals"]["reference"] == "perceptual_attack"
+    assert {k: v["reference"] for k, v in rows.items() if k != "vocals"} == dict.fromkeys(
+        ("full", "drums", "bass"), "attack_start"
+    )
+    assert pkg.sync_point("vocals")["reference"] == "perceptual_attack"
+    assert pkg.sync_point("full")["reference"] == "attack_start"
+    parts = {
+        n.detail["part"]
+        for e in pkg.maps
+        if e["part"] == "full"
+        for n in pkg.load_map(e["id"]).notes
+    }
+    assert "vocals" in parts  # its notes mark the vowel onset, as the vocals map's do
+
+
+def test_a_contradictory_sync_point_is_refused(tmp_path):
+    shutil.copytree(FIXTURES / "split_v1" / "package", tmp_path / "pkg")
+    m = read_json(tmp_path / "pkg" / "manifest.json")
+    next(p for p in m["parts"] if p["id"] == "drums")["sync"]["reference"] = "perceptual_attack"
+    write_json(tmp_path / "pkg" / "manifest.json", m)
+    with pytest.raises(BeatmapError, match="sync point of part 'drums'"):
+        load_package(tmp_path / "pkg")
 
 
 # -- band ------------------------------------------------------------------------------ #
