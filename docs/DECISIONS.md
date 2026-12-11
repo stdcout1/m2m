@@ -816,3 +816,8 @@ Merged: E c9a203c (m2m.ring 0.3.0), C 8eb3472 (split_v1 0.9.0, rule `pulse_lead`
   - **The default is unchanged until the human hears `combined.flac`**
     (`shared/cache/ear_check/2026-12-11/whole_song_rule/<song>/`).
 
+## Version 2: split takes track B's bass late window and guitar onset floor (2026-12-11)
+
+Merged as the merge of track b-band-genres (split_v1 0.9.1).
+
+**`split` takes track B's late window for the bass and guitar onset floor (2026-12-11;
