@@ -37,6 +37,9 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
   under `shared/envs/<backend>/`: create it with `uv venv shared/envs/<backend>` and install
   with `uv pip install --python shared/envs/<backend>/bin/python ...`. Never run a bare
   `uv sync` for a backend project inside this shell; it would rewrite the core venv.
+- `osu-collect` (`nix/osu-collect.nix`, the pinned upstream binary) is in the shell for the human's
+  osu!mania downloads (track H's held-out set). Its settings live in `.devenv/state/osu-collect/`
+  (`$OSU_COLLECT_CONFIG`). Agents never run it: osu!'s API terms refuse AI agents.
 - No CUDA GPU on the development machine (Intel iGPU, 16 threads, 15 GB RAM): CPU paths
   must work, and memory is the limit on how many heavy tracks run at once.
 

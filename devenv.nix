@@ -7,6 +7,21 @@ let
   # to the same samples on every machine. Headless build: no X11/SDL, still has libmp3lame for
   # the Tier A encodes.
   ffmpeg = pkgs.ffmpeg-headless;
+
+  # The human's osu!mania download for track H (nix/osu-collect.nix). Its starting settings: a
+  # few parallel downloads (no mass fetching), no videos, and no self-update (the binary is in
+  # the read-only store; flake.lock pins it). Copied to a writable file on shell entry, because
+  # the app saves its settings there.
+  osu-collect = pkgs.callPackage ./nix/osu-collect.nix { };
+  osuCollectConfig = pkgs.writeText "osu-collect-config.toml" ''
+    # Seeded by devenv.nix on first shell entry; edit freely (the app's config tab saves here).
+    [download]
+    concurrent = 4
+    video = false
+
+    [update]
+    auto_update = false
+  '';
 in
 {
   # https://devenv.sh/basics/
@@ -14,6 +29,8 @@ in
     # The exact binary stage 0 runs. The pipeline records its version string in provenance.
     M2M_FFMPEG = "${ffmpeg}/bin/ffmpeg";
     M2M_FFPROBE = "${ffmpeg}/bin/ffprobe";
+    # osu-collect reads its settings from here instead of ~/.config/osu-collect/.
+    OSU_COLLECT_CONFIG = "${config.devenv.state}/osu-collect/config.toml";
   };
 
   # https://devenv.sh/packages/
@@ -27,6 +44,9 @@ in
     agents.workmux
     agents.claude-code
     pkgs.tmux
+
+    # Dev only: the human's osu! beatmap downloads (track H's held-out set).
+    osu-collect
   ];
 
   # https://devenv.sh/languages/
@@ -47,6 +67,10 @@ in
   };
 
   enterShell = ''
+    if [ ! -f "$OSU_COLLECT_CONFIG" ]; then
+      mkdir -p "$(dirname "$OSU_COLLECT_CONFIG")"
+      install -m 644 ${osuCollectConfig} "$OSU_COLLECT_CONFIG"
+    fi
     # Datasets, model weights, backend environments, caches and benchmark results live in
     # shared/: a real folder in the main checkout, a symlink to it in every worktree.
     if [ -d "$DEVENV_ROOT/shared" ]; then
