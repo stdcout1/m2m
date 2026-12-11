@@ -1,0 +1,19 @@
+# Track B (docs/tracks/B.md 3.5 and 8): `split` with the guitar onset floor alone, the bass on the
+# grid as in `split`. Guitar notes whose Basic Pitch onset confidence is under 0.65 are left out of
+# the guitar charts (heuristic_v1's min_confidence for that instrument; the default 0.5 elsewhere).
+# `split_guitar_floor65` is both proposals together (this floor on split_bass_offgrid).
+name: split_guitar_floor65_only
+extends: split
+description: split, guitar charts from notes with onset confidence 0.65 and over (bass on the grid).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
