@@ -928,3 +928,25 @@ This replaces "osu!mania 4K: evaluation only" above:
   charts may be `drums.ride.*`; I9 checks that a ride chart's events are cymbal hits. The game
   export writes ride maps. It is backward compatible, so the chart format stays m2m-chart 0.1.
 
+## Version 2: the scorecard's choices; the osu! set (2026-12-11)
+
+Track H's scorecard plan (`docs/tracks/H/scorecard.md`) has seven families: timing, closeness
+to human charts, difficulty, keyboard playability, musicality, per instrument and cost. Timing
+and hard playability faults are gates; each family has a headline. The human answered its four
+questions:
+- **Closeness headline: F1 at 50 ms, paired by density** ("note choice"). 5, 10 and 20 ms are
+  always reported beside it, and timing is guarded by the timing gates.
+- **An overall number:** yes, the seven headlines weighted equally to start. It is a summary to
+  read, not a decision rule.
+- **osu! songs scored with our pipeline: "As many as possible".** Separation runs whenever the
+  machine is free, one song at a time under the heavy lock, without starving other tracks.
+- **The whole-song chart gets 4 keys:** a 4-lane assignment that moves no time (track C). Then
+  keyboard playability and lane closeness score it against osu!mania and StepMania.
+
+**The osu! set** (the human's download with `osu-collect` 0.6.1, every download finished, none
+failed): 621 ranked osu!mania 4K beatmapsets, 3.9 GB, without video, moved to
+`shared/datasets/osu/`.
+- `search-c85b0510`: hip hop, 21 sets.
+- `search-496274c1`, `search-5afa1ca5` and `search-ef2f1dac`: 200 sets each of electronic, pop
+  and rock, in an order osu-collect did not record.
+
