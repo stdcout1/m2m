@@ -1,6 +1,6 @@
 # Track B: every genre with equal benchmarks, rock and band first-class
 
-Brief: `tracks/B-band-genres.md`. Status 2026-12-11: **report, round 2** (section 8: the proposals under the decision rules, at main). Every number below comes from a
+Brief: `tracks/B-band-genres.md`. Status 2026-12-11: **report, round 3** (section 8: the proposals under the decision rules, at main; 8.7: in `split` since a2d76c2). Every number below comes from a
 result file under `shared/results/B/` (or SPLIT's, named) and the commands in
 "Reproduce".
 
@@ -34,7 +34,10 @@ result file under `shared/results/B/` (or SPLIT's, named) and the commands in
       and separated) and on separated rock. It is proposed for `split`; guitar is ungated.
 - **Round 2: the proposals under the decision rules** (section 8, at main): each alone and
   both together, against `split`, on Tier A, the Slakh test split and every genre set.
-  `split` would take both as `split_bass_late_floor65`.
+- **Round 3: `split` takes both** (section 8.7, a2d76c2, split_v1 0.9.1): the bass's late
+  window and the guitar floor of 0.65. Tier A's gate passes with the values of before; a rock
+  song's charts are round 2's apart from track E's crash holds. `split_late_floor_off` keeps
+  the bass and guitar of before.
   - **Handed over with numbers:**
     - the whole-song chart's grid time basis on live playing (track C);
     - soft drum hits in the expert tier (track C);
@@ -48,8 +51,8 @@ result file under `shared/results/B/` (or SPLIT's, named) and the commands in
 - **The aligner** for the human's recordings is built, measured and calibrated (section 5).
   Its truth is loose, scored at 20 and 50 ms only. Its arrangement check refuses another song
   and a missing section.
-- **Contract:** two additions to `bench/BENCHMARK.md` (section 6). No change to `spec/`. Round
-  2 adds none; its proposal is a profile change (section 8.6).
+- **Contract:** two additions to `bench/BENCHMARK.md` (section 6). No change to `spec/`. Rounds
+  2 and 3 add none; the change is to `profiles/split.yaml` and split_v1 (section 8.7).
 
 ## 1. The sets
 
@@ -762,6 +765,17 @@ python -I scripts/track_b/rules.py pivot --sha 3eb118c,d43fc74 --instrument bass
 python -I scripts/track_b/rules.py pivot --sha 3eb118c,d43fc74 --instrument guitar \
   --proposals split_guitar_floor65_only,split_guitar_floor65,split_bass_late_floor65
 python -I scripts/track_b/rules.py rank --sha 3eb118c,d43fc74          # every part, long form
+
+# Round 3 (section 8.7), from a detached worktree at a2d76c2: split and split_late_floor_off on
+# hard-linked copies of round 2's tiera, tiera_struct and tiera808 split work dirs (variants
+# P+SET+r3), and split on rock's true-stem work dir for one song (--cases e50fd0a7ca0b,
+# variant split+rock+oracle_stems+r3spot).
+python -I scripts/split_bench.py gate shared/results/B/split+tiera+r3/*.split.json \
+  --dataset shared/datasets/tier_a --tier easy,expert   # and tiera_struct, tiera808
+python -I scripts/track_b/same_charts.py \
+  shared/cache/split/charts/split_bass_late_floor65+rock+oracle_stems+main/e50fd0a7ca0b__flac.json.gz \
+  shared/cache/split/charts/split+rock+oracle_stems+r3spot/e50fd0a7ca0b__flac.json.gz
+#   and per Tier A item, split_late_floor_off+SET+r3 against split+SET+r3
 ```
 
 The analyses in section 3 read the kept charts (`shared/cache/split/charts/<variant>/`), the
@@ -777,6 +791,8 @@ work dirs' candidates and the truth with `m2m.splitmetrics`. Their scripts are i
 | `drum_recall.py` | drum recall by strength and class | 3.4 |
 | `guitar_fp.py`, `guitar_rise.py`, `guitar_conf.py` | the guitar's false onsets | 3.5 |
 | `bass_err.py` | bass timing by patch | 3.6 |
+| `rules.py` | rules 1 to 3 for the proposals (gate, pivot tables, rank) | 8.2 to 8.5 |
+| `same_charts.py` | two runs' charts of one song, note by note | 8.7 |
 
 Each runs with `python -I` from the checkout.
 
@@ -821,8 +837,14 @@ by `bench/BENCHMARK.md`'s decision rules before either becomes `split`'s setting
   span over which split_v1 sets every part's notes per second (section 8.3). So "both" gives
   the bass and guitar verdicts of each alone.
 - **Proposal:** `split` takes the late window for the bass and the guitar floor, which together
-  are `split_bass_late_floor65`. The coordinator decides; section 8.6 gives what each rule
-  says.
+  were `split_bass_late_floor65`. Section 8.6 gives what each rule says. The coordinator
+  accepted it, and since round 3 (section 8.7) it is `split` itself.
+- **Profile names below are round 2's** (3eb118c, d43fc74), when `split` had neither change:
+  - `split_bass_late` was `split` with the late window;
+  - `split_guitar_floor65_only` was `split` with the floor;
+  - `split_bass_late_floor65` had both.
+
+  Since round 3 the first two are `split` without the other change, and the third is gone.
 
 ### 8.1 Method
 
@@ -981,7 +1003,7 @@ floor (`split_guitar_floor65`, `split_bass_late_floor65`), compared with `split`
   - That happened in one song of rock true stems, whose drums and guitar charts changed by
     less than 0.001 of F1.
 
-### 8.4 The late window (split_v1 0.8.3, `late_window`)
+### 8.4 The late window (`late_window`: split_v1 0.8.3 in round 2, 0.9.1 at main)
 
 - **Rule.** Per song, the bass's lag is the median `residual_samples` of its events that pass
   the confidence floors. At least 16 events are needed, or no lag is measured.
@@ -1066,34 +1088,84 @@ intervals, then rules 2 and 3's verdict. "With a bass rule": the floor together 
   - Since the late window never loses anywhere, I propose it for `split`.
 - **Guitar.** The floor wins on the ranking set, true and separated. It also wins on separated
   rock (section 8.5). Rule 1 cannot gate it, and that should be said wherever it ships.
-- **Proposed `split` setting** (a profile change, not the contract; the coordinator decides).
-  `profiles/split.yaml` takes `split_bass_late_floor65`'s selector:
-
-```diff
- name: split
- extends: split_bass808
- description: per-instrument charts (drums, bass with its 808s, guitar, piano, vocals) beside the default's whole-song charts.
-+select:
-+  backend: split_v1
-+  params:
-+    time_basis: measured
-+    off_grid: [guitar, piano, vocals]
-+    late_window: [bass]
-+    instruments: [drums, bass, guitar, piano, vocals]
-+    instrument_holds:
-+      drums:
-+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
-+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
-+      guitar:
-+        min_confidence: 0.65
-```
-
-  The comment block above it would gain one line each for the bass and the guitar.
-  `bench/BENCHMARK.md` and `spec/` need no change.
+- **Proposed `split` setting** (a profile change, not the contract): `split` with the late
+  window for the bass and the guitar floor. The coordinator accepted it; round 3 (section 8.7)
+  put it into `profiles/split.yaml`.
 - **For `docs/DECISIONS.md`** (the coordinator's):
   - the late window and the floor, with sections 8.2 to 8.5's numbers;
   - and that `split_bass_offgrid` failed rule 1.
 
+
+### 8.7 Round 3: in `split` (split_v1 0.9.1, a2d76c2)
+
+The coordinator accepted round 2's proposal. Main (dcf64e9) had moved meanwhile: track C's
+split_v1 0.9.0 (piece charts as charts, `from` links, `pulse_lead`) and track E's crash long
+notes (m2m.ring 0.3.0) in `split`, whose `select` now holds the drums' cymbal lengths.
+
+- **What changed** (a2d76c2, on dcf64e9):
+  - split_v1 0.9.1 is C's 0.9.0 with the late window. Without `late_window` it gives 0.9.0's
+    charts.
+  - `profiles/split.yaml`'s `select` gains `late_window: [bass]` and
+    `instrument_holds.guitar.min_confidence: 0.65`. Its drums entry is as it was, cymbal
+    included. The header and history gain one line each for the bass and the guitar.
+  - `split_late_floor_off` keeps the bass and guitar of before selectable (rule 4). It is `split`
+    with neither change.
+  - `split_bass_late_floor65` is gone: it is `split`. `split_bass_late` and
+    `split_guitar_floor65_only` are now `split` without the floor and without the late window.
+    `split_ring_off` keeps the late window and the floor.
+  - C's hold candidates (`split_drums_absorb`, `split_absorb`, `split_floor90_drums_absorb`,
+    `split_no_absorb`) repeat `split`'s top-level settings, so they take `late_window`.
+  - Their `instrument_holds` stays their own: it replaces `split`'s whole. So they have no guitar
+    floor, as they have no cymbal lengths.
+  - The v3 candidates (round 1 of track C) take neither, as for E's cymbal lengths.
+  - `scripts/check.sh` passes (exit status 0).
+- **Rule 1 again** (`split` at a2d76c2, from a detached worktree, on hard-linked copies of round
+  2's work dirs):
+
+  | set | drums p99 ms, easy / expert | bass p99 ms, easy / expert | passes | charts equal `split_late_floor_off`'s |
+  |---|---|---|---|---|
+  | `tier_a` | 5.22 / 2.34 | 11.00 / 11.42 | yes | 33 of 33 items |
+  | `tier_a_struct` | 4.47 / 2.65 | 8.22 / 8.05 | yes | 6 of 6 |
+  | `tier_a_808` | 3.67 / 3.53 | 0.50 / 1.72 | yes | 5 of 5 |
+
+  - These are round 2's values (section 8.2).
+  - The late window adds no event on the 44 items: the bass's lag is −11.8 to +2.2 ms there.
+  - Tier A has no guitar.
+  - Compared: every note of every chart, by its event's sample and class, lane, type, hold end
+    and merged events.
+- **Spot check, rock** (song `e50fd0a7ca0b`, true stems, chosen for its 90 cymbal hits):
+  - Compared `split` at a2d76c2 with round 2's `split_bass_late_floor65` (d43fc74): 16 charts,
+    3,691 notes.
+  - The only difference: 2 cymbal notes become holds in `drums.normal`, `drums.hard` and
+    `drums.expert` (E's crash lengths), at the same samples and lanes.
+  - The bass charts are round 2's: lag 2.8 ms, window to 14.8 ms, 26 late events eligible.
+  - The guitar charts and the whole-song charts are round 2's too.
+- **For `docs/DECISIONS.md`:**
+
+  > **`split` takes track B's late window for the bass and guitar onset floor (2026-12-11;
+  > split_v1 0.9.1).**
+  >
+  > The bass is charted late by up to the song's own bass lag plus the lattice's tau (12 ms).
+  > The lag is the median residual of its eligible bass events, used when positive. Guitar
+  > notes under a Basic Pitch onset confidence of 0.65 are left out.
+  >
+  > - **Rule 1.** Tier A's charts are unchanged: the bass there sits on the beat (lag −11.8 to
+  >   +2.2 ms), so no event is added. Bass passes at expert p99 11.42 (`tier_a`), 8.05
+  >   (`tier_a_struct`) and 1.72 ms (`tier_a_808`). Guitar has no Tier A truth and is not gated.
+  > - **Rules 2 and 3** (expert tier, paired bootstrap against `split` on the Slakh test split):
+  >   - The late window wins with separated stems on F1 tight at 10 ms: +0.036 [+0.005,
+  >     +0.080], with p95 tight tied. It ties with true stems.
+  >   - The floor wins on F1 tight at 10 ms with true stems (+0.090 [+0.044, +0.149]) and
+  >     separated stems (+0.068 [+0.017, +0.123]), with p95 tight tied.
+  >   - On the six genre sets the late window wins six and the floor wins four and ties two.
+  >     Neither loses anywhere.
+  > - **Rejected: `split_bass_offgrid`** (every bass event off the grid). It failed rule 1:
+  >   expert bass p99 14.29 ms on `tier_a` and 19.69 ms on `tier_a_struct`. Tier A's off-grid
+  >   bass events are detector errors. It also lost p95 tight on the ranking set: +5.84 ms with
+  >   true stems, +2.29 ms separated.
+  > - **Kept selectable:** `split_late_floor_off` keeps the bass and guitar of before (rule 4).
+  >
+  > Details: docs/tracks/B.md section 8.
 
 ## Appendix: five whole songs for track C (early deliverable, 2026-12-10)
 
