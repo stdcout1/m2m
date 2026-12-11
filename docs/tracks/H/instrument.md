@@ -32,8 +32,14 @@ family 6. Module `src/m2m/scorecard/instrument.py` (family `instrument`), tests
     [0.67, 0.77] and 32 cents [25, 41] after the octave check, on 38 songs (2 are spoken).
     The octave check decides 4 of them.
   - **Hold agreement between Clone Hero tiers**, on the rebuilt files: precision 0.91 to
-    1.00 and recall 0.64 to 0.99 on bass, guitar and keys (0.44 to 0.79 before the fix).
-  - **Ours:** OURS_SUMMARY
+    1.00 and recall 0.64 to 0.99 on bass, guitar and keys (both 0.44 to 0.79 before the fix).
+  - **Ours:** 3 of the 10 queued Clone Hero songs scored (profile v3_layered, code 04f0ed7).
+    - Drums: paired by name, close F1 at 50 ms is 0.55 (easy) to 0.86 (expert). At Expert,
+      pad agreement 0.985 and pad recall 0.90 match the Clone Hero tiers' own ceiling.
+    - Bass and guitar: 0.30 to 0.55, with few holds where Clone Hero sustains.
+    - Vocal pitch on our separated stem: voicing F1 0.69 and 30 cents, the same as the true
+      stem on those songs.
+    - Three songs give directions, not rankings. The lead rescores the set on the merged code.
 
 ## Keys
 
@@ -121,7 +127,7 @@ scored against an exact pitch line of its own chart with 20 cents of 5 Hz vibrat
 |---|---|---|---|
 | none | 1.0 (synthetic; test: above 0.97), above 0.9 (real) | 14 (synthetic: the vibrato) | 0 |
 | transpose +1 semitone | unchanged | rises by more than 60 (synthetic: 100) | 0 |
-| transpose +1 octave (−1 on the real chart) | unchanged | unchanged within 1 cent | +1 (−1) |
+| transpose +1 octave (−1 on the real chart) | unchanged | unchanged within 1 cent (synthetic) | +1 (−1) |
 | contour 150 ms late | falls by more than 0.1 (synthetic: 0.62) | | |
 | half the voiced frames unvoiced | falls by more than 0.1 (0.68) | | |
 | every frame voiced | falls by more than 0.1 (0.79) | | |
@@ -130,8 +136,8 @@ scored against an exact pitch line of its own chart with 20 cents of 5 Hz vibrat
 
 `corrupt.double` at its default does nothing to a drum kit. It places each double half way
 to the next note, and in a chord the next note has the same start, so the double lands one
-sample later, inside the same onset. The tests double with a fixed 60 ms gap. Proposed change
-to core below.
+sample later, inside the same onset. The tests double with a fixed 60 ms gap. The lead has
+since changed `double` to step to the next distinct start (item 4 of "For the lead").
 
 ## Results
 
@@ -218,7 +224,114 @@ How to read these:
 
 ### Ours
 
-OURS
+**3 songs scored** (all train): the Clone Hero runs finished when this report was written,
+out of the 10 queued. They are the runs' own chart.json: profile `v3_layered`, code 04f0ed7
+(the lead's queue), split_v1 0.10.1. Each cell is the mean over songs [95 % bootstrap
+interval] (songs). With three songs the intervals are wide and only the large differences
+read. Every song has our drums, bass, guitar and vocals maps, and none has keys (piano).
+`close_f1_*`, `close_density_ratio` and `close_hold_*` come from the closeness family on
+part pairs; the drum and pitch keys from this module.
+
+#### Part closeness, paired by density
+
+| instrument | tier | F1 5 | F1 10 | F1 20 | F1 50 | density ratio | hold P | hold R | hold end 100 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| drums | normal | 0.570 (1) | 0.726 (1) | 0.737 (1) | 0.737 (1) | 1.16 (1) | – | – | – |
+| drums | hard | 0.303 [0.151, 0.582] (3) | 0.560 [0.441, 0.725] (3) | 0.659 [0.569, 0.739] (3) | 0.670 [0.580, 0.739] (3) | 0.95 [0.90, 1.00] (3) | 0.00 [0.00, 0.00] (3) | – | – |
+| drums | expert | 0.393 [0.198, 0.710] (3) | 0.649 [0.484, 0.865] (3) | 0.808 [0.731, 0.898] (3) | 0.832 [0.779, 0.898] (3) | 0.90 [0.78, 1.01] (3) | 0.00 [0.00, 0.00] (3) | – | – |
+| bass | hard | 0.159 [0.090, 0.229] (2) | 0.302 [0.216, 0.389] (2) | 0.363 [0.234, 0.491] (2) | 0.369 [0.234, 0.503] (2) | 0.85 [0.79, 0.90] (2) | 0.00 [0.00, 0.00] (2) | 0.00 (1) | – |
+| bass | expert | 0.147 [0.048, 0.232] (3) | 0.242 [0.084, 0.386] (3) | 0.320 [0.150, 0.519] (3) | 0.453 [0.352, 0.650] (3) | 0.77 [0.68, 0.88] (3) | 0.17 [0.09, 0.25] (3) | 0.40 [0.02, 0.84] (3) | 0.08 [0.00, 0.25] (3) |
+| guitar | easy | 0.103 (1) | 0.291 (1) | 0.444 (1) | 0.462 (1) | 1.05 (1) | 0.12 (1) | 0.25 (1) | 0.00 (1) |
+| guitar | normal | 0.093 [0.041, 0.144] (3) | 0.189 [0.095, 0.303] (3) | 0.331 [0.162, 0.529] (3) | 0.410 [0.284, 0.569] (3) | 1.00 [0.86, 1.11] (3) | 0.00 (1) | 0.00 [0.00, 0.00] (3) | – |
+| guitar | hard | 0.118 [0.047, 0.173] (3) | 0.221 [0.099, 0.293] (3) | 0.365 [0.160, 0.513] (3) | 0.453 [0.297, 0.581] (3) | 1.10 [0.94, 1.22] (3) | 0.10 (1) | 0.03 [0.00, 0.09] (3) | 1.00 (1) |
+| guitar | expert | 0.099 [0.048, 0.149] (2) | 0.169 [0.104, 0.234] (2) | 0.278 [0.213, 0.343] (2) | 0.556 [0.531, 0.582] (2) | 1.34 [1.11, 1.58] (2) | – | 0.00 [0.00, 0.00] (2) | – |
+| vocals | hard | 0.127 (1) | 0.159 (1) | 0.270 (1) | 0.381 (1) | 0.73 (1) | 1.00 (1) | 0.13 (1) | 0.33 (1) |
+| vocals | expert | 0.096 [0.086, 0.107] (2) | 0.138 [0.129, 0.148] (2) | 0.310 [0.257, 0.362] (2) | 0.486 [0.371, 0.601] (2) | 0.82 [0.56, 1.08] (2) | 1.00 (1) | 0.04 [0.00, 0.08] (2) | 0.00 (1) |
+
+#### Part closeness, paired by name
+
+| instrument | tier | F1 5 | F1 10 | F1 20 | F1 50 | density ratio | hold P | hold R | hold end 100 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| drums | easy | 0.281 [0.066, 0.643] (3) | 0.465 [0.287, 0.699] (3) | 0.537 [0.385, 0.713] (3) | 0.547 [0.385, 0.713] (3) | 0.50 [0.33, 0.72] (3) | 0.00 [0.00, 0.00] (2) | – | – |
+| drums | normal | 0.285 [0.102, 0.610] (3) | 0.520 [0.354, 0.755] (3) | 0.609 [0.469, 0.771] (3) | 0.619 [0.476, 0.771] (3) | 0.58 [0.52, 0.63] (3) | 0.00 [0.00, 0.00] (2) | – | – |
+| drums | hard | 0.346 [0.163, 0.683] (3) | 0.566 [0.439, 0.811] (3) | 0.695 [0.629, 0.822] (3) | 0.705 [0.645, 0.822] (3) | 0.64 [0.57, 0.74] (3) | 0.00 [0.00, 0.00] (3) | – | – |
+| drums | expert | 0.392 [0.204, 0.673] (3) | 0.666 [0.493, 0.867] (3) | 0.834 [0.754, 0.916] (3) | 0.861 [0.807, 0.916] (3) | 0.77 [0.70, 0.84] (3) | 0.00 [0.00, 0.00] (3) | – | – |
+| bass | easy | 0.131 [0.070, 0.212] (3) | 0.236 [0.116, 0.348] (3) | 0.291 [0.186, 0.424] (3) | 0.296 [0.186, 0.439] (3) | 0.45 [0.43, 0.47] (3) | 0.00 (1) | 0.00 (1) | – |
+| bass | normal | 0.189 [0.078, 0.246] (3) | 0.295 [0.125, 0.390] (3) | 0.380 [0.219, 0.507] (3) | 0.389 [0.234, 0.517] (3) | 0.33 [0.25, 0.39] (3) | 0.00 (1) | 0.00 (1) | – |
+| bass | hard | 0.164 [0.055, 0.243] (3) | 0.267 [0.101, 0.397] (3) | 0.344 [0.166, 0.522] (3) | 0.354 [0.175, 0.544] (3) | 0.33 [0.20, 0.44] (3) | 0.17 [0.00, 0.50] (3) | 0.07 (1) | 0.00 (1) |
+| bass | expert | 0.146 [0.055, 0.240] (3) | 0.252 [0.104, 0.396] (3) | 0.329 [0.159, 0.535] (3) | 0.468 [0.352, 0.673] (3) | 0.52 [0.42, 0.57] (3) | 0.42 [0.00, 1.00] (3) | 0.39 [0.00, 0.84] (3) | 0.12 [0.00, 0.25] (2) |
+| guitar | easy | 0.060 [0.016, 0.103] (3) | 0.170 [0.078, 0.291] (3) | 0.295 [0.155, 0.444] (3) | 0.369 [0.279, 0.462] (3) | 0.93 [0.84, 1.05] (3) | 0.12 (1) | 0.08 [0.00, 0.25] (3) | 0.00 (1) |
+| guitar | normal | 0.129 [0.051, 0.190] (3) | 0.242 [0.122, 0.313] (3) | 0.395 [0.184, 0.534] (3) | 0.485 [0.337, 0.565] (3) | 0.78 [0.65, 1.02] (3) | 0.00 (1) | 0.00 [0.00, 0.00] (3) | – |
+| guitar | hard | 0.132 [0.053, 0.199] (3) | 0.237 [0.101, 0.317] (3) | 0.388 [0.175, 0.510] (3) | 0.476 [0.324, 0.570] (3) | 1.00 [0.74, 1.45] (3) | 0.00 (1) | 0.00 [0.00, 0.00] (3) | – |
+| guitar | expert | 0.098 [0.048, 0.149] (3) | 0.184 [0.104, 0.234] (3) | 0.316 [0.213, 0.390] (3) | 0.534 [0.488, 0.582] (3) | 1.72 [1.11, 2.46] (3) | 0.33 (1) | 0.01 [0.00, 0.04] (3) | 1.00 (1) |
+| vocals | expert | 0.100 [0.086, 0.107] (3) | 0.144 [0.129, 0.156] (3) | 0.294 [0.257, 0.362] (3) | 0.483 [0.371, 0.601] (3) | 1.15 [0.56, 1.81] (3) | 1.00 [1.00, 1.00] (2) | 0.07 [0.00, 0.13] (3) | 0.17 [0.00, 0.33] (2) |
+
+#### Drum pads, paired by density
+
+| tier | pad agreement | pad recall | F1 50 kick | F1 50 snare | F1 50 cymbals | F1 50 toms | F1 10 kick | F1 10 snare |
+|---|---|---|---|---|---|---|---|---|
+| normal | 0.850 (1) | 0.825 (1) | 0.914 (1) | 0.714 (1) | 0.636 (1) | 0.250 (1) | 0.914 (1) | 0.714 (1) |
+| hard | 0.853 [0.744, 1.000] (3) | 0.844 [0.771, 0.933] (3) | 0.450 [0.367, 0.551] (3) | 0.774 [0.730, 0.803] (3) | 0.583 [0.468, 0.765] (3) | 0.515 [0.485, 0.545] (2) | 0.317 [0.197, 0.522] (3) | 0.618 [0.450, 0.761] (3) |
+| expert | 0.918 [0.908, 0.925] (3) | 0.909 [0.860, 0.980] (3) | 0.843 [0.726, 1.000] (3) | 0.878 [0.845, 0.930] (3) | 0.745 [0.691, 0.820] (3) | 0.691 [0.670, 0.711] (2) | 0.574 [0.280, 0.986] (3) | 0.690 [0.485, 0.907] (3) |
+
+#### Drum pads, paired by name
+
+| tier | pad agreement | pad recall | F1 50 kick | F1 50 snare | F1 50 cymbals | F1 50 toms | F1 10 kick | F1 10 snare |
+|---|---|---|---|---|---|---|---|---|
+| easy | 0.802 [0.698, 0.941] (3) | 0.640 [0.561, 0.766] (3) | 0.637 [0.359, 0.914] (2) | 0.463 [0.361, 0.560] (3) | 0.292 [0.209, 0.391] (3) | 0.170 [0.091, 0.250] (2) | 0.560 [0.205, 0.914] (2) | 0.396 [0.246, 0.560] (3) |
+| normal | 0.943 [0.838, 1.000] (3) | 0.743 [0.652, 0.878] (3) | 0.683 [0.500, 1.000] (3) | 0.607 [0.556, 0.635] (3) | 0.504 [0.300, 0.786] (3) | 0.261 [0.250, 0.273] (2) | 0.490 [0.238, 0.947] (3) | 0.499 [0.358, 0.635] (3) |
+| hard | 0.908 [0.885, 0.954] (3) | 0.825 [0.762, 0.930] (3) | 0.693 [0.588, 0.813] (3) | 0.722 [0.670, 0.778] (3) | 0.580 [0.488, 0.762] (3) | 0.546 [0.521, 0.571] (2) | 0.466 [0.248, 0.797] (3) | 0.580 [0.413, 0.750] (3) |
+| expert | 0.985 [0.980, 0.991] (3) | 0.899 [0.841, 0.975] (3) | 0.908 [0.841, 1.000] (3) | 0.878 [0.845, 0.930] (3) | 0.800 [0.720, 0.905] (3) | 0.704 [0.696, 0.712] (2) | 0.615 [0.339, 0.986] (3) | 0.689 [0.485, 0.907] (3) |
+
+#### Pad confusion at matched onsets, pairs by name (summed over the 3 songs; rows ours, columns theirs)
+
+| tier | kick→kick | snare→snare | cymbals→cymbals | toms→toms | our kick, their cymbal | ours none, theirs a pad | our pad, theirs none |
+|---|---|---|---|---|---|---|---|
+| easy | 23 | 58 | 38 | 2 | 20 | 43 | 0 |
+| normal | 63 | 97 | 148 | 7 | 10 | 93 | 4 |
+| hard | 162 | 139 | 203 | 23 | 7 | 98 | 37 |
+| expert | 311 | 201 | 515 | 45 | 0 | 127 | 13 |
+
+The finer confusion splits our cymbal lane from their three cymbals. At Expert our hi-hat
+lane meets their hi-hat 338 times, and their crash and ride 3 times. Our cymbal (crash) lane
+meets their hi-hat 106 times, crash 32 and ride 14. No ride lands on our hi-hat lane, so
+these runs chart the ride on the cymbal lane.
+
+#### Vocal pitch: our separated stem against the true stem, same 3 songs
+
+| song | ours: voicing F1 (P / R), cents | true stem: voicing F1 (P / R), cents |
+|---|---|---|
+| 1 | 0.813 (0.731 / 0.915), 19.2 | 0.814 (0.735 / 0.912), 19.2 |
+| 2 | 0.670 (0.598 / 0.764), 20.8 | 0.662 (0.645 / 0.680), 20.8 |
+| 3 | 0.571 (0.720 / 0.473), 49.2 | 0.558 (0.711 / 0.459), 59.2 |
+| mean | 0.685 [0.571, 0.813], 29.7 [19.2, 49.2] | 0.678, 33.1 |
+
+No octave shift on any of the three songs.
+
+**Reading (3 songs; directions, not rankings):**
+- **Drums are closest to a person.**
+  - Paired by name, close F1 at 50 ms rises from 0.55 (easy) to 0.86 (expert), and pad
+    agreement from 0.80 to 0.985.
+  - At Expert, pad agreement (0.985) and pad recall (0.90) reach the Clone Hero tiers' own
+    ceiling (0.991 and 0.889). Kick F1 at 50 ms is 0.91. For comparison, two adjacent Clone Hero tiers share kicks at
+    0.75: they differ in kicks more than our Expert differs from theirs.
+  - Our easier tiers are sparser than theirs: density ratio 0.50 to 0.77 by name.
+  - Easy is where the pads part: 20 of our 22 easy kicks that disagree sit where their Easy
+    has a cymbal and no kick.
+  - At 5 and 10 ms, F1 falls well under the 50 ms value (Expert 0.39 / 0.67 / 0.86 at 5 / 10
+    / 50 ms). Two of the three songs are off-sync charts: case.json's excerpt lag for their
+    drums is −6.4 and −7.0 ms. Our matched drum pairs on them sit +7.3 and +5.8 ms from the
+    chart (`close_offset_ms`), against +0.1 ms on the in-sync song. There the tight keys
+    judge the charter's sync, not ours (ch.md, open question 2).
+- **Bass and guitar are far from a person.**
+  - Bass F1 at 50 ms is 0.30 to 0.47 at a density ratio of 0.33 to 0.52: we chart half as
+    many bass onsets or fewer. Guitar F1 is 0.37 to 0.53.
+  - Both hold far less than Clone Hero: bass hold recall 0 to 0.39, guitar 0 to 0.08.
+- **Vocals:** onset F1 0.48 at 50 ms and 0.14 at 10 ms. The matched pairs spread 12 to 18 ms
+  (`close_pair_mad_ms`), against 1 to 5 ms on drums. Rock Band charts a syllable at its vowel
+  (ch.md), so the tight vocal keys measure that convention as much as our timing. On pitch, our separated stem
+  is as good as the true stem on these songs, so the pitch keys measure the tracker and the
+  chart, not separation.
 
 
 ### The StepMania table
@@ -237,7 +350,12 @@ Every key of this family is a pair key against Clone Hero, and the tables above 
   precision 0.91 to 1.00 and recall 0.64 to 0.99. An easier tier keeps its sustains, a harder
   one adds some. Before the reader fix the same pairs read 0.48 to 0.79 and 0.44 to 0.78,
   which was the reader, not the charters.
-- HOLDS_OURS
+- **On our runs (3 songs):** the keys are sensible on bass, guitar and vocals. They say that
+  we hold far less than Clone Hero (bass hold recall 0 to 0.39; guitar and vocals under
+  0.1), with few ends to compare (`close_hold_end_within_100ms` on 1 or 2 songs per cell).
+  On drums `close_hold_precision` is 0.00 in every cell, as the format predicts. The table
+  should leave drums out of the hold keys (or the closeness family should skip holds where
+  the human chart has none).
 
 ## For the lead
 
