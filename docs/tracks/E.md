@@ -2883,3 +2883,201 @@ from 25.8 to 0.2 per minute, crash precision from 0.19 to 0.88, accents keep the
 0.85). Fewer of its crashes are in a run than on B's rock (40 of 184 against 275 of 423), so
 its recall is higher (0.78 against 0.43). No ring reaches 4 s (the longest 3.8 s). Result files:
 `shared/results/E/ring_v3/tier_b_rock_live__{crash,votes2,v2}__42bb4e9.json`.
+
+## Version 3.1: crash rings that end (`m2m.ring` 0.3.1)
+
+Request (coordinator, after main dcf64e9 put `lattice.ring: {}` in the default): the crash
+rings that do not end are a defect in the default; an end rule that does not rest on the
+20 dB fade alone. Try ending a crash at a cymbal hit that sounds like the crash struck again,
+and where the band stops falling; consider a cap and say what it costs. Bound B's crash ring
+truth by the crash sample's own length, and say which sets keep fade-based ends.
+
+### The end rules
+
+A crash's ring (step 2 of `m2m.ring`'s docstring) now also stops at the first of:
+- **restrike**: a cymbal tap that is the crash struck again. Its level falls at most 5 dB in
+  the 100 ms after its peak, rises 1 to 8 dB over the level 30 to 5 ms before it, and leaves
+  the band at least 1.5 dB over that level (rise minus decay). A ride tap over a ringing crash
+  either dies away, falls back to the crash's own falling ring, or jumps 10 dB or more over it.
+- **plateau**: where the band stops falling. From 200 ms after the peak, the first frame at
+  least 10 dB under the peak whose lower envelope (the minimum over 100 ms) is within 3 dB of
+  the lowest the band gets over the next second. It is judged only on the stretch before the
+  hit that ends the ring.
+- **cap**: 4 s after the hit.
+
+The crash cues are unchanged. Room is measured with 0.3.0's ends, so the same hits are
+crashes and recall and precision equal 0.3.0's on every set.
+
+Tried and dropped:
+- **Restrike on decay alone.** It cut E-GMD crashes at a ride tap (decay 3.0 dB, rise 10.8 dB)
+  and at a false hit (rise 0.2 dB), which led to the rise window.
+- **Restrike without the rise-minus-decay cue.** Five ride taps on the Slakh test split ended
+  crashes 0.4 to 0.9 s early. Their rise minus decay is -2.0 to +1.5 dB; on B's rock, 95 % of
+  a crash's same-piece re-strikes have 1.5 dB or more (p10 1.7, median 2.6). The margin is
+  thin: two of the Slakh taps have 1.45 and 1.48 dB. At 2.0 dB a re-strike that ends a Slakh
+  crash correctly is lost.
+- **Plateau over the whole ring.** It ended crashes struck on every beat before the next one
+  (rock played live: ends within 100 ms fell from 0.72 to 0.64).
+- **Plateau from the peak.** It fired on the dip after the attack of some E-GMD crashes,
+  which led to the 200 ms guard.
+- **A floor taken before the hit.** Ramble On and Go Down have silence before their crashes.
+- **Room measured with the new ends.** Plateau shortened some crashes' room under 400 ms, so
+  they lost a vote: rock recall went from 0.43 to 0.42 and four Slakh crashes lost lengths.
+
+### The truth: B's renders bounded by each crash note alone
+
+`scripts/track_e/crash_iso.py` renders each crash note of B's rock and rock played live alone
+with B's renderer (`m2m.sf2`) and the case's SoundFont. It writes two bounds per note to
+`shared/cache/track_e/v31/iso/<set>.json`:
+- `iso`, the ring bench's default: the note's own 20 dB fade, alone;
+- `sample`: the note's sounding length. This is the bound as asked, but it is long: FluidR3's
+  crash sample sounds 8.5 s and GeneralUser's 4.3 s. It bounds the 48 s rings but not what is
+  heard.
+
+A true crash ring ends at the earlier of the bound and its fade on the true stem.
+
+Which sets keep fade-based ends:
+- **E-GMD and the Slakh test split** keep fade-based ends. The fade runs on the whole kit's
+  true stem, and there is no renderer to bound it.
+- **RWC-P** has no ends.
+- **tier_a_ring**'s ends are exact.
+
+True crash rings:
+
+| Set | Truth | Median | Longest | Over 4 s |
+|---|---|---|---|---|
+| B's rock | iso | 0.48 s | 1.28 s | 0 % |
+| B's rock played live | iso | 0.92 s | 1.71 s | 0 % |
+| tier_a_ring | exact | 1.25 s | 1.94 s | 0 % |
+| E-GMD | fade | 0.84 s | 7.0 s | 7.4 % |
+| Slakh test split | fade | 0.84 s | 19.1 s | 5.0 % |
+
+### Results
+
+Ring bench at 3e66879, 0.3.0's end rules (`{"plateau": null, "max_ms": null, "crash":
+{"restrike_db": null}}`) against 0.3.1's defaults, same code and truth. `detected`: the full
+pipeline's cymbal hits on the separated stem. `sep_class`: true hits, class only.
+
+| Set (truth) | Variant | Rule | Lengths ≥ 4 s/min | Longest | Crash ends > 1 s late | Crash ends within 5/10/20/50/100 ms | Crash recall (accents / in a run) | Crash precision | Ride holds/min |
+|---|---|---|---|---|---|---|---|---|---|
+| B's rock (iso) | detected | 0.3.0 | 0.48 | 48.0 s | 0.17 | 0.30/0.33/0.34/0.40/0.46 | 0.43 (0.84 / 0.21) | 0.95 | 0.0 |
+| B's rock (iso) | detected | **0.3.1** | 0.00 | 1.9 s | 0.00 | 0.36/0.40/0.42/0.50/0.56 | 0.43 (0.84 / 0.21) | 0.95 | 0.0 |
+| B's rock (iso) | sep_class | 0.3.0 | 0.36 | 48.0 s | 0.10 | 0.52/0.55/0.56/0.60/0.65 | 0.53 (0.91 / 0.32) | 1.00 | 0.0 |
+| B's rock (iso) | sep_class | **0.3.1** | 0.00 | 1.9 s | 0.00 | 0.52/0.55/0.56/0.63/0.67 | 0.53 (0.91 / 0.32) | 1.00 | 0.0 |
+| Rock played live (iso, held out) | detected | 0.3.0 | 0.00 | 3.8 s | 0.01 | 0.29/0.34/0.41/0.53/0.72 | 0.78 (0.91 / 0.30) | 0.88 | 0.2 |
+| Rock played live (iso, held out) | detected | **0.3.1** | 0.00 | 1.7 s | 0.00 | 0.29/0.34/0.41/0.53/0.72 | 0.78 (0.91 / 0.30) | 0.88 | 0.2 |
+| Rock played live (iso, held out) | sep_class | 0.3.0 | 0.00 | 3.6 s | 0.01 | 0.36/0.38/0.43/0.54/0.72 | 0.83 (1.00 / 0.20) | 0.99 | 0.1 |
+| Rock played live (iso, held out) | sep_class | **0.3.1** | 0.00 | 1.6 s | 0.00 | 0.36/0.38/0.43/0.55/0.73 | 0.83 (1.00 / 0.20) | 0.99 | 0.1 |
+| E-GMD (fade) | detected | 0.3.0 | 0.16 | 7.0 s | 0.04 | 0.67/0.71/0.75/0.83/0.83 | 0.44 (0.54 / 0.35) | 0.46 | 0.4 |
+| E-GMD (fade) | detected | **0.3.1** | 0.00 | 2.1 s | 0.00 | 0.54/0.58/0.62/0.71/0.71 | 0.44 (0.54 / 0.35) | 0.46 | 0.4 |
+| E-GMD (fade) | sep_class | 0.3.0 | 0.00 | 2.1 s | 0.00 | 0.74/0.78/0.81/0.89/0.89 | 0.50 (0.82 / 0.15) | 0.75 | 0.5 |
+| E-GMD (fade) | sep_class | **0.3.1** | 0.00 | 2.1 s | 0.00 | 0.67/0.70/0.74/0.85/0.89 | 0.50 (0.82 / 0.15) | 0.75 | 0.5 |
+| Slakh test split (fade) | detected | 0.3.0 | 0.00 | 1.9 s | 0.00 | 0.47/0.50/0.50/0.50/0.61 | 0.26 (0.23 / 0.33) | 0.53 | 0.6 |
+| Slakh test split (fade) | detected | **0.3.1** | 0.00 | 1.7 s | 0.00 | 0.47/0.50/0.50/0.50/0.61 | 0.26 (0.23 / 0.33) | 0.53 | 0.6 |
+| Slakh test split (fade) | sep_class | 0.3.0 | 0.16 | 9.6 s | 0.01 | 0.49/0.52/0.57/0.64/0.73 | 0.48 (0.61 / 0.12) | 0.93 | 0.2 |
+| Slakh test split (fade) | sep_class | **0.3.1** | 0.00 | 2.3 s | 0.00 | 0.42/0.45/0.49/0.57/0.66 | 0.48 (0.61 / 0.12) | 0.93 | 0.2 |
+| RWC-P (no ends) | detected | 0.3.0 | 0.09 | 14.8 s | - | no ends | 0.55 (0.62 / 0.19) | 0.76 | 0.0 |
+| RWC-P (no ends) | detected | **0.3.1** | 0.00 | 1.8 s | - | no ends | 0.55 (0.62 / 0.19) | 0.76 | 0.0 |
+| RWC-P (no ends) | sep_class | 0.3.0 | 0.13 | 7.4 s | - | no ends | 0.73 (0.85 / 0.13) | 1.00 | 0.0 |
+| RWC-P (no ends) | sep_class | **0.3.1** | 0.00 | 1.9 s | - | no ends | 0.73 (0.85 / 0.13) | 1.00 | 0.0 |
+| tier_a_ring (exact) | detected | 0.3.0 | 0.00 | 2.1 s | 0.00 | 0.05/0.10/0.19/0.33/0.48 | 1.00 (1.00 / 1.00) | 0.91 | 0.6 |
+| tier_a_ring (exact) | detected | **0.3.1** | 0.00 | 2.1 s | 0.00 | 0.05/0.10/0.19/0.33/0.48 | 1.00 (1.00 / 1.00) | 0.91 | 0.6 |
+
+Minutes and crash holds: rock 25.0 and 423, rock played live 25.0 and 184, E-GMD 19.2 and
+54, Slakh 32.0 and 141, RWC-P 22.5 and 180, tier_a_ring 1.8 and 21.
+
+- **No ring reaches 4 s on any set, and no crash ends over 1 s late.** On B's rock, ends
+  within 100 ms go from 0.46 to 0.56 (detected).
+- **Recall, precision and ride holds per minute are unchanged everywhere.**
+- **E-GMD, detected:** 3 of 24 matched ends are lost.
+  - Two are in `egmd07_lim`, where a ride pattern holds the band so the fade truth runs
+    6.8 to 7.0 s.
+  - One is a real early end: in `egmd07`, the crash at 6.32 s is choked at 1.58 s and plateau
+    ends it at 0.98 s (-606 ms).
+  - On `sep_class`, 2 of 27 ends come 30 and 55 ms early (plateau shortly before a choke or
+    fade).
+- **Slakh test split, sep_class:** the loss is all in the 7 songs whose drum part plays hand
+  percussion that the truth leaves out: tambourine, shaker, clap (`left_out_drum_notes` in
+  `case.json`). It holds the band, so the truth's own fade does not come. In Track01986,
+  40 tambourine and shaker notes sound in the 3 s after each crash, and the band sits 16 to
+  18 dB under the crash's peak for 5 s; the fade truth gives 2.5 to 6.9 s. In the 10 songs
+  without it, ends equal 0.3.0's (0.46/0.51/0.51/0.65/0.73). `detected` is unchanged.
+- **Rock played live (held out)** does not change, except that the longest ring goes from
+  3.8 s to 1.7 s.
+
+The truth bound on B's sets (ends within 5/10/20/50/100 ms, detected | sep_class):
+
+| Set | Truth | 0.3.0 | 0.3.1 |
+|---|---|---|---|
+| B's rock | iso | 0.30/0.33/0.34/0.40/0.46 \| 0.52/0.55/0.56/0.60/0.65 | 0.36/0.40/0.42/0.50/0.56 \| 0.52/0.55/0.56/0.63/0.67 |
+| B's rock | sample | 0.45/0.51/0.56/0.60/0.63 \| 0.64/0.67/0.71/0.74/0.76 | 0.44/0.49/0.53/0.57/0.64 \| 0.58/0.61/0.64/0.67/0.71 |
+| B's rock | none (fade alone) | 0.47/0.54/0.59/0.62/0.66 \| 0.66/0.69/0.73/0.76/0.78 | 0.44/0.49/0.53/0.57/0.64 \| 0.58/0.61/0.64/0.67/0.71 |
+| Rock played live | iso | 0.29/0.34/0.41/0.53/0.72 \| 0.36/0.38/0.43/0.54/0.72 | 0.29/0.34/0.41/0.53/0.72 \| 0.36/0.38/0.43/0.55/0.73 |
+| Rock played live | sample | 0.48/0.57/0.63/0.77/0.85 \| 0.54/0.60/0.64/0.76/0.86 | 0.48/0.57/0.64/0.77/0.85 \| 0.54/0.59/0.64/0.76/0.86 |
+| Rock played live | none | 0.48/0.57/0.63/0.77/0.85 \| 0.54/0.60/0.64/0.76/0.86 | 0.48/0.57/0.64/0.77/0.85 \| 0.54/0.59/0.64/0.76/0.86 |
+
+Against the fade truth alone, 0.3.0 looks better on rock, because that truth rings 48 s
+along with 0.3.0. The bound is what makes the ends comparable.
+
+### The cap
+
+No estimated ring reaches 4 s (the longest is 2.3 s), so the cap changes nothing measured. It
+would cost only true rings over 4 s. The bounded truths have none (the longest is 1.94 s).
+The fade truths of E-GMD and Slakh do (7.4 % and 5.0 % of crash holds), but there other
+pieces hold the band. The cap is in seconds, not beats, because a ring's length belongs to the
+cymbal, not the tempo: 8 beats is 2.4 s at 200 BPM and 8 s at 60 BPM.
+
+### Spot checks
+
+The full pipeline on the mix: the default, against the default with 0.3.0's end rules (a
+profile in the spot directory, not committed). Both runs use the same separations (hard-link
+copies of track B's and my work dirs). Each ring's rule was recomputed offline and equals the
+chart's length. "Alone" is the crash note rendered alone (iso bound).
+
+| Song, crash | 0.3.0 ring | 0.3.1 ring | Alone | Holds (easy/normal/hard/expert), 0.3.0 → 0.3.1 |
+|---|---|---|---|---|
+| Live With Me, 15.29 s | 15.24 s (next crash) | 0.48 s (re-strike one beat later) | 1.17 s | expert only: 15.24 → 0.47 s |
+| Ramble On, 14.59 s | 45.41 s (choke) | 0.41 s (plateau) | 0.90 s | 45.35 → 0.43 s in every tier |
+| Ramble On.2, 10.60 s | 48.00 s (next crash) | 1.00 s (plateau) | 1.23 s | normal/hard/expert 48.00 → 1.05 s; easy a tap |
+| RWC_P096, 15.76 s | 7.38 s (next crash) | 0.53 s (plateau) | - | not charted in either |
+| RWC_P096, 23.14 s | 14.76 s (next crash) | 0.53 s (plateau) | - | normal 14.76 s → a tap; hard/expert 14.76 → 0.57 s |
+| RWC_P037, 7.51 s | 1.03 s (fade) | 1.03 s (fade) | - | 0.99 s in every tier, unchanged |
+| Dream On (3), 16.0 s accent | 1.41 s (fade) | 1.01 s (plateau) | 1.15 s | 1.50 s → easy/normal a tap, hard/expert 0.94 s |
+
+- **Live With Me's expert chart has its cymbal lane back:** 129 cymbal notes instead of 28
+  (496 notes instead of 395).
+- **Dream On's accent is the cost.** Its ring ends where the band has fallen 19 dB and holds
+  for 0.25 s before the next crash. Alone it lasts 1.15 s; 0.3.0 was 0.26 s late, 0.3.1 is
+  0.14 s early. 1.01 s is under easy and normal's 1.5 beats at 80 BPM (1.125 s), so those
+  tiers lose the hold.
+
+Every chart validates. Charts and logs: `shared/cache/track_e/v31/spot2/`.
+
+### What is left (version 3.1)
+
+- **The re-strike's rise-minus-decay threshold** (1.5 dB) has a thin margin on Slakh's ride
+  taps. A crash/ride class per hit (next) replaces it: a ring then ends at the next crash.
+- **Plateau ends early before a choke.** It ends a ring that sinks into a floor and then is
+  choked (E-GMD `egmd07`: -606 ms). A choke after the plateau could take precedence, but
+  no other set has a case.
+- **The fade truth of E-GMD and Slakh** has no bound. Excluding hand percussion left out of
+  Slakh's truth would need the notes rendered without it.
+
+### Reproducing (version 3.1)
+
+```
+python scripts/track_e/crash_iso.py tier_b_rock tier_b_rock_live
+python scripts/track_e/ring_bench.py --dataset <set> --work <work dir> --settings '{}' \
+  [--truth-bound iso|sample|none] --out <file>
+python scripts/track_e/ring_bench.py ... \
+  --settings '{"plateau": null, "max_ms": null, "crash": {"restrike_db": null}}'   # 0.3.0's ends
+python scripts/track_e/calibrate_ring.py --work shared/cache/track_e/work_ring
+```
+
+Work dirs: B's rock `shared/cache/track_e/v3/work_rock_sep`; rock played live
+`shared/cache/track_e/work_rock_live`; E-GMD `v3/work_egmd`; Slakh `v3/work_slakh_test_sep`;
+RWC-P `v3/work_rwc_p`; tier_a_ring `shared/cache/track_e/work_ring`. Result files:
+`shared/results/E/ring_v31/3e66879/<set>__{v030,v031}[__truth_{sample,none}].json`. The
+end-bias calibration is unchanged (+35.079 ms over 15 ends, not removed).
+`shared/results/E/ring_v31/superseded_8b15877/` holds a first try, superseded before it was
+sent: there, room was measured with the new ends and restrike had no rise-minus-decay cue.

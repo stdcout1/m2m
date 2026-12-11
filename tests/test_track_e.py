@@ -618,6 +618,73 @@ def test_ring_crash_cues_keep_a_crash_and_leave_a_ride_pattern_taps():
     assert ring.settings({"crash": {"min_votes": 2}})["crash"]["room_ms"] == 400.0
 
 
+def test_ring_031_ends_a_crash_struck_again_where_the_band_stops_falling_or_at_the_cap():
+    """m2m.ring 0.3.1: 0.3.0's crash rings could run for tens of seconds (a crash ridden on
+    eighths, or a hi-hat pattern or bleed holding the band up so the 20 dB fade never came).
+    A crash under steady bleed 15 dB down ends where the band stops falling, before its true
+    end; one struck again on eighths ends at the first re-strike that sustains and rises 1 to
+    8 dB (the first here rises 12 dB, like another piece); the cap ends what nothing else does."""
+    import pytest
+
+    from m2m import ring
+
+    n = SR * 8
+    crash = SR // 2
+    old = {"plateau": None, "max_ms": None, "crash": None}  # 0.3.0's end rules
+    x, ends = _ring_stem([(crash, "crash", None)], n)
+    true_len = ends[(crash, "crash")] - crash
+    cfg = ring.settings({"crash": None})
+    lv = ring.BandLevel(x, SR, tuple(cfg["bands_hz"]["cymbal"]), cfg)
+    f = crash // lv.hop
+    peak = float(lv.level[f : f + lv.frames(cfg["attack_ms"]) + 1].max())
+    noise = np.random.default_rng(3).standard_normal(n)
+    nlevel = float(ring.BandLevel(noise, SR, (4000.0, 16000.0), cfg).level.mean())
+    y = x.copy()
+    y[SR:] += noise[SR:] * 10 ** ((peak - 15.0 - nlevel) / 20.0)  # bleed from 1 s, 15 dB down
+    hit = [(crash, "cymbal")]
+    assert ring.lengths(hit, y, SR, n, ring.settings(old))[0][1] == "audio_end"
+    ((length, rule),) = ring.lengths(hit, y, SR, n, cfg)
+    assert rule == "plateau" and 0.2 * SR < length < true_len, (length, true_len)
+    capped = ring.lengths(hit, y, SR, n, ring.settings({**old, "max_ms": 2000.0}))
+    assert capped == [(2 * SR, "cap")]
+    assert ring.settings({})["max_ms"] == 4000.0
+
+    re = [crash + int(0.45 * SR) + k * int(0.24 * SR) for k in range(10)]
+    z, _ = _ring_stem([(crash, "crash", None)] + [(r, "crash", None) for r in re], n)
+    hits = [(crash, "cymbal")] + [(r, "cymbal") for r in re]
+    votes2 = {"crash": {"min_votes": 2}}  # the synthetic crash decays too fast for 3 votes
+    info: dict = {}
+    got = ring.lengths(hits, z, SR, n, ring.settings(votes2), None, None, [crash], info)
+    assert got[0] == (re[1] - crash, "next_hit") and info["crash"][1]["rise_db"] > 8.0
+    assert all(g == (None, None) for g in got[1:-1])  # the re-strikes are taps (the last,
+    # let ring with room and a slow decay, is a crash at two votes)
+    before = ring.lengths(
+        hits,
+        z,
+        SR,
+        n,
+        ring.settings({**old, "crash": {"min_votes": 2, "restrike_db": None}}),
+        None,
+        None,
+        [crash],
+    )
+    assert before[0][0] > 2 * SR  # 0.3.0: the crash rang over every re-strike
+    c = ring.settings({})["crash"]
+    assert ring.restrike({"decay_db": 1.0, "rise_db": 4.0}, c)  # stays 3 dB over: struck again
+    assert not ring.restrike({"decay_db": 3.0, "rise_db": 4.0}, c)  # back to the ring: a ride
+    assert not ring.restrike({"decay_db": 1.0, "rise_db": 12.0}, c)  # a louder, other piece
+    assert not ring.restrike({"decay_db": 9.0, "rise_db": 4.0}, c)  # dies away
+    # the crash cues do not depend on the end rules: room is measured with 0.3.0's ends
+    cues = []
+    for st in ({}, {"plateau": None, "max_ms": None}):
+        info = {}
+        ring.lengths(hit, y, SR, n, ring.settings(st), None, None, [crash], info)
+        cues.append(info["crash"][0])
+    assert cues[0] == cues[1] and cues[0]["room_ms"] > 4000.0
+    with pytest.raises(ValueError):
+        ring.settings({"plateau": {"no_such": 1}})
+
+
 def test_lattice_ring_is_off_by_default_and_validated():
     import pytest
 

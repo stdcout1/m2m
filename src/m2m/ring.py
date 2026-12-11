@@ -13,14 +13,19 @@ rings as a long note; ride hits stay taps (a ride pattern made a run of 0.32 s h
 crash: it gets a vote for each of
 - `decay`: its band level falls at most `decay_db` in the `decay_ms` after its peak (a crash
   washes on; a ride tap's ping dies away, 10 to 20 dB in 100 ms);
-- `room`: its ring-out (step 2, the next cymbal hit of any kind ending it) lasts `room_ms`
-  (a crash is let ring; a ride tap's ring is cut by the next tap);
+- `room`: its ring-out (step 2, the next cymbal hit of any kind ending it, and with 0.3.0's
+  ends: no plateau, no cap) lasts `room_ms` (a crash is let ring; a ride tap's ring is cut by
+  the next tap);
 - `kick`: a kick within `kick_ms` (a crash is struck with the kick);
 - `alone`: at most `run_max` other cymbal hits within `run_s` either side (a ride, or a crash
   ridden as one, repeats on the beat),
 and is a crash with `min_votes` of the four. The others are taps. A crash's ring is then ended
 by the next crash, not by the ride taps over it (`ended_by: crash`; `cymbal`: any cymbal hit,
-as in 0.2). The cues and thresholds were read off E-GMD and the Slakh test split (their
+as in 0.2), or by a tap that is the crash struck again (`restrike`, 0.3.1: its level falls at
+most `restrike_db` in `decay_ms`, rises `restrike_rise_db` over the level `rise_ms` before
+it, and leaves the band `restrike_above_db` over that level; a ride tap over the crash's ring
+dies away to the ring, or jumps 10 dB or more over it). The cues and thresholds were read off
+E-GMD and the Slakh test split (their
 detected cymbal hits on the separated stem, crash and ride from the MIDI); B's rock sets and
 RWC-P show what they do on other kits (docs/tracks/E.md, "Version 3"). `crash: null` gives
 every cymbal hit a ring (0.2).
@@ -32,7 +37,8 @@ averaged over `smooth_ms`, in dB):
    more than `active_db` under the band's loud level (its 95th percentile over frames above
    silence) gets no length: bleed or a ghost note.
 2. The ring stops at the first of:
-   - `fade`: the level falls, and stays for `hold_ms`, `fade_db` under the peak (the human's fade rule: 20 dB), or to
+   - `fade`: the level falls, and stays for `hold_ms`, `fade_db` under the peak (the human's
+     fade rule: 20 dB), or to
      within `floor_db` of the level before the hit (its minimum over `floor_ms`), whichever
      is higher: a hit over another piece's ring (a closed hi-hat under a crash) ends where
      its own sound has gone back into that ring (only for a class `under` another);
@@ -45,6 +51,13 @@ averaged over `smooth_ms`, in dB):
      crash: a ride tap over a crash's ring does not end it; and for a class `under` another (the
      hi-hat under the cymbal), the other's next hit: its ring covers the band. A hit of such
      a class within `under_ms` of the other's hit gets no length;
+   - `plateau` (0.3.1): the band stops falling (plateau_end): from `guard_ms` after the peak,
+     the first frame at least `min_fall_db` under the peak whose lower envelope is within `db`
+     of the lowest the level gets over the next `ahead_ms`, judged only on a stretch before
+     the hit that ends the ring. A hi-hat pattern or bleed that holds the band up after a
+     crash kept 0.3.0's fade from ever coming: rings of 4 to 48 s on B's rock;
+   - `cap` (0.3.1): `max_ms` after the hit, the last guard (4 s; no estimated ring of the
+     six benched sets reaches it);
    - `audio_end`: the audio's last sample.
 3. With `end_bias: true`, the fade and choke ends move by the class's calibrated end bias
    (calibration file CALIBRATION_FILE: the median of the measured minus the true end on
@@ -61,9 +74,12 @@ averaged over `smooth_ms`, in dB):
    out for it.
 
 The truth this is measured against (docs/tracks/E.md, "Lengths for drums that ring"):
-synthesized cymbals with exact ends (`m2m.synth_ring`), and the true drum stems of E-GMD and
-Slakh, where the clean audio gives each ring-out by the same rules with the true hits and
-pieces. VERSION is recorded in the lattice stats and its cache key.
+synthesized cymbals with exact ends (`m2m.synth_ring`), and the true drum stems of E-GMD,
+Slakh and B's renders, where the clean audio gives each ring-out by the fade, choke and
+next-hit rules with the true hits and pieces. On B's renders a crash's true ring is also
+bounded by the crash note rendered alone (scripts/track_e/crash_iso.py): the whole kit's fade
+has the same blind spot as the estimate. VERSION is recorded in the lattice stats and its
+cache key.
 """
 
 from __future__ import annotations
@@ -71,7 +87,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import uniform_filter1d
+from scipy.ndimage import minimum_filter1d, uniform_filter1d
 
 from m2m import dsp
 from m2m.audio import read_pcm16
@@ -79,14 +95,16 @@ from m2m.stages import BackendInfo
 
 # 0.1.0: fade 20 dB, choke, next hit of the same class; end bias per class.
 # 0.3.0: crashes only (`crash`): other cymbal hits are taps, a crash's ring ends at the next crash.
-VERSION = "0.3.0"
+# 0.3.1: a ring also ends at a crash struck again, where the band stops falling, or at 4 s.
+VERSION = "0.3.1"
 MODEL_ID = "lattice.ring"
 CALIBRATION_FILE = "lattice.ring.json"
 INFO = BackendInfo(
     name="ring-out of drums that ring (m2m.ring)",
     version=VERSION,
     role="the length of each crash (and opt-in open hi-hat) hit's ring-out on the drum stem: "
-    "20 dB under its peak, a choke, or the next crash; cymbal hits that do not decay, sit and "
+    "20 dB under its peak, a choke, the next crash or the crash struck again, where the band "
+    "stops falling, or 4 s; cymbal hits that do not decay, sit and "
     "repeat like a crash stay taps. bias_samples is the cymbal class's end bias "
     "(calibration/lattice.ring.json holds each class's)",
     license="MIT",
@@ -134,6 +152,10 @@ DEFAULTS = {
     "end_bias": False,
     # crashes only (module docstring); null: every cymbal hit rings
     "crash": None,  # CRASH_DEFAULTS, set below
+    # the ring also ends where the band stops falling (step 2, `plateau`); null: off
+    "plateau": None,  # PLATEAU_DEFAULTS, set below
+    # no ring is longer (ms; step 2, `cap`); null: no cap
+    "max_ms": 4000.0,
 }
 CRASH_CLASS = "cymbal"
 CRASH_DEFAULTS = {
@@ -145,8 +167,26 @@ CRASH_DEFAULTS = {
     "run_max": 2,
     "min_votes": 3,
     "ended_by": "crash",
+    # a cymbal tap whose own level falls at most this much in decay_ms (a crash struck again,
+    # whatever its votes) also ends a crash's ring; null: only the next crash does
+    "restrike_db": 5.0,
+    # and whose attack rises this much over the level just before it (rise_ms): a hit of its
+    # own (not the ring found again), but not the jump of a louder, other piece
+    "restrike_rise_db": [1.0, 8.0],
+    # and after which the band stays this much over the level before it (rise_db - decay_db):
+    # a ride tap over a ringing crash falls back to the crash's own falling ring
+    "restrike_above_db": 1.5,
+    "rise_ms": [-30.0, -5.0],
 }
 DEFAULTS["crash"] = dict(CRASH_DEFAULTS)
+PLATEAU_DEFAULTS = {
+    "window_ms": 100.0,  # the lower envelope: the level's minimum over this window ahead
+    "ahead_ms": 1000.0,  # how far ahead the band must not fall further
+    "db": 3.0,  # by more than this
+    "min_fall_db": 10.0,  # and the ring must already be this far under its peak
+    "guard_ms": 200.0,  # and this long after it (a dip right after the attack is no floor)
+}
+DEFAULTS["plateau"] = dict(PLATEAU_DEFAULTS)
 
 
 def settings(cfg: dict | None) -> dict | None:
@@ -162,6 +202,16 @@ def settings(cfg: dict | None) -> dict | None:
     s["min_ms_by_class"] = {**DEFAULTS["min_ms_by_class"], **(cfg.get("min_ms_by_class") or {})}
     if "under" in cfg:
         s["under"] = dict(cfg["under"] or {})
+    if "plateau" in cfg and cfg["plateau"] is None:
+        s["plateau"] = None
+    else:
+        pl = cfg.get("plateau") or {}
+        if not isinstance(pl, dict):
+            raise ValueError("lattice.ring.plateau must be null or a mapping")
+        bad = sorted(set(pl) - set(PLATEAU_DEFAULTS))
+        if bad:
+            raise ValueError(f"unknown lattice.ring.plateau settings {bad}")
+        s["plateau"] = {**PLATEAU_DEFAULTS, **pl}
     if "crash" in cfg and cfg["crash"] is None:
         s["crash"] = None
     else:
@@ -244,6 +294,7 @@ def ring_out(
     stop, rule = num_samples - 1, "audio_end"
     if nxt is not None and nxt < stop:
         stop, rule = int(nxt), "next_hit"
+    limit = stop  # the hit that ends the ring (or the audio's end)
     lo_ms, hi_ms = cfg["floor_ms"]
     w0 = max(0, f + int(round(lo_ms / 1000.0 * lv.sr / hop)))
     w1 = max(w0 + 1, f + int(round(hi_ms / 1000.0 * lv.sr / hop)) + 1)
@@ -257,6 +308,13 @@ def ring_out(
         idx = np.flatnonzero(run == hold)
         if len(idx) and (kpk + int(idx[0])) * hop < stop:
             stop, rule = (kpk + int(idx[0])) * hop, "fade"
+    pl = cfg.get("plateau")
+    if pl:
+        end = plateau_end(lv, kpk, peak, stop, limit, pl)
+        if end is not None and end < stop:
+            stop, rule = end, "plateau"
+    if cfg.get("max_ms") and stop - s > cfg["max_ms"] * lv.sr / 1000.0:
+        stop, rule = s + int(round(cfg["max_ms"] * lv.sr / 1000.0)), "cap"
     k = lv.frames(cfg["choke_ms"])
     g = kpk + lv.frames(cfg["choke_guard_ms"])
     last = min(n - 1, int(stop // hop))
@@ -271,12 +329,42 @@ def ring_out(
     return int(stop), rule, peak
 
 
+def plateau_end(
+    lv: BandLevel, kpk: int, peak: float, stop: int, limit: int, pl: dict
+) -> int | None:
+    """The sample where the band stops falling after the peak frame kpk (step 2, `plateau`):
+    the first frame before stop, guard_ms or more after the peak and min_fall_db under it,
+    whose lower envelope (the level's minimum over window_ms ahead) lies within db of the
+    lowest the level gets over the next ahead_ms. Another sound in the band (a hi-hat pattern,
+    bleed) holds the level up there, so the 20 dB fade may never come. The stretch judged must
+    end before limit, the hit that ends the ring: a crash struck again lifts the level too,
+    and ends the ring itself. None: the band keeps falling, or no such stretch."""
+    level, hop, n = lv.level, lv.hop, len(lv.level)
+    last = min(n - 1, int(stop // hop))
+    w, ahead = lv.frames(pl["window_ms"]), lv.frames(pl["ahead_ms"])
+    lim = min(n - 1, int(limit // hop))
+    m = min(last, lim - w - ahead) - kpk + 1  # frames that may end the ring
+    g = lv.frames(pl["guard_ms"])
+    if m <= g:
+        return None
+    seg = level[kpk : lim + 1]
+    # env[i] = min(seg[i : i + w]), fut[i] = min(seg[i : i + w + ahead])
+    env = minimum_filter1d(seg, size=w, origin=-(w // 2), mode="nearest")
+    fut = minimum_filter1d(seg, size=w + ahead, origin=-((w + ahead) // 2), mode="nearest")
+    ok = (env[g:m] <= peak - pl["min_fall_db"]) & (env[g:m] - fut[g:m] <= pl["db"])
+    idx = np.flatnonzero(ok)
+    if not len(idx):
+        return None
+    return (kpk + g + int(idx[0])) * hop
+
+
 def crash_votes(
     samples: list[int], kicks: list[int], lv: BandLevel, num_samples: int, cfg: dict
 ) -> list[dict | None]:
     """The crash cues (module docstring) of each cymbal hit at the sorted samples, on the cymbal
     band's level lv: {"decay_db", "room_ms", "kick", "run", "votes"}; None past the audio."""
     c = cfg["crash"]
+    room_cfg = {**cfg, "plateau": None, "max_ms": None}
     hs = np.asarray(samples, dtype=float)
     ks = np.asarray(sorted(kicks), dtype=float)
     level, hop, n, sr = lv.level, lv.hop, len(lv.level), lv.sr
@@ -289,8 +377,12 @@ def crash_votes(
         a = min(n - 1, f + lv.frames(cfg["attack_ms"]))
         kpk = f + int(np.argmax(level[f : a + 1]))
         decay = float(level[kpk] - level[min(n - 1, kpk + lv.frames(c["decay_ms"]))])
+        b0 = max(0, f + int(round(c["rise_ms"][0] / 1000.0 * sr / hop)))
+        b1 = max(b0 + 1, f + int(round(c["rise_ms"][1] / 1000.0 * sr / hop)) + 1)
+        rise = float(level[kpk] - level[b0:b1].min())
         nxt = int(hs[i + 1]) if i + 1 < len(hs) else None
-        end, _rule, _peak = ring_out(int(s), nxt, lv, num_samples, cfg)
+        # room keeps 0.3.0's ends (the next hit, fade, choke): the cues name the same crashes
+        end, _rule, _peak = ring_out(int(s), nxt, lv, num_samples, room_cfg)
         room = float(end - s) * 1000.0 / sr if end is not None else 0.0
         kick = bool(len(ks)) and float(np.min(np.abs(ks - s))) <= c["kick_ms"] * sr / 1000.0
         run = int(np.sum(np.abs(hs - s) <= c["run_s"] * sr)) - 1
@@ -303,6 +395,7 @@ def crash_votes(
         out.append(
             {
                 "decay_db": round(decay, 2),
+                "rise_db": round(rise, 2),
                 "room_ms": round(room, 1),
                 "kick": kick,
                 "run": run,
@@ -310,6 +403,20 @@ def crash_votes(
             }
         )
     return out
+
+
+def restrike(cue: dict | None, crash: dict) -> bool:
+    """A cymbal tap that is a crash struck again (module docstring): it sustains (decay_db at
+    most restrike_db) and rises restrike_rise_db over the level before it."""
+    if cue is None or crash.get("restrike_db") is None:
+        return False
+    lo, hi = crash["restrike_rise_db"]
+    above = crash.get("restrike_above_db")
+    return (
+        cue["decay_db"] <= crash["restrike_db"]
+        and lo <= cue["rise_db"] <= hi
+        and (above is None or cue["rise_db"] - cue["decay_db"] >= above)
+    )
 
 
 def lengths(
@@ -345,8 +452,10 @@ def lengths(
                 is_crash = cue is not None and cue["votes"] >= crash["min_votes"]
                 if not is_crash:
                     taps.add(i)
-                if crash["ended_by"] == "crash":  # a tap does not end a crash's ring
+                if crash["ended_by"] == "crash":  # a tap does not end a crash's ring ...
                     piece[i] = "crash" if is_crash else "tap"
+                    if not is_crash and restrike(cue, crash):
+                        piece[i] = "restrike"  # ... unless it is a crash struck again
             if info is not None:
                 info["crash"] = dict(zip(cy, cues, strict=True))
     under = cfg["under"] or {}
@@ -364,7 +473,9 @@ def lengths(
             (
                 hits[k][0]
                 for k in order[j + 1 :]
-                if piece[k] == piece[i] or (hits[k][1] in over and hits[k][0] - s > within)
+                if piece[k] == piece[i]
+                or (piece[i] == "crash" and piece[k] == "restrike")
+                or (hits[k][1] in over and hits[k][0] - s > within)
             ),
             None,
         )

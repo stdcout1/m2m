@@ -38,6 +38,13 @@ estimated lengths of 4 s or more and est_length_ms_max gives the longest; end_la
 share of paired crash holds whose estimated end is over 1 s after the true one. The true ends
 come from the same fade rule on the whole kit's stem, so a ring that a hi-hat or ride pattern
 keeps from fading is long in the truth too: long_holds_per_min sees it, the end scores do not.
+So on B's renders (rock, rock played live) a true crash ring also ends where the crash note
+alone is 20 dB under its peak (`--truth-bound iso`, the default; scripts/track_e/crash_iso.py
+renders each crash note alone with the builder's SoundFont), or where it stops sounding at all
+(`sample`: the sample's own length, or note-off plus release); `none` keeps the fade alone.
+E-GMD, the Slakh test split and RWC-P keep fade-based ends (RWC-P has none): there is no
+rendering to bound them. true_length_ms_median and _max and true_over_{2,3,4}s describe the
+true crash rings (what a cap would cut). `--dump FILE` writes every scored row.
 
 Estimates (variants):
 - `clean_class`: the true hits on the clean stem with the classes only (what the lattice
@@ -286,6 +293,14 @@ def crash_score(rows: list[dict], minutes: float, has_ends: bool) -> dict:
         out["end_err_ms_p95"] = round(float(np.percentile(np.abs(err), 95)), 1)
         out["end_err_ms_signed_median"] = round(float(np.median(err)), 1)
         out["end_late_1s"] = round(float(np.mean(err > 1000.0)), 4)
+    ends = [r for r in holds if r.get("t_end") is not None and "t_start" in r]
+    if has_ends and ends:
+        tl = np.array([(r["t_end"] - r["t_start"]) * 1000.0 / r["sr"] for r in ends])
+        out["true_length_ms_median"] = round(float(np.median(tl)), 1)
+        out["true_length_ms_max"] = round(float(tl.max()), 1)
+        out.update(
+            {f"true_over_{k}s": round(float(np.mean(tl > k * 1000.0)), 4) for k in (2, 3, 4)}
+        )
     if est:
         ln = np.array(
             [(r["e_end"] - r["e_start"]) * 1000.0 / r["sr"] for r in est if "e_start" in r]
@@ -380,6 +395,20 @@ def pair(truth: dict, est: dict, sr: int) -> list[dict]:
     return rows
 
 
+def crash_bounds(truth: dict, iso_case: dict, how: str, sr: int) -> dict[int, int]:
+    """{truth sample: the latest true end} of the crash events crash_iso.py rendered alone:
+    the note-on plus the crash's own ring (iso) or its sounding length (sample)."""
+    key = "iso_ms" if how == "iso" else "sample_ms"
+    out: dict[int, int] = {}
+    for e in truth["events"]:
+        r = iso_case.get(e["id"])
+        if r is None or r.get(key) is None:
+            continue
+        end = int(e["raw_sample"]) + int(round(r[key] * sr / 1000.0))
+        out[e["sample"]] = max(out.get(e["sample"], 0), end)
+    return out
+
+
 def work_items(work: Path, dataset: str) -> dict[str, Path]:
     """case id -> the work song dir of its flac item (else any variant)."""
     out: dict[str, tuple[int, Path]] = {}
@@ -418,7 +447,14 @@ def main() -> None:
     ap.add_argument("--cases", nargs="*")
     ap.add_argument("--bias", action="store_true", help="remove the calibrated end bias")
     ap.add_argument("--settings", default="{}", help="m2m.ring settings (JSON) for the estimates")
+    ap.add_argument(
+        "--truth-bound",
+        choices=("iso", "sample", "none"),
+        default="iso",
+        help="bound a true crash ring by the crash note alone (crash_iso.py; B's renders only)",
+    )
     ap.add_argument("--out", required=True)
+    ap.add_argument("--dump", help="also write every scored row (JSON) here")
     a = ap.parse_args()
     import json
 
@@ -427,7 +463,7 @@ def main() -> None:
     ds_dir = shared / "datasets" / a.dataset
     cfg = ring.settings(json.loads(a.settings))
     # the truth's own pieces end its rings (no crash cues: the MIDI names the crash)
-    truth_cfg = ring.settings({"crash": None})
+    truth_cfg = ring.settings({"crash": None, "plateau": None, "max_ms": None})
     biases = ring.end_biases()["by_class"] if a.bias else None
     items = work_items(Path(a.work), a.dataset)
     named = (
@@ -435,6 +471,8 @@ def main() -> None:
         if a.dataset in PIECE_SETS
         else None
     )
+    iso_path = shared / "cache" / "track_e" / "v31" / "iso" / f"{a.dataset}.json"
+    iso = read_json(iso_path) if a.truth_bound != "none" and iso_path.exists() else None
     rows: dict[str, list[dict]] = defaultdict(list)
     per_case = {}
     minutes = 0.0
@@ -487,9 +525,14 @@ def main() -> None:
                 )
             else:  # no true stem (RWC-P): the pieces are known, the ends are not
                 tr = [(None, None)] * len(tp)
+            bound = crash_bounds(t, (iso or {}).get(case, {}), a.truth_bound, sr)
             for (s, c, p), (length, rule) in zip(tp, tr, strict=True):
                 if c == "pedal":
                     continue
+                if length is not None and p in CRASH and s in bound and s + length > bound[s]:
+                    length, rule = bound[s] - s, "alone"
+                    if length * 1000.0 / sr < ring.min_ms(truth_cfg, c):
+                        length = None
                 ok = p != "hihat_closed" and length is not None
                 found[(s, c)].append((p, s + length if ok else None, rule if ok else None))
         # one truth record per hit: a ringing crash first (a crash struck with a ride is a
@@ -563,12 +606,15 @@ def main() -> None:
         "dataset": a.dataset,
         "ring_version": ring.VERSION,
         "settings": cfg,
+        "truth_bound": a.truth_bound if iso is not None else None,
         "end_bias_removed": biases,
         "variants": {v: summarize(r) for v, r in rows.items()},
         "crash": {v: crash_score(r, minutes, has_ends) for v, r in rows.items()},
         "cases": per_case,
     }
     write_json(Path(a.out), res)
+    if a.dump:
+        write_json(Path(a.dump), rows)
     for v, s in res["variants"].items():
         print(v, {k: s[k] for k in s if not k.startswith("by_")})
     for v, s in res["crash"].items():
