@@ -300,6 +300,10 @@ def metric(
             KEYS[k] = key
             ks.append(key)
         m = Metric(name or fn.__name__, family, kind, tuple(ks), fn, tuple(needs), corruption)
+        if m.name in REGISTRY:
+            for k in ks:
+                del KEYS[k.name]
+            raise ValueError(f"metric {m.name} registered twice")
         REGISTRY[m.name] = m
         return fn
 
