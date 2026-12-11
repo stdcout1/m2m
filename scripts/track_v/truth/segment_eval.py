@@ -109,6 +109,7 @@ def run_vocadito(root: Path, f0: Path, out: Path) -> dict:
                     "hint_minus_ann_ms": None
                     if j is None
                     else round((n["onset"] / SR - ref[j]["onset"]) * 1000, 1),
+                    "nearest_annotation_ms": None if near is None else round(near, 2),
                 },
             )
             rows.append(row)
@@ -122,6 +123,7 @@ def run_vocadito(root: Path, f0: Path, out: Path) -> dict:
                             "boundary": n["boundary"],
                         }
                     )
+        (out / "vocadito.rows.partial.json").write_text(json.dumps(rows, default=float))
         print(
             f"vocadito {tid}: {len(notes)} notes, {sum(r['robust'] for r in rows if r['track'] == tid)} robust",
             flush=True,
@@ -133,20 +135,20 @@ def run_vocadito(root: Path, f0: Path, out: Path) -> dict:
         na = sum(e["n_ann"] for e in ev)
         return {
             "tracks": len(ev),
-            "precision": round(m / ns, 3),
-            "recall": round(m / na, 3),
-            "f": round(2 * m / (ns + na), 3),
+            "precision": round(m / max(1, ns), 3),
+            "recall": round(m / max(1, na), 3),
+            "f": round(2 * m / max(1, ns + na), 3),
         }
 
     rb = [abs(p["d_ms"]) for p in pair_d if p["both_robust"]]
     exist = {}
     for b in ("run", "step", "dip", "all"):
         sel = [r for r in rows if r["robust"] and (b == "all" or r["boundary"] == b)]
-        near = [r["nearest_annotation_ms"] for r in sel]
+        near = [r["nearest_annotation_ms"] for r in sel if r["nearest_annotation_ms"] is not None]
         exist[b] = {
             "robust": len(sel),
             "annotation_within_50ms": round(float(np.mean([abs(v) <= 50 for v in near])), 4)
-            if sel
+            if near
             else None,
         }
     summary = {
