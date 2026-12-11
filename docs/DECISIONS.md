@@ -981,3 +981,27 @@ So:
   bass (track H's finding, fixed by E). Tier B truths have no ring ends, so those holds are
   reported as unscored.
 
+## Version 2: the whole-song chart's keys follow the player (2026-12-11)
+
+Track C's version 6 (split_v1 0.11.1, `m2m.keys`, merged) puts the whole-song charts on 4 keys,
+as option `keys`, with three lane rules: `contour`, `piece_melody` and `pattern`. Only the keys
+differ: no time moves and no note is added.
+- **Chords:** a chord's extra keys play sounds the one-lane note already merged.
+- **Hard limits** are never broken: a lane gap per tier, nothing on a held lane, `max_keys`.
+
+The contract has the lanes scheme `keys` and how a chord is written (C's diff, FORMAT.md's
+`lanes` row).
+
+The human heard the three rules' clips (`ear_check/2026-12-11/whole_song_keys/`) and answered:
+"i want them to feel the notes so the playing should match what the human expect. thats why i
+think 3 + 4 is good." That is **`pattern`** (even hands, the fewest fast jacks, no anchors),
+**tuned by the scores** (track H). So:
+- **`pattern` is the 4-key rule.** Track C makes `split` set `keys: {rule: pattern}` once
+  BENCHMARK.md rule 1 shows that no ranking key on Tier A moves, or the move is explained.
+- **Track H's search tunes it.** It tunes `m2m.keys`'s settings (weights, `max_keys`,
+  `chord_share` per tier) toward the human 4K charts of osu!mania and StepMania: lane contour,
+  reversals, jacks, anchors, chord share and hand balance against the human band. The target is
+  what a player of human charts expects, not the pitch.
+- **A change from the search reaches the default** with the scorecard's gates passed and a clip
+  for the human.
+
