@@ -6,9 +6,8 @@ selection stage there (`Pipeline.run` with the variant's profile: every earlier 
 cache hit), so every variant chooses among the same events, at the same times (invariant 2),
 and the variants are paired song by song.
 
-C's whole-song rules are `split`'s current selection with track C's piece charts, tier ladder
-and the rule (`mix_rule`), as track C proposed to adopt one (docs/tracks/C.md, version 4);
-`default` is `split` unchanged (its whole-song charts are heuristic_v1's, `holds_kick808_absorb`).
+C's whole-song rules are its committed profiles (`v3_*`, `v4_pulse_lead`); `default` is the
+default profile (its whole-song charts are heuristic_v1's, `holds_kick808_absorb`).
 
 Each whole-song tier is compared with every human chart of the song in the set's mode, paired
 two ways: by name (`closeness.tier_by_name`) and by density (`closeness.tier_by_density`).
@@ -16,45 +15,31 @@ two ways: by name (`closeness.tier_by_name`) and by density (`closeness.tier_by_
 
 from __future__ import annotations
 
-import copy
-from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
-from m2m import closeness
-from m2m.pipeline import BackendSpec, Pipeline, load_profile
+from m2m import chartmetrics, closeness, metrics
+from m2m.pipeline import Pipeline, load_profile
 from m2m.timebase import TempoMap, beat_to_fraction
 
-C_RULES = ("layered", "prominent", "pulse_changes", "melody", "pulse_lead")
-V3_HEURISTIC = {
-    "hold_mode": "replace",
-    "hold_min_beats": {"easy": 1.5, "normal": 1.5, "hard": 1, "expert": 1},
-    "hold_replace_tiers": ["easy"],
-    "hold_drum_classes": ["kick", "cymbal", "hihat"],
-    "hold_absorb": {"easy": True},
-    "alloc_rounding": "total",
+# Each variant is a committed profile: track C's whole-song rules (docs/tracks/C.md, versions 3
+# and 4) and the default. The v3 profiles differ only in `mix_rule`; v4 extends
+# split_vocal_fluxpair (vocals timed by bp_attack, as v3 was measured).
+VARIANTS = {
+    "default": "default",
+    "layered": "v3_layered",
+    "prominent": "v3_prominent",
+    "pulse_changes": "v3_pulse_changes",
+    "melody": "v3_melody",
+    "pulse_lead": "v4_pulse_lead",
 }
-C_LADDER = {"easy_nps": 1.0, "min_ratio": 3.0, "expert_cap": None}
+C_RULES = ("layered", "prominent", "pulse_changes", "melody", "pulse_lead")
 
 
-def variant_profile(name: str, base: str = "split"):
-    """The profile of a named variant: `default`, or one of C's rules over `base`."""
-    prof = load_profile(base)
-    if name == "default":
-        return replace(prof, name=f"h_{name}")
-    rule = name
-    if rule not in C_RULES:
-        raise ValueError(f"unknown variant {name}")
-    params = copy.deepcopy(prof.select.params)
-    params.update(
-        ladder=dict(C_LADDER),
-        tier_targets={},
-        piece_charts=True,
-        mix_rule=rule,
-        heuristic=copy.deepcopy(V3_HEURISTIC),
-    )
-    return replace(prof, name=f"h_{name}", select=BackendSpec(prof.select.backend, params))
+def variant_profile(name: str):
+    """The profile of a named variant (VARIANTS), or of any profile by its own name."""
+    return load_profile(VARIANTS.get(name, name))
 
 
 def whole_song_tiers(chart: dict) -> dict[str, dict]:
@@ -138,7 +123,12 @@ def replay(set_dir: Path, item: dict, work_root: Path, variant: str, log=None) -
     pipe = Pipeline(variant_profile(variant), work_root, log=log)
     res = pipe.run(set_dir / item["file"])
     recomputed = sorted(set(pipe.timings) - set(pipe.reused_s) - {"audio", "validate"})
-    return {"chart": res.chart, "reused": sorted(pipe.reused_s), "recomputed": recomputed}
+    return {
+        "chart": res.chart,
+        "chart_path": res.chart_path,
+        "reused": sorted(pipe.reused_s),
+        "recomputed": recomputed,
+    }
 
 
 def song_means(rows: list[dict], pairing: str, keys: list[str]) -> dict:
@@ -149,3 +139,66 @@ def song_means(rows: list[dict], pairing: str, keys: list[str]) -> dict:
         out[k] = float(np.mean(v)) if v else None
     out["n_charts"] = len(sel)
     return out
+
+
+def event_ceiling(chart: dict, humans: list[dict], sample_rate: int) -> list[dict]:
+    """Per human chart: the share of its onsets that some event of ours (any stem, any class)
+    lies within each tolerance of, one to one. No selection can beat it: it bounds closeness
+    recall by what the analysis stages found."""
+    ev = np.array(sorted({int(e["sample"]) for e in chart["events"]}))
+    ev_on = closeness.onsets(ev, None, sample_rate)[0]
+    rows = []
+    for h in humans:
+        span = (int(h["start"].min()) - sample_rate, int(h["start"].max()) + sample_rate)
+        r = closeness.song({"start": ev_on}, h, sample_rate, span=span)
+        rows.append(
+            {
+                "human": h["id"],
+                **{f"event_recall_{t}ms": r[f"recall_{t}ms"] for t in closeness.TOLERANCES_MS},
+                "event_nps": r["nps_ours"],
+            }
+        )
+    return rows
+
+
+INTRINSIC_KEYS = (
+    "anchored_offset_ms",
+    "onset_support_10ms",
+    "onset_support_20ms",
+    "density_err",
+    "supported_notes",
+    "repeat_consistency",
+    "subset_consistency",
+    "downbeat_coverage",
+    "layer_purity",
+    "pacing_corr",
+)
+
+
+def intrinsic(chart: dict, env) -> dict[str, dict]:
+    """tier -> track C's and stage 6's chart metrics (m2m.chartmetrics), whole-song tiers only."""
+    rows = chartmetrics.chart_song(chart, env)
+    return {
+        cid: {k: r.get(k) for k in INTRINSIC_KEYS}
+        for cid, r in rows.items()
+        if chartmetrics.is_whole_song(cid)
+    }
+
+
+def human_intrinsic(humans: list[dict], env, sample_rate: int) -> list[dict]:
+    """The intrinsic keys that need no beats, on the human charts: their band."""
+    rows = []
+    for h in humans:
+        t = closeness.onsets(h["start"], None, sample_rate)[0].astype(np.float64)
+        rows.append(
+            {
+                "human": h["id"],
+                "difficulty": h["difficulty"],
+                "anchored_offset_ms": metrics.anchored_offset_ms(t, env, sample_rate),
+                **{
+                    f"onset_support_{tol}ms": chartmetrics.onset_support(t, env, sample_rate, tol)
+                    for tol in (10, 20)
+                },
+            }
+        )
+    return rows
