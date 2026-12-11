@@ -1,9 +1,9 @@
 --- a/spec/FORMAT.md
 +++ b/spec/FORMAT.md
-@@ -155,7 +155,7 @@
+@@ -156,7 +156,7 @@
  | `instrument` | Optional. The part the chart plays: a stem name (`drums`, `bass`, `vocals`, `other`, `guitar`, `piano`) or `lead` (the most salient pitched line, from any pitched stem). Absent: the whole song. Notes of a stem's chart follow events of that stem. |
  | `tier`, `level` | Name and numeric difficulty. The scale belongs to the selector. Tiers are ordered by `level` within one instrument. |
- | `piece` | Optional, with `instrument` `drums` only: the chart plays one kit piece (`kick`, `snare`, `hihat`, `ride`, `tom`, `cymbal`), chosen for that piece by its own selection. Its notes follow drum events of that class; a `ride` chart's follow `cymbal` events, the hits named rides (track E's crash/ride name for a cymbal hit), and a `cymbal` chart's the other cymbal hits (crashes). Absent: the whole kit. |
+ | `piece` | Optional, with `instrument` `drums` only: the chart plays one kit piece (`kick`, `snare`, `hihat`, `ride`, `tom`, `cymbal`), chosen for that piece by its own selection. Its notes follow drum events of that class; a `ride` chart's follow `cymbal` events named rides (`cymbal: ride`), and a `cymbal` chart's the other cymbal hits (crashes, and hits not named). Absent: the whole kit. |
 -| `lanes` | Optional. How `notes[].lane` is assigned: `{"count": n, "scheme": name}`. Schemes: `drum_kit` (kick 0, snare 1, hihat 2, tom 3, cymbal 4), `pitch_rank` (lane order follows pitch within a window of bars; the same pitch keeps its lane in the window). |
 +| `lanes` | Optional. How `notes[].lane` is assigned: `{"count": n, "scheme": name}`. Schemes: `drum_kit` (kick 0, snare 1, hihat 2, tom 3, cymbal 4), `pitch_rank` (lane order follows pitch within a window of bars; the same pitch keeps its lane in the window), `keys` (a keyboard's keys left to right, with no fixed meaning per lane, as osu!mania or StepMania plays them; a whole-song chart). In a `keys` chart a chord is several notes on one event: the first plays the event (and the position's other sounds it keeps in `merged_events`); each further note is on another lane and plays the sounds in its own `merged_events`, at the event's time. |
  | `time_basis` | `grid`: judge against the event's `beat`. `measured`: judge against its `sample`. |
