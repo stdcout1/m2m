@@ -316,12 +316,45 @@ def test_settings():
     assert keys.settings(None) == keys.settings({}) == keys.settings(copy.deepcopy({}))
 
 
-@pytest.mark.parametrize("rule", RULES)
-def test_profiles_are_the_default_with_keys(rule):
+def test_profiles_the_default_is_pattern():
     from m2m.pipeline import load_profile
 
     split_p = load_profile("split")
-    p = load_profile(f"split_keys_{rule}")
-    assert p.select.params == {**split_p.select.params, "keys": {"rule": rule}}
-    assert p.lattice == split_p.lattice and p.events == split_p.events
-    assert "keys" not in split_p.select.params
+    params = split_p.select.params
+    assert params["keys"] == {"rule": "pattern"}
+    one = load_profile("split_one_lane")
+    assert one.select.params == {k: v for k, v in params.items() if k != "keys"}
+    assert one.lattice == split_p.lattice and one.events == split_p.events
+    for rule in ("contour", "piece_melody"):
+        p = load_profile(f"split_keys_{rule}")
+        assert p.select.params == {**params, "keys": {"rule": rule}}
+    for name in ("split_late_floor_off", "split_ridden_taps"):  # kept in step with split
+        assert load_profile(name).select.params["keys"] == {"rule": "pattern"}
+
+
+@pytest.mark.parametrize("base", ["split", "layered"])
+def test_metrics_count_a_chord_once(tmp_path, base):
+    """One onset is one onset: with keys, every chart metric of a whole-song tier is the
+    one-lane chart's, but `hold_lane_overlap` (a tap under a hold may move off its lane)."""
+    from m2m import chartmetrics, metrics
+
+    params = v3_params("layered") if base == "layered" else {}
+    one, inp, _ = run_split(tmp_path / "one", events_with_guitar(), params)
+    four, _, _ = run_split(
+        tmp_path / "four", events_with_guitar(), {**params, "keys": {"rule": "pattern"}}
+    )
+    chords = sum(len(c["notes"]) for c in whole(four).values())
+    assert chords > sum(len(c["notes"]) for c in whole(one).values())
+    for t in TIERS:
+        a, b = whole(one)[t], metrics.one_per_event(whole(four)[t])
+        assert [n["event"] for n in a["notes"]] == [n["event"] for n in b["notes"]]
+    truth = [{"sample": e["sample"]} for e in inp.events[::3]]
+    rows = [
+        chartmetrics.chart_song(split_doc(c, inp), None, truth)
+        for c in ([x for x in one if x.get("instrument") is None], whole(four).values())
+    ]
+    for t in TIERS:
+        x, y = (dict(r[t]) for r in rows)
+        for r in (x, y):
+            r.pop("hold_lane_overlap", None)
+        assert x == y, t

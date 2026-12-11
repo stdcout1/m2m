@@ -5,6 +5,9 @@ repeat_consistency, supported_notes) are computed by stage 6 (m2m.stage6, m2m.me
 cannot tell whether a note sits on a sound: ChartGenEval found chart-only statistics blind to
 whole-chart shifts and kind to looping. Track C adds:
 
+A chart is read one note per event (metrics.one_per_event): the keys of a `keys` chord are
+one onset, counted once by every metric here (`notes` too).
+
 - note_precision_{5,10,20,50}ms: share of notes matched one-to-one to a distinct true onset
   (any class, Tier A truth) within the tolerance, judged at the time a consumer would judge
   the note (the chart's time_basis). Needs ground truth. The modular pipeline and an
@@ -595,6 +598,7 @@ def chart_song(
     beat_map = truth["tempo_map"] if truth is not None else None
     out: dict[str, dict] = {}
     for c in charts:
+        c = metrics.one_per_event(c)  # a keys chord is one onset (one note per event)
         t = note_times(c, by_id, tm)
         stats = c.get("stats", {})
         row: dict = {

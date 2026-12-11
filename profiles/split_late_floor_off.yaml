@@ -17,3 +17,5 @@ select:
         hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
         hold_absorb: {easy: true, normal: true, hard: true, expert: true}
     ride_lane: true
+    keys:
+      rule: pattern

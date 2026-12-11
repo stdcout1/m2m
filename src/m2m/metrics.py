@@ -360,6 +360,21 @@ def aggregate_events(songs: list[dict], prefix: str = "") -> dict:
 # ------------------------------------------------------------------------------------ #
 
 
+def one_per_event(chart: dict) -> dict:
+    """The chart as onsets: one note per event, the first. A chord of a `keys` chart (m2m.keys)
+    is several notes on one event, the extra keys taps on other lanes: one onset, which a
+    metric counts once. A chart with one note per event (every chart before the `keys`
+    scheme: I9 makes (event, lane) unique, and no other scheme puts an event on two lanes) is
+    returned as it is."""
+    seen: set[str] = set()
+    notes = []
+    for n in chart["notes"]:
+        if n["event"] not in seen:
+            seen.add(n["event"])
+            notes.append(n)
+    return chart if len(notes) == len(chart["notes"]) else {**chart, "notes": notes}
+
+
 def note_samples(chart: dict, events_by_id: dict[str, dict], tempo_map: dict) -> np.ndarray:
     """The time a consumer judges each note against (time_basis)."""
     if chart["time_basis"] == "grid":
