@@ -14,14 +14,23 @@ import numpy as np
 
 from m2m.scorecard.core import Notes
 
+PER_NOTE = ("beat", "end_beat", "part", "sound", "attrs")
+
+
+def _reindex(n: Notes, out: Notes, idx: np.ndarray) -> None:
+    """Per-note lists follow `idx`; a list whose length no longer matches the notes (a
+    corruption that added notes without it) is dropped."""
+    for f in PER_NOTE:
+        v = getattr(n, f)
+        ok = v is not None and len(v) == len(n.start)
+        setattr(out, f, [v[i] for i in idx] if ok else None)
+
 
 def _take(n: Notes, idx: np.ndarray) -> Notes:
     idx = np.asarray(idx, dtype=np.int64)
     out = copy.copy(n)
     out.start, out.end, out.lane = n.start[idx], n.end[idx], n.lane[idx]
-    for f in ("beat", "end_beat", "part"):
-        v = getattr(n, f)
-        setattr(out, f, None if v is None else [v[i] for i in idx])
+    _reindex(n, out, idx)
     return _sorted(out)
 
 
@@ -29,9 +38,7 @@ def _sorted(n: Notes) -> Notes:
     order = np.lexsort((n.lane, n.start))
     out = copy.copy(n)
     out.start, out.end, out.lane = n.start[order], n.end[order], n.lane[order]
-    for f in ("beat", "end_beat", "part"):
-        v = getattr(n, f)
-        setattr(out, f, None if v is None else [v[i] for i in order])
+    _reindex(n, out, order)
     return out
 
 
@@ -52,18 +59,22 @@ def drop(n: Notes, share: float, seed: int = 0) -> Notes:
 
 
 def double(n: Notes, gap_ms: float | None = None) -> Notes:
-    """A second note after each note: half way to the next onset, or `gap_ms` after it."""
+    """A second note after each note: half way to the next later start (a chord's notes share
+    one next start), or `gap_ms` after it."""
     out = copy.copy(n)
     starts = n.start
     if gap_ms is None:
-        nxt = np.append(starts[1:], starts[-1] + n.sample_rate // 2)
+        uniq = np.unique(starts)
+        k = np.searchsorted(uniq, starts, side="right")
+        later = uniq[np.minimum(k, len(uniq) - 1)]
+        nxt = np.where(k < len(uniq), later, starts + n.sample_rate // 2)
         extra = starts + np.maximum((nxt - starts) // 2, 1)
     else:
         extra = starts + int(round(gap_ms * n.sample_rate / 1000))
     out.start = np.concatenate([starts, extra])
     out.end = np.concatenate([n.end, np.full(len(n), -1)])
     out.lane = np.concatenate([n.lane, n.lane])
-    for f in ("beat", "end_beat", "part"):
+    for f in ("beat", "end_beat", "part", "sound", "attrs"):
         v = getattr(n, f)
         setattr(out, f, None if v is None else [*v, *([None] * len(n))])
     return _sorted(out)

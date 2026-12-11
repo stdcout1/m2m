@@ -71,6 +71,8 @@ class Notes:
     difficulty: str | None = None  # humans: the chart's own difficulty name
     level: float | None = None  # humans: the chart's own level (SM meter, BMS level)
     mode: str | None = None  # humans: the chart's mode ("dance-single", "mania-4k", ...)
+    sound: list | None = None  # humans: human.json's `sound` per note (keysound, MIDI note, pitch)
+    attrs: list | None = None  # humans: human.json's `attrs` per note (cymbal, open, ...) or None
     instrument: str | None = None  # a part's chart: our instrument name (Clone Hero's mapped)
     piece: str | None = None  # ours: a drum piece's chart
 
@@ -150,6 +152,8 @@ def from_human(c: dict, sample_rate: int, tier: str | None = None) -> Notes:
         lane=np.array([n[1] if n[1] is not None else -1 for n in notes], dtype=np.int64),
         beat=[_frac(n[4]) for n in notes],
         end_beat=None,
+        sound=[n[5] if len(n) > 5 else None for n in notes],
+        attrs=[n[6] if len(n) > 6 else None for n in notes],
         n_lanes=c.get("lanes"),
         tier=tier,
         difficulty=c.get("difficulty"),

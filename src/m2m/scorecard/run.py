@@ -30,7 +30,7 @@ from m2m.jsonio import read_json
 from m2m.pipeline import load_profile
 from m2m.scorecard import core
 
-FAMILY_MODULES = ("closeness", "timing", "difficulty", "playability", "musicality")
+FAMILY_MODULES = ("closeness", "timing", "difficulty", "playability", "musicality", "instrument")
 FORMAT = "m2m-scorecard/0.1"
 # The human charts scored per set: the game mode each source's charts are played in.
 SET_MODES = {
@@ -166,6 +166,8 @@ def score_item(
             song._audio = inp.audio
             song.events = np.array(sorted({int(e["sample"]) for e in events}), dtype=np.int64)
             song.extra["events"] = events  # full event records (musicality: supported_notes)
+            song.extra["work_dir"] = Path(work_dir)  # instrument: the run's vocal stem
+            song.extra["human_doc"] = hdoc  # instrument: vocal slides, Clone Hero's own fields
             for m in _metrics("humans"):
                 row = {**base, "variant": None, "kind": "humans", "values": {}}
                 _call(m, (humans, song), None, song, row)
