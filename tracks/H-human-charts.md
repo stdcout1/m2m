@@ -38,6 +38,55 @@ So the goals are:
    - Variants: C's rules, the ladder, holds, weights, new ideas.
    - Hand the coordinator the winners, with clips for the human's ear.
 
+## The scorecard (the human, 2026-12-11)
+
+> "For H, there should a list of "scores" that we can judge how well our code is doing at making
+> the beatmaps. For H, it may be wise allow it to setup its own workmuxes and subagents to
+> devise a plan for a comprehensive scoring algorithm and to implement each source."
+
+Closeness to human charts is one family of scores, not the only one. The deliverable is a
+**scorecard**: a named list of scores, each with a definition, a direction (higher or lower is
+better), the data it needs, and its noise (a bootstrap interval). It is computed by our code for
+a profile on any set, and kept as one table per profile, so two profiles compare score by
+score.
+
+**Plan it first.** Plan it with sub-agents if that helps, for example one surveying how rhythm
+games and the chart-generation literature judge charts, and one inventorying what this repo
+already measures. Write the plan to `docs/tracks/H/scorecard.md`, then commit and stop. That
+is your first deliverable: I show it to the human before you build it out. Sub-agents
+implementing the source readers may keep working meanwhile.
+
+Families to consider. Propose, merge or drop them with reasons:
+- **Timing:** the existing keys. Event and chart timing p95, and F1 at 5/10/20/50 ms against
+  exact truth (Tier A, Tier B, and BMS keysounds).
+- **Closeness to human charts,** per source and tier: note choice at 5/10/20/50 ms, density
+  per tier against the human difficulties, holds (start and a loose end), lane contour, and
+  per-instrument closeness on Clone Hero.
+- **Difficulty:**
+  - the spread and order of the four tiers;
+  - a strain-based difficulty estimate compared with the human difficulty of the same song.
+    osu!'s star-rating code is open source; check its licence before porting any of it.
+- **Playability on a keyboard:**
+  - chords, jacks and minimum gaps;
+  - hold overlaps and hand balance;
+  - note-density peaks.
+
+  `src/m2m/beatmap/checks.py` already has playability checks.
+- **Musicality and consistency:**
+  - repeated sections charted alike;
+  - density that follows the music's loudness and sections;
+  - layer purity;
+  - coverage: no long empty stretch while the music plays, no notes in silence.
+
+  `m2m.chartmetrics` and `m2m chartcheck` already have several of these.
+- **Per instrument:** part F1, drum piece lanes (crash holds and ride taps included), vocal
+  pitch lines against the pitched vocal charts of Clone Hero and Rock Band.
+- **Cost:** CPU time per audio minute, and peak memory.
+
+Say which scores rest on truth (exact or loose), which on human charts, and which are intrinsic
+(no reference). Propose how they combine, if at all: an overall number the human can weight,
+or a short set of headline scores. Never fold the 5/10/20/50 ms tolerances into a single one.
+
 ## Data, and the rules for each source
 
 **osu!mania 4K: inside our code's feedback loop, never in an agent's training.**
@@ -169,18 +218,25 @@ So the goals are:
 
 ## Orchestration
 
-You lead this track and may run sub-tasks as workmux worktree agents of your own, for example
-one per source reader, or one per family of variants:
-- create them with
-  `workmux add <sub-branch> --base track-h-human-charts -b -P <prompt-file> --parent-session 0`;
-- merge them with `workmux merge <sub-branch> --into track-h-human-charts`;
-- run at most two at once;
+You lead this track and should run sub-tasks as workmux worktree agents of your own: one to plan
+the scorecard, one per source reader, one per family of variants (the human asked for this). You
+plan, brief, review and merge.
+- Create them with
+  `workmux add <sub-branch> --base track-h-human-charts -b -P <prompt-file> --parent-session 0`.
+- Merge them with `workmux merge <sub-branch> --into track-h-human-charts`.
+- Run at most three at once. Code-only work (readers, metric code, planning) can run in
+  parallel. Heavy runs (separation, models over 1 GB) go one at a time under the lock, whoever
+  starts them.
 - give them these rules;
 - do not run `workmux setup`, and add no hooks.
 
-**Early deliverable:** as soon as one source has 10 or more songs with the metric working, commit
-a note in `docs/tracks/H.md` with the first closeness table for C's five rules and stop. I
-show it to the human.
+**Early deliverables, in order:**
+1. The scorecard plan (`docs/tracks/H/scorecard.md`): commit it and stop.
+2. As soon as one source has 10 or more songs with the scorecard working, commit a note in
+   `docs/tracks/H.md` with the first scorecard table for C's five rules and the default, and
+   stop.
+
+I show each to the human.
 
 ## Report
 
