@@ -29,7 +29,10 @@ and ends at the grid time of its `end_beat`. A truth sustained sound is a truth 
 voice; tied bass notes are one sound (TIE_MS); on track S's 808 set the 808s are derived from
 the case's spec (truth_sustains). Holds
 and sounds are matched, covered and spilled only within a stem family (bass, drums, melodic;
-a kick's measured length is a bass sound: sound_family), as track E's long-note scorer.
+a kick's measured length is a bass sound, a cymbal's or hi-hat's ring a drum sound:
+sound_family), as track E's long-note scorer. A truth that measures no drum ring (no cymbal or
+hi-hat with a duration: every Tier B truth) cannot judge a cymbal or hi-hat hold: those holds
+are unscored (scored_families), counted apart, never spill.
 
 - hold_precision_{5,10,20,50}ms: share of holds matched one-to-one to a truth sustained sound
   whose onset is within the tolerance of the hold's start and whose end is within
@@ -40,6 +43,8 @@ a kick's measured length is a bass sound: sound_family), as track E's long-note 
 - sustain_coverage: share of the time inside those sustained sounds (their union per family)
   that the tier's holds of the same family cover. hold_spill: share of hold time outside every
   truth sustained sound of its family.
+- holds_unscored: holds of a family the truth cannot judge (scored_families), left out of
+  precision and spill.
 - hold_overlap: share of holds inside whose span another note of the tier starts (a hold
   overlapping a note: needs a second lane, since lanes are null). hold_lane_overlap: the same
   for notes on the hold's own lane (lanes null: one lane), the tap a player cannot play while
@@ -81,8 +86,12 @@ HOLD_BEATS_PER_NOTE = 2
 HOLD_END_TOL_MS = 100.0
 HOLD_END_TOL_FRAC = 0.2
 # A drum hit's measured length (lattice `sustain`, track E's long_kick808) is the sound it
-# starts on this stem.
+# starts on this stem,
 DRUM_SUSTAIN_STEM = "bass"
+# but a cymbal's or a hi-hat's is its own ring on the drum stem (track E's m2m.ring: a crash's
+# ring, an open hi-hat's), a drum sound (bench/BENCHMARK.md, `part_hold_*`).
+DRUM_RING_CLASSES = frozenset({"cymbal", "hihat"})
+DRUM_RING_FAMILY = "drums"
 # An 808 that nothing cuts ends where it has faded this far under its peak (amplitude a tenth;
 # agreed with track E's long-note scorer). The synthesizer renders it to 35 dB down, near
 # silence under any accompaniment.
@@ -231,11 +240,23 @@ def hold_spans(chart: dict, by_id: dict[str, dict], tempo_map: dict) -> list[tup
 def sound_family(stem: str, cls: str) -> str:
     """The stem family a sustained sound is matched in: bass, drums or melodic (other, guitar,
     piano, vocals, the mixture), as track E's long-note scorer. A drum hit with a length belongs
-    to the stem its length was measured on (DRUM_SUSTAIN_STEM): a kick's 808 is a bass sound,
-    never the pad that starts on the same downbeat."""
+    to the stem its length was measured on: a kick's 808 is a bass sound (DRUM_SUSTAIN_STEM),
+    never the pad that starts on the same downbeat; a crash's or open hi-hat's ring is a drum
+    sound (DRUM_RING_CLASSES)."""
+    if cls in DRUM_RING_CLASSES:
+        return DRUM_RING_FAMILY
     if cls in DRUM_CLASSES:
         stem = DRUM_SUSTAIN_STEM
     return SOUND_FAMILIES.get(stem, "melodic")
+
+
+def scored_families(sustains: list[tuple]) -> set[str] | None:
+    """The families whose holds a truth can score: all (None), but the drum rings only where
+    the truth measures them (a sustained sound of DRUM_RING_FAMILY). Tier B's truths give no
+    cymbal or hi-hat a length; track E's tier_a_ring gives every ringing hit one."""
+    if any(x[3] == DRUM_RING_FAMILY for x in sustains):
+        return None
+    return {"bass", "melodic"}
 
 
 def hold_families(chart: dict, by_id: dict[str, dict]) -> list[str]:
@@ -458,11 +479,14 @@ def hold_rows(
     doc: dict,
     sustains: list[tuple] | None,
     beat_map: dict | None = None,
+    scored: set[str] | None = None,
 ) -> dict:
     """The hold metrics of one tier; with truth sustains, also the counts behind precision,
     recall, coverage and spill (pooled over songs by aggregate_bench). Sounds are matched,
     covered and spilled within their stem family (sound_family). `beat_map` (the truth's
-    tempo map) measures the sounds against the tier's minimum length; default the chart's."""
+    tempo map) measures the sounds against the tier's minimum length; default the chart's.
+    `scored` (default: scored_families of the sustains; a set: those families) leaves the
+    holds of the other families out of precision and spill: `holds_unscored` counts them."""
     sr = doc["audio"]["sample_rate"]
     tm = doc["tempo_map"]
     stats = chart.get("stats", {})
@@ -484,8 +508,17 @@ def hold_rows(
         return row
     t = TempoMap((beat_map or tm)["anchors"])
     min_beats = Fraction(str(HOLD_MIN_BEATS.get(chart.get("tier", chart["id"]), 1)))
-    long_ = [x for x in sustains if t.beat_exact(x[1]) - t.beat_exact(x[0]) >= min_beats]
     fams = hold_families(chart, by_id)
+    if scored is None:
+        scored = scored_families(sustains)
+    row["holds_unscored"] = 0
+    if scored is not None:
+        keep = [f in scored for f in fams]
+        row["holds_unscored"] = keep.count(False)
+        spans = [h for h, k in zip(spans, keep, strict=True) if k]
+        fams = [f for f, k in zip(fams, keep, strict=True) if k]
+        sustains = [x for x in sustains if x[3] in scored]
+    long_ = [x for x in sustains if t.beat_exact(x[1]) - t.beat_exact(x[0]) >= min_beats]
     hold_time = math.fsum(e - s for s, e, *_r in spans)
     sustain_time = covered = in_truth = 0.0
     for f in sorted(set(fams) | {x[3] for x in sustains}):

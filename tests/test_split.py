@@ -363,6 +363,61 @@ def test_hold_metrics_match_within_the_part(tmp_path):
     assert p["hold_precision_10ms"] == 0.5
 
 
+def test_a_drum_charts_crash_holds_match_the_drum_parts_rings(tmp_path):
+    """bench/BENCHMARK.md, `part_hold_*`: a drum chart's kick holds match the bass part's
+    sustains, its cymbal holds the drum part's crash rings (track H's finding: they were
+    matched to the bass part's alone, so every crash hold was spill). A truth that measures no
+    ring (Tier B's) leaves the crash holds unscored, never spill."""
+    events = kick_808_events()
+    crash = next(e for e in events if e["id"] == "crash0")
+    crash["duration_samples"] = 2 * SPB  # its ring (m2m.ring's length)
+    crash["end_beat"] = fraction_to_beat(beat_to_fraction(crash["beat"]) + 2)
+    charts, inp, _ = run_split(tmp_path, events, load_profile("split").select.params)
+    doc = split_doc(charts, inp)
+    by_id = {e["id"]: e for e in doc["events"]}
+    expert = next(c for c in doc["charts"] if c["id"] == "drums.expert")
+    held = [by_id[n["event"]]["class"] for n in expert["notes"] if n["type"] == "hold"]
+    assert "cymbal" in held and "kick" in held  # the default holds crashes and 808 kicks
+    sub_808 = [
+        {**e, "stem": "bass", "class": "note", "pitch_midi": 36}
+        for e in events
+        if e["class"] == "kick" and "end_beat" in e
+    ]
+
+    def truth(evs):
+        return {"audio": doc["audio"], "events": evs, "tempo_map": doc["tempo_map"]}
+
+    # Tier B: the truth gives no cymbal a length. The crash hold is unscored, not spill.
+    row = sm.hold_scores(doc, truth(sub_808))["drums"]["expert"]
+    before = row["_hold_match"]
+    assert row["holds_unscored"] == held.count("cymbal")
+    assert row["hold_precision_10ms"] == 1.0 and row["hold_spill"] < 0.01
+    assert row["holds"] == len(held)  # still a hold of the chart
+    # The ring in the truth (tier_a_ring): the crash hold matches it, the kicks their 808s.
+    ring = {**crash, "id": "t_crash"}
+    row = sm.hold_scores(doc, truth(sub_808 + [ring]))["drums"]["expert"]
+    assert row["holds_unscored"] == 0
+    assert row["hold_precision_10ms"] == 1.0 and row["hold_spill"] < 0.01
+    raw = row["_hold_match"]  # one sound more, and matched
+    assert raw["n_sustains"] == before["n_sustains"] + 1
+    assert raw["recall"][10] == before["recall"][10] + 1
+    # A ring that ends a beat early: the crash hold misses it and spills past it.
+    short = {**ring, "duration_samples": SPB}
+    row = sm.hold_scores(doc, truth(sub_808 + [short]))["drums"]["expert"]
+    assert row["hold_precision_10ms"] == (len(held) - 1) / len(held)
+    assert row["hold_spill"] > 0.05
+    # Families still apart: the crash's ring is no 808 for a kick hold starting with it, and
+    # an 808 none for the crash hold (the ring alone, as a bass note: neither matches).
+    assert cm.sound_family("drums", "cymbal") == "drums"
+    assert cm.sound_family("drums", "kick") == "bass"
+    as_808 = {**ring, "stem": "bass", "class": "note", "pitch_midi": 36}
+    row = sm.hold_scores(doc, truth(sub_808 + [as_808]))["drums"]["expert"]
+    assert row["holds_unscored"] == held.count("cymbal")  # no drum ring in the truth
+    # Whole-song charts follow the same families (chartmetrics.hold_rows).
+    assert cm.scored_families([(0, 1, "bass", "bass")]) == {"bass", "melodic"}
+    assert cm.scored_families([(0, 1, "drums", "drums")]) is None
+
+
 def test_whole_song_charts_ignore_split_only_events(tmp_path):
     """Split-only events (a profile's split_only event backends) feed the instruments' charts
     only: the whole-song charts are heuristic_v1's own on `events`, as the profile without

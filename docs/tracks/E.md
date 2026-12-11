@@ -3081,3 +3081,276 @@ RWC-P `v3/work_rwc_p`; tier_a_ring `shared/cache/track_e/work_ring`. Result file
 end-bias calibration is unchanged (+35.079 ms over 15 ends, not removed).
 `shared/results/E/ring_v31/superseded_8b15877/` holds a first try, superseded before it was
 sent: there, room was measured with the new ends and restrike had no rise-minus-decay cue.
+
+## Version 4: every cymbal hit named crash or ride (`m2m.ring` 0.4.0)
+
+Request (coordinator, after main 4b49045 merged 0.3.1): E20's crash/ride name for every cymbal
+hit, ridden crashes included, which also ends 0.3.1's 1.5 dB re-strike margin. Send the spec
+diff for the field and an I9 check that a `drums.ride.*` chart's events are named `ride`. Then
+the Dream On clip `3_crash_holds_ride_taps.flac` with `split_ride_lane`. Also fix track H's
+finding: split hold metrics match a drums chart's holds to bass sustains only, so crash holds
+count as spill.
+
+### The names
+
+`m2m.ring` 0.4.0 names each cymbal hit (step 3 of its docstring):
+- **crash**, if it has 0.3's crash votes (three of four: decay, room, a kick, alone), or if it
+  **sustains**:
+  - it falls at most 4 dB in the 100 ms after its peak (7 dB with a kick under it);
+  - its band stays at least 1.5 dB over the level just before it (rise minus decay);
+  - and it falls at most 10 dB in 200 ms (a ride's ping keeps falling).
+  A crash ridden like a ride has no room and is not alone, but it sustains.
+- **ride** otherwise. A ride is a tap (the human: "Long notes, ride stays").
+
+A crash named by sustain alone **holds only with two of the four votes** (`hold_votes`). With
+one vote (its decay; no kick, no room, not alone) it is a crash and a tap.
+
+A crash's ring ends at the next hit named crash, so a crash struck again ends it. 0.3.1's
+re-strike rule is off (`restrike_db: null`), and with it the 1.5 dB margin on Slakh's ride
+taps.
+
+The sustain cues were read off all five sets, rock played live included: no set is held out
+in this version.
+
+Where the names go:
+- The lattice stats: `35_lattice/lattice.json` → `ring` → `cymbal` = {event id: `crash` |
+  `ride`}. `m2m.split.cymbal_labels` reads them there (track C's `ride_lane`).
+- The event field `cymbal`, once the contract has it (the diff below). Until then the events
+  carry no field.
+
+Settings for the earlier behaviour:
+- 0.3.1: `{"crash": {"sustain_db": null, "restrike_db": 5.0}}`.
+- 0.3.0: `{"plateau": null, "max_ms": null, "crash": {"sustain_db": null}}`.
+
+Tried and dropped:
+- **The sustain branch without `hold_votes`** (3ebed05, not sent). Rides that sustain were
+  named crashes and held. Detected, E-GMD: crash hold precision 0.30, ride holds 2.4 per
+  minute. RWC-P: precision 0.58. Of the one-vote crashes by sustain that rang 0.5 s or more,
+  hits that are no crash outnumber true crashes on every set but B's rock: rock played live
+  6 rides and no crash; E-GMD 18 rides and no crash; Slakh 3 rides, 6 unpaired, no crash;
+  RWC-P 1 ride, 5 unpaired, 2 crashes; B's rock 1 crash and nothing else (detected). With `hold_votes`: E-GMD 0.48 and 0.6 per minute; B's rock's crash hold recall
+  goes from 0.83 to 0.76.
+- **Two votes as a condition of the name itself.** The names lose ridden crashes. sep_class,
+  crash recall in a run: B's rock 0.85 → 0.59, Slakh 0.39 → 0.09. So the name keeps the
+  sustain branch; only the hold needs the votes.
+
+### Results: the names, per hit
+
+Ring bench at fa09d22, 0.3.1 (`{"crash": {"sustain_db": null, "restrike_db": 5.0}}`: a crash by
+votes, every other hit a ride) against 0.4.0's defaults, same code and truth. True crash and
+ride hits paired one to one with an estimated cymbal hit within 50 ms. Accents: at most two
+other truth cymbal hits within 1 s either side. Runs: more.
+
+| Set | Variant | Rule | Crash recall | Accents / in a run | Crash precision | Ride recall | Ride precision | True crashes (accents/runs) / rides |
+|---|---|---|---|---|---|---|---|---|
+| B's rock | detected | 0.3.1 | 0.47 | 0.95 / 0.23 | 1.00 | 1.00 | 0.77 | 393 (131/262) / 719 |
+| B's rock | detected | **0.4.0** | 0.90 | 0.96 / 0.87 | 1.00 | 1.00 | 0.95 | |
+| B's rock | sep_class | 0.3.1 | 0.47 | 0.89 / 0.27 | 1.00 | 1.00 | 0.77 | 477 (152/325) / 838 |
+| B's rock | sep_class | **0.4.0** | 0.86 | 0.89 / 0.85 | 1.00 | 1.00 | 0.93 | |
+| Rock played live | detected | 0.3.1 | 0.87 | 0.94 / 0.48 | 0.96 | 0.99 | 0.98 | 165 (140/25) / 897 |
+| Rock played live | detected | **0.4.0** | 0.99 | 0.99 / 1.00 | 0.88 | 0.98 | 1.00 | |
+| Rock played live | sep_class | 0.3.1 | 0.82 | 1.00 / 0.19 | 0.99 | 1.00 | 0.97 | 188 (146/42) / 971 |
+| Rock played live | sep_class | **0.4.0** | 0.99 | 1.00 / 0.95 | 0.85 | 0.97 | 1.00 | |
+| E-GMD | detected | 0.3.1 | 0.59 | 0.83 / 0.39 | 0.77 | 0.99 | 0.99 | 41 (18/23) / 1167 |
+| E-GMD | detected | **0.4.0** | 0.78 | 0.83 / 0.74 | 0.39 | 0.96 | 0.99 | |
+| E-GMD | sep_class | 0.3.1 | 0.41 | 0.57 / 0.15 | 0.75 | 0.99 | 0.97 | 66 (40/26) / 1414 |
+| E-GMD | sep_class | **0.4.0** | 0.62 | 0.57 / 0.69 | 0.32 | 0.94 | 0.98 | |
+| Slakh test split | detected | 0.3.1 | 0.32 | 0.26 / 0.50 | 0.65 | 0.96 | 0.86 | 114 (88/26) / 501 |
+| Slakh test split | detected | **0.4.0** | 0.36 | 0.30 / 0.58 | 0.61 | 0.95 | 0.87 | |
+| Slakh test split | sep_class | 0.3.1 | 0.26 | 0.48 / 0.04 | 0.93 | 0.99 | 0.84 | 259 (132/127) / 1000 |
+| Slakh test split | sep_class | **0.4.0** | 0.45 | 0.50 / 0.39 | 0.66 | 0.94 | 0.87 | |
+| RWC-P | detected | 0.3.1 | 0.72 | 0.81 / 0.26 | 1.00 | 1.00 | 0.88 | 138 (115/23) / 294 |
+| RWC-P | detected | **0.4.0** | 0.88 | 0.92 / 0.70 | 0.95 | 0.98 | 0.95 | |
+| RWC-P | sep_class | 0.3.1 | 0.73 | 0.85 / 0.13 | 1.00 | 1.00 | 0.90 | 180 (149/31) / 437 |
+| RWC-P | sep_class | **0.4.0** | 0.86 | 0.88 / 0.74 | 0.85 | 0.94 | 0.94 | |
+| tier_a_ring | sep_class | 0.3.1 | 0.67 | 0.93 / 0.00 | 1.00 | 1.00 | 0.90 | 21 (15/6) / 66 |
+| tier_a_ring | sep_class | **0.4.0** | 0.86 | 1.00 / 0.50 | 0.82 | 0.94 | 0.95 | |
+
+- **Crashes in a run are found:** detected, 0.23 → 0.87 on B's rock, 0.48 → 1.00 on rock
+  played live, 0.26 → 0.70 on RWC-P, 0.39 → 0.74 on E-GMD.
+- **Ride recall stays 0.94 or more everywhere.**
+- **E-GMD's crash precision falls to 0.39 (detected).** It has 1167 ride hits against
+  41 crashes, so a 2 % error on rides is most of the named crashes. Most of them do not hold
+  (the holds below).
+- **Slakh stays weak** (crash recall 0.36 detected), as in every version. I have not found
+  why.
+- **tier_a_ring, detected** pairs one true ride hit, so its names are not in the table. Its
+  synthetic ride (1.4 s decay) sustains like a crash, so the names there say little about real
+  rides, which fall 10 to 20 dB in 100 ms.
+
+### Results: the crash holds
+
+Same runs, scored as in version 3.1 (crash rings; B's sets bounded by the crash note alone).
+
+| Set (truth) | Variant | Rule | Crash hold recall (accents / in a run) | Precision | Ends within 5/10/20/50/100 ms | Ends > 1 s late | Longest | Ride / hi-hat / all other holds per min |
+|---|---|---|---|---|---|---|---|---|
+| B's rock (iso) | detected | 0.3.1 | 0.43 (0.84 / 0.21) | 0.95 | 0.36/0.40/0.42/0.50/0.56 | 0.00 | 1.9 s | 0.0 / 0.2 / 0.4 |
+| B's rock (iso) | detected | **0.4.0** | 0.76 (0.85 / 0.71) | 0.97 | 0.51/0.57/0.58/0.63/0.68 | 0.00 | 1.9 s | 0.0 / 0.2 / 0.4 |
+| B's rock (iso) | sep_class | 0.3.1 | 0.53 (0.91 / 0.32) | 1.00 | 0.52/0.55/0.56/0.63/0.67 | 0.00 | 1.9 s | 0.0 / 0.0 / 0.0 |
+| B's rock (iso) | sep_class | **0.4.0** | 0.75 (0.91 / 0.66) | 0.99 | 0.61/0.63/0.64/0.69/0.74 | 0.00 | 1.9 s | 0.1 / 0.0 / 0.1 |
+| Rock played live (iso) | detected | 0.3.1 | 0.78 (0.91 / 0.30) | 0.88 | 0.29/0.34/0.41/0.53/0.72 | 0.00 | 1.7 s | 0.2 / 0.1 / 0.8 |
+| Rock played live (iso) | detected | **0.4.0** | 0.88 (0.96 / 0.57) | 0.88 | 0.29/0.34/0.41/0.53/0.70 | 0.00 | 1.6 s | 0.4 / 0.1 / 0.9 |
+| Rock played live (iso) | sep_class | 0.3.1 | 0.83 (1.00 / 0.20) | 0.99 | 0.36/0.38/0.43/0.55/0.73 | 0.00 | 1.6 s | 0.1 / 0.0 / 0.1 |
+| Rock played live (iso) | sep_class | **0.4.0** | 0.90 (1.00 / 0.55) | 0.95 | 0.37/0.40/0.46/0.57/0.73 | 0.00 | 1.6 s | 0.4 / 0.0 / 0.4 |
+| E-GMD (fade) | detected | 0.3.1 | 0.44 (0.54 / 0.35) | 0.46 | 0.54/0.58/0.62/0.71/0.71 | 0.00 | 2.1 s | 0.4 / 0.9 / 1.5 |
+| E-GMD (fade) | detected | **0.4.0** | 0.57 (0.54 / 0.62) | 0.48 | 0.55/0.58/0.61/0.71/0.74 | 0.00 | 2.1 s | 0.6 / 0.9 / 1.7 |
+| E-GMD (fade) | sep_class | 0.3.1 | 0.50 (0.82 / 0.15) | 0.75 | 0.67/0.70/0.74/0.85/0.89 | 0.00 | 2.1 s | 0.5 / 0.0 / 0.5 |
+| E-GMD (fade) | sep_class | **0.4.0** | 0.69 (0.82 / 0.54) | 0.66 | 0.62/0.65/0.68/0.76/0.78 | 0.00 | 2.1 s | 1.0 / 0.0 / 1.0 |
+| Slakh test split (fade) | detected | 0.3.1 | 0.26 (0.23 / 0.33) | 0.53 | 0.47/0.50/0.50/0.50/0.61 | 0.00 | 1.7 s | 0.6 / 0.2 / 1.0 |
+| Slakh test split (fade) | detected | **0.4.0** | 0.28 (0.25 / 0.35) | 0.47 | 0.44/0.46/0.46/0.51/0.62 | 0.00 | 1.7 s | 0.7 / 0.3 / 1.4 |
+| Slakh test split (fade) | sep_class | 0.3.1 | 0.48 (0.61 / 0.12) | 0.93 | 0.42/0.45/0.49/0.57/0.66 | 0.00 | 2.3 s | 0.2 / 0.0 / 0.2 |
+| Slakh test split (fade) | sep_class | **0.4.0** | 0.55 (0.64 / 0.30) | 0.92 | 0.42/0.44/0.48/0.57/0.65 | 0.00 | 2.3 s | 0.2 / 0.0 / 0.2 |
+| RWC-P (no ends) | detected | 0.3.1 | 0.55 (0.62 / 0.19) | 0.76 | no ends | - | 1.8 s | 0.0 / 1.0 / 1.4 |
+| RWC-P (no ends) | detected | **0.4.0** | 0.67 (0.70 / 0.52) | 0.63 | no ends | - | 1.8 s | 0.2 / 1.9 / 3.1 |
+| RWC-P (no ends) | sep_class | 0.3.1 | 0.73 (0.85 / 0.13) | 1.00 | no ends | - | 1.9 s | 0.0 / 0.0 / 0.0 |
+| RWC-P (no ends) | sep_class | **0.4.0** | 0.83 (0.88 / 0.58) | 0.96 | no ends | - | 1.9 s | 0.3 / 0.0 / 0.3 |
+| tier_a_ring (exact) | detected | 0.3.1 | 1.00 (1.00 / 1.00) | 0.91 | 0.05/0.10/0.19/0.33/0.48 | 0.00 | 2.1 s | 0.6 / 0.6 / 1.1 |
+| tier_a_ring (exact) | detected | **0.4.0** | 1.00 (1.00 / 1.00) | 0.91 | 0.05/0.10/0.19/0.33/0.48 | 0.00 | 2.1 s | 0.6 / 0.6 / 1.1 |
+| tier_a_ring (exact) | sep_class | 0.3.1 | 0.67 (0.93 / 0.00) | 1.00 | 0.00/0.00/0.14/0.43/0.50 | 0.00 | 2.1 s | 0.0 / 0.0 / 0.0 |
+| tier_a_ring (exact) | sep_class | **0.4.0** | 0.76 (1.00 / 0.17) | 1.00 | 0.00/0.00/0.12/0.38/0.50 | 0.00 | 2.1 s | 0.0 / 0.0 / 0.0 |
+
+No estimated length reaches 4 s on any set, as in 0.3.1.
+
+- **Crash holds in a run, detected:** 0.21 → 0.71 on B's rock, 0.30 → 0.57 on rock played
+  live, 0.35 → 0.62 on E-GMD, 0.19 → 0.52 on RWC-P. Accents do not change.
+- **B's rock's ends improve:** within 100 ms 0.56 → 0.68 (detected), 0.67 → 0.74
+  (sep_class). A ridden crash's ring now ends at the next crash.
+- **RWC-P pays the most:** crash hold precision 0.76 → 0.63 (detected), and hi-hat holds go
+  from 1.0 to 1.9 per minute. These are hits the drum detector calls cymbals at a true
+  hi-hat; 0.4.0 names more of them crashes.
+- **E-GMD, sep_class:** precision 0.75 → 0.66, with ride holds 0.5 → 1.0 per minute. Ends
+  within 100 ms fall 0.89 → 0.78. A ride hit named crash ends the ring before it, which would
+  explain the ends, but I have not checked which rings end earlier.
+- **Slakh, detected:** precision 0.53 → 0.47, the cost of 0.4 hold per minute.
+- **Ride holds stay at 1.0 per minute or fewer everywhere.**
+
+### Dream On, clip 3
+
+The full pipeline on the mix of Dream On (B's render `356dd782d0a4`, "Dream On (3)", 80 BPM),
+with the default and with track C's `split_ride_lane` (rule 11 of split_v1: the ride on the
+hi-hat's lane, a crash on the cymbal's). It is the same window as clips 1 and 2 (15.5 to
+25.5 s, looped twice). Both runs share a copy of version 3's work dir; only the lattice and the
+selection are recomputed.
+
+In `shared/cache/ear_check/2026-12-11/ridden_crash/`:
+- `3_crash_holds_ride_taps.flac`: expert drums with `split_ride_lane`, music left and clicks
+  right (`m2m audition --mode split`; a tone through each hold);
+- `charts/split_ride_lane/` (the chart and its validation, valid) and
+  `charts/split_ride_lane.yaml`.
+
+What the window holds (expert drums):
+- **7 crash holds on the cymbal lane**: the accent at 16.0 s and the 6 crashes of the pattern
+  at 17.5, 19.0, 20.5, 22.0, 23.5 and 25.0 s. They last 1.50 s and 1.31 s alternately, each to
+  the next crash.
+- **19 ride taps on the hi-hat lane**, three between each pair of crashes and one after the
+  last. None is absorbed by a hold.
+- 47 notes in the window. Clip 2 has 28 and clip 1 has 44.
+
+Over the whole song, the lattice names 20 crashes and 103 rides:
+- expert drums holds all 20 crashes, the longest 1.50 s;
+- no ride hit is a hold;
+- `split_ride_lane` keeps 95 ride taps at expert, the default 62. The default absorbs the rest
+  into the crash holds.
+
+**With 0.4.0, the default without `ride_lane` sounds like clip 2.** It holds the crash pattern
+and absorbs the ride taps under each hold: in the window, 7 crash holds, no ride tap and 28
+notes. The human asked for "Long notes, ride stays", which only `split_ride_lane` gives. The
+choice of the default is not mine (track C's rule 11, the coordinator).
+
+### Track H's finding: crash holds in the split hold metrics
+
+`splitmetrics.hold_scores` matched a drums chart's holds to the bass part's sustains alone,
+and `chartmetrics.sound_family` put every drum class in the bass family. bench/BENCHMARK.md
+(`part_hold_*`) matches a drums chart's cymbal holds to the drum part's crash rings and its
+hi-hat holds to its ringing open hi-hats. So since the default holds crashes, every crash hold
+was scored against the bass part.
+
+The fix:
+- **`chartmetrics.sound_family`:** a cymbal's or hi-hat's length is a drum sound
+  (`DRUM_RING_CLASSES`, family `drums`). A kick's stays a bass sound.
+- **`splitmetrics.hold_scores`:** a drums chart's sustains are the bass part's plus the drum
+  part's rings, each hold matched within its own family.
+- **Unscored holds:** a truth that measures no drum ring cannot judge a cymbal or hi-hat hold.
+  This is every Tier B truth; only tier_a_ring gives cymbals a length.
+  - `chartmetrics.scored_families` and `hold_rows(scored=...)` leave those holds out of
+    precision and spill.
+  - A row's `holds_unscored` counts them, and `pooled_holds` reports `n_holds_unscored`.
+  - Whole-song charts follow the same rule. The default's whole-song charts hold kicks only.
+
+Test: `tests/test_split.py::test_a_drum_charts_crash_holds_match_the_drum_parts_rings`:
+- with no ring in the truth, the crash hold is unscored, and the kick holds keep precision 1.0
+  and spill under 1 %;
+- with the ring in the truth, the crash hold matches it and recall gains that one sound;
+- with a ring that ends a beat early, the hold misses and spills;
+- the ring given to the bass part instead does not match the crash hold.
+
+On HEAD's code, the test fails at its first check.
+
+Dream On's charts against B's truth, before and after (drums, `split_ride_lane`; the default
+gives the same):
+
+| Tier | Code | Holds | Unscored | Precision 5/10/20/50 ms | Recall 50 ms | Spill |
+|---|---|---|---|---|---|---|
+| easy | before | 10 | - | 0.00/0.00/0.20/0.30 | - | 0.06 |
+| easy | after | 10 | 10 | - | - | - |
+| expert | before | 20 | - | 0.00/0.00/0.20/0.25 | 0.18 | 0.14 |
+| expert | after | 20 | 20 | - | 0.00 | - |
+
+Before, the crash holds were credited with bass guitar notes that started near them: a quarter
+of them matched one at 50 ms, and they matched 18 % of the bass notes. Spill stayed low only
+because they overlapped the bass notes in time.
+
+What the fix does not change: the drums chart's recall is still over the bass part's sustains,
+here 28 bass guitar notes that no kick holds. The contract asks for this, because on track S's
+808 set the 808s are the kicks' sounds.
+
+### The contract diff (sent, not applied)
+
+Two files, `git apply` from the repository root (both checked: `pytest spec
+tests/test_timebase_port.py tests/test_track_e.py tests/test_split.py`, 102 passed;
+`spec/example.chart.json` validates):
+- `docs/tracks/E/cymbal-field-contract.diff`:
+  - the event field `cymbal` (`crash` | `ride`) in the schema (and `src/m2m/schemas/`'s copy)
+    and in FORMAT.md's events table;
+  - I5: `cymbal` only on events of class `cymbal`;
+  - I9: a `ride` piece chart's events, merged ones included, are named `ride` (a hit not named
+    fails, because without a name it plays as a crash);
+  - the same checks in `spec/validate_chart.py` and its port `src/m2m/validate.py`, with
+    tests in `spec/test_validate_chart.py`.
+- `docs/tracks/E/cymbal-field-lattice.diff`, to apply with it: the lattice copies each cymbal
+  hit's name onto its event, and the lattice test checks the field.
+
+The `piece` row's wording follows the field: a `ride` chart follows `cymbal` events named
+rides, and a `cymbal` chart follows the other cymbal hits (crashes, and hits not named). I9
+does not require a `cymbal` chart's hits to be crashes: without `ride_lane`, every cymbal hit
+plays on the cymbal lane.
+
+### What is left (version 4)
+
+- **The default and `ride_lane`:** with 0.4.0 the default absorbs the ride taps under crash
+  holds (clip 2). The human's "ride stays" needs `ride_lane` on.
+- **Ride hits named crashes:** E-GMD (crash precision 0.39) and Slakh (0.61). `hold_votes`
+  keeps most of them from holding.
+- **Split benches cannot score crash holds on Tier B:** the truths have no ring ends. The ring
+  bench's crash rings (B's iso bound, the fade truths) could be written as truth sustains for
+  `m2m bench` if the coordinator wants `part_hold_*` on crash holds there.
+- **tier_a_ring's truth could name its cymbals** once the field is in the contract; its
+  synthetic ride, which sustains, would then need a real ride's fall.
+
+### Reproducing (version 4)
+
+```
+python scripts/track_e/ring_bench.py --dataset <set> --work <work dir> --settings '{}' --out <file>
+python scripts/track_e/ring_bench.py ... \
+  --settings '{"crash": {"sustain_db": null, "restrike_db": 5.0}}'   # 0.3.1
+python scripts/track_e/calibrate_ring.py --work shared/cache/track_e/work_ring
+m2m run shared/datasets/tier_b_rock/356dd782d0a4/mix.flac --profile split_ride_lane \
+  --work shared/cache/track_e/v4/ridden/work_dream --out shared/cache/track_e/v4/ridden/dream_split_ride_lane
+m2m audition <out>/chart.json --tier drums.expert --mode split
+```
+
+Work dirs as in version 3.1. Result files:
+`shared/results/E/ring_v40/fa09d22/<set>__{v031,v040}.json` (`.rows.json` beside them; names
+in `crash.<variant>.names`). `shared/results/E/ring_v40/superseded_3ebed05/` holds the run
+without `hold_votes`. The end-bias calibration is unchanged (+35.079 ms over 15 ends, not
+removed). Dream On's runs and logs: `shared/cache/track_e/v4/ridden/`.
