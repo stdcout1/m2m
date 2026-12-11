@@ -6,6 +6,7 @@ docs/tracks/H/sources.md for each source's terms) and parses them with track H's
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 from m2m.human import build, simfile
@@ -76,3 +77,85 @@ def build_serenity_sm(
         },
     )
     return conv
+
+
+# ------------------------------------------------------------------------------------ #
+# osu!mania 4K (the human's download; no agent reads its contents)
+# ------------------------------------------------------------------------------------ #
+
+OSU_TERMS = (
+    "osu! beatmaps downloaded by the human with osu-collect (ranked mania 4K). Our code may score "
+    "and tune on them with a held-out part; no agent reads their contents or fetches osu! data "
+    "(docs/DECISIONS.md, 2026-12-11). Audio copyrighted: local research only."
+)
+
+
+def _osu_sets(root: Path):
+    """(genre, set key, {name: bytes} of .osu files, audio opener) per beatmapset, from `.osz`
+    archives or extracted folders under root/search-*/."""
+    import zipfile
+
+    for genre_dir in sorted(p for p in root.iterdir() if p.is_dir()):
+        genre = genre_dir.name.removeprefix("search-")
+        for osz in sorted(genre_dir.rglob("*.osz")):
+            try:
+                z = zipfile.ZipFile(osz)
+            except zipfile.BadZipFile:
+                yield genre, osz.stem, None, None
+                continue
+            names = [n for n in z.namelist() if not n.endswith("/")]
+            osus = {n: z.read(n) for n in names if n.lower().endswith(".osu")}
+            yield (
+                genre,
+                osz.stem,
+                osus,
+                (lambda name, z=z, names=names: _zip_member(z, names, name)),
+            )
+        for d in sorted({p.parent for p in genre_dir.rglob("*.osu")}):
+            osus = {p.name: p.read_bytes() for p in d.glob("*.osu")}
+            yield genre, d.name, osus, (lambda name, d=d: d / name if (d / name).exists() else None)
+
+
+def _zip_member(z, names: list[str], name: str) -> bytes | None:
+    for n in names:
+        if n.lower() == name.lower():
+            return z.read(n)
+    return None
+
+
+def osu_inventory(root: Path, keys: int = 4) -> list[dict]:
+    """Every beatmapset's mania charts (counts only), per audio file. Content-blind: the
+    returned rows hold ids, counts and hashes, never titles or notes."""
+    from m2m import osu as osu_parser
+    from m2m.human import osumania
+
+    rows = []
+    for genre, set_key, osus, opener in _osu_sets(root):
+        if osus is None:
+            rows.append({"genre": genre, "set": set_key, "error": "bad archive"})
+            continue
+        by_audio: dict[str, list] = {}
+        errors = 0
+        for name, raw in sorted(osus.items()):
+            try:
+                bm = osu_parser.parse(raw.decode("utf-8-sig", errors="replace"))
+                c = osumania.from_beatmap(bm, file=name)
+            except Exception:  # noqa: BLE001 - counted, never printed (the file's contents)
+                errors += 1
+                continue
+            if c is None or c.lanes != keys or len(c.notes) < 16:
+                continue
+            by_audio.setdefault(c.audio[0], []).append(c)
+        for audio_name, charts in sorted(by_audio.items()):
+            rows.append(
+                {
+                    "genre": genre,
+                    "set": set_key,
+                    "audio": audio_name,
+                    "charts": charts,
+                    "opener": opener,
+                    "parse_errors": errors,
+                    "song_key": f"{set_key}:{hashlib.sha256(audio_name.encode()).hexdigest()[:8]}",
+                }
+            )
+    return rows
