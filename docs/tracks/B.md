@@ -530,8 +530,8 @@ stems, to separate our losses from the separator's.
     - rock_live: separation on hand-played drums;
     - electronic and rap: the separator on synth bass and 808 kits, whose bass and kick
       overlap. Track E's 808 work measures the same overlap on Tier A.
-  - Commands: `bench_queue` jobs `<set>:sep` (section 7); results go under
-    `shared/results/B/split+<set>+sep/`.
+  - Command: section 7's `split_bench.py run` line without `--oracle`, variant
+    `split+<set>+sep`. Results go under `shared/results/B/split+<set>+sep/`.
 
 ## 4. What cannot be had, and what can instead
 
