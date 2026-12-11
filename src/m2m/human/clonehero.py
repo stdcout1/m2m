@@ -411,11 +411,16 @@ def parse_mid(
         ini.get("name", ""), ini.get("artist", ""), ini.get("charter", ini.get("frets", ""))
     )
 
-    def note(on: int, off: int | None, lane: int, sound: str, attrs: list) -> Note:
+    def note(
+        on: int, off: int | None, lane: int, sound: str, attrs: list, release: bool = False
+    ) -> Note:
+        """A hold when longer than the cutoff; `release` keeps a tap's key-off too."""
         b = Fraction(on, div)
-        if off is not None and off - on > cutoff:
+        long = off is not None and off - on > cutoff
+        if long or (release and off is not None and off > on):
             e = Fraction(off, div)
-            return Note(clock.time(b), lane, b, clock.time(e), e, "hold", sound, tuple(attrs))
+            kind = "hold" if long else "tap"
+            return Note(clock.time(b), lane, b, clock.time(e), e, kind, sound, tuple(attrs))
         return Note(clock.time(b), lane, b, sound=sound, attrs=tuple(attrs))
 
     charts = []
@@ -514,7 +519,8 @@ def _vocal_notes(tnotes: list, evs: list, note) -> list[Note]:
     a new pitch without a new syllable, so it is no new onset. It stays a note with
     `slide` set (its pitch and span are the pitch line's), and the note it continues is held
     to the slide's end. A syllable ending in `#` or `^` is spoken or half-spoken: `unpitched`.
-    Syllables themselves are not kept."""
+    Syllables themselves are not kept. Every vocal note keeps its release (`end_time`), a tap
+    too: a sung note has a length, which a pitch line needs; only a long one is a hold."""
     lyric: dict[int, bytes] = {}
     for tick, k, p in evs:
         p = p.strip()
@@ -533,16 +539,16 @@ def _vocal_notes(tnotes: list, evs: list, note) -> list[Note]:
         if syl == b"+" and head is not None:
             attrs.append(("slide", "1"))
             end_of[head] = max(end_of[head], n.key_off)
-            notes.append(note(n.on, n.key_off, 0, str(n.pitch), attrs))
+            notes.append(note(n.on, n.key_off, 0, str(n.pitch), attrs, release=True))
             continue
-        notes.append(note(n.on, n.key_off, 0, str(n.pitch), attrs))
+        notes.append(note(n.on, n.key_off, 0, str(n.pitch), attrs, release=True))
         head = len(notes) - 1
         end_of[head] = n.key_off
     out = []
     for i, x in enumerate(notes):
         if i in end_of:  # a syllable: held to the end of its last slide
             on = raw[i].on
-            x = note(on, end_of[i], 0, x.sound, list(x.attrs))
+            x = note(on, end_of[i], 0, x.sound, list(x.attrs), release=True)
         out.append(x)
     out.sort(key=lambda x: x.time)
     return out

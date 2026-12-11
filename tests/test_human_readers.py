@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from m2m import closeness, osu
-from m2m.human import bms, clonehero, osumania, simfile
+from m2m.human import bms, build, clonehero, osumania, sets, simfile
 from m2m.human.clock import BeatClock
 
 # ------------------------------------------------------------------------------------ #
@@ -444,6 +444,49 @@ def test_mid_vocals_slides_unpitched_and_text_lyrics():
         (F(3), "64", {}, "tap"),
     ]
     assert v.notes[0].end_beat == F(520, 480)  # held through the slide
+
+
+def test_human_json_keeps_flags_pitch_and_slides_apart():
+    vocals = _named(
+        b"PART VOCALS",
+        [
+            _meta_ev(0, 0x05, b"a"),
+            *_note(0, 60, 60),  # short: a tap with its release
+            _meta_ev(60, 0x05, b"+"),
+            *_note(60, 60, 62),
+        ],
+    )
+    (v,) = clonehero.parse_mid(_mid(vocals))
+    j = build.chart_json(v, 1000, F(0), 0, 10_000)
+    assert len(j["notes"]) == 1 and len(j["slides"]) == 1
+    s, lane, kind, end, beat, sound, attrs = j["notes"][0]
+    assert (s, kind, end, sound) == (0, "tap", None, "60")
+    assert attrs == {"release_sample": 125}  # held to the slide's end: tick 120, 1/4 beat
+    assert j["slides"][0][5:] == ["62", {"slide": "1", "release_sample": 125}]
+    drums = _named(b"PART DRUMS", [*_note(0, 10, 110), *_note(0, 10, 98), *_note(480, 10, 98)])
+    (d,) = [c for c in clonehero.parse_mid(_mid(drums)) if c.difficulty == "Expert"]
+    j = build.chart_json(d, 1000, F(0), 0, 10_000)
+    assert [n[6] for n in j["notes"]] == [None, {"cymbal": "1"}] and "slides" not in j
+
+
+def test_mix_parts_one_gain_and_stem_groups():
+    a = np.full((4, 2), 20000, dtype=np.int16)
+    b = np.full((3, 1), 20000, dtype=np.int16)  # shorter and mono: padded and spread
+    mix, parts, gain = build.mix_parts({"drums": [a], "bass": [b]})
+    assert gain == 32767 / 40000 and mix.shape == (4, 2)
+    assert int(mix[0, 0]) == round(40000 * gain) and int(mix[3, 0]) == round(20000 * gain)
+    assert np.abs(parts["drums"].astype(int) + parts["bass"] - mix).max() <= 1
+    quiet = {"x": [np.full((2, 2), 10, dtype=np.int16)]}
+    assert build.mix_parts(quiet)[2] == 1.0
+    names = ["drums_1.opus", "drums_2.opus", "rhythm.opus", "song.opus", "keys.ogg", "crowd.opus"]
+    assert sets.ch_stem_groups(names, {"bass", "drums"}) == {
+        "drums": ["drums_1.opus", "drums_2.opus"],
+        "bass": ["rhythm.opus"],  # no bass file and no rhythm part: rhythm is the bass
+        "other": ["song.opus"],
+        "piano": ["keys.ogg"],
+    }
+    assert sets.ch_stem_groups(["rhythm.ogg", "bass.ogg"], {"bass"})["other"] == ["rhythm.ogg"]
+    assert sets.ch_stem_groups(["rhythm.ogg"], {"bass", "rhythm"}) == {"other": ["rhythm.ogg"]}
 
 
 # ------------------------------------------------------------------------------------ #
