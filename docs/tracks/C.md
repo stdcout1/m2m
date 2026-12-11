@@ -75,9 +75,139 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   chart's own flams. The scheme `keys` needs a FORMAT.md row (diff
   `docs/tracks/C/keys-scheme-contract.diff`), and the game export carries it. One 4K clip per rule
   waits for the human. Section "Version 6".
+- **Version 7, 4 keys by default (2026-12-11):** `split`, and so the default, puts the
+  whole-song tiers on 4 keys with `pattern`, the human's choice; `split_one_lane` keeps the
+  one-lane charts. A keys chord is one onset in every metric now. Before, its extra keys
+  counted as false notes, and Tier A's note precision would have read 0.80 to 0.85 instead of
+  1.0. Rule 1 holds: on `tier_a`, `tier_a_struct` and `tier_a_808` every key of the bench is
+  identical to the one-lane charts'. The export, the preview and `m2m run`'s default output
+  carry the 4 keys. Section "Version 7".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 7: the whole-song charts on 4 keys by default (2026-12-11)
+
+Brief (coordinator, after the human chose `pattern`: "i want them to feel the notes so the
+playing should match what the human expect. thats why i think 3 + 4 is good";
+`docs/DECISIONS.md`, main `936caca`):
+
+1. Make `pattern` the default: `split` sets `keys: {rule: pattern}`.
+   - Keep the one-lane whole-song charts selectable as a profile (BENCHMARK.md rule 4).
+   - Show rule 1 on Tier A: the whole-song ranking keys unchanged, or every move explained.
+   - Check that a chord's extra notes never count as notes in chartmetrics or the bench.
+   - Check the game export's golden packages, the preview and `m2m run`'s default output.
+2. Build a per-part minimum onset gap as an option against the part charts' flams, judged by
+   rule 2 on the Slakh test split and B's rock with track H's `flam_rate`. The default stays
+   as it is.
+
+### 1. `pattern` is the default (split_v1 0.11.2 `386dc18`, `1ff1bf6`)
+
+**What changed.**
+
+- `split`, and so `default`, which extends it, sets `keys: {rule: pattern}`.
+  - The whole-song tiers are on 4 keys, scheme `keys`.
+  - Chords have up to 2 keys in easy and normal, and 3 in hard and expert.
+  - Lanes only: the notes, their times, holds and ends are the one-lane chart's.
+- **Profiles.**
+  - `split_one_lane` (new) is `split` without `keys`: the one-lane whole-song charts of before.
+  - `split_keys_pattern` is gone: it is `split` now.
+  - `split_keys_contour` and `split_keys_piece_melody` repeat split's selector block with their
+    own rule.
+  - `split_late_floor_off` and `split_ridden_taps` repeat split's block, so they carry `keys`,
+    as they carry `ride_lane`.
+- **Still one lane:** the whole-song-only profile `holds_kick808_absorb` (`heuristic_v1` alone,
+  no Basic Pitch environment). `keys` is a split_v1 option (open item).
+- **split_v1 0.11.2 (`386dc18`) changes `contour` and `piece_melody` only.**
+  - `contour` used to aim each sound at its height's place between the window's lowest and
+    highest sound. It now aims at its height's share of the window's keys (quantile spans over
+    the ranked sounds). One low sound that dominates a window, such as a kick under everything,
+    no longer pulls every key to the left hand.
+  - `piece_melody` had a bug: the piece branch overwrote the rule's aim, so after the first
+    drum sound the melody followed the piece lanes too.
+  - `pattern` has no aim and is unchanged: 48 cached charts are identical before and after.
+
+**One onset is one onset (`1ff1bf6`).** A `keys` chord is several notes on one event
+(FORMAT.md, scheme `keys`).
+
+- Two places read every note as an onset:
+  - `chartmetrics.chart_song`: the bench's per-tier keys (note precision, note timing, onset
+    support, pacing, density and the hold keys);
+  - stage 6's per-chart rows (`offset_ms`, `density_err`, `supported_notes`,
+    `repeat_consistency`), which the bench averages.
+- Both now read a chart through `metrics.one_per_event`: one note per event, the first.
+  That note is the chord's base note, which plays the event.
+- **Unchanged:**
+  - stage 6's `notes` and the export's note counts still count keys, the notes a player
+    presses;
+  - `splitmetrics` already merged notes within 20 ms into one onset;
+  - subset consistency compares event sets;
+  - track H's playability keys read rows, and a chord is one row.
+
+What the double count would have done: the bench's keys on this round's kept `split` charts,
+computed again with `one_per_event` replaced by the identity. Each extra key of a chord had
+no truth onset left to match, so it counted as a false note.
+
+| set (items) | note_precision 5 / 10 / 20 / 50 ms | note_timing_p95_ms | density_err | pacing_corr |
+|---|---|---|---|---|
+| tier_a (33), double-counted | 0.834 / 0.836 / 0.836 / 0.836 | 1.40 | 0.186 | 0.920 |
+| tier_a (33), one per event | 0.998 / 1.0 / 1.0 / 1.0 | 1.16 | 0.147 | 0.866 |
+| tier_a_struct (6), double-counted | 0.850 / 0.850 / 0.850 / 0.851 | 1.05 | 0.165 | 0.890 |
+| tier_a_struct (6), one per event | 0.999 / 1.000 / 1.0 / 1.0 | 0.88 | 0.058 | 0.956 |
+| tier_a_808 (5), double-counted | 0.803 / 0.803 / 0.803 / 0.804 | 0.19 | 0.134 | 0.90 |
+| tier_a_808 (5), one per event | 1.0 / 1.0 / 1.0 / 1.0 | 0.11 | 0.098 | 0.95 |
+
+**Rule 1 on Tier A.**
+
+- **How it was run.** `split_one_lane`, then `split`, at `1ff1bf6` on one hard-linked copy of
+  the Tier A work dirs, so only selection differs. The results are in
+  `shared/results/C/split_one_lane/` and `shared/results/C/split/`, timestamps
+  `20261211T2309`–`2320`.
+- **The result.** Every aggregate key of the two result files is identical, float for float.
+  Per item, only `reused_s` (the reused compute time) differs.
+- **Values** (the same for both profiles; whole-song charts):
+
+| set | items | note_precision 5 / 10 / 20 / 50 ms | note timing p95 / bias (ms) | density_err | subset / repeat / supported | gate p99 (ms) | gates |
+|---|---|---|---|---|---|---|---|
+| tier_a | 33 | 0.998 / 1.0 / 1.0 / 1.0 | 1.16 / +0.61 | 0.147 | 1.0 / 0.989 / 1.0 | 2.17 | pass |
+| tier_a_struct | 6 | 0.999 / 1.000 / 1.0 / 1.0 | 0.88 / +0.81 | 0.058 | 1.0 / 0.945 / 1.0 | 2.54 | pass |
+| tier_a_808 | 5 | 1.0 / 1.0 / 1.0 / 1.0 | 0.11 / +0.27 | 0.098 | 1.0 / – / 1.0 | 3.78 | fail (tempo) |
+
+The 808 set fails the tempo gate under both profiles: sine_150 and limited_150 are detected at
+half tempo (BPM error 75). B's `split` runs at `3eb118c` and `a2d76c2` fail it the same way, and
+selection does not touch tempo.
+
+**The game export, the preview and `m2m run`.**
+
+- **Golden packages.**
+  - `tests/test_beatmap.py` rebuilds every golden package byte for byte, and passes.
+  - They are built from synthetic charts, not from the default profile, so none changes.
+  - None has a `keys` map yet. `tests/test_keys.py::test_export_carries_keys_and_links` exports
+    a keys chart and loads it with the reference loader. A golden `keys` package for readers in
+    other languages is track G's to add (open item).
+- **`m2m run`** with the default profile and `--export`, on Tier A song_34. It ran in a
+  hard-linked copy of the song's work dir, so only selection reran.
+  - Exit 0, and validation has no errors.
+  - The package has 24 maps; the rounding error is at most 0.497 ms.
+  - `full.easy` to `full.expert` are on 4 lanes (scheme `keys`), and every lane is used.
+  - They have 43 / 90 / 138 / 143 keys on 38 / 75 / 104 / 104 onsets, with 5 / 15 / 26 / 31
+    chords.
+  - G's checks raise nothing on them.
+  - Against `split_one_lane` on the same song, the four tiers have the same events, note types
+    and ends.
+- **The preview** (`m2m preview`) of that package, under the node harness with the run's
+  audio: all 24 maps load, draw and hover, the script raises no error, and the PCM is verified
+  ("sync: sample-accurate").
+
+**Open items (1).**
+
+- **The whole-song-only profile** `holds_kick808_absorb` is still one lane. Keys there need
+  `keys` in `heuristic_v1`, or a whole-song-only mode of split_v1.
+- **A golden package with a `keys` map** (chords on one event) belongs in track G's
+  conformance set.
+- **`pattern`'s settings** (`max_keys`, chord shares, weights) are still guesses. Track H tunes
+  them by grid search toward the human 4K charts, once the coordinator says which game to
+  match.
 
 ## Version 6: the whole-song chart on 4 keys (2026-12-11)
 
