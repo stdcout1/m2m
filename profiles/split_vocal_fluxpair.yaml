@@ -1,0 +1,12 @@
+# `split` with its vocals as shipped until 2026-12-11: Basic Pitch notes timed by the vocal stem's
+# SuperFlux onsets (bp_attack's fluxpair path), as split_bass808. Kept selectable (BENCHMARK.md
+# rule 4) after track V's vocal_bp_periodic won rule 2 (docs/DECISIONS.md).
+name: split_vocal_fluxpair
+extends: split
+description: split with the vocals timed as before 2026-12-11 (bp_attack's SuperFlux pairing).
+events:
+  - backend: adtof_mix
+  - backend: bp_attack
+    split_only: true
+sync_convention:
+  per_instrument: {}

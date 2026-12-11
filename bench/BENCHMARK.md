@@ -62,7 +62,10 @@ dataset's own page before use, and ask the human before any download over about 
 | MDB Drums, ENST | Drum classes in real mixes | Annotation timing is looser; report at 20 and 50 ms only. |
 | `tier_b_slakh_split` | Split charts: each instrument's notes in a mix | 20 BabySlakh excerpts (CC BY 4.0), 60 s, true parts as stems, per-stem MIDI truth shifted by each stem's measured onset latency (docs/tracks/SPLIT.md). Truth notes end at the excerpt's last sample (0.2.0), as chart lengths do. Timing at 5 and 10 ms on aligned stems only. Training split of Slakh: Basic Pitch saw it. |
 | `tier_b_slakh_test_split` | Split charts on songs Basic Pitch did not train on | 32 excerpts of 60 s from the Slakh2100-redux test split (CC BY 4.0) at 44.1 kHz, chosen by a seeded shuffle; true parts as stems; truth as `tier_b_slakh_split` (ends included), with each stem's latency measured at 44.1 kHz (docs/tracks/SPLIT.md). Timing at 5 and 10 ms on aligned stems only. The separator's training data is not disclosed. |
-| `tier_b_rwc_p_split` | Split charts on recorded pop songs, vocals above all | 30 excerpts of 45 s of RWC-P (RWC 2.0, Zenodo 18656623; annotations rwc-music/rwc-annotations; both CC BY-NC 4.0, non-commercial use only). No stems: separated runs only. Vocal notes paired with a voicing onset of AIST's hand-adjusted F0 are timed by it (5 and 10 ms on these only); every other event is DTW-aligned MIDI, MAD about 20 ms against the F0: report it at 20 and 50 ms only. Truth notes end at the excerpt's last sample. Beat This! trained on RWC pop: the detected tempo is in-sample. |
+| `tier_b_rwc_p_split` | Split charts on recorded pop songs, vocals above all | 30 excerpts of 45 s of RWC-P (RWC 2.0, Zenodo 18656623; annotations rwc-music/rwc-annotations; both CC BY-NC 4.0, non-commercial use only). No stems: separated runs only. Vocal notes paired with a voicing onset of AIST's hand-adjusted F0 are timed by it (10 ms and above on these only: 10 ms frames bound the onset to about ±5 ms, docs/tracks/V/truth.md section 7); every other event is DTW-aligned MIDI, MAD about 20 ms against the F0: report it at 20 and 50 ms only. Truth notes end at the excerpt's last sample. Beat This! trained on RWC pop: the detected tempo is in-sample. |
+| `tier_b_vocal_construct` | Vocal onsets in a mix, to 5 ms and below | 40 songs of 60 s on Slakh test-split backings (as `tier_b_slakh_test_split`), each with a lead vocal of real sung phrases (20 from vocadito, 20 from VocalSet's straight excerpts; both CC BY 4.0) moved by whole samples onto beats, gain −6 to +2 dB; true stems and a voice-only variant. Vocal truth is measured on the written vocal stem by `m2m.vocal_ref` (relative-level vowel onset, 10 dB below the attack peak): `truth.vocal_ref` where robust (vocadito: both annotators have the note, VocalSet: a segmented note; ±1 dB of level moves it ≤ 3 ms; same within 1 ms at either polarity), else `truth.vocal_ref_loose` (20 and 50 ms only). Singers split into calibration and evaluation groups: calibrate on the first, report on the second. Rebuilt from a committed manifest (docs/tracks/V/truth.md). |
+| `tier_b_rock`, `tier_b_rock_live`, `tier_b_pop`, `tier_b_electronic`, `tier_b_rap` | Genre parity: split and whole-song charts per genre | 25 excerpts of 60 s each from GigaMIDI's curated styles (CC BY-NC 4.0, gated; non-commercial), whole songs only, at most 4 per artist, none from Lakh's matched set (Slakh rendered those). Rendered by m2m.sf2 (sample-exact) with FluidR3 GM or GeneralUser GS; true parts as stems. Truth: each note's attack start rendered alone (`truth.render`); notes rising slower than 10 to 50 % of peak in 25 ms are `truth.render_soft`, scored at 20 and 50 ms only. Tempo truth only for grid-timed MIDI; `rock_live` (drums played in) has none. No vocals (docs/tracks/B.md). |
+| `tier_b_user_rock` | Rock on real recordings | The human's recordings of the rock shortlist (private: never committed or copied out of `shared/`), timed by their GigaMIDI files through m2m.align. Truth `truth.aligned_midi`: 20 and 50 ms only (aligner within 20 ms: 0.74 of RWC-P's beats). An alignment that fails the arrangement check gets no truth. |
 
 To test separation, build mixes whose drum part comes from E-GMD and whose backing
 comes from Tier A or Slakh, so the drum ground truth stays exact.
@@ -111,6 +114,23 @@ style matching) at each tolerance.
 Report raw-detector times and refined times separately, so the refinement step can be
 judged apart from the detector.
 
+#### Ends
+
+For events with a length (`duration_samples`): kick and 808 lengths, bass and other notes,
+cymbal ring-outs. Truth with known ends only: synthesized sets (exact by construction) and
+true stems, where each end is measured on the clean audio by the stated rule (MIDI note-offs
+for pitched notes; the 20 dB fade point, a choke or the next hit of the same piece for drums
+that ring). Pair starts one-to-one per class within 50 ms, as above; score the ends of the
+pairs. The human judges a long note's release loosely, at about 100 ms or a fraction of a
+beat, so ends add a 100 ms tolerance: 100 ms is the play tolerance, 5 to 50 ms the
+engineering ones.
+
+| Key | Definition |
+|---|---|
+| `end_within_5ms`, `end_within_10ms`, `end_within_20ms`, `end_within_50ms`, `end_within_100ms` | Fraction of paired lengths whose end is within the tolerance of the true end. Report per class (kick, 808, bass note, cymbal, hi-hat) and per true end rule where the truth has one (fade, choke, next hit). |
+| `end_err_ms_signed_median`, `end_err_ms_median`, `end_err_ms_p95` | Signed median, and median and 95th percentile of the absolute end error (estimate minus truth), over the same pairs. |
+| `length_recall`, `length_precision` | True lengths whose paired estimate has a length; estimated lengths whose start pairs with a true length. A length on a hit whose truth has none (a closed hi-hat, a kick under a bass guitar) counts against precision. |
+
 ### Charts
 
 | Key | Definition |
@@ -145,7 +165,14 @@ are timed by its `time_basis`. Keys carry the instrument and tier:
 | `presence_precision`, `presence_recall` | Over (song, part): charted versus playing (at least 16 truth onsets). |
 | `lane_contour_agreement`, `lane_reversal_rate` | Successive single-note onsets where the true pitch moves: the lane moves the same way; the opposite way. |
 | `drum_lane_accuracy` | Drum notes whose lane's kit piece sounds at that onset. |
-| `part_hold_precision_*ms`, `part_hold_recall_*ms`, `part_sustain_coverage`, `part_hold_spill` | Track C's hold metrics (`m2m.chartmetrics`: a hold matches a sustained truth sound whose onset is within the tolerance of its start and whose end is within max(100 ms, 20 %) of its end; recall over sounds at least the tier's minimum length), with a chart's holds matched only to its own part's sustained sounds, and a drum chart's kick holds to the bass part's (the 808 or bass note the kick starts). |
+| `part_hold_precision_*ms`, `part_hold_recall_*ms`, `part_sustain_coverage`, `part_hold_spill` | Track C's hold metrics (`m2m.chartmetrics`: a hold matches a sustained truth sound whose onset is within the tolerance of its start and whose end is within max(100 ms, 20 %) of its end; recall over sounds at least the tier's minimum length), with a chart's holds matched only to its own part's sustained sounds, and a drum chart's kick holds to the bass part's (the 808 or bass note the kick starts), and its cymbal and hi-hat holds to the drum part's ringing hits (Ends). |
+| `part_hold_end_within_5ms` ... `part_hold_end_within_100ms` | Of the holds matched by start alone (the onset tolerance, no end condition): fraction whose end is within each tolerance of the true end, at 5, 10, 20, 50 and 100 ms. |
+
+Genre parity. Report each genre set (`tier_b_rock`, `tier_b_rock_live`, `tier_b_pop`,
+`tier_b_electronic`, `tier_b_rap`) beside `tier_b_slakh_test_split` and `tier_b_rwc_p_split`,
+with the same profile, tier and oracle, at 5, 10, 20 and 50 ms, per part and for the
+whole-song chart, each with a 95 % percentile bootstrap interval over that set's own songs
+(`scripts/split_bench.py parity`). Sets are compared side by side, never pooled.
 
 ### Cost and licence
 
@@ -183,6 +210,8 @@ so two variants are only ranked against each other on identical items.
    (tempo; `grid_err_t_ms_p95` on real songs). Then `f1_10ms`. Then cost. Then licence class.
    Split charts rank per instrument on the hardest tier, on truth known to 3 ms:
    `part_timing_p95_ms_tight`, then `part_f1_tight_10ms`, then cost, then licence class.
+   Where tight truth is under half of a part's truth onsets, the second key is
+   `part_f1_10ms` (all truth) instead, and `part_f1_tight_10ms` is reported beside it.
    A variant may win some instruments only.
 3. A variant wins only if its lead exceeds the bootstrap 95% interval over songs.
    Otherwise keep the simpler or more permissive one.

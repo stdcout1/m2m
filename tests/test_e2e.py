@@ -404,7 +404,11 @@ def test_run_names_missing_environments_before_it_starts(tmp_path, monkeypatch, 
         (shared / "envs" / env / "bin" / "python").touch()
     monkeypatch.setenv("M2M_SHARED", str(shared))
     missing = cli.missing_environments(load_profile("default"))
-    assert missing == [("shared/envs/basic_pitch", "events.bp_attack", True)]
+    # Since 2026-12-11 the vocals' backend (track V) needs Basic Pitch too.
+    assert missing == [
+        ("shared/envs/basic_pitch", "events.bp_attack", True),
+        ("shared/envs/basic_pitch", "events.vocal_bp_periodic", True),
+    ]
     assert cli.missing_environments(load_profile(cli.WHOLE_SONG_PROFILE)) == []
     text = cli.environment_help("default", missing)
     assert "shared/envs/basic_pitch/bin/python" in text and cli.WHOLE_SONG_PROFILE in text

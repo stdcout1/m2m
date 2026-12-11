@@ -424,10 +424,26 @@ def test_instruments_whose_stems_are_empty_get_no_charts(tmp_path):
 
 def test_split_profile_is_bp_only_with_bass_808s():
     """`split` (docs/DECISIONS.md, "Version 2: split beatmaps") is split_bp_only with track E's
-    bass-stem 808 notes, and nothing else."""
-    split, b808, bp_only = (load_profile(n) for n in ("split", "split_bass808", "split_bp_only"))
-    for k in ("stems", "tempo", "events", "structure", "select", "lattice", "sync_convention"):
+    bass-stem 808 notes and, since 2026-12-11, track V's vowel-onset vocals (events and the vocals'
+    sync convention), and nothing else. split_vocal_fluxpair keeps the vocals of before."""
+    split, b808, bp_only, periodic, flux = (
+        load_profile(n)
+        for n in (
+            "split",
+            "split_bass808",
+            "split_bp_only",
+            "split_vocal_periodic",
+            "split_vocal_fluxpair",
+        )
+    )
+    for k in ("stems", "tempo", "structure", "select", "lattice"):
         assert getattr(split, k) == getattr(b808, k), k
+    assert split.events == periodic.events
+    assert [e.backend for e in split.events] == ["adtof_mix", "bp_attack", "vocal_bp_periodic"]
+    assert "vocals" not in split.events[1].params["stems"]
+    assert split.sync_convention["per_instrument"]["vocals"]["reference"] == "perceptual_attack"
+    assert flux.events == b808.events
+    assert flux.sync_convention == b808.sync_convention | {"per_instrument": {}}
     for k in ("stems", "tempo", "events", "structure", "select", "sync_convention"):
         assert getattr(b808, k) == getattr(bp_only, k), k
     lat = dict(b808.lattice)

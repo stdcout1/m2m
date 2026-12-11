@@ -71,7 +71,21 @@
       "properties": {
         "reference": { "enum": ["onset_strength_peak", "attack_start", "perceptual_attack"] },
         "bias_ms": { "description": "Deliberate constant shift applied to all times relative to 'reference'. 0 means none.", "type": "number" },
-        "note": { "type": "string" }
+        "note": { "type": "string" },
+        "per_instrument": {
+          "description": "Instruments whose samples mark another point than 'reference'. Keys are chart instruments (e.g. 'vocals').",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["reference", "bias_ms"],
+            "properties": {
+              "reference": { "enum": ["onset_strength_peak", "attack_start", "perceptual_attack"] },
+              "bias_ms": { "type": "number" },
+              "note": { "type": "string" }
+            }
+          }
+        }
       }
     },
     "tempo_map": {

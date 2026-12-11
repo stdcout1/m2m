@@ -672,3 +672,81 @@ Answers to the coordinator's questions, with listening clips in
   recordings. Metadata CSV and the `all-instruments-with-drums` parquet (v1.0) are in
   `shared/datasets/gigamidi/`. `hf` and `duckdb` (for `hf datasets sql`) are in the dev group.
 
+## Version 2: tracks V, E, C and B merged (2026-12-11)
+
+Merged as merge commits (their results cite branch commits): E 8784a36, C d7d639f, V df10157,
+B f8d13f3 (conflict in `splitmetrics.LOOSE_SOURCES`: the union). check.sh: 415 tests.
+
+- **Vocal timing to 3 ms (track V; docs/tracks/V.md).** The human: "think we can get 3 or lower
+  ... if its not possible prove it." Both halves came out:
+  - **3 ms truth exists by construction.** `tier_b_vocal_construct` 0.3.0 puts real isolated
+    singing (vocadito, VocalSet; CC BY 4.0) into Slakh test-split backings by whole-sample
+    shifts, 40 songs. Its labeller (`m2m.vocal_ref`, vowel onset 10 dB under the attack peak)
+    is within 3 ms of exact synthetic truth on 100 % of dry tight notes.
+  - **No 3 ms truth for the onset of a sung note in a finished recording,** shown three ways:
+    - the landmark moves by more than 3 ms with the consonant and the criterion;
+    - annotators differ by 41 ms at p95;
+    - RWC-P's 10 ms F0 frames place only 60 % of onsets within 3 ms, even with perfect voicing.
+  - **Shipped: `events.vocal_bp_periodic` in `split`, and so in the default.** It wins rule 2
+    on the ranking set (20 evaluation songs, separated, tempo detected). Against the old
+    vocals, p95 on tight truth is −21.3 ms [−25.7, −17.1]; vocal F1 at 5/10/20/50 ms on tight
+    truth goes from 0.154/0.260/0.357/0.441 to 0.483/0.521/0.548/0.571. It ties
+    `vocal_voicing` on both keys and wins on cost.
+  - **The old vocals stay selectable** as `split_vocal_fluxpair`.
+  - **Bladee (150 BPM):** vocals expert 716 to 606 notes. Bass notes move a little, because
+    vocal events also feed the lattice's bar-feel vote and the selector's song span (V's 8.2;
+    fixing those couplings is open). Drums and the whole-song charts are unchanged.
+  - **No vocal gate yet:** a p99 under 12 ms would exclude every variant.
+  - **Contract** (V's diffs 1 to 4):
+    - the `tier_b_vocal_construct` row;
+    - RWC-P's F0-timed vocals are 10 ms truth, not 5;
+    - rule 2's second key is `part_f1_10ms` where tight truth is under half a part's onsets;
+    - `sync_convention.per_instrument` in `spec/`. `split` writes vocals as
+      `perceptual_attack` (vowel onset).
+- **Drum lengths (track E; docs/tracks/E.md, "Version 2").**
+  - **Kick lengths only from an 808** (`m2m.sustain` 0.4.0, default).
+    - What it keeps: 227/227 on the 808 set and 239/239 on bladee.
+    - What it drops: Slakh electric bass 42 of 2,665 kept, RWC-P live bass guitar 12 of 746.
+    - RWC_P037's 2.26 s kick hold is gone.
+    - Synth basses fail the test like bass guitars. Whether they should hold is open for the
+      human.
+  - **Drums that ring** (`m2m.ring` 0.2.1, profile `long_ring`): cymbal ring-outs to the 20 dB
+    fade, a choke or the next hit. RWC_P037's crash rings 1.03 s. It is **off by default until
+    the human hears it.**
+    - The detector names a `cymbal`, not crash or ride, so a ride tap can end a crash.
+    - The hi-hat is opt-in, because open and closed are not told apart.
+  - **Ends:** 808 ends are within 5 ms 96 % of the time. Basic Pitch bass ends are within
+    100 ms 73 to 76 % of the time (median 35 to 48 ms late).
+  - **Contract:** BENCHMARK.md gains an "Ends" section (5/10/20/50/100 ms, per class) and hold
+    end keys.
+- **Derived charts (track C; docs/tracks/C.md, "Version 3").**
+  - **Built:**
+    - the drum chart from per-piece charts;
+    - the whole-song chart from the instrument charts, one way: every note is a source note
+      with the same event;
+    - whole-song long notes stop at the next note;
+    - a tier ladder with the same steps for every part (easy 1 note/s, expert every eligible
+      position, normal and hard in equal ratios between).
+  - **Four candidate rules for "most significant":** `layered`, `prominent`, `pulse_changes`,
+    `melody` (profiles `v3_*`). The cost: pitched parts are detected late (rock guitar median
+    26 to 29 ms), so rules that put them first play late. `prominent` and `pulse_changes` cost
+    least timing.
+  - **The default is unchanged until the human picks a rule by ear.** Auditions are in
+    `shared/cache/track_c/v3_*`.
+  - **Drum piece maps** in the beatmap export now come from the piece charts.
+- **Genres (track B; docs/tracks/B.md).**
+  - **Five 25-song GigaMIDI sets:** rock, rock played live, pop, electronic, rap. They are
+    rendered sample-exact by `m2m.sf2`, with per-note attack truth and Lakh overlap excluded.
+  - **The parity table:** rock is not behind on drums or the whole-song chart. It is behind on
+    bass recall and guitar precision.
+  - **Two proposed fixes,** waiting for the rule 1 and 2 keys before they can become `split`'s
+    settings:
+    - `split_bass_offgrid`: expert bass F1@50 on rock 0.694 to 0.935;
+    - `split_guitar_floor65`: rock guitar F1@50 0.745 to 0.848.
+  - **Cannot be had:** tight vocals in rendered sets (that would need a generative voice), and
+    tight truth on real recordings through MIDI alignment (20 and 50 ms only).
+  - **The aligner** for the human's recordings is built, with an arrangement check.
+  - **Contract:** the genre set rows, `tier_b_user_rock`, and the genre parity paragraph.
+- **Track G** is rebasing format 1.1.0 onto these merges (conflicts with C's exporter). Its vocal
+  maps must carry the per-instrument sync point.
+

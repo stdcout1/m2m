@@ -103,6 +103,9 @@ States what point of a sound a `sample` marks. `reference` is one of
 `onset_strength_peak`, `attack_start`, `perceptual_attack`. `bias_ms` is any constant
 shift deliberately applied on top. Human charting communities disagree by several
 milliseconds on this convention, so it is recorded, not assumed.
+`per_instrument` (optional) overrides `reference` and `bias_ms` for the named chart
+instruments, e.g. vocals timed at the vowel onset (`perceptual_attack`) in a chart whose
+other instruments mark the attack start.
 
 ### `tempo_map`
 
