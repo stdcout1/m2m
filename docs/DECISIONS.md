@@ -789,10 +789,6 @@ Merged: E c9a203c (m2m.ring 0.3.0), C 8eb3472 (split_v1 0.9.0, rule `pulse_lead`
     stays taps).
   - **Rule 1** passes. **Rule 2:** every ranking key is identical, because the rule moves no
     time and adds no note.
-  - **The drums chart holds cymbal lengths** (`instrument_holds.drums.hold_drum_classes: [kick,
-    cymbal]`), while the whole-song charts still hold kicks only. On RWC_P037 the default's
-    drums chart now holds the 7.51 s crash for 1.03 s in every tier. There are no other cymbal
-    holds, and the whole-song charts are unchanged.
   - **The drums chart holds cymbal lengths** (`split`'s `instrument_holds.drums.hold_drum_classes:
     [kick, cymbal]`), while the whole-song charts still hold kicks only. On RWC_P037 the
     default's drums chart now holds the 7.51 s crash for 1.03 s in every tier. There are no
@@ -818,6 +814,26 @@ Merged: E c9a203c (m2m.ring 0.3.0), C 8eb3472 (split_v1 0.9.0, rule `pulse_lead`
 
 ## Version 2: split takes track B's bass late window and guitar onset floor (2026-12-11)
 
-Merged as the merge of track b-band-genres (split_v1 0.9.1).
+Merged 40b4858 (split_v1 0.9.1; docs/tracks/B.md section 8).
 
-**`split` takes track B's late window for the bass and guitar onset floor (2026-12-11;
+The bass is charted late by up to the song's own bass lag plus the lattice's tau (12 ms). The lag
+is the median residual of its eligible bass events, used when positive. Guitar notes under a
+Basic Pitch onset confidence of 0.65 are left out.
+
+- **Rule 1.** Tier A's charts are unchanged: the bass there sits on the beat (lag -11.8 to
+  +2.2 ms), so no event is added. Bass passes at expert p99 11.42 (`tier_a`), 8.05
+  (`tier_a_struct`) and 1.72 ms (`tier_a_808`). Guitar has no Tier A truth and is not gated.
+- **Rules 2 and 3** (expert tier, paired bootstrap against `split` on the Slakh test split):
+  - The late window wins with separated stems on F1 tight at 10 ms: +0.036 [+0.005, +0.080],
+    with p95 tight tied. It ties with true stems.
+  - The floor wins on F1 tight at 10 ms with true stems (+0.090 [+0.044, +0.149]) and separated
+    stems (+0.068 [+0.017, +0.123]), with p95 tight tied.
+  - On the six genre sets the late window wins six and the floor wins four and ties two. Neither
+    loses anywhere.
+- **Rejected: `split_bass_offgrid`** (every bass event off the grid). It failed rule 1: expert
+  bass p99 14.29 ms on `tier_a` and 19.69 ms on `tier_a_struct`. Tier A's off-grid bass events
+  are detector errors. It also lost p95 tight on the ranking set: +5.84 ms with true stems,
+  +2.29 ms separated.
+- **Kept selectable:** `split_late_floor_off` keeps the bass and guitar of before (rule 4).
+- **Spot check** on rock song `e50fd0a7ca0b`: `split` gives round 2's charts, apart from two
+  crash holds (track E's).
