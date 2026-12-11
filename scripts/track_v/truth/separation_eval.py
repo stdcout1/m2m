@@ -74,6 +74,8 @@ def separated_vocals(work: Path, pcm_sha: str) -> Path | None:
     for aj in work.glob("*/00_audio/audio.json"):
         doc = read_json(aj)
         if doc.get("pcm_sha256") == pcm_sha or doc.get("audio", {}).get("pcm_sha256") == pcm_sha:
+            if not (aj.parent.parent / "chart.json").exists():
+                return None  # still being separated by a running job: not finished
             cands = sorted(aj.parent.parent.glob("10_stems/*/*vocals*.flac"))
             cands += sorted(aj.parent.parent.glob("10_stems/*/*/*vocals*.flac"))
             return cands[0] if cands else None
