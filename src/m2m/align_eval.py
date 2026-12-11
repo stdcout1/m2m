@@ -470,11 +470,49 @@ def cmd_rwc(a) -> int:
     return 0
 
 
+KEYS = (
+    "mean_cost",
+    "contrast",
+    "window_contrast_p90",
+    "windows_bad_share",
+    "slope_spread",
+    "local_corr_share",
+    "length_ratio",
+)
+
+
+def rwc_mismatch_rows(cache: Path) -> list[dict]:
+    """RWC-P: each cached MIDI render against its own recording (`rwc_same`) and against the
+    next song's recording (`rwc_other_song`): real recordings, as the human's will be."""
+    import soundfile
+
+    P = rwc_paths()
+    ids = sorted(f.stem[4:] for f in cache.glob("rwc_RWC_P*.npz"))
+    rows = []
+    for k, sid in enumerate(ids):
+        yr = np.load(cache / f"rwc_{sid}.npz", allow_pickle=False)["yr"]
+        for kind, xid in (("rwc_same", sid), ("rwc_other_song", ids[(k + 1) % len(ids)])):
+            x, sr = soundfile.read(P["audio"] / f"{xid}.wav", dtype="float32", always_2d=True)
+            d = align.coarse_align(yr, x.mean(axis=1), sr).diagnostics
+            rows.append({"md5": sid, "x": xid, "kind": kind, **{k2: d[k2] for k2 in KEYS}})
+            print(json.dumps(rows[-1]), flush=True)
+    return rows
+
+
 def cmd_mismatch(a) -> int:
     """The arrangement check's numbers: every cached render pair aligned as it is (same
     song) and with the next song's X (another song), and the cut renders (a section of X
-    left out). Prints `align.diagnostics` for each, for ACCEPT's limits."""
+    left out); with --rwc, RWC-P's MIDI against its own and another song's recording. Prints
+    `align.diagnostics` for each, for ACCEPT's limits."""
     cache = Path(a.cache)
+    if a.rwc:
+        rows = rwc_mismatch_rows(cache)
+        for r in rows:
+            r["rejected_because"] = align.accept(r)
+        write_json(
+            Path(a.out), {"kind": "align_eval_mismatch", "accept": align.ACCEPT, "rows": rows}
+        )
+        return 0
     kw = {"amp_s": 0.4, "jitter_ms": 8.0, "period_s": 25.0, "scale": 1.03}
     md5s = sorted({f.name.split("_")[0] for f in cache.glob("*_jitter_ms8.0_*.npz")})
     pairs = {m: render_pair(m, b"", kw, 0, cache) for m in md5s}
@@ -487,10 +525,7 @@ def cmd_mismatch(a) -> int:
                 {
                     "md5": m,
                     "kind": kind,
-                    **{
-                        k2: d[k2]
-                        for k2 in ("mean_cost", "contrast", "windows_bad_share", "length_ratio")
-                    },
+                    **{k2: d[k2] for k2 in KEYS},
                 }
             )
     for f in sorted(cache.glob("*_cut*.npz")):
@@ -500,10 +535,7 @@ def cmd_mismatch(a) -> int:
             {
                 "md5": f.name.split("_")[0],
                 "kind": "cut",
-                **{
-                    k2: d[k2]
-                    for k2 in ("mean_cost", "contrast", "windows_bad_share", "length_ratio")
-                },
+                **{k2: d[k2] for k2 in KEYS},
             }
         )
     for r in rows:
@@ -595,6 +627,7 @@ def main(argv: list[str] | None = None) -> int:
     mm = sub.add_parser("mismatch", help="the arrangement check on same, other and cut pairs")
     mm.add_argument("--cache", required=True)
     mm.add_argument("--out", required=True)
+    mm.add_argument("--rwc", action="store_true", help="RWC-P's cached renders, real recordings")
     mm.set_defaults(fn=cmd_mismatch)
     w = sub.add_parser("rwc", help="RWC-P: its MIDI aligned to its recordings")
     w.add_argument("--songs", nargs="*")

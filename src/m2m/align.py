@@ -31,8 +31,9 @@ how far to trust it. Four steps:
    the coarse time and says so (`refined: false`).
 4. **Is it the same arrangement?** A MIDI of another arrangement (a missing verse, an extra
    solo, another key) forces DTW through frames that do not match. `diagnostics` reports the
-   path's cost against a typical cell's (`contrast`), the share of CHECK_WINDOW_S windows
-   where that exceeds WINDOW_BAD, and the length ratio. `accept` applies the limits measured in
+   share of 1 s windows whose onset envelopes correlate once mapped (`local_corr_share`),
+   and the length ratio; the path's cost against a typical cell's (`contrast`, per window
+   `windows_bad_share`) and the steadiness of the tempo ratio (`slope_spread`) are recorded. `accept` applies the limits measured in
    docs/tracks/B.md (renders aligned to renders, to other songs and with a section cut, and
    RWC-P).
 
@@ -534,6 +535,24 @@ def contrast(cost: np.ndarray, path: np.ndarray, pc: np.ndarray, sr: int) -> dic
     }
 
 
+SLOPE_SPAN_S = 8.0  # the arrangement check's tempo-ratio stretches, in R's time
+
+
+def slope_spread(tmap: TimeMap, sr: int, span_s: float = SLOPE_SPAN_S) -> float | None:
+    """How steady the map's tempo ratio is: over half-overlapping `span_s` stretches of R, the
+    median absolute deviation of log(slope) around its median. Two performances of one song
+    keep a steady ratio (a band drifts by a few %); against another song DTW's path wanders,
+    and the ratio with it."""
+    r = np.asarray(tmap.r, dtype=np.float64)
+    step = span_s * sr
+    grid = np.arange(r[0], r[-1] - step, step / 2)
+    if len(grid) < 3:
+        return None
+    s = (tmap(grid + step) - tmap(grid)) / step
+    ls = np.log(np.maximum(s, 1e-3))
+    return round(float(np.median(np.abs(ls - np.median(ls)))), 4)
+
+
 def coarse_align(yr: np.ndarray, yx: np.ndarray, sr: int) -> Alignment:
     """Steps 1 and 3: the time map from R to X and the path's cost."""
     r0, r1 = active_range(yr, sr)
@@ -553,23 +572,33 @@ def coarse_align(yr: np.ndarray, yx: np.ndarray, sr: int) -> Alignment:
         "active_r": [r0, r1],
         "active_x": [x0, x1],
     }
-    tmap, local = refine_map(path_map(path, r0, x0, sr), yr, yx, sr)
+    coarse = path_map(path, r0, x0, sr)
+    diag["slope_spread"] = slope_spread(coarse, sr)
+    tmap, local = refine_map(coarse, yr, yx, sr)
     diag["local_passes"] = local
+    p1 = local[0]
+    diag["local_corr_share"] = (
+        round(p1["windows_used"] / p1["windows"], 4) if p1["windows"] else 0.0
+    )
     return Alignment(tmap, path, diag)
 
 
-ACCEPT = {"contrast": 0.76, "windows_bad_share": 0.1, "length_ratio": (0.8, 1.25)}
+# Calibrated in docs/tracks/B.md ("The arrangement check") on renders against warped renders,
+# other songs and 20 s cuts, and on RWC-P's MIDI against its own and other songs' recordings.
+ACCEPT = {"local_corr_share": 0.85, "length_ratio": (0.8, 1.25)}
 
 
 def accept(diag: dict, limits: dict = ACCEPT) -> list[str]:
-    """Why an alignment is rejected (empty: accepted). Limits: docs/tracks/B.md."""
+    """Why an alignment is rejected (empty: accepted). The test is the first local pass's
+    share of 1 s windows whose onset envelopes correlate (LOCAL_MIN_CORR) once mapped: one
+    arrangement, nearly all; another song or a section one of them lacks, far fewer. The
+    path's cost (`contrast`, `windows_bad_share`) and `slope_spread` are recorded, not used:
+    on real recordings their ranges overlap another song's."""
     why = []
-    if diag["contrast"] > limits["contrast"]:
-        why.append(f"the path costs {diag['contrast']:.2f} of a typical pairing")
-    if diag["windows_bad_share"] > limits["windows_bad_share"]:
+    if diag["local_corr_share"] < limits["local_corr_share"]:
         why.append(
-            f"{diag['windows_bad_share']:.0%} of {CHECK_WINDOW_S:g} s stretches cost over "
-            f"{WINDOW_BAD} of a typical pairing (a section one of them lacks?)"
+            f"only {diag['local_corr_share']:.0%} of 1 s windows correlate once mapped "
+            "(another arrangement, or a section one of them lacks?)"
         )
     lo, hi = limits["length_ratio"]
     if not lo <= diag["length_ratio"] <= hi:

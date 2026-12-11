@@ -12,16 +12,19 @@ For each recording:
 2. **Canonical audio.** Stage 0 decodes the recording (m2m.stage0.run) into the item's
    folder: every time below is a sample of that FLAC (invariant 1).
 3. **Alignment** (m2m.align): the MIDI rendered whole with Fluid R3, DTW from the rendering
-   to the recording, then each onset refined on the recording. An alignment that fails
+   to the recording, and the local onset passes (m2m.align.refine_map). Each note takes the
+   map's time: per-onset refinement on the recording (`--refine-drums`) gains at 5 and 10 ms
+   on drums but loses at 20 ms, the tolerances this truth is scored at (docs/tracks/B.md,
+   "The aligner"). An alignment that fails
    `align.accept` (the arrangements differ) gets no truth; case.json says why.
 4. **Truth:** one event per MIDI note-on, at the aligner's time; source `truth.aligned_midi`,
    which splitmetrics counts as loose (20 and 50 ms only), because docs/tracks/B.md measures
    the aligner's precision on renders and on RWC-P and finds it short of the 5 and 10 ms
-   tolerances. `timing_confidence` is 0.5 for a refined onset and 0.3 for one left at the
-   coarse map's time. The tempo map has an anchor on every MIDI beat, mapped onto the
+   tolerances. `timing_confidence` is 0.5 for a refined onset and 0.3 for one at the map's
+   time. The tempo map has an anchor on every MIDI beat, mapped onto the
    recording; time signatures are the MIDI's.
 
-Usage: python -I -m m2m.tier_b_user_rock build [--in DIR] [--out DIR]
+Usage: python -I -m m2m.tier_b_user_rock build [--in DIR] [--out DIR] [--refine-drums]
 """
 
 from __future__ import annotations
@@ -42,7 +45,7 @@ from m2m.tier_b_slakh_split import TickClock, bar_entries, bar_lines
 from m2m.timebase import fraction_to_beat
 from m2m.validate import validate
 
-BUILDER_VERSION = "0.1.0"
+BUILDER_VERSION = "0.2.0"
 DATASET = "tier_b_user_rock"
 SOURCE = "truth.aligned_midi"
 AUDIO_EXT = {".flac", ".wav", ".mp3", ".m4a", ".ogg", ".opus", ".aac", ".aiff", ".aif"}
@@ -124,7 +127,9 @@ def aligned_tempo_map(
     return doc, b0
 
 
-def build_case(rec: Path, entry: dict, midi: bytes, out_root: Path) -> dict:
+def build_case(
+    rec: Path, entry: dict, midi: bytes, out_root: Path, refine: frozenset = frozenset()
+) -> dict:
     md5 = entry["md5"]
     case_id = md5[:12]
     d = out_root / case_id
@@ -148,6 +153,7 @@ def build_case(rec: Path, entry: dict, midi: bytes, out_root: Path) -> dict:
         "title": entry.get("title"),
         "recording": {"filename": rec.name, "sha256": meta["audio"]["source"]["sha256"]},
         "render": {"soundfont": R_SOUNDFONT, "start_s_in_midi": float(start_s)},
+        "refine_parts": sorted(refine),
         "diagnostics": al.diagnostics,
         "rejected_because": why,
     }
@@ -155,7 +161,7 @@ def build_case(rec: Path, entry: dict, midi: bytes, out_root: Path) -> dict:
         write_json(d / "case.json", case)
         return case
     onsets = align_eval.group_onsets(rows, tg.SR)
-    placed = align.place_onsets(onsets, yr, yx, al.tmap, tg.SR)
+    placed = align.place_onsets(onsets, yr, yx, al.tmap, tg.SR, parts=refine)
     tm_doc, b0 = aligned_tempo_map(song, clock, start_s, al.tmap, n_x)
     by_index = {r["note_index"]: r for r in rows}
     evs = []
@@ -265,7 +271,7 @@ def build_case(rec: Path, entry: dict, midi: bytes, out_root: Path) -> dict:
     return case
 
 
-def build(in_dir: Path, out_root: Path) -> int:
+def build(in_dir: Path, out_root: Path, refine: frozenset = frozenset()) -> int:
     shortlist = read_json(tg.GIGAMIDI / "rock_shortlist.json")
     recs, problems = match_recordings(in_dir, shortlist)
     for p in problems:
@@ -277,7 +283,7 @@ def build(in_dir: Path, out_root: Path) -> int:
     out_root.mkdir(parents=True, exist_ok=True)
     items, cases = [], {}
     for rec, entry in recs.items():
-        case = build_case(rec, entry, data[entry["md5"]], out_root)
+        case = build_case(rec, entry, data[entry["md5"]], out_root, refine)
         cases[case["id"]] = {k: case.get(k) for k in ("md5", "artist", "title", "rejected_because")}
         print(
             f"{case['id']} {entry['artist']} - {entry['title']}: "
@@ -320,8 +326,11 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("build")
     b.add_argument("--in", dest="in_dir", default=str(datasets_dir() / "user_songs" / "rock"))
     b.add_argument("--out", default=str(datasets_dir() / DATASET))
+    b.add_argument(
+        "--refine-drums", action="store_true", help="refine drum onsets on the recording"
+    )
     a = ap.parse_args(argv)
-    return build(Path(a.in_dir), Path(a.out))
+    return build(Path(a.in_dir), Path(a.out), align.REFINE_PARTS if a.refine_drums else frozenset())
 
 
 if __name__ == "__main__":
