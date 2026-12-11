@@ -6,9 +6,10 @@ import struct
 from fractions import Fraction as F
 
 import numpy as np
+import pytest
 
 from m2m import closeness, osu
-from m2m.human import bms, clonehero, osumania, simfile
+from m2m.human import bms, build, clonehero, osumania, sets, simfile
 from m2m.human.clock import BeatClock
 
 # ------------------------------------------------------------------------------------ #
@@ -270,10 +271,9 @@ def test_mid_drums_toms_and_guitar_sustains():
     assert g.notes[1].end_time == F(1) - F(1, 50)
 
 
-def test_sng_round_trip():
-    mask = bytes(range(16, 32))
-    files = {"notes.chart": CHART.encode(), "song.opus": bytes(range(256)) * 3}
-    meta = {"delay": "5", "name": "x"}
+def _sng(files: dict[str, bytes], meta: dict[str, str], mask: bytes = bytes(range(16, 32))):
+    """An `.sng` package laid out as Chorus Encore's are (a section's length counts its own
+    count field; the data length is the files' total)."""
     mblob = b"".join(
         struct.pack("<i", len(k)) + k.encode() + struct.pack("<i", len(v)) + v.encode()
         for k, v in meta.items()
@@ -285,22 +285,208 @@ def test_sng_round_trip():
     for n, data in files.items():
         index += bytes([len(n)]) + n.encode() + struct.pack("<QQ", len(data), pos + len(payload))
         payload += bytes(b ^ mask[i % 16] ^ (i & 0xFF) for i, b in enumerate(data))
-    blob = (
+    return (
         b"SNGPKG"
         + struct.pack("<I", 1)
         + mask
-        + struct.pack("<QQ", len(mblob), len(meta))
+        + struct.pack("<QQ", len(mblob) + 8, len(meta))
         + mblob
-        + struct.pack("<QQ", index_len, len(files))
+        + struct.pack("<QQ", index_len + 8, len(files))
         + index
         + struct.pack("<Q", len(payload))
         + payload
     )
-    m, out = clonehero.read_sng(blob)
+
+
+def test_sng_round_trip():
+    files = {"notes.chart": CHART.encode(), "song.opus": bytes(range(256)) * 3}
+    m, out = clonehero.read_sng(_sng(files, {"delay": "5", "name": "x"}))
     assert m["delay"] == "5" and out == files
     charts, audio = clonehero.read_folder(out, ini=m)
     assert audio == ["song.opus"]
     assert charts[0].notes[0].time == F(1, 2) + F(5, 1000)
+
+
+def test_sng_index_from_the_header_alone():
+    files = {"drums_1.opus": b"x" * 300, "vocals.opus": b"y" * 50, "notes.mid": b"MThd"}
+    blob = _sng(files, {"pro_drums": "True"})
+    head = clonehero.read_sng_index(blob)
+    end = head["header_end"]
+    assert [(n, s) for n, s, _ in head["files"]] == [(n, len(b)) for n, b in files.items()]
+    assert head["total_size"] == len(blob) and head["meta"] == {"pro_drums": "True"}
+    assert clonehero.read_sng_index(blob[:end])["files"] == head["files"]  # no file data needed
+    with pytest.raises(clonehero.SngTruncated) as e:
+        clonehero.read_sng_index(blob[: end - 5])
+    assert e.value.need <= end
+    bad = bytearray(blob)
+    bad[26] += 1  # the metadata length no longer matches its pairs
+    with pytest.raises(ValueError, match="metadata length"):
+        clonehero.read_sng_index(bytes(bad))
+    with pytest.raises(ValueError, match="unsafe"):
+        clonehero.read_sng_index(_sng({"../x.opus": b"z"}, {}))
+
+
+def test_rich_text_tags_leave_names():
+    assert clonehero.strip_tags("<color=#FF69B4>Ra</color><b>sp</b>") == "Rasp"
+    assert clonehero.strip_tags("AC/DC <3 <notatag>") == "AC/DC <3 <notatag>"
+    tagged = CHART.replace("Resolution = 192", 'Resolution = 192\n  Charter = "<b>me</b>"')
+    assert {c.meta["charter"] for c in clonehero.parse_chart(tagged)} == {"me"}
+
+
+def _meta_ev(tick: int, mtype: int, text: bytes) -> tuple[int, bytes]:
+    return tick, b"\xff" + bytes([mtype, len(text)]) + text
+
+
+def _note(tick: int, length: int, pitch: int, vel: int = 100) -> list[tuple[int, bytes]]:
+    return [(tick, bytes([0x90, pitch, vel])), (tick + length, bytes([0x80, pitch, 0]))]
+
+
+def _sysex(tick: int, diff: int, kind: int, on: int) -> tuple[int, bytes]:
+    body = b"PS\x00\x00" + bytes([diff, kind, on]) + b"\xf7"
+    return tick, b"\xf0" + bytes([len(body)]) + body
+
+
+def _mid(*tracks: list[tuple[int, bytes]], div: int = 480) -> bytes:
+    tempo = _track([(0, b"\xff\x51\x03" + (500000).to_bytes(3, "big"))])
+    return (
+        b"MThd"
+        + struct.pack(">IHHH", 6, 1, len(tracks) + 1, div)
+        + tempo
+        + b"".join(_track(t) for t in tracks)
+    )
+
+
+def _named(name: bytes, events: list) -> list:
+    return [_meta_ev(0, 0x03, name), *events]
+
+
+def test_mid_open_notes_sysex_and_enhanced_and_taps():
+    bass = _named(
+        b"PART BASS",
+        [
+            _sysex(0, 3, 1, 1),  # Expert open phrase over the first note
+            *_note(0, 10, 96),
+            _sysex(20, 3, 1, 0),
+            *_note(480, 10, 96),  # a green note after the phrase: green
+            _sysex(960, 0xFF, 4, 1),  # tap phrase, every difficulty
+            *_note(960, 10, 97),
+            _sysex(980, 0xFF, 4, 0),
+            *_note(0, 10, 59),  # hand animation (no ENHANCED_OPENS): skipped
+        ],
+    )
+    guitar = _named(
+        b"PART GUITAR",
+        [_meta_ev(0, 0x01, b"[ENHANCED_OPENS]"), *_note(0, 10, 95), *_note(480, 10, 59)],
+    )
+    charts = {c.id: c for c in clonehero.parse_mid(_mid(bass, guitar))}
+    b = charts["ch.bass.ch-bass.Expert"]
+    assert [(n.lane, dict(n.attrs)) for n in b.notes] == [
+        (5, {"open": "1"}),
+        (0, {}),
+        (1, {"tap": "1"}),
+    ]
+    assert b.lanes == 6 and "ch.bass.ch-bass.Easy" not in charts
+    g = charts["ch.guitar.ch-guitar.Expert"]
+    assert [n.lane for n in g.notes] == [5]
+    assert [n.lane for n in charts["ch.guitar.ch-guitar.Easy"].notes] == [5]
+
+
+def test_mid_drums_pro_from_markers_five_lane_disco_dynamics():
+    drums = _named(
+        b"PART DRUMS",
+        [
+            _meta_ev(0, 0x01, b"[ENABLE_CHART_DYNAMICS]"),
+            *_note(0, 10, 110),  # a yellow tom marker: the chart is pro (no song.ini says so)
+            *_note(0, 10, 98),  # yellow under the marker: a tom
+            *_note(480, 10, 98, vel=127),  # yellow cymbal, accented
+            *_note(960, 10, 101, vel=1),  # five-lane green: lane 4, a tom, ghosted
+            _meta_ev(1440, 0x01, b"[mix 3 drums0d]"),
+            *_note(1440, 10, 97),  # disco flip: red is the hi-hat
+            *_note(1920, 10, 98),  # and a yellow cymbal the snare
+            _meta_ev(2400, 0x01, b"[mix 3 drums0easy]"),  # any mix event ends the flip
+            *_note(2400, 10, 97),
+        ],
+    )
+    (d,) = [c for c in clonehero.parse_mid(_mid(drums)) if c.difficulty == "Expert"]
+    assert [(n.lane, dict(n.attrs)) for n in d.notes] == [
+        (2, {}),
+        (2, {"cymbal": "1", "accent": "1"}),
+        (4, {"five_lane": "1", "ghost": "1"}),
+        (2, {"disco_flip": "1", "cymbal": "1"}),
+        (1, {"disco_flip": "1"}),
+        (1, {}),
+    ]
+    plain = _named(b"PART DRUMS", [*_note(0, 10, 98)])  # no markers, no song.ini: not pro
+    (p,) = [c for c in clonehero.parse_mid(_mid(plain)) if c.difficulty == "Expert"]
+    assert p.notes[0].attrs == ()
+
+
+def test_mid_vocals_slides_unpitched_and_text_lyrics():
+    vocals = _named(
+        b"PART VOCALS",
+        [
+            _meta_ev(0, 0x05, b"Hel-"),
+            *_note(0, 100, 60),
+            _meta_ev(120, 0x05, b"+"),  # a slide: no new onset; "Hel-" holds to its end
+            *_note(120, 400, 62),
+            _meta_ev(960, 0x01, b"lo#"),  # a lyric as a text event, spoken
+            *_note(960, 60, 50),
+            _meta_ev(1200, 0x01, b"[idle]"),  # a command, not a syllable
+            *_note(1440, 60, 64),
+            *_note(1440, 60, 96),  # vocal percussion: not a vocal note
+        ],
+    )
+    (v,) = clonehero.parse_mid(_mid(vocals))
+    assert [(n.beat, n.sound, dict(n.attrs), n.kind) for n in v.notes] == [
+        (F(0), "60", {}, "hold"),
+        (F(1, 4), "62", {"slide": "1"}, "hold"),
+        (F(2), "50", {"unpitched": "1"}, "tap"),
+        (F(3), "64", {}, "tap"),
+    ]
+    assert v.notes[0].end_beat == F(520, 480)  # held through the slide
+
+
+def test_human_json_keeps_flags_pitch_and_slides_apart():
+    vocals = _named(
+        b"PART VOCALS",
+        [
+            _meta_ev(0, 0x05, b"a"),
+            *_note(0, 60, 60),  # short: a tap with its release
+            _meta_ev(60, 0x05, b"+"),
+            *_note(60, 60, 62),
+        ],
+    )
+    (v,) = clonehero.parse_mid(_mid(vocals))
+    j = build.chart_json(v, 1000, F(0), 0, 10_000)
+    assert len(j["notes"]) == 1 and len(j["slides"]) == 1
+    s, lane, kind, end, beat, sound, attrs = j["notes"][0]
+    assert (s, kind, end, sound) == (0, "tap", None, "60")
+    assert attrs == {"release_sample": 125}  # held to the slide's end: tick 120, 1/4 beat
+    assert j["slides"][0][5:] == ["62", {"slide": "1", "release_sample": 125}]
+    drums = _named(b"PART DRUMS", [*_note(0, 10, 110), *_note(0, 10, 98), *_note(480, 10, 98)])
+    (d,) = [c for c in clonehero.parse_mid(_mid(drums)) if c.difficulty == "Expert"]
+    j = build.chart_json(d, 1000, F(0), 0, 10_000)
+    assert [n[6] for n in j["notes"]] == [None, {"cymbal": "1"}] and "slides" not in j
+
+
+def test_mix_parts_one_gain_and_stem_groups():
+    a = np.full((4, 2), 20000, dtype=np.int16)
+    b = np.full((3, 1), 20000, dtype=np.int16)  # shorter and mono: padded and spread
+    mix, parts, gain = build.mix_parts({"drums": [a], "bass": [b]})
+    assert gain == 32767 / 40000 and mix.shape == (4, 2)
+    assert int(mix[0, 0]) == round(40000 * gain) and int(mix[3, 0]) == round(20000 * gain)
+    assert np.abs(parts["drums"].astype(int) + parts["bass"] - mix).max() <= 1
+    quiet = {"x": [np.full((2, 2), 10, dtype=np.int16)]}
+    assert build.mix_parts(quiet)[2] == 1.0
+    names = ["drums_1.opus", "drums_2.opus", "rhythm.opus", "song.opus", "keys.ogg", "crowd.opus"]
+    assert sets.ch_stem_groups(names, {"bass", "drums"}) == {
+        "drums": ["drums_1.opus", "drums_2.opus"],
+        "bass": ["rhythm.opus"],  # no bass file and no rhythm part: rhythm is the bass
+        "other": ["song.opus"],
+        "piano": ["keys.ogg"],
+    }
+    assert sets.ch_stem_groups(["rhythm.ogg", "bass.ogg"], {"bass"})["other"] == ["rhythm.ogg"]
+    assert sets.ch_stem_groups(["rhythm.ogg"], {"bass", "rhythm"}) == {"other": ["rhythm.ogg"]}
 
 
 # ------------------------------------------------------------------------------------ #

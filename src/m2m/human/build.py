@@ -19,11 +19,21 @@ songs. Positive c moves the human notes later. Its interval is a bootstrap over 
 **Split.** Each song is train or held out by a hash of its source and name (30 % held out),
 fixed before any result is seen.
 
-`human.json`: `{"format": "m2m-human/0.1", "sample_rate", "num_samples", "note_fields":
-["sample", "lane", "kind", "end_sample", "beat"], "charts": [{"id", "mode", "difficulty",
-"level", "lanes", "instrument", "notes": [[...], ...]}]}`. `beat` is the exact rational on the
-chart's grid as "n/d" (null where the format has none); `end_sample` is null for taps and is
-cut at the excerpt's last sample.
+`human.json`: `{"format": "m2m-human/0.2", "sample_rate", "num_samples", "note_fields":
+["sample", "lane", "kind", "end_sample", "beat", "sound", "attrs"], "charts": [{"id", "mode",
+"difficulty", "level", "lanes", "instrument", "notes": [[...], ...], "slides": [[...], ...]}]}`.
+`beat` is the exact rational on the chart's grid as "n/d" (null where the format has none);
+`end_sample` is null for taps and is cut at the excerpt's last sample. `sound` is the reader's
+(BMS: the keysound file; Clone Hero: the MIDI note or `.chart` value, a vocal note's pitch) and
+`attrs` its flags as an object (`cymbal`, `open`, `unpitched`, ...) or null; a tap that has a
+release (a short sung note) carries it as `attrs.release_sample`. Notes flagged `slide` (Clone
+Hero vocals: a new pitch, no new syllable) are no onsets: they go to `slides`, not `notes`,
+which is present only when there are some. Format 0.1 had the first five fields alone; a reader
+indexes fields by position, so it reads both.
+
+**Stems.** Where a source ships the parts' own audio (Clone Hero), `stems/<name>.flac` beside
+`audio.flac` holds each part over the same samples, named as the pipeline's stems (`drums`,
+`bass`, `vocals`, `guitar`, `piano`, `other`), and `audio.flac` is their sum (`mix_parts`).
 """
 
 from __future__ import annotations
@@ -40,7 +50,7 @@ from m2m import lattice, metrics, stage0, stage6
 from m2m.human import READER_VERSION, Chart, frac_str
 from m2m.jsonio import read_json, sha256_file, write_json
 
-BUILDER_VERSION = "0.1.0"
+BUILDER_VERSION = "0.2.0"
 HELDOUT_SHARE = 0.3
 EXCERPT_S = 60
 OFFSET_MAX_LAG_MS = 80.0
@@ -78,6 +88,32 @@ def mix(pcms: list[np.ndarray]) -> np.ndarray:
     return acc.astype(np.int16)
 
 
+def mix_parts(
+    parts: dict[str, list[np.ndarray]],
+) -> tuple[np.ndarray, dict[str, np.ndarray], float]:
+    """(mix, part stems, gain): each part the sum of its files and the mix the sum of every
+    file, all played from their first samples (as `mix`); one gain for all of them, 1 unless
+    the mix or a part would clip, so the stems still add up to the mix (within rounding)."""
+    pcms = [p for files in parts.values() for p in files]
+    n = max(p.shape[0] for p in pcms)
+    ch = max(p.shape[1] for p in pcms)
+    acc = {}
+    for name, files in parts.items():
+        a = np.zeros((n, ch), dtype=np.int32)  # up to 65536 int16 files without overflow
+        for p in files:
+            q = p if p.shape[1] == ch else np.repeat(p[:, :1], ch, axis=1)
+            a[: q.shape[0]] += q
+        acc[name] = a
+    total = sum(acc.values())
+    peak = max(int(np.abs(x).max()) for x in [total, *acc.values()])
+    gain = min(1.0, 32767 / peak) if peak else 1.0
+
+    def out(x: np.ndarray) -> np.ndarray:
+        return (x if gain == 1.0 else np.round(x * gain)).astype(np.int16)
+
+    return out(total), {k: out(v) for k, v in acc.items()}, gain
+
+
 def onset_samples(
     charts: list[Chart], sample_rate: int, offset_s: Fraction = Fraction(0)
 ) -> np.ndarray:
@@ -87,12 +123,19 @@ def onset_samples(
     )
 
 
-def song_offset_ms(pcm: np.ndarray, sample_rate: int, charts: list[Chart]) -> float | None:
+def song_offset_ms(
+    pcm: np.ndarray, sample_rate: int, charts: list[Chart], span: tuple[int, int] | None = None
+) -> float | None:
     """Lag (ms) of the human onsets against the audio's attack-start envelope; positive: the
-    human notes are late."""
+    human notes are late. `span` [a, b) limits it to those samples (the envelope's memory
+    grows with the audio: about 2 GB for four minutes at 48 kHz)."""
+    lo = 0
+    if span is not None:
+        lo, hi = max(0, span[0]), min(pcm.shape[0], span[1])
+        pcm = pcm[lo:hi]
     a = audio_io.CanonicalAudio(Path("-"), pcm, sample_rate)
     env = stage6.onset_envelope(a, dict(lattice.DEFAULTS))
-    s = onset_samples(charts, sample_rate)
+    s = onset_samples(charts, sample_rate) - lo
     s = s[(s >= 0) & (s < pcm.shape[0])]
     if len(s) < 16:
         return None
@@ -140,17 +183,23 @@ KIND = {"tap": "tap", "hold": "hold", "roll": "hold", "lift": "tap"}
 
 
 def chart_json(c: Chart, sample_rate: int, offset_s: Fraction, start: int, n: int) -> dict:
-    notes = []
+    notes, slides = [], []
     for x in c.notes:
         s = round((x.time + offset_s) * sample_rate) - start
         if not 0 <= s < n:
             continue
+        kind = KIND.get(x.kind, x.kind)
+        attrs = dict(x.attrs)
         e = None
         if x.end_time is not None:
             e = min(n - 1, round((x.end_time + offset_s) * sample_rate) - start)
             if e <= s:
                 e = None
-        notes.append([s, x.lane, KIND.get(x.kind, x.kind), e, frac_str(x.beat)])
+            elif kind != "hold":  # a release that is no hold (a short sung note)
+                attrs["release_sample"], e = e, None
+        row = [s, x.lane, kind, e, frac_str(x.beat), x.sound, attrs or None]
+        (slides if attrs.get("slide") == "1" else notes).append(row)
+    extra = {"slides": slides} if slides else {}
     return {
         "id": c.id,
         "mode": c.mode,
@@ -162,6 +211,7 @@ def chart_json(c: Chart, sample_rate: int, offset_s: Fraction, start: int, n: in
         "notes_in_song": len(c.notes),
         "warnings": c.warnings[:20],
         "notes": notes,
+        **extra,
     }
 
 
@@ -187,11 +237,11 @@ def write_item(
     out.mkdir(parents=True, exist_ok=True)
     audio_io.write_flac16(out / "audio.flac", piece, sample_rate)
     human = {
-        "format": "m2m-human/0.1",
+        "format": "m2m-human/0.2",
         "sample_rate": sample_rate,
         "num_samples": int(n),
         "pcm_sha256": audio_io.pcm_sha256(piece),
-        "note_fields": ["sample", "lane", "kind", "end_sample", "beat"],
+        "note_fields": ["sample", "lane", "kind", "end_sample", "beat", "sound", "attrs"],
         "charts": [chart_json(c, sample_rate, offset_s, start, n) for c in charts],
     }
     write_json(out / "human.json", human)

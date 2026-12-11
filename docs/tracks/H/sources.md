@@ -128,6 +128,13 @@ charts, their keysounds in the song folder. The charts are CC BY; the music free
 - Bridge's README links a Patreon "To help me pay for the server costs": downloads cost the
   operator, so few, serial requests, novideo files.
 - Charts are user-made customs; the music is mostly copyrighted. Local research only.
+- Used 2026-12-11 by the Clone Hero sub-task (`docs/tracks/H/ch.md`): 273 requests in 18
+  minutes, one at a time and 2.5 s apart (14 searches; 219 header reads of 64 KB by range
+  request; 40 packages, 615 MB). The bundle's `getChartUrl` names a package
+  `[charts/v<encoderVersion>/]<md5>[_novideo].sng`: the `_novideo` variant exists only for a
+  chart with a video background (`hasVideoBackground`); a chart without one is `<md5>.sng`
+  (`<md5>_novideo.sng` is a 404 there). Searches send `source: "api"`, one of the API's own
+  values (website, bridge, api).
 
 ### RhythmVerse (not used)
 
