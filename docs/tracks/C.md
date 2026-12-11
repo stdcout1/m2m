@@ -264,6 +264,12 @@ charts = replay.select(inp, "split", {"ride_lane": True})
   in place, so replay on a `cp -al` copy.
 - **The stub:** `replace(inp, events=split.with_cymbal_kinds(inp.events, names))` gives the
   events their names before `select`.
+- **The ladder's `curve`** (split_v1 0.10.2, for track H). Track H's first table found the
+  ladder's normal and hard at 0.67 and 0.70 of the human charts' density. Tier k of n now sits
+  at easy × (expert / easy)^((k / (n − 1))^curve). The default 1 keeps equal ratios; below 1
+  the middle tiers get denser while easy and expert stay. On a version 3 rock song with
+  `pulse_lead`, curve 0.5 takes normal from 368 to 531 notes and hard from 624 to 759.
+  Use `whole_song(w, rule, {"ladder": {"curve": 0.5}})`.
 
 ### Open items
 
@@ -2499,7 +2505,8 @@ the version 3 runs' events. The benches and the paired bootstraps ran on a clean
 Version 5: rebased onto main past `9b0390d` (`3a7a3ff`). `76fa5ea` (`ride_lane`, split_v1
 0.10.0, heuristic_v1 1.4.1, the exporter's ride maps, the profile `split_ride_lane`), `3d1ab24`
 (easy changes only lanes, split_v1 0.10.1, heuristic_v1 1.4.2), `f231315` (`m2m.replay`) and
-`e8faec4` (`whole_song` merges the ladder key by key).
+`e8faec4` (`whole_song` merges the ladder key by key); after the report, the ladder's `curve`
+(split_v1 0.10.2), for track H's search.
 The two rock lattices ran at `76fa5ea` with this section's scratch profiles (the `src/m2m/replay.py`
 and its test untracked then; no source file changed during the runs). The per-tier numbers are
 selections at `3d1ab24` replayed on them.
