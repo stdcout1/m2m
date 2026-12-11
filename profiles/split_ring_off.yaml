@@ -1,0 +1,25 @@
+# `split` with every cymbal hit a tap, as shipped until 2026-12-11, when crash ring-outs (m2m.ring
+# 0.3.0, track E) came into split. Kept selectable (BENCHMARK.md rule 4).
+name: split_ring_off
+extends: split
+description: split without cymbal lengths (no lattice.ring), as before 2026-12-11.
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  timing_band_floor_db: -20
+  timing_level_gate_db: 15
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+  sustain:
+    classes: [kick]
+    stem: bass
+    bass_events: true
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    instruments: [drums, bass, guitar, piano, vocals]

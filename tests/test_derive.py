@@ -300,7 +300,10 @@ def test_v3_profiles_repeat_splits_settings():
         cand = load_profile(f"v3_{rule}").select.params
         assert cand["mix_rule"] == rule
         for k, v in base.items():
-            assert cand[k] == v, (rule, k)
+            if (
+                k != "instrument_holds"
+            ):  # split's cymbal holds (2026-12-11); v3 holds by `heuristic`
+                assert cand[k] == v, (rule, k)
         assert {k: v for k, v in cand.items() if k != "mix_rule"} == V3
     whole = load_profile("v3_whole_cut").select.params
     assert whole["hold_mode"] == "fit" and whole["hold_truncate"] and whole["ladder"]

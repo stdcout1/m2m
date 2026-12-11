@@ -436,8 +436,22 @@ def test_split_profile_is_bp_only_with_bass_808s():
             "split_vocal_fluxpair",
         )
     )
-    for k in ("stems", "tempo", "structure", "select", "lattice"):
+    for k in ("stems", "tempo", "structure"):
         assert getattr(split, k) == getattr(b808, k), k
+    # Since 2026-12-11 crash ring-outs (track E): split_bass808's lattice plus `ring` (its
+    # defaults: crashes only), and the drums chart holds cymbal lengths (split_v1's drum
+    # defaults otherwise; the whole-song charts hold kicks only). split_ring_off keeps the
+    # lattice and selector of before.
+    params = dict(split.select.params)
+    drums = params.pop("instrument_holds")["drums"]
+    assert drums == {**DEFAULT_INSTRUMENT_HOLDS["drums"], "hold_drum_classes": ["kick", "cymbal"]}
+    assert params == b808.select.params and split.select.backend == b808.select.backend
+    ring_off = load_profile("split_ring_off")
+    assert split.lattice == {**b808.lattice, "ring": load_profile("long_ring").lattice["ring"]}
+    assert split.lattice["ring"]["classes"] == ["cymbal"] and split.lattice["ring"]["crash"]
+    assert ring_off.lattice == b808.lattice
+    assert ring_off.events == split.events and ring_off.sync_convention == split.sync_convention
+    assert ring_off.select == b808.select
     assert split.events == periodic.events
     assert [e.backend for e in split.events] == ["adtof_mix", "bp_attack", "vocal_bp_periodic"]
     assert "vocals" not in split.events[1].params["stems"]
@@ -791,8 +805,9 @@ def test_split_hold_candidates_keep_splits_settings(name):
     base = load_profile("split").resolved()["select"]
     cand = load_profile(name).resolved()["select"]
     assert cand["backend"] == base["backend"]
-    rest = {k: v for k, v in cand["params"].items() if k not in ("heuristic", "instrument_holds")}
-    assert rest == base["params"]
+    holds = ("heuristic", "instrument_holds")
+    rest = {k: v for k, v in cand["params"].items() if k not in holds}
+    assert rest == {k: v for k, v in base["params"].items() if k not in holds}
 
 
 def test_split_no_absorb_keeps_the_holds_of_before():
@@ -805,6 +820,10 @@ def test_split_no_absorb_keeps_the_holds_of_before():
     whole = load_profile("holds_kick808_replace_easy1p5").select.params
     assert old.params["heuristic"] == whole and old.params["instrument_holds"] == {}
     assert new.params["heuristic"] == load_profile("holds_kick808_absorb").select.params
-    assert new.params["instrument_holds"] == DEFAULT_INSTRUMENT_HOLDS
-    for k in ("heuristic", "instrument_holds"):
-        assert named.params[k] == new.params[k]
+    # since 2026-12-11 split's drums chart also holds cymbal lengths (crashes only)
+    cymbal = {
+        "drums": {**DEFAULT_INSTRUMENT_HOLDS["drums"], "hold_drum_classes": ["kick", "cymbal"]}
+    }
+    assert new.params["instrument_holds"] == cymbal
+    assert named.params["heuristic"] == new.params["heuristic"]
+    assert named.params["instrument_holds"] == DEFAULT_INSTRUMENT_HOLDS

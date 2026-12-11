@@ -131,6 +131,17 @@ engineering ones.
 | `end_err_ms_signed_median`, `end_err_ms_median`, `end_err_ms_p95` | Signed median, and median and 95th percentile of the absolute end error (estimate minus truth), over the same pairs. |
 | `length_recall`, `length_precision` | True lengths whose paired estimate has a length; estimated lengths whose start pairs with a true length. A length on a hit whose truth has none (a closed hi-hat, a kick under a bass guitar) counts against precision. |
 
+Cymbals take lengths for crashes only (the human, 2026-12-11: "Crashes only"; ride hits stay
+taps). The truth names the piece (General MIDI: crash 49 and 57, splash 55, china 52; ride 51,
+59 and bell 53); a crash hold is a crash whose ring reaches the lattice's minimum length (150
+ms). Where the truth has pieces but no ends (RWC-P's aligned MIDI), every crash hit is a crash
+hold and only `crash_recall`, `crash_precision` and the per-minute keys are scored.
+
+| Key | Definition |
+|---|---|
+| `crash_recall`, `crash_precision` | Crash holds whose paired cymbal estimate has a length; cymbal lengths whose start pairs with a crash hold. Ends as above, over the same pairs. |
+| `ride_holds_per_min`, `other_holds_per_min` | Cymbal lengths whose start pairs with a ride hit, and cymbal lengths that pair with no crash hold (rides, hi-hats, false hits), per minute of audio. |
+
 ### Charts
 
 | Key | Definition |
@@ -165,7 +176,7 @@ are timed by its `time_basis`. Keys carry the instrument and tier:
 | `presence_precision`, `presence_recall` | Over (song, part): charted versus playing (at least 16 truth onsets). |
 | `lane_contour_agreement`, `lane_reversal_rate` | Successive single-note onsets where the true pitch moves: the lane moves the same way; the opposite way. |
 | `drum_lane_accuracy` | Drum notes whose lane's kit piece sounds at that onset. |
-| `part_hold_precision_*ms`, `part_hold_recall_*ms`, `part_sustain_coverage`, `part_hold_spill` | Track C's hold metrics (`m2m.chartmetrics`: a hold matches a sustained truth sound whose onset is within the tolerance of its start and whose end is within max(100 ms, 20 %) of its end; recall over sounds at least the tier's minimum length), with a chart's holds matched only to its own part's sustained sounds, and a drum chart's kick holds to the bass part's (the 808 or bass note the kick starts), and its cymbal and hi-hat holds to the drum part's ringing hits (Ends). |
+| `part_hold_precision_*ms`, `part_hold_recall_*ms`, `part_sustain_coverage`, `part_hold_spill` | Track C's hold metrics (`m2m.chartmetrics`: a hold matches a sustained truth sound whose onset is within the tolerance of its start and whose end is within max(100 ms, 20 %) of its end; recall over sounds at least the tier's minimum length), with a chart's holds matched only to its own part's sustained sounds, and a drum chart's kick holds to the bass part's (the 808 or bass note the kick starts), and its cymbal holds to the drum part's crash holds and its hi-hat holds to its ringing open hi-hats (Ends). |
 | `part_hold_end_within_5ms` ... `part_hold_end_within_100ms` | Of the holds matched by start alone (the onset tolerance, no end condition): fraction whose end is within each tolerance of the true end, at 5, 10, 20, 50 and 100 ms. |
 
 Genre parity. Report each genre set (`tier_b_rock`, `tier_b_rock_live`, `tier_b_pop`,

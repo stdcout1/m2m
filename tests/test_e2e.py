@@ -371,6 +371,10 @@ def test_default_profile_is_the_phase2_decision():
     lat = dict(default.lattice)
     assert lat["sustain"]["bass_events"] is True  # split-only notes: the second layer
     lat["sustain"] = {**lat["sustain"], "bass_events": False}
+    # crash ring-outs (track E, 2026-12-11): the whole-song charts hold kicks only, so the
+    # lengths reach the drum charts alone
+    assert lat.pop("ring")["crash"] and whole.lattice["ring"] is None
+    lat["ring"] = None
     assert lat == whole.lattice
     # Phase 2 integration: the whole-song charts are modular_drums, with track S's band guard
     # (version 2 task 1) and level gate (task 2): modular_drums_guard_gate

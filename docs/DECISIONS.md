@@ -770,3 +770,49 @@ Clips: `shared/cache/ear_check/2026-12-11/` (whole_song_rule/, crash_long_notes/
 - **The derivation contract is applied** (2e37ac3, track G's diff): `piece` charts and
   `notes[].from` links. It is backward compatible, so the chart format stays m2m-chart 0.1.
 
+## Version 2: crash long notes in the default; pulse_lead waits for the ear (2026-12-11)
+
+Merged: E c9a203c (m2m.ring 0.3.0), C 8eb3472 (split_v1 0.9.0, rule `pulse_lead`).
+
+- **Crash long notes are on in `split`, and so in the default** (`lattice.ring: {}`, m2m.ring
+  0.3.0; docs/tracks/E.md, "Version 3"). It follows the human's "Crashes only". A cymbal hit
+  is a crash when it gets three of four votes:
+  - it decays at most 5 dB in 100 ms;
+  - it has 400 ms of room to ring;
+  - it is struck with a kick;
+  - it is not one of a run of cymbal hits.
+
+  Every other cymbal hit stays a tap.
+  - **Ride holds per minute** fall from 9 to 44 to 0.0 to 0.6, and crash precision rises from
+    0.04 to 0.30 (by set) to 0.46 to 0.95.
+  - **RWC_P037:** A_3 is A_2 sample for sample (the wanted crash), and B_3 is B_1 (the ride
+    stays taps).
+  - **Rule 1** passes. **Rule 2:** every ranking key is identical, because the rule moves no
+    time and adds no note.
+  - **The drums chart holds cymbal lengths** (`instrument_holds.drums.hold_drum_classes: [kick,
+    cymbal]`), while the whole-song charts still hold kicks only. On RWC_P037 the default's
+    drums chart now holds the 7.51 s crash for 1.03 s in every tier. There are no other cymbal
+    holds, and the whole-song charts are unchanged.
+  - **The drums chart holds cymbal lengths** (`split`'s `instrument_holds.drums.hold_drum_classes:
+    [kick, cymbal]`), while the whole-song charts still hold kicks only. On RWC_P037 the
+    default's drums chart now holds the 7.51 s crash for 1.03 s in every tier. There are no
+    other cymbal holds, and the whole-song charts are unchanged. A selector that replaces
+    `split`'s (for example `pulse_lead`) must keep that setting.
+  - **`split_ring_off`** keeps the cymbals as taps.
+  - **BENCHMARK.md:** crash and ride hold keys; cymbal hold precision is scored against crash
+    holds (E's diff).
+  - **Open:** a crash ridden like a ride (a hit every beat) becomes a tap. That is 65 % of the
+    crash holds on B's rock renders. The human has not ruled on it; it needs a clip.
+- **Drum-piece charts and links** are written when `piece_charts` is on (split_v1 0.9.0): the
+  `v3_*` and `v4_*` profiles. The default still writes neither. The exporter reads piece
+  charts from the chart's list and otherwise filters the drums chart as before.
+- **The whole-song rule `pulse_lead`** (profile `v4_pulse_lead`) is one rule for all three of
+  the human's picks: the drum pulse (kick, snare, crash) under the leading melodic part, in
+  turns.
+  - Its overlap with each pick is the highest in that pick's window.
+  - In the easy tier, the tier the human heard, no 10 ms interval against `pulse_changes` on
+    any set excludes 0. From normal up it is 0.011 to 0.017 behind `pulse_changes` on Slakh
+    and rock, intervals excluding 0.
+  - **The default is unchanged until the human hears `combined.flac`**
+    (`shared/cache/ear_check/2026-12-11/whole_song_rule/<song>/`).
+

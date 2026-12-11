@@ -11,9 +11,16 @@
 # - vocals: since 2026-12-11, Basic Pitch notes timed at the vowel onset, the rise of the vocal
 #   stem's periodic power at each note's own period (events.vocal_bp_periodic; track V, BENCHMARK.md
 #   rule 2 on tier_b_vocal_construct). The chart's sync_convention says so for vocals.
+# - crashes: since 2026-12-11, a crash hit carries its ring-out (m2m.ring 0.3.0, crashes only:
+#   three of four crash cues; ride taps stay taps; track E, docs/tracks/E.md "Version 3"), and
+#   the drums chart holds it (instrument_holds.drums.hold_drum_classes, over split_v1's drum
+#   defaults, which the key replaces and so are repeated); the whole-song charts still hold
+#   kicks only ("on the full it should get cut"). The human's ear: "Crashes only". It moves no
+#   time and adds no note, so every ranking key is the same; split_ring_off keeps the cymbals
+#   as taps.
 # History: split_bp_only (split_v1 0.6.1, Basic Pitch bass) until 2026-12-09; then split_bass808,
 # whose vocals (bp_attack's SuperFlux pairing) stay selectable as split_vocal_fluxpair.
-# The events list is repeated whole because `extends` replaces a key.
+# The events list, the lattice and the selector are repeated whole because `extends` replaces a key.
 name: split
 extends: split_bass808
 description: per-instrument charts (drums, bass with its 808s, guitar, piano, vocals at the vowel onset) beside the default's whole-song charts.
@@ -25,6 +32,32 @@ events:
     split_only: true
   - backend: vocal_bp_periodic
     split_only: true
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  timing_band_floor_db: -20
+  timing_level_gate_db: 15
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+  sustain:
+    classes: [kick]
+    stem: bass
+    bass_events: true
+  ring: {}
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
 sync_convention:
   per_instrument:
     vocals:
