@@ -1,0 +1,25 @@
+"""Build track H's Tier H sets (docs/tracks/H.md). Usage: build_sets.py sm"""
+
+import sys
+from pathlib import Path
+
+from m2m.human import sets
+
+SHARED = Path(__file__).resolve().parents[2] / "shared"
+
+
+def main() -> None:
+    which = sys.argv[1]
+    cache = SHARED / "cache" / "track_h" / "decoded"
+    if which == "sm":
+        raw = SHARED / "datasets" / "h_serenity_raw" / "unzipped"
+        out = SHARED / "datasets" / "tier_h_sm"
+        if out.exists():
+            raise SystemExit(f"{out} exists; move it away first")
+        sets.build_serenity_sm(raw, out, cache)
+    else:
+        raise SystemExit(f"unknown set {which}")
+
+
+if __name__ == "__main__":
+    main()
