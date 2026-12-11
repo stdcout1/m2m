@@ -192,7 +192,9 @@ class SplitSelector(SelectorBackend):
         # 0.10.0: `ride_lane` (rule 11: the ride on the hi-hat's lane, its own piece chart;
         #        track E's crash/ride, E20); two hits on one kit lane merge into that lane's
         #        note; the same charts without it (no two hits shared a lane before);
-        version="0.10.0",
+        # 0.10.1: with `ride_lane`, easy ranks the ride where the cymbal was and absorbs by
+        #        class (heuristic_v1 1.4.2): easy changes only lanes;
+        version="0.10.1",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -208,7 +210,7 @@ class SplitSelector(SelectorBackend):
         "max_chord": {"easy": 1, "normal": 2, "hard": 2, "expert": 3},
         "drum_max_hits": {"easy": 1, "normal": 2, "hard": 3, "expert": 3},
         "drum_priority": {
-            "easy": ["snare", "cymbal", "kick", "ride", "hihat", "tom"],
+            "easy": ["snare", "cymbal", "ride", "kick", "hihat", "tom"],
             "default": list(DRUM_PRIORITY),
         },
         "lane_window_bars": 4,

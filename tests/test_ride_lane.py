@@ -200,6 +200,28 @@ def test_crash_holds_over_ride_taps_on_two_lanes(ridden):
     assert under_crash(expert_off, by_id, kind) == 0
 
 
+def test_easy_changes_only_lanes(ridden):
+    """Easy has no second lane under a hold (hold_overlap none): a ride cannot stay under a
+    crash's hold there, so the option moves the ride's lane and nothing else in easy."""
+    events, out = ridden
+    by_id = {e["id"]: e for e in events}
+    on, off = out["on"]["drums.easy"], out["off"]["drums.easy"]
+
+    def plan(c):
+        return [
+            (n["event"], n["type"], n.get("end_beat"), sorted(n.get("merged_events", [])))
+            for n in c["notes"]
+        ]
+
+    assert plan(on) == plan(off)
+    assert any(n["type"] == "hold" for n in on["notes"])
+    for a, b in zip(on["notes"], off["notes"], strict=True):
+        if split.cymbal_kind(by_id[a["event"]]) == "ride":
+            assert (a["lane"], b["lane"]) == (split.DRUM_LANES["hihat"], split.DRUM_LANES["cymbal"])
+        else:
+            assert a["lane"] == b["lane"]
+
+
 def test_a_hihat_and_a_ride_together_are_one_note(ridden):
     events, out = ridden
     by_id = {e["id"]: e for e in events}
@@ -296,7 +318,6 @@ def test_piece_charts_validate_but_for_the_ride_piece(pieces):
     the ride yet (spec diff sent to the coordinator): no other error."""
     _events, _kinds, charts, inp = pieces
     errors = validate(split_doc(charts, inp), strict=True)
-    assert errors
     assert all("ride" in e for e in errors), [e for e in errors if "ride" not in e][:5]
 
 

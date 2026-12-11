@@ -111,7 +111,7 @@ class Deriver(HeuristicSelector):
         "melody_parts": ["vocals", "guitar", "piano", "other", "lead"],
         "drum_max_hits": {"easy": 1, "normal": 2, "hard": 3, "expert": 3},
         "drum_priority": {
-            "easy": ["snare", "cymbal", "kick", "ride", "hihat", "tom"],
+            "easy": ["snare", "cymbal", "ride", "kick", "hihat", "tom"],
             "default": ["kick", "snare", "cymbal", "ride", "hihat", "tom"],
         },
         "stems_of": {},  # part -> stems (prominent); default: the stem of the same name

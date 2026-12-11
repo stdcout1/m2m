@@ -203,6 +203,8 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
+        # 1.4.2: with `ride_lane`, a tier with no second lane (`hold_overlap: none`) absorbs
+        #        by class as before (easy changes only lanes);
         # 1.4.1: `ride_lane` (a ride never holds; a drum hold absorbs the hits on its own kit
         #        lane, which without it is its own class: the same charts without it);
         # 1.4.0: `ladder` (tier targets from the song's activity), a tier with `all` takes
@@ -211,7 +213,7 @@ class HeuristicSelector(SelectorBackend):
         # 1.3.1: hold_absorb on drum holds only (the same charts without it);
         # 1.3.0: hold_density_floor, hold_absorb, hold_refill, per-tier hold_budget (the same
         # charts without them)
-        version="1.4.1",
+        version="1.4.2",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -910,7 +912,9 @@ class HeuristicSelector(SelectorBackend):
                 soak = absorb and s.hold["class"] in DRUM_CLASSES
                 if inside and soak and lanes:
                     for b in inside:
-                        soaked[b] |= {e["id"] for e in notes[b].events if self._same_pad(e, s.hold)}
+                        soaked[b] |= {
+                            e["id"] for e in notes[b].events if self._same_pad(e, s.hold, lanes)
+                        }
                 if inside and not lanes:
                     if replace:
                         removed |= set(inside)
@@ -919,7 +923,8 @@ class HeuristicSelector(SelectorBackend):
                             notes[b].score
                             for b in inside
                             if not (
-                                soak and any(self._same_pad(e, s.hold) for e in notes[b].events)
+                                soak
+                                and any(self._same_pad(e, s.hold, lanes) for e in notes[b].events)
                             )
                         )
                     elif p["hold_truncate"] and inside[0] - s.beat >= min_len:
@@ -959,14 +964,18 @@ class HeuristicSelector(SelectorBackend):
         gone = {b: ids for b, ids in gone.items() if b in notes and ids}
         return sorted(notes.values(), key=lambda s: s.beat), held, gone
 
-    def _same_pad(self, e: dict, held: dict) -> bool:
+    def _same_pad(self, e: dict, held: dict, lanes: bool = True) -> bool:
         """Whether a hit sounds on a drum hold's own pad, which the hold absorbs: its kit lane
         (m2m.split.drum_lane: its class, with ride_lane a ride on the hi-hat's), or its class
-        for a drum without a kit lane."""
-        lane = split.drum_lane(held, bool(self.params["ride_lane"]))
+        for a drum without a kit lane. In a tier with no second lane (`hold_overlap: none`,
+        `lanes` False) every note inside a hold goes anyway, and a hit of the held class
+        costs the hold nothing (a ride under a crash's ring), as without ride_lane: the
+        option changes only what a second lane can carry."""
+        ride = bool(self.params["ride_lane"]) and lanes
+        lane = split.drum_lane(held, ride)
         if lane is None:
             return e["class"] == held["class"]
-        return split.drum_lane(e, bool(self.params["ride_lane"])) == lane
+        return split.drum_lane(e, ride) == lane
 
     def _planned_notes(self, slots, held, pinned, gone=None) -> list[dict]:
         notes = []
