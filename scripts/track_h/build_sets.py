@@ -35,6 +35,11 @@ def main() -> None:
         if out.exists():
             raise SystemExit(f"{out} exists; move it away first")
         sets.build_ch(raw, out, cache)
+    elif which == "ch-human":
+        # human.json only, with the current reader (the audio and stems stay as built)
+        sets.ch_rewrite_human(
+            SHARED / "datasets" / "h_chorus_raw", SHARED / "datasets" / "tier_h_ch"
+        )
     elif which == "osu":
         per_genre = int(sys.argv[2]) if len(sys.argv) > 2 else 15
         out = SHARED / "datasets" / "tier_h_osu"

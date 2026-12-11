@@ -926,6 +926,53 @@ def build_ch(raw: Path, out: Path, cache: Path, log=print) -> dict:
     return conv
 
 
+def ch_rewrite_human(raw: Path, out: Path, log=print) -> dict:
+    """Rewrite tier_h_ch's human.json with the current reader, at each item's excerpt and the
+    convention it was built with; the audio and stems are not touched (2026-12-11: MIDI
+    note-offs paired per track, docs/tracks/H/instrument.md). Every chart must keep its id and
+    its onsets; counts of changed holds and releases are returned (no note is printed)."""
+    from m2m.human import clonehero
+
+    songs = {s["md5"]: s for s in ch_songs(raw)}
+    stats = Counter()
+    for item in read_json(out / "index.json")["items"]:
+        case = read_json(out / item["case"] / "case.json")
+        s = songs[case["song"]]
+        meta, files = clonehero.read_sng((raw / s["file"]).read_bytes())
+        charts, _audio = clonehero.read_folder(files, ini=meta)
+        charts = [c for c in charts if c.mode in CH_MODES]
+        ex = case["excerpt"]
+        sr, start, n = ex["sample_rate"], ex["start_sample"], ex["num_samples"]
+        offset_s = Fraction(case["convention_offset_ms"]).limit_denominator(10**6) / 1000
+        path = out / item["human"]
+        old = read_json(path)
+        new_charts = [build.chart_json(c, sr, offset_s, start, n) for c in charts]
+        before = {c["id"]: c for c in old["charts"]}
+        for c in new_charts:
+            o = before.get(c["id"])
+            if o is None or [x[0] for x in o["notes"]] != [x[0] for x in c["notes"]]:
+                raise ValueError(f"{item['id']}: chart {c['id']} lost or moved an onset")
+            for a, b in zip(o["notes"], c["notes"], strict=True):
+                stats["notes"] += 1
+                if (a[3] is None) != (b[3] is None):
+                    stats[f"hold_flip:{c['instrument']}"] += 1
+                elif a[3] != b[3]:
+                    stats[f"end_moved:{c['instrument']}"] += 1
+                ra = (a[6] or {}).get("release_sample")
+                rb = (b[6] or {}).get("release_sample")
+                if ra != rb:
+                    stats[f"release_changed:{c['instrument']}"] += 1
+        if len(new_charts) != len(old["charts"]):
+            raise ValueError(f"{item['id']}: chart count changed")
+        doc = {**old, "charts": new_charts, "reader_fix": "MIDI note-offs paired per track"}
+        tmp = path.with_suffix(".json.tmp")
+        write_json(tmp, doc)
+        tmp.replace(path)
+        stats["items"] += 1
+    log(dict(stats))
+    return dict(stats)
+
+
 def ch_excerpt_lags(out: Path, log=print) -> dict:
     """Per item, with the convention applied: the lag (ms; positive: the human notes are late)
     of the drum chart's onsets against `stems/drums.flac`, and of every chart's against

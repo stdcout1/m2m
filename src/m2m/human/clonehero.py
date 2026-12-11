@@ -391,7 +391,7 @@ def parse_mid(
     data: bytes, ini: dict[str, str] | None = None, file: str = "notes.mid"
 ) -> list[Chart]:
     ini = ini or {}
-    song = midifile.parse(data)
+    song = midifile.parse(data, per_track=True)  # parts share channel 0
     extras = midi_extras(data)
     div = song.division
     tempos = song.tempos or [(0, 500000)]

@@ -561,3 +561,19 @@ def test_closeness_shift_corruption_moves_tight_keys_only():
     shifted = closeness.song({"start": t + 15}, {"start": t}, sr)
     assert base["f1_5ms"] == 1.0 and shifted["f1_5ms"] == 0.0 and shifted["f1_10ms"] == 0.0
     assert shifted["f1_20ms"] == 1.0 and abs(shifted["offset_ms"] - 15) < 1e-9
+
+
+def test_midifile_pairs_note_offs_per_track_when_asked():
+    """Two tracks on channel 0 play the same pitch at one tick with different releases (Clone
+    Hero's PART VOCALS and HARM1). Channel-wide pairing ends both at the first note-off;
+    per-track pairing gives each its own release (track H, docs/tracks/H/instrument.md)."""
+    from m2m import midifile
+
+    a = [(0, b"\x90\x40\x64"), (480, b"\x80\x40\x00")]  # track 1: a beat long
+    b = [(0, b"\x90\x40\x64"), (960, b"\x80\x40\x00")]  # track 2: two beats
+    data = _mid(a, b)
+    wide = sorted(n.off - n.on for n in midifile.parse(data).notes)
+    own = sorted((n.track, n.off - n.on) for n in midifile.parse(data, per_track=True).notes)
+    assert wide != [480, 960]  # the re-strike ends track 1's note at once
+    assert [d for _t, d in own] == [480, 960]
+    assert own[0][0] != own[1][0]
