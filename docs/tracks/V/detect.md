@@ -172,7 +172,7 @@ A Basic Pitch note's time is the highest peak within ±40 ms.
 
 ## 4. Results
 
-### 4.1 Interim: RWC-P at 8f2d2c7 (`vocal_bp_periodic` 0.1.0 against `split`)
+### 4.1 Interim: RWC-P at 8f2d2c7 (`vocal_bp_periodic` 0.1.0 against `split`; superseded by 4.4)
 
 30 songs, separated stems (BS-RoFormer, reused), tempo detected, vocals, expert tier, tight
 truth. Brackets are 95 % percentile intervals over 1000 bootstrap draws of songs
@@ -224,6 +224,12 @@ places in shared code let the vocal events reach the other parts:
 Effect on scores: none at three decimals except piano F1@50 (0.767 → 0.766). Any vocal timing
 other than `bp_attack`'s couples the same way, so no `split_vocal_*` profile can meet "byte for
 byte" under the current lattice and selector.
+
+The same on the constructed set (true stems, tempo detected, bff2a1f):
+- `vocal_bench.py same` on `split` against `vocal_periodic`: 13 of 396 non-vocal charts
+  differ, by 2 to 7 notes each (guitar mostly, one piano chart).
+- Scores over the 20 songs are unchanged at three decimals except guitar F1t@10 (0.636 →
+  0.635, one note).
 
 This is shared code; I have not changed it. Proposal for the lead, as exact changes:
 - `lattice.py`: vote each split-only event's bar feel with the primary events plus the
@@ -310,6 +316,53 @@ lead's or SPLIT's call.
 Its notes start at the broadband voicing track's first voiced frame, and a refined onset must
 lie within the refine window of it. After a long nasal the vowel can lie beyond that window, so
 the band gains less here than in `vocal_bp_periodic`.
+
+### 4.4 RWC-P at bff2a1f (the realism check)
+
+- **Set.** 30 songs, separated stems (BS-RoFormer, reused from SPLIT's work dir), tempo
+  detected, vocals, expert tier, tight truth (AIST F0 onsets).
+- **Profiles.** All at bff2a1f, from a detached checkout: `split`, `split_vocal_periodic`
+  (0.3.0), `split_vocal_periodic_broad`, `split_vocal_voicing`, `split_vocal_vop`. Each
+  carries the constructed-set calibration (section 5.1).
+- **Files.** Listed in `shared/cache/track_v/detect/rwc_bff2a1f/files.txt`. Tables and ranks
+  are in the same directory: `all.*`, and `all_debiased.*` with each variant's median signed
+  error removed.
+- **Intervals.** 95 % percentile intervals over 1000 bootstrap draws of songs; rule 2 compares
+  paired draws.
+
+| profile | F1t 5 / 10 / 20 / 50 ms | p95t | bias t |
+|---|---|---|---|
+| `split` | 0.110 / 0.195 / 0.318 / 0.435 | 34.2 [32.3, 36.3] ms | +7.9 ms |
+| `vocal_periodic` | 0.173 / 0.346 / 0.493 / 0.552 | 24.7 [21.7, 27.9] ms | +7.2 ms |
+| `vocal_periodic_broad` | 0.166 / 0.346 / 0.497 / 0.552 | 23.2 [19.1, 28.1] ms | +6.5 ms |
+| `vocal_voicing` | **0.204 / 0.404 / 0.587 / 0.640** | **20.9 [17.5, 25.6] ms** | +6.6 ms |
+| `vocal_vop` | 0.115 / 0.224 / 0.351 / 0.446 | 36.1 [33.7, 38.5] ms | +6.6 ms |
+
+With each variant's median bias removed:
+
+| profile | F1t 5 / 10 / 20 / 50 ms | p95t |
+|---|---|---|
+| `split` | 0.103 / 0.204 / 0.335 / 0.448 | 36.7 ms |
+| `vocal_periodic` | 0.268 / 0.415 / 0.515 / 0.559 | 26.4 ms |
+| `vocal_periodic_broad` | 0.256 / 0.413 / 0.515 / 0.554 | 24.0 ms |
+| `vocal_voicing` | 0.312 / 0.509 / 0.608 / 0.643 | 20.8 ms |
+| `vocal_vop` | 0.160 / 0.264 / 0.366 / 0.457 | 37.9 ms |
+
+- **Rule 2** (`all.rank.txt`): **`vocal_voicing` wins.**
+  - p95t: −13.3 ms against `split` [−17.4, −7.7], −3.8 against `vocal_periodic` [−6.7, −0.8],
+    −15.2 against `vocal_vop` [−18.8, −10.3]; tied with `vocal_periodic_broad` (−2.3
+    [−6.8, +1.9]).
+  - Then F1t at 10 ms: +0.057 over `vocal_periodic_broad` [+0.018, +0.094].
+  - With biases removed, the same order and the same decision.
+- **Every profile is 6.5 to 7.9 ms late** against RWC-P's F0 onsets. Their calibration is the
+  vowel landmark; RWC-P marks the first voiced 10 ms frame, nearer the voicing start.
+  `vocal_periodic`, built for the vowel, loses to the broadband profiles here, as the dev
+  harness predicted (section 4.3).
+- **Why `vocal_voicing` leads on F1.** It charts far fewer notes than Basic Pitch: one per
+  voiced run or sustained pitch change, so fewer re-onsets and backing-vocal notes (section
+  3.2). Expert vocal notes over the 30 songs: `vocal_voicing` 1607, `vocal_periodic` 3827,
+  `split` 4688, against 3141 truth onsets (tight and loose). RWC-P's tight F1 is capped by
+  precision.
 
 ## 5. Calibration and licences
 

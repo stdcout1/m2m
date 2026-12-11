@@ -133,6 +133,8 @@ class VocalBpPeriodic(esn._RetimedBasicPitch):
 
     def detect(self, inp: StageInputs, out_dir: Path) -> list[dict]:
         rows = super().detect(inp, out_dir)
+        if not (out_dir / "timing.json").exists():  # no vocal stem (the parent returned early)
+            return rows
         # timing.json lists every note's rule in the order the rows were made (stem by stem)
         stems = read_json(out_dir / "timing.json")["stems"].values()
         how = [n[3] for stem in stems for n in stem["notes"]]

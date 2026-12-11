@@ -166,6 +166,13 @@ def test_orphans_are_dropped_or_shifted(monkeypatch, tmp_path):
     assert [r["sample"] for r in b.detect(None, tmp_path)] == [0, 2]
 
 
+def test_no_vocal_stem_gives_no_notes(monkeypatch, tmp_path):
+    # the parent returns before writing timing.json when the song has no vocal stem (Tier A)
+    monkeypatch.setattr(esn._RetimedBasicPitch, "detect", lambda self, inp, out_dir: [])
+    for key in ("vocal_bp_periodic", "vocal_bp_periodic_broad"):
+        assert make_backend("events", key).detect(None, tmp_path) == []
+
+
 def test_unknown_peak_rule_fails():
     x = voice(SR, 20000, 200.0)
     with pytest.raises(ValueError):
