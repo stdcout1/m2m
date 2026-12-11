@@ -1,0 +1,17 @@
+# Track V (detect): `split` with the vocals timed at their vowel onsets (docs/tracks/V/detect.md).
+# Every other instrument keeps split's events: bp_attack runs on the other pitched stems only
+# (each stem is timed on its own, so their notes are split's), and the vocal stem's Basic Pitch
+# notes come from events.vocal_bp_periodic instead of bp_attack's bp_fluxpair path: each note at
+# the rise of the stem's periodic power at the note's own period (m2m.backends.events_vocal_bp).
+# The events list is repeated whole because `extends` replaces a key; lattice and select are split's.
+name: split_vocal_periodic
+extends: split
+description: split, its vocal notes timed at the rise of periodic power at each note's period (vowel onset).
+events:
+  - backend: adtof_mix
+  - backend: bp_attack
+    params:
+      stems: [bass, other, guitar, piano]
+    split_only: true
+  - backend: vocal_bp_periodic
+    split_only: true
