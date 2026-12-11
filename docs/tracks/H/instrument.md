@@ -17,20 +17,22 @@ family 6. Module `src/m2m/scorecard/instrument.py` (family `instrument`), tests
 - The pad mapping is defined once. On the true drum stems it reads as Rock Band's convention:
   a lone yellow cymbal dies at once (a hi-hat), a green one rings on (a crash), blue sits
   between (a ride). Green rings longer than yellow in all 18 songs that have both.
-- **A reader bug blocks half the vocal set and skews every part's sustains.** `m2m.midifile`
-  pairs a note-off with the oldest open note of the same channel and pitch *in any track*.
-  Clone Hero MIDI files hold each part in its own track, all on channel 0, and HARM1 repeats
-  PART VOCALS note for note. So in 23 of 40 songs every vocal note ends one tick (about 1 ms)
-  after it starts. Paired per track, none does. The same cross-track pairing flips hold/tap on
-  5.8 % of bass, 6.1 % of guitar and 10 % of keys chart notes. The pitch keys skip charts
-  whose notes have no release (median length under 20 ms) until the reader is fixed. The fix
-  is under "For the lead".
+- **A reader bug, found here and fixed by the lead (ff2c651 on track-h-human-charts).**
+  `m2m.midifile` paired a note-off with the oldest open note of the same channel and pitch
+  *in any track*. Clone Hero MIDI files hold each part in its own track, all on channel 0,
+  and HARM1 repeats PART VOCALS note for note. So in 23 of 40 songs every vocal note ended one
+  tick after it started, and hold/tap flipped on 5.8 % of bass, 6.1 % of guitar and 10 % of
+  keys chart notes. The lead rewrote tier_h_ch's human.json with per-track pairing (onsets
+  unchanged). Every number below is on the rebuilt files. The pitch keys keep a guard
+  (pitched notes' median length under 20 ms gives None) that no rebuilt chart trips.
 - Results:
   - **The Clone Hero tiers' own agreement.** At 50 ms, adjacent difficulties agree on F1
     0.73 to 0.94 per part. Their drum pads agree on 0.99 (recall 0.89) at shared onsets.
   - **pYIN on the true vocal stems** (the floor, with no separation): voicing F1 0.72
-    [0.67, 0.76] and 28 cents [19, 40] after the octave check, on the 16 songs with
-    releases.
+    [0.67, 0.77] and 32 cents [25, 41] after the octave check, on 38 songs (2 are spoken).
+    The octave check decides 4 of them.
+  - **Hold agreement between Clone Hero tiers**, on the rebuilt files: precision 0.91 to
+    1.00 and recall 0.64 to 0.99 on bass, guitar and keys (0.44 to 0.79 before the fix).
   - **Ours:** OURS_SUMMARY
 
 ## Keys
@@ -52,7 +54,8 @@ nothing on whole-song pairs or on another instrument's pairs.
 The pitch keys are per song: the pitch line is the vocal stem's, not a tier's, so a song's
 vocal pairs all carry the same values. They are None where the chart has fewer than 8 pitched
 notes (rap and screamed parts are mostly spoken), where its pitched notes' median length is
-under 20 ms (no releases: the reader bug), or with fewer than 50 frames both voice (cents).
+under 20 ms (no releases: a guard against the reader bug, which no rebuilt chart trips), or
+with fewer than 50 frames both voice (cents).
 
 ### The pad mapping (defined once: `instrument.PADS`, `OUR_LANE_PAD`, `human_pads`)
 
@@ -141,23 +144,23 @@ splits, since no variant is chosen on them.
 Adjacent difficulties of one part, the easier in our place, m2m.closeness.song over the harder
 chart's span (`instrument_report.py humans`). F1 at 10 and 20 ms equals F1 at 5 ms: both
 tiers come from one grid and one tempo map. Hold columns: over onset pairs matched at 50 ms,
-on songs where either side holds. They are biased by the reader bug (item 1 of "For the
-lead").
+on songs where either side holds (the rebuilt human.json; before the reader fix they read
+precision 0.48 to 0.79 and recall 0.44 to 0.78).
 
 | instrument | pair | songs | F1 5 ms | F1 50 ms | hold precision (songs) | hold recall (songs) |
 |---|---|---|---|---|---|---|
 | drums | easy-normal | 40 | 0.934 [0.902, 0.963] | 0.934 [0.902, 0.963] | – (Clone Hero drums never hold) | – |
 | drums | normal-hard | 40 | 0.773 [0.742, 0.805] | 0.773 [0.742, 0.805] | – | – |
 | drums | hard-expert | 40 | 0.914 [0.890, 0.935] | 0.915 [0.891, 0.936] | – | – |
-| bass | easy-normal | 39 | 0.742 [0.712, 0.772] | 0.742 [0.712, 0.772] | 0.48 [0.34, 0.62] (21) | 0.60 [0.45, 0.75] (20) |
-| bass | normal-hard | 39 | 0.831 [0.803, 0.861] | 0.831 [0.803, 0.861] | 0.69 [0.54, 0.83] (22) | 0.44 [0.30, 0.58] (26) |
-| bass | hard-expert | 39 | 0.937 [0.920, 0.953] | 0.937 [0.920, 0.953] | 0.66 [0.53, 0.78] (27) | 0.75 [0.60, 0.88] (30) |
-| guitar | easy-normal | 40 | 0.726 [0.694, 0.760] | 0.726 [0.694, 0.760] | 0.61 [0.46, 0.74] (28) | 0.46 [0.33, 0.58] (32) |
-| guitar | normal-hard | 40 | 0.807 [0.774, 0.839] | 0.807 [0.774, 0.839] | 0.75 [0.63, 0.86] (33) | 0.50 [0.37, 0.62] (33) |
-| guitar | hard-expert | 40 | 0.902 [0.878, 0.925] | 0.904 [0.880, 0.926] | 0.79 [0.69, 0.88] (34) | 0.75 [0.62, 0.86] (36) |
-| keys (our piano) | easy-normal | 15 | 0.769 [0.720, 0.821] | 0.769 [0.720, 0.821] | 0.59 [0.36, 0.79] (12) | 0.68 [0.46, 0.86] (10) |
-| keys | normal-hard | 17 | 0.885 [0.831, 0.936] | 0.885 [0.831, 0.936] | 0.72 [0.54, 0.87] (12) | 0.55 [0.36, 0.74] (12) |
-| keys | hard-expert | 18 | 0.935 [0.895, 0.970] | 0.935 [0.895, 0.970] | 0.71 [0.51, 0.86] (13) | 0.78 [0.58, 0.95] (14) |
+| bass | easy-normal | 39 | 0.742 [0.712, 0.772] | 0.742 [0.712, 0.772] | 0.95 [0.86, 1.00] (25) | 0.98 [0.96, 1.00] (24) |
+| bass | normal-hard | 39 | 0.831 [0.803, 0.861] | 0.831 [0.803, 0.861] | 0.97 [0.93, 1.00] (27) | 0.66 [0.53, 0.79] (30) |
+| bass | hard-expert | 39 | 0.937 [0.920, 0.953] | 0.937 [0.920, 0.953] | 0.91 [0.83, 0.97] (31) | 0.79 [0.65, 0.90] (35) |
+| guitar | easy-normal | 40 | 0.726 [0.694, 0.760] | 0.726 [0.694, 0.760] | 0.96 [0.90, 1.00] (33) | 0.86 [0.76, 0.95] (33) |
+| guitar | normal-hard | 40 | 0.807 [0.774, 0.839] | 0.807 [0.774, 0.839] | 0.97 [0.93, 0.99] (34) | 0.64 [0.54, 0.74] (36) |
+| guitar | hard-expert | 40 | 0.902 [0.878, 0.925] | 0.904 [0.880, 0.926] | 0.93 [0.89, 0.97] (37) | 0.77 [0.64, 0.87] (39) |
+| keys (our piano) | easy-normal | 15 | 0.769 [0.720, 0.821] | 0.769 [0.720, 0.821] | 1.00 [1.00, 1.00] (12) | 0.99 [0.97, 1.00] (12) |
+| keys | normal-hard | 17 | 0.885 [0.831, 0.936] | 0.885 [0.831, 0.936] | 1.00 [1.00, 1.00] (14) | 0.91 [0.82, 0.98] (14) |
+| keys | hard-expert | 18 | 0.935 [0.895, 0.970] | 0.935 [0.895, 0.970] | 1.00 [0.99, 1.00] (15) | 0.89 [0.73, 1.00] (16) |
 
 Drum pads between adjacent Clone Hero tiers (`drum_pad_ceiling`; mean over a song's three
 adjacent pairs, then over songs):
@@ -192,22 +195,24 @@ the stem, and the charter's notes against what is sung.
 |---|---|---|
 | songs with a vocal chart | 40 | |
 | skipped: fewer than 8 pitched notes (spoken) | 2 | |
-| skipped: no releases (the reader bug) | 22 | |
-| `close_pitch_voicing_f1` | 0.716 [0.671, 0.764] | 16 |
-| voicing precision / recall | 0.630 [0.577, 0.689] / 0.851 [0.790, 0.913] | 16 |
-| `close_pitch_cents_mad` | 27.7 [18.6, 39.8] | 16 |
-| the same without the octave check | 174.7 [23.6, 393.7] | 16 |
-| frames within 50 cents | 0.703 [0.633, 0.771] | 16 |
-| `close_pitch_octave_shift` ≠ 0 | 2 of 16 (both −1: the chart an octave above what pYIN hears) | |
+| `close_pitch_voicing_f1` | 0.720 [0.669, 0.765] | 38 |
+| voicing precision / recall | 0.663 [0.613, 0.709] / 0.828 [0.770, 0.880] | 38 |
+| `close_pitch_cents_mad` | 31.8 [24.8, 40.6] | 38 |
+| the same without the octave check | 156.1 [60.3, 281.2] | 38 |
+| frames within 50 cents | 0.674 [0.627, 0.716] | 38 |
+| `close_pitch_octave_shift` ≠ 0 | 4 of 38 (all −1: the chart an octave above what pYIN hears) | |
+
+On the original human.json, only 16 of these songs had releases. They read 0.716 and
+27.7 cents.
 
 How to read these:
-- The octave check decides 2 of the 16 songs. Without it those two read about 1200 cents and
-  the mean triples.
+- The octave check decides 4 of the 38 songs. Without it those four read about 1200 cents,
+  and the mean is five times as large.
 - Voicing precision is the weak side. The vocal stem holds backing vocals, breaths and tails
   that a lead-vocal chart leaves out; the harmony parts (HARM1 to 3) are not read.
 - **Resolution.** librosa's pYIN reports pitch on a 10-cent grid anchored at its 65 Hz floor
   (MIDI 36.19). So an in-tune frame reads 0.8 or 9.2 cents off an integer note, and the
-  song medians land on that grid (7 of 16 songs at exactly 19.2 cents). Differences under
+  song medians land on that grid (10 of 38 songs at exactly 19.2 cents). Differences under
   10 cents are not resolved. CREPE (the export's default) is continuous; it would need
   shared/envs/crepe, which was not needed here.
 
@@ -227,52 +232,52 @@ Every key of this family is a pair key against Clone Hero, and the tables above 
 - **Drums:** `close_hold_*` is 0 or None by format. Clone Hero drums never hold, and our
   kick 808s do, so `close_hold_precision` is 0 wherever we hold. Read it only on pitched
   parts.
-- **Bass, guitar, keys:** the keys are defined and computed (onset pairs at 50 ms; ends at
-  5 to 100 ms), and the Clone Hero tiers among themselves reach hold precision 0.48 to 0.79
-  and recall 0.44 to 0.78. But the human side is wrong on about 6 % of bass and guitar notes
-  (10 % of keys): the reader bug flips them between hold and tap and cuts more sustains
-  short. Until the set is rebuilt, `close_hold_*` and `close_hold_end_within_*` on part
-  pairs measure partly the reader.
+- **Bass, guitar, keys:** the keys are defined and computed: onset pairs at 50 ms, ends at
+  5 to 100 ms. On the rebuilt human.json the Clone Hero tiers among themselves reach hold
+  precision 0.91 to 1.00 and recall 0.64 to 0.99. An easier tier keeps its sustains, a harder
+  one adds some. Before the reader fix the same pairs read 0.48 to 0.79 and 0.44 to 0.78,
+  which was the reader, not the charters.
 - HOLDS_OURS
 
 ## For the lead
 
-1. **Reader bug (m2m.midifile, used by m2m.human.clonehero).** `midifile.parse` keys open notes
-   by (channel, pitch) across all tracks. That is right for playing a file through one synth
-   (Tier B renders), wrong for a chart file whose tracks are separate parts. In the 40
-   packages, comparing the parse with a per-track pairing of the same events
-   (`_read_events`):
-   - vocal notes (36 to 84) change length in 36 songs (64 % of notes, 29 % flip hold/tap); in
-     23 songs every vocal note is one tick long;
-   - chart notes flip hold/tap: bass 5.8 % (39 songs), guitar 6.1 % (39), keys 10 % (16 of
-     21), rhythm 12.8 %; drums none (drum notes never hold);
-   - onset counts are unchanged, so ch.md's count check against the site's scanner could not
+Items 1 to 4 were sent while this branch was open. The lead reports them applied on
+track-h-human-charts.
+
+1. **Reader bug (m2m.midifile, used by m2m.human.clonehero): fixed in ff2c651.**
+   `midifile.parse` keyed open notes by (channel, pitch) across all tracks. That is right for
+   playing a file through one synth (Tier B renders), wrong for a chart file whose tracks are
+   separate parts. In the 40 packages, against a per-track pairing of the same events:
+   - vocal notes (36 to 84) changed length in 36 songs (64 % of notes, 29 % flipped hold/tap);
+     in 23 songs every vocal note was one tick long;
+   - chart notes flipped hold/tap: bass 5.8 % (39 songs), guitar 6.1 % (39), keys 10 % (16
+     of 21), rhythm 12.8 %; drums none (drum notes never hold);
+   - onset counts were unchanged, so ch.md's count check against the site's scanner could not
      see it.
    The cause: HARM1 repeats PART VOCALS, and Easy and Medium notes (60 to 64, 72 to 76) of
    several parts sit at the same tick and pitch. A note-on then "re-strikes" another track's
-   note (length 0, kept as one tick) or a note-off ends the wrong one. The fix: a `per_track`
-   option to `midifile.parse` that keys `sounding` (and the pedal's `held`) by (track,
-   channel, pitch), passed by `clonehero.parse_mid`; then rebuild tier_h_ch's human.json
-   (onsets stay as they are; holds and vocal releases change). Until then:
-   - the pitch keys skip the 23 affected vocal charts;
-   - `close_hold_*` and the hold columns of the Clone Hero ceilings are biased for bass,
-     guitar and keys.
-2. **Runner** (src/m2m/scorecard/run.py):
-   - add `"instrument"` to `FAMILY_MODULES`;
-   - in `score_item`, set `song.extra["work_dir"] = work_dir` (the pitch keys find the run's
-     vocal stem there, through `replay._stems_dir`) and `song.extra["human_doc"] = hdoc`
-     (saves a second read of human.json).
+   note (length 0, kept as one tick), or a note-off ends the wrong one. The lead added
+   `midifile.parse(data, per_track=True)` for `clonehero.parse_mid` and rewrote tier_h_ch's
+   human.json. Onsets are unchanged, hold/tap flipped on 1,809 guitar, 1,070 bass and 708
+   keys notes, and releases changed on 2,867 vocal notes. The old files are kept in
+   shared/cache/track_h/ch_human_v1/.
+2. **Runner** (src/m2m/scorecard/run.py; applied):
+   - `"instrument"` in `FAMILY_MODULES`;
+   - `song.extra["work_dir"] = work_dir`: the pitch keys find the run's vocal stem there,
+     through `replay._stems_dir`;
+   - `song.extra["human_doc"] = hdoc`: saves a second read of human.json.
    Without the work dir the pitch metric raises a clear error, which the runner records in
    the row's `errors`.
-3. **Core** (src/m2m/scorecard/core.py): `Notes` gains `sound` and `attrs` (human.json
-   positions 5 and 6: the cymbal flag, `unpitched`, a tap's `release_sample`). `from_human`
-   fills them, and `corrupt._take` and `corrupt._sorted` carry them like `part`. My module
-   reads them from `notes.attrs` when present and falls back to re-reading human.json in
-   from_human's order, checking that the starts agree. Vocal slides would stay in the
-   document (`song.extra["human_doc"]`), since they are no onsets.
-4. **Corruptions** (src/m2m/scorecard/corrupt.py): `double` should measure "half way to the
-   next onset" to the next *different* start. Today a chord note's double lands one sample
-   after it, inside the onset, so the corruption is a no-op on drum kits and chorded charts.
+3. **Core** (src/m2m/scorecard/core.py; applied): `Notes` gains `sound` and `attrs`
+   (human.json positions 5 and 6: the cymbal flag, `unpitched`, a tap's `release_sample`).
+   `from_human` fills them, and the corruptions carry them. My module reads `notes.attrs`
+   when present and otherwise re-reads human.json in from_human's order, checking that the
+   starts agree. Vocal slides stay in the document (`song.extra["human_doc"]`), since they are
+   no onsets.
+4. **Corruptions** (src/m2m/scorecard/corrupt.py; applied): `double` steps to the next
+   *distinct* start. Before, a chord note's double landed one sample after it, inside the
+   onset, so the corruption did nothing to drum kits and chorded charts. My tests double
+   with a fixed 60 ms gap, which passes either way.
 5. **Closeness family on part pairs:**
    - `close_lane_contour_*` compares lane numbers. Clone Hero's open note is lane 5 on guitar
      and bass but the lowest pitch, so every open note reads as a jump up (1970 open notes in

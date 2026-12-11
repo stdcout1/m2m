@@ -158,7 +158,9 @@ def cmd_ours() -> None:
         base = {
             "item": it["id"],
             "split": it["split"],
-            "profile": chart_doc["provenance"].get("profile"),
+            "profile": chart_doc["provenance"]["pipeline"].get("profile"),
+            "git_sha": chart_doc["provenance"]["pipeline"].get("git_sha"),
+            "select": chart_doc["provenance"]["models"].get("select.split_v1"),
         }
         rows.append({**base, "kind": "maps", "maps": sorted(parts)})
         for inst in INSTRUMENTS:
@@ -385,7 +387,9 @@ def cmd_summary() -> None:
         pr = [r for r in rows if r.get("kind") == "pair"]
         songs = sorted({r["item"] for r in rows if r.get("kind") == "maps"})
         print(
-            f"\n## Ours ({len(songs)} songs scored; profile {sorted({r['profile'] for r in rows if r.get('kind') == 'maps'})})\n"
+            f"\n## Ours ({len(songs)} songs scored; profile "
+            f"{sorted({str(r['profile']) for r in rows if r.get('kind') == 'maps'})}, code "
+            f"{sorted({str(r.get('git_sha')) for r in rows if r.get('kind') == 'maps'})})\n"
         )
         maps = defaultdict(int)
         for r in rows:

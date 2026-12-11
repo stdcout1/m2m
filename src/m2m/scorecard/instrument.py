@@ -47,14 +47,16 @@ contour's, over the human chart's span (first onset - 1 s to last release + 1 s)
   octave and judges a singer in any octave;
 - None where the chart has fewer than `MIN_PITCHED` pitched notes (rap and screamed parts are
   mostly `unpitched`), where its pitched notes' median length is under `MIN_NOTE_MS` (no
-  releases: m2m.midifile pairs a note-off with a note-on of the same channel and pitch in any
-  track, so where HARM1 doubles PART VOCALS every vocal note ends one tick after it starts;
-  docs/tracks/H/instrument.md), or with fewer than `MIN_FRAMES` frames both voice (cents).
+  releases: before ff2c651, m2m.midifile paired a note-off with a note-on of the same channel
+  and pitch in any track, so where HARM1 doubles PART VOCALS every vocal note ended one tick
+  after it started; a guard now, which no rebuilt chart trips: docs/tracks/H/instrument.md),
+  or with fewer than `MIN_FRAMES` frames both voice (cents).
 The contour comes from `song.extra["pitch_contour"]` (a vocal_pitch.Contour), else
 `song.extra["vocal_stem"]`, else the run's stems under `song.extra["work_dir"]`.
 
-Human charts' sound, attrs and slides come from the item's human.json (core.Notes keeps neither
-yet): `song.extra["human_doc"]`, else `human.json` beside the item's audio.
+Human charts' attrs come from `notes.attrs` where core.Notes carries them, else from the item's
+human.json in core.from_human's order; slides always from the document:
+`song.extra["human_doc"]`, else `human.json` beside the item's audio.
 """
 
 from __future__ import annotations
