@@ -410,7 +410,7 @@ stems, to separate our losses from the separator's.
 ### 3.5 Fixed here: distorted-guitar false onsets (precision)
 
 - **The loss.** Rock's guitar precision at 50 ms is 0.694, against 0.808 on Slakh test and
-  0.873 on pop. Recall is 0.894.
+  0.873 on pop. Recall is 0.895.
   - The worst songs play overdriven and distortion guitar patches (GM 30 and 31). One song
     has 488 chart onsets against 135 truth onsets.
   - Of rock's 7,892 expert guitar onsets:
@@ -520,6 +520,18 @@ stems, to separate our losses from the separator's.
   0.57 / 0.84, bass 0.28 / 0.59, guitar 0.31 / 0.57, vocals 0.34 / 0.59.
 
 <!-- SEPARATED -->
+
+- **What the other separated sets would add.**
+  - The separator runs at about 7 to 8 minutes per minute of audio here (SPLIT's runs: 420 and
+    479 s per audio minute, peak 1.1 GB). So each 25 × 60 s set takes about 3.3 hours, one at
+    a time under `heavy.lock`.
+  - Rock and pop come first, as asked. rock_live, electronic and rap would add about 10 hours.
+  - What they would show:
+    - rock_live: separation on hand-played drums;
+    - electronic and rap: the separator on synth bass and 808 kits, whose bass and kick
+      overlap. Track E's 808 work measures the same overlap on Tier A.
+  - Commands: `bench_queue` jobs `<set>:sep` (section 7); results go under
+    `shared/results/B/split+<set>+sep/`.
 
 ## 4. What cannot be had, and what can instead
 
