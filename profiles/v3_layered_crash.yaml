@@ -1,0 +1,22 @@
+# Track E, version 3: track C's `v3_layered` candidate with long notes for crashes (m2m.ring
+# with its crash cues, as `long_ring`). Made for the human's ear check of "Crashes only"
+# (docs/DECISIONS.md, 2026-12-11): clips A_3 and B_3 of RWC_P037. docs/tracks/E.md, "Version 3".
+# The lattice block repeats split's, plus `ring`: `extends` replaces a key, it does not merge it.
+name: v3_layered_crash
+extends: v3_layered
+description: "v3_layered with crash long notes (m2m.ring crash cues): ride hits stay taps."
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  timing_band_floor_db: -20
+  timing_level_gate_db: 15
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+  sustain:
+    classes: [kick]
+    stem: bass
+    bass_events: true
+  ring: {}

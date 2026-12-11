@@ -1,4 +1,4 @@
-"""The ring-out of drums that ring: crash, ride and open hi-hat (track E, version 2).
+"""The ring-out of drums that ring: crash, and opt-in open hi-hat (track E, versions 2 and 3).
 
 The human, 2026-12-10: "A drum long note sits on the drum that rings." Crash, ride and open
 hi-hat ring-outs hold on their own lanes; a closed hi-hat is a tap. With `lattice.ring` set,
@@ -6,6 +6,24 @@ each hit of a listed class gets the length of its ring-out on the drum stem, mea
 class's band (`bands_hz`), so the event carries `duration_samples` (and `end_beat`) and its
 time is untouched. The drum detector names classes, not pieces: crash and ride are both
 `cymbal`, open and closed hi-hat both `hihat`.
+
+The human's ear, 2026-12-11 (docs/DECISIONS.md, "crash long notes"): "Crashes only". A crash
+rings as a long note; ride hits stay taps (a ride pattern made a run of 0.32 s holds). So with
+`crash` set (the default) a `cymbal` hit takes a length only if it sounds and sits like a
+crash: it gets a vote for each of
+- `decay`: its band level falls at most `decay_db` in the `decay_ms` after its peak (a crash
+  washes on; a ride tap's ping dies away, 10 to 20 dB in 100 ms);
+- `room`: its ring-out (step 2, the next cymbal hit of any kind ending it) lasts `room_ms`
+  (a crash is let ring; a ride tap's ring is cut by the next tap);
+- `kick`: a kick within `kick_ms` (a crash is struck with the kick);
+- `alone`: at most `run_max` other cymbal hits within `run_s` either side (a ride, or a crash
+  ridden as one, repeats on the beat),
+and is a crash with `min_votes` of the four. The others are taps. A crash's ring is then ended
+by the next crash, not by the ride taps over it (`ended_by: crash`; `cymbal`: any cymbal hit,
+as in 0.2). The cues and thresholds were read off E-GMD and the Slakh test split (their
+detected cymbal hits on the separated stem, crash and ride from the MIDI); B's rock sets and
+RWC-P show what they do on other kits (docs/tracks/E.md, "Version 3"). `crash: null` gives
+every cymbal hit a ring (0.2).
 
 For each hit, on the band's level (STFT `n_fft`, `hop_ms`, power summed over the band, then
 averaged over `smooth_ms`, in dB):
@@ -23,8 +41,8 @@ averaged over `smooth_ms`, in dB):
      that fast; a choke reaches the fade a few ms later anyway, and in a busy band, where
      other drums keep the level up, the choke rule still finds it. The end is the frame
      where the fall reaches `choke_db`;
-   - `next_hit`: the next hit of the same class (the next crash or ride tap ends a crash's
-     ring: the classes cannot tell the pieces apart), and for a class `under` another (the
+   - `next_hit`: the next hit of the same class, or with `crash` (ended_by: crash) the next
+     crash: a ride tap over a crash's ring does not end it; and for a class `under` another (the
      hi-hat under the cymbal), the other's next hit: its ring covers the band. A hit of such
      a class within `under_ms` of the other's hit gets no length;
    - `audio_end`: the audio's last sample.
@@ -60,15 +78,17 @@ from m2m.audio import read_pcm16
 from m2m.stages import BackendInfo
 
 # 0.1.0: fade 20 dB, choke, next hit of the same class; end bias per class.
-VERSION = "0.2.1"
+# 0.3.0: crashes only (`crash`): other cymbal hits are taps, a crash's ring ends at the next crash.
+VERSION = "0.3.0"
 MODEL_ID = "lattice.ring"
 CALIBRATION_FILE = "lattice.ring.json"
 INFO = BackendInfo(
     name="ring-out of drums that ring (m2m.ring)",
     version=VERSION,
-    role="the length of each crash, ride and open hi-hat hit's ring-out on the drum stem: "
-    "20 dB under its peak, a choke, or the next hit of the same class. bias_samples is the "
-    "cymbal class's end bias (calibration/lattice.ring.json holds each class's)",
+    role="the length of each crash (and opt-in open hi-hat) hit's ring-out on the drum stem: "
+    "20 dB under its peak, a choke, or the next crash; cymbal hits that do not decay, sit and "
+    "repeat like a crash stay taps. bias_samples is the cymbal class's end bias "
+    "(calibration/lattice.ring.json holds each class's)",
     license="MIT",
     license_class="permissive",
     measures_time=True,
@@ -112,7 +132,21 @@ DEFAULTS = {
     "min_ms_by_class": {"hihat": 300.0},
     # remove the calibrated end bias (step 3); off: the measured bias is unstable
     "end_bias": False,
+    # crashes only (module docstring); null: every cymbal hit rings
+    "crash": None,  # CRASH_DEFAULTS, set below
 }
+CRASH_CLASS = "cymbal"
+CRASH_DEFAULTS = {
+    "decay_db": 5.0,
+    "decay_ms": 100.0,
+    "room_ms": 400.0,
+    "kick_ms": 30.0,
+    "run_s": 1.0,
+    "run_max": 2,
+    "min_votes": 3,
+    "ended_by": "crash",
+}
+DEFAULTS["crash"] = dict(CRASH_DEFAULTS)
 
 
 def settings(cfg: dict | None) -> dict | None:
@@ -128,6 +162,18 @@ def settings(cfg: dict | None) -> dict | None:
     s["min_ms_by_class"] = {**DEFAULTS["min_ms_by_class"], **(cfg.get("min_ms_by_class") or {})}
     if "under" in cfg:
         s["under"] = dict(cfg["under"] or {})
+    if "crash" in cfg and cfg["crash"] is None:
+        s["crash"] = None
+    else:
+        c = cfg.get("crash") or {}
+        if not isinstance(c, dict):
+            raise ValueError("lattice.ring.crash must be null or a mapping")
+        bad = sorted(set(c) - set(CRASH_DEFAULTS))
+        if bad:
+            raise ValueError(f"unknown lattice.ring.crash settings {bad}")
+        s["crash"] = {**CRASH_DEFAULTS, **c}
+        if s["crash"]["ended_by"] not in ("crash", "cymbal"):
+            raise ValueError("lattice.ring.crash.ended_by must be crash or cymbal")
     missing = sorted(set(s["classes"]) - set(s["bands_hz"]))
     if missing:
         raise ValueError(f"lattice.ring: no band for classes {missing}")
@@ -225,6 +271,47 @@ def ring_out(
     return int(stop), rule, peak
 
 
+def crash_votes(
+    samples: list[int], kicks: list[int], lv: BandLevel, num_samples: int, cfg: dict
+) -> list[dict | None]:
+    """The crash cues (module docstring) of each cymbal hit at the sorted samples, on the cymbal
+    band's level lv: {"decay_db", "room_ms", "kick", "run", "votes"}; None past the audio."""
+    c = cfg["crash"]
+    hs = np.asarray(samples, dtype=float)
+    ks = np.asarray(sorted(kicks), dtype=float)
+    level, hop, n, sr = lv.level, lv.hop, len(lv.level), lv.sr
+    out: list[dict | None] = []
+    for i, s in enumerate(hs):
+        f = int(round(s / hop))
+        if f >= n - 1:
+            out.append(None)
+            continue
+        a = min(n - 1, f + lv.frames(cfg["attack_ms"]))
+        kpk = f + int(np.argmax(level[f : a + 1]))
+        decay = float(level[kpk] - level[min(n - 1, kpk + lv.frames(c["decay_ms"]))])
+        nxt = int(hs[i + 1]) if i + 1 < len(hs) else None
+        end, _rule, _peak = ring_out(int(s), nxt, lv, num_samples, cfg)
+        room = float(end - s) * 1000.0 / sr if end is not None else 0.0
+        kick = bool(len(ks)) and float(np.min(np.abs(ks - s))) <= c["kick_ms"] * sr / 1000.0
+        run = int(np.sum(np.abs(hs - s) <= c["run_s"] * sr)) - 1
+        votes = (
+            int(decay <= c["decay_db"])
+            + int(room >= c["room_ms"])
+            + int(kick)
+            + int(run <= c["run_max"])
+        )
+        out.append(
+            {
+                "decay_db": round(decay, 2),
+                "room_ms": round(room, 1),
+                "kick": kick,
+                "run": run,
+                "votes": votes,
+            }
+        )
+    return out
+
+
 def lengths(
     hits: list[tuple[int, str]],
     x: np.ndarray,
@@ -233,19 +320,40 @@ def lengths(
     cfg: dict,
     biases: dict | None = None,
     pieces: list | None = None,
+    kicks: list[int] | None = None,
+    info: dict | None = None,
 ) -> list[tuple[int | None, str | None]]:
     """(length in samples or None, rule) for each (sample, class) hit, in order. pieces, if
     given, names each hit's piece for the next-hit rule (the truth's crash, ride, ...);
-    otherwise its class does. biases: {class: ms} removed from fade and choke ends."""
+    otherwise its class does, and with cfg["crash"] set, the crash cues name each cymbal hit
+    a crash or a tap (kicks: the kick samples for the `kick` cue). biases: {class: ms} removed
+    from fade and choke ends. info, if given, gets "crash": the cues per cymbal hit, by index."""
     out: list[tuple[int | None, str | None]] = [(None, None)] * len(hits)
-    piece = pieces if pieces is not None else [c for _s, c in hits]
+    piece = list(pieces) if pieces is not None else [c for _s, c in hits]
     levels: dict[str, BandLevel] = {}
     order = sorted(range(len(hits)), key=lambda i: hits[i][0])
+    taps: set[int] = set()
+    crash = cfg.get("crash")
+    if pieces is None and crash and CRASH_CLASS in cfg["bands_hz"]:
+        cy = [i for i in order if hits[i][1] == CRASH_CLASS]
+        if cy:
+            levels[CRASH_CLASS] = BandLevel(x, sr, tuple(cfg["bands_hz"][CRASH_CLASS]), cfg)
+            cues = crash_votes(
+                [int(hits[i][0]) for i in cy], kicks or [], levels[CRASH_CLASS], num_samples, cfg
+            )
+            for i, cue in zip(cy, cues, strict=True):
+                is_crash = cue is not None and cue["votes"] >= crash["min_votes"]
+                if not is_crash:
+                    taps.add(i)
+                if crash["ended_by"] == "crash":  # a tap does not end a crash's ring
+                    piece[i] = "crash" if is_crash else "tap"
+            if info is not None:
+                info["crash"] = dict(zip(cy, cues, strict=True))
     under = cfg["under"] or {}
     within = cfg["under_ms"] * sr / 1000.0
     for j, i in enumerate(order):
         s, cls = hits[i]
-        if cls not in cfg["bands_hz"]:
+        if cls not in cfg["bands_hz"] or i in taps:
             continue
         over = set(under.get(cls, ()))
         if over and any(c in over and abs(t - s) <= within for t, c in hits):
@@ -294,7 +402,26 @@ def apply(events: list[dict], stems: dict[str, Path], num_samples: int, sr: int,
         b = end_biases()
         stats["bias_status"] = b["status"]
         biases = b["by_class"]
-    found = lengths([(e["sample"], e["class"]) for e in hits], x, sr, num_samples, cfg, biases)
+    kicks = [int(e["sample"]) for e in events if e["class"] == "kick"]
+    info: dict = {}
+    found = lengths(
+        [(e["sample"], e["class"]) for e in hits],
+        x,
+        sr,
+        num_samples,
+        cfg,
+        biases,
+        None,
+        kicks,
+        info,
+    )
+    if cfg.get("crash"):
+        cues = [c for c in info.get("crash", {}).values() if c is not None]
+        stats["crash"] = {
+            "n_cymbal": len(cues),
+            "n_crash": sum(1 for c in cues if c["votes"] >= cfg["crash"]["min_votes"]),
+            "votes": {str(v): sum(1 for c in cues if c["votes"] == v) for v in range(5)},
+        }
     ends: dict[str, dict[str, int]] = {}
     for e, (length, rule) in zip(hits, found, strict=True):
         if length is None or e.get("duration_samples"):

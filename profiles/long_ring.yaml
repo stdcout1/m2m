@@ -1,13 +1,15 @@
-# Track E, version 2: the default with lengths for drums that ring (m2m.ring). Each crash, ride
-# and open hi-hat hit (cymbal and hihat events) carries its ring-out on the drum stem: until it
-# falls 20 dB under its peak, a choke, or the next hit of its class (a cymbal's next hit ends a
-# hi-hat's ring too). Closed hi-hats ring under min_ms and stay taps. No new onsets: the events
-# are the default's, so their timing is unchanged. Whether a drum length becomes a hold is the
-# selector's (track C: hold_drum_classes). docs/tracks/E.md, "Lengths for drums that ring".
+# Track E: the default with long notes for crashes (m2m.ring). The human's ear, 2026-12-11
+# (docs/DECISIONS.md): "Crashes only". A cymbal hit that decays slowly, has room to ring, is
+# struck with a kick and is not one of a run of cymbal hits (three of those four cues) carries
+# its ring-out on the drum stem: until it falls 20 dB under its peak, a choke, or the next crash
+# (a ride tap over it does not end it). Every other cymbal hit (a ride pattern) stays a tap; the
+# hi-hat is opt-in. No new onsets: the events are the default's, so their timing is unchanged.
+# Whether a drum length becomes a hold is the selector's (track C: hold_drum_classes).
+# docs/tracks/E.md, "Version 3: crashes only".
 # The full lattice block is repeated because `extends` replaces a key, it does not merge it.
 name: long_ring
 extends: default
-description: the default; crash, ride and open hi-hat hits carry their ring-out on the drum stem (m2m.ring).
+description: the default; crash hits (told from ride hits by m2m.ring's crash cues) carry their ring-out on the drum stem.
 lattice:
   tau_ms: 12
   divisors: [1, 2, 3, 4, 6, 8, 12, 16]

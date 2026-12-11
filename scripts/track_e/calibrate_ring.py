@@ -42,8 +42,10 @@ def mono(path: Path) -> tuple[np.ndarray, int]:
 
 
 def errors(x: np.ndarray, sr: int, truth: dict, rings: list[dict]) -> dict[str, list[float]]:
-    """class -> signed end errors (ms) of the hits both truth and m2m.ring end by fade or choke."""
-    cfg = ring.settings({})
+    """class -> signed end errors (ms) of the hits both truth and m2m.ring end by fade or choke.
+    The crash cues are off (every cymbal hit rings): the bias is the end rule's, whichever hits
+    the cues keep."""
+    cfg = ring.settings({"crash": None})
     classes = tuple(cfg["bands_hz"])  # every class with a band, opt-in ones too (the hi-hat)
     hits = sorted(
         {
@@ -135,13 +137,16 @@ def main() -> None:
             "items_sha256": index["items_sha256"],
             "variant": "flac",
             "stems": f"stems.{STEMS_MODEL} (separated)",
-            "settings": {k: v for k, v in ring.DEFAULTS.items() if k != "end_bias"},
+            "settings": {
+                **{k: v for k, v in ring.DEFAULTS.items() if k != "end_bias"},
+                "crash": None,
+            },
             "code_sha256": sha256_file(Path(ring.__file__)),
         },
         "method": "per ringing hit of the set whose true end is a fade or a choke and which "
         "m2m.ring ends the same way: m2m.ring.lengths with no bias at the true hits (classes "
-        "only) on the separated drum stem; each class's median of (end - true end). bias_ms is "
-        "the cymbal class's; true_stem: the same on the true drum stem.",
+        "only, crash cues off) on the separated drum stem; each class's median of (end - true "
+        "end). bias_ms is the cymbal class's; true_stem: the same on the true drum stem.",
         "created_utc": utc_now(),
     }
     import json
