@@ -6,9 +6,10 @@
 # - the leader: per phrase, layered's leading part among the parts that are not drums;
 # - per phrase they take turns: half of the first notes are the pulse's, half the leader's,
 #   each its best-scored notes first.
-# It extends split_vocal_fluxpair, the events of the v3 runs (vocals as shipped until
-# 2026-12-11), so it pairs with the v3 results and the human's clips; on `split`'s current
-# vocals (track V) it is the same rule over other vocal events.
+# It extends split_vocal_fluxpair, the event backends of the v3 runs (vocals as shipped until
+# 2026-12-11), so it reuses their Basic Pitch caches. The human's clips were replayed on the v3
+# runs' own events; a fresh run has today's lattice (track E's sustain 0.4.0). On `split`'s
+# current vocals (track V) it is the same rule over other vocal events.
 # The `select` block repeats split's settings: a profile's `select` replaces its parent's.
 name: v4_pulse_lead
 extends: split_vocal_fluxpair

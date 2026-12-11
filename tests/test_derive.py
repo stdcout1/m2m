@@ -307,8 +307,8 @@ def test_v3_profiles_repeat_splits_settings():
 
 
 def test_v4_profile_is_v3_with_pulse_lead_on_v3s_events():
-    """v4_pulse_lead: v3_layered's selection with the rule `pulse_lead`, over the events of
-    the v3 runs (split_vocal_fluxpair), so it pairs with v3's results and the human's clips."""
+    """v4_pulse_lead: v3_layered's selection with the rule `pulse_lead`, over the event
+    backends of the v3 runs (split_vocal_fluxpair), so it reuses their Basic Pitch caches."""
     v4 = load_profile("v4_pulse_lead")
     assert {k: v for k, v in v4.select.params.items() if k != "mix_rule"} == V3
     assert v4.select.params["mix_rule"] == "pulse_lead"
