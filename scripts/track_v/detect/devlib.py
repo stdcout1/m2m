@@ -89,17 +89,32 @@ def load_rwc(work: Path = WORK_RWC, cases: list[str] | None = None, with_bp=True
 
 
 def load_proxy(
-    variant: str | None = "vox", signal: str = "true", with_bp=True, root: Path = PROXY
+    variant: str | None = "vox",
+    signal: str = "true",
+    with_bp=True,
+    root: Path = PROXY,
+    cases: set[str] | None = None,
 ) -> list[Item]:
     """Items of a vocal dataset in Tier A layout (vocal_proxy by default; the truth set's too):
-    one variant (None: all), signal `true` (stems/vocals.flac) or `mix` (mix.flac)."""
+    one variant (None: all), signal `true` (stems/vocals.flac), `mix` (mix.flac) or
+    `sep:<work dir>` (the separated vocal stem a pipeline run left in that work dir); `cases`
+    keeps only those cases (all by default)."""
     index = read_json(root / "index.json")
     out = []
     for it in index["items"]:
         if variant is not None and it.get("variant") != variant:
             continue
+        if cases is not None and it["id"].split("/")[0] not in cases:
+            continue
         d = (root / it["truth"]).parent
-        x, sr = _mono(d / "stems" / "vocals.flac" if signal == "true" else root / it["file"])
+        if signal.startswith("sep:"):
+            song_id = sha256_file(root / it["file"])[:16]
+            src = Path(signal[4:]) / song_id / "10_stems" / "bs_roformer_sw" / "vocals.flac"
+            signal_tag = f"sep_{song_id}"
+        else:
+            src = d / "stems" / "vocals.flac" if signal == "true" else root / it["file"]
+            signal_tag = signal
+        x, sr = _mono(src)
         mix, _ = _mono(root / it["file"])
         truth = read_json(root / it["truth"])
         evs = [e for e in truth["events"] if e["stem"] == "vocals"]
@@ -107,7 +122,7 @@ def load_proxy(
         case = d / "case.json"
         item.meta = read_json(case) if case.exists() else {}
         if with_bp:
-            tag = f"{root.name}_{it['id'].replace('/', '_')}_{signal}"
+            tag = f"{root.name}_{it['id'].replace('/', '_')}_{signal_tag}"
             item.notes = bp_notes(x, sr, tag.replace("vocal_proxy_", "proxy_", 1))
         out.append(item)
     return out

@@ -20,10 +20,11 @@
 #              construct_tempo and construct_voice for each profile in PROFILES and, with
 #              SEP=1 (once the truth sub-agent's separated stems are complete), construct_sep on
 #              the evaluation group's cases; variants vocal_<name>+construct<v>[_voice]+<oracle|sep>
-#   score      per run: all 20 songs and the evaluation group's 10, each as measured and with
-#              each variant's bias removed as measured on the calibration group; ci and
-#              BENCHMARK.md rule 2 (rank: p95 tight, then F1 tight at 10 ms); cost per audio
-#              minute. Into shared/cache/track_v/detect/construct_<v>_<sha>/.
+#   score      per run: all songs and the evaluation group's, and with batch 2 (cases *_vs) each
+#              batch's evaluation songs; each as measured and, where calibration songs were
+#              run, with each variant's bias removed as measured on them; ci and BENCHMARK.md
+#              rule 2 (rank: p95 tight, then F1 tight at 10 ms); cost per audio minute. Into
+#              shared/cache/track_v/detect/construct_<v>_<sha>/.
 #   landmarks  landmarks.py on the true vocal stems: each key of KEYS, bp_attack (the shipped
 #              split's vocal timing) and bp_frame (Basic Pitch's own frame times: the raw times
 #              the refiners start from) against every landmark, shift from the calibration

@@ -1,37 +1,71 @@
 # Track V, sub-task "detect": vocal note onsets on the separated vocal stem
 
-Status: **in progress** (2026-12-10). Branch `track-v-detect`. Kept current while the work runs.
+Status: **final numbers in** (2026-12-11), waiting for the lead. Branch `track-v-detect`.
 Numbers marked *dev harness* come from `scripts/track_v/detect/devrun.py`. It scores every
 Basic Pitch vocal note as one expert chart, with no selector and no calibration. All other
 numbers come from split_bench result files, named beside them.
 
-## 1. Summary so far
+## 1. Summary
 
-- **New events backends.** All are `split_only`, run on the vocal stem only, and leave every
-  other instrument's events alone.
+- **Four events backends**, all `split_only`: they run on the vocal stem only and leave every
+  other instrument's events alone. Each has a profile `split_vocal_<name>` that differs from
+  `split` only in the vocal timing.
 
-  | key | approach (brief) | a note is | its time is |
+  | key (profile) | approach | a note is | its time is |
   |---|---|---|---|
-  | `vocal_bp_periodic` | 3, refiner | a Basic Pitch note | the rise of the stem's **periodic power at the note's own period** through −13 dB of its peak, from a quiet point; legato: the pitch-transition midpoint |
-  | `vocal_voicing` | 1, detector | a voiced run, or a sustained pitch change inside one, of the stem's own periodicity track (no transcription model) | as `vocal_bp_periodic` for runs; the transition midpoint for pitch changes |
-  | `vocal_bp_vop` | 2, from the speech literature | a Basic Pitch note | the vowel onset point evidence of Prasanna et al. (2009): steepest rise of LP-residual and spectral-peak energy |
+  | `vocal_bp_periodic` 0.3.0 (`split_vocal_periodic`) | refiner | a Basic Pitch note | the rise of the stem's **periodic power at the note's own period, in the vowel band** (the truth's own filters), through −10 dB of its peak; legato: the pitch-transition midpoint |
+  | `vocal_bp_periodic_broad` 0.1.0 (`split_vocal_periodic_broad`) | refiner | a Basic Pitch note | the same in the full band at −13 dB: nearer the **voicing start** (consonant included) |
+  | `vocal_voicing` 0.1.0 (`split_vocal_voicing`) | detector (no transcription model) | a voiced run, or a sustained pitch change inside one, of the stem's own periodicity track | as `vocal_bp_periodic_broad` for runs; the transition midpoint for pitch changes |
+  | `vocal_bp_vop` 0.1.0 (`split_vocal_vop`) | from the speech literature | a Basic Pitch note | vowel onset point evidence (Prasanna et al. 2009) |
 
-- **Dev harness, RWC-P** (30 songs, separated stems, tight truth). `vocal_bp_periodic`
-  against Basic Pitch's own times:
+- **Final ranking (the lead's set): `vocal_periodic` wins by BENCHMARK.md rule 2** (4.6).
+  - The set: the constructed set 0.3.0's 20 evaluation songs, both batches, separated, tempo
+    detected; vocals at expert against tight truth.
+  - It beats the shipped `split` beyond the interval:
 
-  | | F1t 5 / 10 / 20 / 50 ms | p95t | p50t |
+    | | F1t 5 / 10 / 20 / 50 ms | p95t |
+    |---|---|---|
+    | `split_vocal_periodic` | 0.483 / 0.521 / 0.548 / 0.571 | 15.6 [12.4, 19.8] ms |
+    | `split` (shipped) | 0.154 / 0.260 / 0.357 / 0.441 | 36.9 [33.7, 40.3] ms |
+
+  - It ties `vocal_voicing` on p95t (17.0 ms) and on F1t at 10 ms (0.585). It costs 2.5 to 6.5
+    times less on every song, so it wins on cost.
+  - Under the second key proposed in section 9 (F1 at 10 ms against all truth), it wins on that
+    key instead: +0.094 [+0.053, +0.133].
+- **The other sets.**
+
+  | set | rule 2 picks | `vocal_periodic` against `split`, p95t |
+  |---|---|---|
+  | constructed, true stems, both batches (4.5) | `vocal_voicing`: tied on p95t, ahead on F1t 10 ms because it charts a third as many notes | 9.3 against 35.6 ms |
+  | constructed, true stems, batch 1 | `vocal_periodic` outright (p95t 5.7 ms) | 5.7 against 35.7 ms |
+  | constructed, true stems, batch 2 | `vocal_voicing` (tied on p95t) | 12.1 against 33.8 ms |
+  | RWC-P, separated (4.4) | `vocal_voicing` (20.9 ms) | 24.7 against 34.2 ms |
+  | vocal_proxy (4.7) | `vocal_voicing` | a definition mismatch, not a ranking |
+
+  RWC-P's truth marks the first voiced F0 frame, nearer the voicing start than the vowel; the
+  broadband detectors lead there, as section 4.3 predicted. On every set but vocal_proxy,
+  `vocal_periodic`'s p95t is far below `split`'s (beyond the paired interval on each
+  constructed set; on RWC-P their intervals do not overlap).
+- **Against 3 ms** (section 7), `vocal_bp_periodic`'s own notes against the tight truth, with
+  the calibration's shift removed:
+
+  | stems | p50 | p95 | share within 3 ms |
   |---|---|---|---|
-  | `vocal_bp_periodic` | 0.160 / 0.299 / 0.403 / 0.432 | 21.7 ms | 5.3 ms |
-  | Basic Pitch's own times | 0.086 / 0.161 / 0.272 / 0.387 | 32.6 ms | 9.6 ms |
+  | true | 1.2 to 1.4 ms | 5.7 to 7.8 ms | 85 to 87 % (per batch) |
+  | separated | 1.5 to 1.9 ms | 7.4 to 19.6 ms | 80 % (batch 1), 64 % (batch 2) |
+  | Basic Pitch's attack times (shipped), true and separated | 6.6 to 10.5 ms | 38 to 41 ms | 18 to 26 % |
 
-  Parameters were chosen on 15 songs (the dev half) and hold on the other 15 (held out).
-- **Calibration on vocal_proxy** (`vox` cases): +20.7 ms, **unstable** (spread 4.9 ms).
-  - This is a definition mismatch, not the detector's error on real voices.
-  - vocal_proxy 0.1.0's truth is the first sample of a 25 to 80 ms ramp from silence
-    (amplitude ∝ t^1.5).
-  - The chart's landmark (the lead's decision, section 2) is a relative level on the vowel's
-    voiced power.
-  - The final calibration is on the truth sub-agent's calibration singers.
+  The median note is within 3 ms. The p95 is not. The tail comes from separation (mostly on
+  batch 2's singers), legato transitions, voiced consonants, and the selector's choice among
+  Basic Pitch's scoop notes.
+- **Calibration** on batch 1's calibration singers (vocadito; 5.1). On batch 2's (VocalSet)
+  every backend's bias is within 1 ms of it. The spread between songs is over 1 ms for all
+  four (reported, not tuned away).
+- **For the lead.**
+  - Ship `vocal_bp_periodic` as the vocal timing (profile `split_vocal_periodic`).
+  - Two couplings change other parts' charts slightly with any new vocal timing (4.2).
+  - Rule 2's second key rewards sparse vocal charts (4.5).
+  - Proposals are in section 9.
 
 ## 2. The onset definition used here
 
@@ -364,6 +398,214 @@ With each variant's median bias removed:
   `split` 4688, against 3141 truth onsets (tight and loose). RWC-P's tight F1 is capped by
   precision.
 
+### 4.5 Constructed set 0.3.0, true stems, at 2e347e2
+
+- **Set.** `shared/datasets/tier_b_vocal_construct`, version 0.3.0 (truth labeller vocal_ref
+  0.2.1), 40 songs.
+  - Batch 1: vocadito singers, 20 songs.
+  - Batch 2: VocalSet singers, 20 songs.
+  - Each batch is split into 10 calibration and 10 evaluation songs. The evaluation group's 20
+    songs hold 568 tight notes (batch 1: 329; batch 2: 239) and 1852 vocal truth onsets in all.
+- **Run.** True stems, tempo detected, vocals, expert tier, tight truth, all five profiles at
+  2e347e2, from a detached checkout.
+- **Calibration.** The committed one: batch 1's calibration singers (section 5.1). Batch 2 was
+  not recalibrated.
+- **Files.** Listed in `shared/cache/track_v/detect/construct_030_2e347e2/files.txt`. Tables
+  are in the same directory, as `construct030all+oracle_stems.<set>.{ci,rank}.txt`, with set
+  one of `evaluation`, `evaluation_vocadito`, `evaluation_vocalset` or `all`.
+- **Intervals.** 95 % percentile intervals over 1000 bootstrap draws of songs. Rule 2 compares
+  paired draws.
+
+Evaluation group, both batches (20 songs):
+
+| profile | notes | F1t 5 / 10 / 20 / 50 ms | p95t | bias t | F1 10 ms, all truth |
+|---|---|---|---|---|---|
+| `split` | 2246 | 0.172 / 0.279 / 0.340 / 0.432 | 35.6 [32.1, 39.9] ms | +1.2 ms | 0.268 |
+| `vocal_periodic` | 1686 | 0.525 / 0.543 / 0.558 / 0.572 | **9.3 [5.2, 12.8] ms** | +0.5 ms | **0.440** |
+| `vocal_periodic_broad` | 1637 | 0.486 / 0.534 / 0.552 / 0.578 | 17.1 [9.7, 29.6] ms | +0.3 ms | 0.416 |
+| `vocal_voicing` | 594 | **0.617 / 0.677 / 0.719 / 0.728** | 12.6 [10.0, 15.8] ms | +0.3 ms | 0.367 |
+| `vocal_vop` | 2205 | 0.305 / 0.378 / 0.398 / 0.427 | 31.1 [19.2, 36.7] ms | +1.2 ms | 0.323 |
+
+Per batch (evaluation songs):
+
+| profile | batch 1, F1t 5 / 10 / 20 / 50 ms | p95t | batch 2, F1t 5 / 10 / 20 / 50 ms | p95t |
+|---|---|---|---|---|
+| `split` | 0.212 / 0.324 / 0.400 / 0.516 | 35.7 ms | 0.134 / 0.237 / 0.282 / 0.352 | 33.8 ms |
+| `vocal_periodic` | 0.606 / 0.628 / 0.637 / 0.650 | **5.7 [4.5, 12.4] ms** | 0.438 / 0.453 / 0.474 / 0.490 | 12.1 [6.2, 24.1] ms |
+| `vocal_periodic_broad` | 0.537 / 0.613 / 0.633 / 0.653 | 12.0 ms | 0.430 / 0.449 / 0.465 / 0.497 | 27.3 ms |
+| `vocal_voicing` | 0.630 / 0.703 / 0.748 / 0.751 | 12.3 ms | 0.598 / 0.639 / 0.680 / 0.696 | 12.5 [8.3, 17.2] ms |
+| `vocal_vop` | 0.389 / 0.471 / 0.487 / 0.515 | 24.1 ms | 0.225 / 0.289 / 0.314 / 0.344 | 35.3 ms |
+
+Batch 1's rows equal those of the same songs against build_0.2.1 at bff2a1f, to the digit.
+
+- **Rule 2, both batches:** **`vocal_voicing` wins.**
+  - On p95t, `vocal_periodic` beats `split` (−26.2 ms [−31.4, −21.0]), `vocal_periodic_broad`
+    (−7.8 [−19.2, −1.4]) and `vocal_vop` (−21.8 [−29.5, −8.8]). It ties with `vocal_voicing`
+    (−3.3 [−7.9, +0.9]).
+  - Then F1t at 10 ms: `vocal_voicing` +0.133 over `vocal_periodic` [+0.070, +0.194].
+- **Batch 1:** **`vocal_periodic` wins on p95t outright.** It beats every profile beyond the
+  interval: −6.6 ms against `vocal_voicing` [−10.0, −0.3].
+- **Batch 2:** `vocal_periodic` and `vocal_voicing` tie on p95t (−0.4 [−6.4, +12.0]).
+  `vocal_voicing` wins on F1t at 10 ms (+0.186 [+0.100, +0.269]).
+- **All 40 songs** (the calibration songs included, so in-sample for the bias): `vocal_periodic`
+  wins on p95t, 8.3 against 14.8 ms for `vocal_voicing` (−6.5 [−9.5, −2.6]).
+- **Why `vocal_voicing` wins the tie-break.** Its F1t lead comes from charting far fewer notes:
+  594 against 1686, for 568 tight notes among 1852 truth onsets.
+  - Tight scoring drops loose truth onsets and the chart notes matched to them. What is left of
+    Basic Pitch's extra notes (re-onsets, scoops, notes beside a tight onset) counts against
+    precision.
+  - Against all truth, `vocal_periodic` scores higher: F1 at 10 ms 0.440 against 0.367.
+  - Rule 2's second key therefore rewards a sparse chart here. Whether an expert vocal chart
+    with a third as many notes as the truth is what the game wants is a design question for the
+    lead, not a timing result (section 9).
+
+**The detectors' own notes** (landmark analysis, every note of the detector, no lattice or
+selector). Each shift is taken from batch 1's calibration songs, as the committed calibration
+was. Files: `landmarks_evaluation_{vocadito,vocalset}.txt` in the same directory, and
+`landmarks_evaluation.txt` for both batches (shift from both batches' calibration songs).
+Errors are |error − shift| in ms against the chart time:
+
+| detector | batch 1: p50 | p95 | ≤ 3 ms | batch 2: p50 | p95 | ≤ 3 ms |
+|---|---|---|---|---|---|---|
+| `vocal_bp_periodic` | 1.2 | **5.7** | **0.85** | 1.4 | **7.8** | **0.87** |
+| `vocal_bp_periodic_broad` | 1.7 | 10.9 | 0.69 | 1.0 | 16.2 | 0.78 |
+| `vocal_voicing` | 1.9 | 12.0 | 0.71 | 1.3 | 11.8 | 0.80 |
+| `vocal_bp_vop` | 2.6 | 19.0 | 0.57 | 3.0 | 29.8 | 0.50 |
+| Basic Pitch attack (`bp_attack`, shipped), both batches | 6.6 | 38.5 | 0.26 | | | |
+| Basic Pitch frame (raw), both batches | 7.8 | 37.3 | 0.26 | | | |
+
+`vocal_bp_periodic` by context:
+
+| context | batch 1: n | p95 | ≤ 3 ms | batch 2: n | p95 | ≤ 3 ms |
+|---|---|---|---|---|---|---|
+| after silence | 94 | 5.5 | 0.89 | 53 | 5.1 | 0.91 |
+| after an unvoiced consonant | 89 | 3.8 | 0.87 | 49 | 4.2 | 0.92 |
+| after a voiced consonant | 108 | 7.8 | 0.78 | 107 | 7.5 | 0.86 |
+| legato | 20 | 2.2 | 0.95 | 23 | **35.0** | 0.70 |
+
+- **The detector holds across singers except on legato.**
+  - Batch 2's tail is legato: 23 tight legato notes with p95 35.0 ms, against batch 1's 20 with
+    p95 2.2 ms.
+  - The transition-midpoint rule misses some of VocalSet's transitions by 25 to 40 ms. Why is
+    open: the transitions have not been inspected one by one.
+- **The chart is worse than the detector on batch 2** (p95t 12.1 against 7.8 ms), and the
+  selector accounts for part of it.
+  - The expert chart matches 188 of batch 2's 239 tight notes; the detector's notes match 232.
+  - Of the chart's 16 tight errors over 8 ms on batch 2, 5 are the selector's choice: the
+    detector had a note within 8 ms of the truth (3 of them within 3 ms), and the chart kept a
+    note 25 to 48 ms before it instead.
+  - That earlier note is a short Basic Pitch note (a scoop or consonant) leading into the main
+    one. The other 11 are detector errors, mostly legato.
+  - On batch 1, all 10 such errors are detector errors.
+  - A fix in the backend is to merge a short note into the note it leads into, keeping the
+    later time. It is not done here (section 9).
+
+### 4.6 The final ranking: constructed set 0.3.0, separated, tempo detected, at 6740d98
+
+- **Set.** The 20 evaluation songs of 4.5 (both batches), separated by the default separator
+  (BS-RoFormer SW), tempo detected, vocals, expert tier, tight truth.
+- **Stems.** The separated stems are the truth sub-agent's (`shared/cache/track_v/truth/split_work`),
+  hard-linked into `shared/cache/track_v/detect/work_construct_sep`.
+  - One song (song id 5556f62b8171c39f) was copied while it was still being separated, so my
+    run separated it again.
+  - All six stems came out byte-identical to the truth sub-agent's: the separation repeats
+    exactly.
+- **Profiles.** All five at 6740d98, from a detached checkout. 6740d98 differs from 2e347e2 only
+  by the Tier A fix (`vocal_bp_periodic` on songs without a vocal stem), which leaves every
+  song with vocals unchanged.
+- **Files.** Listed in `shared/cache/track_v/detect/construct_030_6740d98/files.txt`. Tables are
+  in the same directory: `construct030all+sep.{evaluation,evaluation_vocadito,evaluation_vocalset}.{ci,rank}.txt`.
+
+Both batches, 20 songs:
+
+| profile | notes | F1t 5 / 10 / 20 / 50 ms | p95t | bias t | F1 10 ms, all truth |
+|---|---|---|---|---|---|
+| `split` (shipped) | 2120 | 0.154 / 0.260 / 0.357 / 0.441 | 36.9 [33.7, 40.3] ms | +2.1 ms | 0.251 |
+| **`vocal_periodic`** | 1613 | 0.483 / 0.521 / 0.548 / 0.571 | **15.6 [12.4, 19.8] ms** | +0.8 ms | **0.432** |
+| `vocal_periodic_broad` | 1534 | 0.442 / 0.494 / 0.530 / 0.566 | 25.7 [17.9, 30.5] ms | +0.5 ms | 0.393 |
+| `vocal_voicing` | 621 | **0.520 / 0.585 / 0.636 / 0.659** | 17.0 [11.5, 23.0] ms | +0.1 ms | 0.338 |
+| `vocal_vop` | 2076 | 0.303 / 0.371 / 0.403 / 0.453 | 36.1 [26.9, 41.5] ms | +2.9 ms | 0.312 |
+
+Per batch:
+
+| profile | batch 1, F1t 5 / 10 / 20 / 50 ms | p95t | batch 2, F1t 5 / 10 / 20 / 50 ms | p95t |
+|---|---|---|---|---|
+| `split` | 0.210 / 0.348 / 0.440 / 0.529 | 34.9 ms | 0.100 / 0.175 / 0.277 / 0.356 | 37.6 ms |
+| `vocal_periodic` | 0.592 / 0.629 / 0.642 / 0.662 | **8.5 [6.7, 13.3] ms** | 0.364 / 0.402 / 0.446 / 0.473 | **19.3 [16.1, 28.7] ms** |
+| `vocal_periodic_broad` | 0.539 / 0.593 / 0.614 / 0.644 | 17.3 ms | 0.337 / 0.387 / 0.440 / 0.481 | 28.9 ms |
+| `vocal_voicing` | 0.561 / 0.634 / 0.667 / 0.678 | 11.3 ms | 0.462 / 0.518 / 0.593 / 0.633 | 22.2 ms |
+| `vocal_vop` | 0.391 / 0.473 / 0.502 / 0.546 | 32.2 ms | 0.218 / 0.274 / 0.308 / 0.364 | 39.4 ms |
+
+Batch 1's rows equal the bff2a1f run on the same stems against build_0.2.1, to the digit.
+
+**Rule 2 (`construct030all+sep.evaluation.rank.txt`): `vocal_periodic` wins, on cost.**
+1. **p95t.** `vocal_periodic` beats:
+   - `split`: −21.3 ms [−25.7, −17.1];
+   - `vocal_periodic_broad`: −10.1 [−15.2, −2.2];
+   - `vocal_vop`: −20.5 [−26.2, −12.2].
+
+   It ties with `vocal_voicing` (−1.4 [−6.2, +3.7]).
+2. **F1t at 10 ms.** `vocal_voicing` +0.064 over `vocal_periodic` [−0.008, +0.136]: tied.
+3. **Cost.** On every song, `vocal_voicing`'s events stage takes 2.5 to 6.5 times as long as
+   `vocal_periodic`'s (median 3.9 times on the separated set). Over the 40 true-stem songs
+   that is 19.7 against 4.0 s per audio minute: wall time, 16-thread CPU shared with other
+   jobs, Basic Pitch's inference included (`cost.txt`).
+4. **Licence.** Both permissive: Basic Pitch is Apache-2.0, and `vocal_voicing` uses no model.
+
+- **Batch 1:** `vocal_periodic`, `vocal_voicing` and `vocal_periodic_broad` tie on both keys
+  (`vocal_periodic` against `vocal_periodic_broad` on p95t: −8.9 ms [−19.1, +0.1], only just
+  a tie). Cost then picks `vocal_periodic` or `vocal_periodic_broad` (4.0 and 3.9 s per audio
+  minute).
+- **Batch 2:** `vocal_periodic` and `vocal_voicing` tie on p95t (−2.8 ms [−6.6, +6.8]).
+  `vocal_voicing` wins on F1t at 10 ms (+0.115 [+0.029, +0.204]): the sparse-chart effect of
+  4.5.
+- **`vocal_periodic` beats the shipped `split` beyond the interval on both batches.**
+  - p95t: −26.4 ms [−31.7, −22.0] on batch 1, −18.3 [−22.8, −9.7] on batch 2.
+  - All 20 songs: F1t at 10 ms 0.521 against 0.260, p95t 15.6 against 36.9 ms.
+- **Separation costs batch 2 most.** Against true stems (4.5), `vocal_periodic`'s p95t goes
+  from 5.7 to 8.5 ms on batch 1, but from 12.1 to 19.3 ms on batch 2. The truth sub-agent's
+  section 6 measures the separator per vocal source.
+
+### 4.7 vocal_proxy at bff2a1f
+
+- **Set.** vocal_proxy, 12 cases, true stems and tempo, vocals, expert tier.
+- **Files.** `shared/cache/track_v/detect/proxy_bff2a1f/files.txt`; tables in the same
+  directory (`all.ci.txt`, `all.rank.txt`).
+
+| profile | notes | F1t 5 / 10 / 20 / 50 ms | p95t | bias t |
+|---|---|---|---|---|
+| `split` | 438 | 0.363 / 0.507 / 0.563 / 0.749 | 34.5 [30.6, 38.6] ms | +7.2 ms |
+| `vocal_periodic` | 302 | 0.029 / 0.058 / 0.266 / 0.877 | 21.3 [18.1, 22.0] ms | +23.5 ms |
+| `vocal_periodic_broad` | 304 | 0.006 / 0.041 / 0.248 / 0.880 | 18.4 [15.9, 23.1] ms | +23.6 ms |
+| `vocal_voicing` | 232 | 0.000 / 0.000 / 0.114 / 0.743 | 12.6 [11.4, 12.7] ms | +26.3 ms |
+| `vocal_vop` | 436 | 0.064 / 0.142 / 0.313 / 0.714 | 29.7 [29.0, 32.3] ms | +18.4 ms |
+
+- **My profiles are 18 to 26 ms late here, by definition.** The proxy's truth is the first
+  sample of a 25 to 80 ms synthetic ramp; the chart landmark is a level on the vowel (section
+  5.2). Their F1 at 5 and 10 ms is therefore near zero.
+- **At 50 ms** the notes themselves score: `vocal_periodic` 0.877 and `vocal_periodic_broad`
+  0.880, against 0.749 for `split`.
+- **Rule 2** ranks `vocal_voicing` first on p95t (12.6 ms; beyond the interval against every
+  other profile). On this set p95t measures spread around a bias of 18 to 26 ms, not closeness
+  to the truth.
+- vocal_proxy does not test the chart landmark. It stays a smoke test (the notes are found)
+  and nothing more.
+
+### 4.8 Tier A gate at 6740d98
+
+- **Run.** Tier A, separated (`bench.sh tier_a`), all five profiles at 6740d98.
+- **Files.** `shared/cache/track_v/detect/tier_a_6740d98/files.txt`, with the gate output
+  (`gate.txt`) and the chart comparison (`same.txt`) beside it.
+- **Gate** (`split_bench.py gate`, p99 < 12 ms on tight truth, expert): **every profile passes**,
+  with drums 2.34 ms and bass 10.07 ms, the same for all five.
+- **Vocals are ungated:** Tier A has no vocals.
+- **The other parts are byte for byte the same.** Tier A songs have no vocal stem, so no vocal
+  events: `vocal_bench.py same` on `split` against each `split_vocal_*` profile finds 0 of 272
+  charts differ.
+- At bff2a1f, `vocal_bp_periodic` and `vocal_bp_periodic_broad` crashed on Tier A. With no
+  vocal stem, the parent class returns before writing `timing.json`, which they then read.
+  6740d98 returns no notes in that case (test `test_no_vocal_stem_gives_no_notes`).
+
 ## 5. Calibration and licences
 
 ### 5.1 The committed calibration: tier_b_vocal_construct's calibration singers
@@ -465,9 +707,13 @@ the lead merges it), at the chart landmark. The proxy numbers stay in the report
 
 | backend | code | model | licence |
 |---|---|---|---|
-| `vocal_bp_periodic` | own (`events_vocal_lib.py`, `events_vocal_bp.py`) | Basic Pitch (Spotify), `shared/envs/basic_pitch` | Apache-2.0 (Basic Pitch's repository, LICENSE); own code MIT as the project |
-| `vocal_bp_vop` | own (`events_vocal_vop.py`), method after Prasanna et al. (2009) | Basic Pitch | Apache-2.0 |
-| `vocal_voicing` | own (`events_vocal_voicing.py`), no model | none | MIT as the project |
+| `vocal_bp_periodic` | own (`events_vocal_lib.py`, `events_vocal_bp.py`) | Basic Pitch (Spotify), `shared/envs/basic_pitch` | Apache-2.0 (Basic Pitch's repository, LICENSE); own code MIT* |
+| `vocal_bp_periodic_broad` | own (`events_vocal_bp.py`) | Basic Pitch | Apache-2.0; own code MIT* |
+| `vocal_bp_vop` | own (`events_vocal_vop.py`), method after Prasanna et al. (2009) | Basic Pitch | Apache-2.0; own code MIT* |
+| `vocal_voicing` | own (`events_vocal_voicing.py`), no model | none | MIT* |
+
+\* MIT is what this repository's own backends record in `BackendInfo.license` (19 of them). The
+repository has no LICENSE file, so the project's licence itself is the human's to state.
 
 No generative model, separator or audio LLM is used anywhere near timing. The only learned
 model is Basic Pitch, a discriminative transcription model that proposes notes. Every time
@@ -498,9 +744,63 @@ hits. 13.2 % of the audio lies within ±15 ms of a drum hit.
 - The periodicity weight was meant to guard against bleed. On RWC-P it turned out to guard
   against unvoiced consonants instead (section 3.1).
 
-## 7. Can vocal timing reach 3 ms? What RWC-P can and cannot show
+## 7. Can vocal timing reach 3 ms?
 
-- **RWC-P cannot show it.** Its tight onsets lie on a 10 ms grid: each is the midpoint between
+**Short answer.** For most notes, yes; for the p95, not yet.
+- On the true vocal stem, `vocal_bp_periodic`'s median note is 1.2 to 1.4 ms from the tight
+  truth, and 85 to 87 % of notes are within 3 ms.
+- On the separated stem, the median is 1.5 to 1.9 ms, and 80 % (batch 1) or 64 % (batch 2)
+  are within 3 ms.
+- The p95 is 5.7 to 7.8 ms on true stems, and 7.4 (batch 1) or 19.6 ms (batch 2) separated. In the charts, with the
+  lattice and selector, p95t is 9.3 ms (true) and 15.6 ms (separated).
+- Every source of the tail found below is specific and measured. None is a limit of the
+  truth or of the onset definition, so this is not a proof that 3 ms is out of reach. It is a
+  list of what stands between here and 3 ms.
+
+**The truth that can show it.** The truth sub-agent's constructed set: real singers (vocadito,
+VocalSet), labelled at the sample level on the isolated voice. A note is tight only where the
+labeller is measured within 3 ms for its context (`docs/tracks/V/truth.md`).
+
+**Measured** (landmark analysis, `scripts/track_v/detect/landmarks.py`). Every note of the
+detector, no lattice or selector, matched one to one within 50 ms to the evaluation songs'
+tight notes. The shift is the median error on batch 1's calibration songs. Values are
+|error − shift| in ms. Files are in `shared/cache/track_v/detect/construct_030_2e347e2/`:
+`landmarks_evaluation_{vocadito,vocalset}.txt` (true) and
+`landmarks_evaluation_sep_{vocadito,vocalset,all}.txt` (separated).
+
+| `vocal_bp_periodic`, p95 / ≤ 3 ms | true, batch 1 | separated, batch 1 | true, batch 2 | separated, batch 2 |
+|---|---|---|---|---|
+| after silence | 5.5 / 0.89 | 7.4 / 0.85 | 5.1 / 0.91 | 10.8 / 0.61 |
+| after an unvoiced consonant | 3.8 / 0.87 | 8.1 / 0.79 | 4.2 / 0.92 | 12.1 / 0.71 |
+| after a voiced consonant | 7.8 / 0.78 | 6.6 / 0.78 | 7.5 / 0.86 | 16.9 / 0.68 |
+| legato | 2.2 / 0.95 | 12.2 / 0.71 | 35.0 / 0.70 | 35.4 / 0.40 |
+| **all** (p50) | **5.7 / 0.85** (1.2) | **7.4 / 0.80** (1.5) | **7.8 / 0.87** (1.4) | **19.6 / 0.64** (1.9) |
+
+Both batches separated: p50 1.6, p95 14.4 ms, 0.73 within 3 ms. Basic Pitch's attack times
+(the shipped timing) on the same separated notes: p95 40.4 (batch 1) and 40.7 ms (batch 2),
+0.24 and 0.18 within 3 ms.
+
+**What stands between here and 3 ms**, largest first:
+1. **Separation, on batch 2's singers.**
+   - On batch 1 (vocadito singers) the separated stem costs little: p95 5.7 → 7.4 ms, 85 → 80 %
+     within 3 ms.
+   - On batch 2 (VocalSet singers) it costs a lot: p95 7.8 → 19.6 ms, 87 → 64 %, in every
+     context. The charts show the same (p95t 5.7 → 8.5 ms against 12.1 → 19.3 ms; 4.6).
+   - The truth sub-agent measures the separator itself, per vocal source (labeller on
+     separated against true stems, `docs/tracks/V/truth.md` section 6). A detector cannot
+     recover what the separator moves.
+2. **Legato transitions.** The midpoint rule holds on batch 1 (p95 2.2 ms) and fails on part
+   of batch 2 (p95 35 ms; 23 notes), even on true stems. Not yet inspected note by note.
+3. **Voiced consonants** (nasals, approximants). The vowel band and the truth's filters
+   brought them down: p95 22.8 ms with the broadband rule on 0.2.0's calibration songs (4.3),
+   7.5 to 7.8 ms now on the evaluation songs. The consonant-to-vowel boundary is still the
+   widest context after legato.
+4. **The selector's choice among Basic Pitch's notes.** On batch 2, 5 of the chart's 16 tight
+   errors over 8 ms are a short scoop or consonant note kept in place of the detector's
+   correct note just after it (4.5). This can be fixed in the backend.
+
+**Why RWC-P cannot show it.**
+- Its tight onsets lie on a 10 ms grid: each is the midpoint between
   AIST's last unvoiced and first voiced F0 frame (`src/m2m/tier_b_rwc_p_split.py`).
   - Measured: the 1150 tight onsets of the 30 songs take one or two phases modulo 441
     samples (10 ms) per song.
@@ -509,23 +809,9 @@ hits. 13.2 % of the audio lies within ±15 ms of a drum hit.
   - On top of that comes the annotation itself: an F0 tracker's voicing decision, corrected by
     hand, which "still includes some errors" (Goto 2006).
   - RWC-P therefore ranks detectors well at 10 ms and above. It cannot separate 3 ms from 5 ms.
-- **Where the detectors stand on RWC-P.** Dev harness, all 30 songs, vowel-onset timings
-  matched at 50 ms:
-  - median |error − mean|: about 5 ms (`vocal_bp_periodic`, `vocal_voicing`), against 9.6 ms
-    for Basic Pitch's own times;
-  - p95: 20 to 24 ms, against 33 ms.
-- **What limits the p95.**
-  - Per-song offsets explain little. The song medians have an SD of 4.1 ms; removing them
-    moves p95 from 21.6 to 21.0 ms.
-  - The tail is per note. In the cases inspected, the stem's periodic power rises gradually
-    (breathy or nasal onsets, soft re-entries) or the vocal stem is noisy, and the F0 track's
-    first voiced frame and the 13 dB-below-peak level disagree by 15 to 40 ms. Those are
-    definition differences as much as errors, and the truth set's landmark study (truth
-    sub-agent) measures how far apart the landmarks are.
-- **What would show 3 ms:** truth known to better than 1 ms at a named landmark: the truth
-  sub-agent's constructed set, with exact syllables and real singers. The detectors here take
-  the landmark's parameters (level, band, peak rule) so they can follow that definition (section
-  2).
+
+**Where the detectors stand on RWC-P** (separated, the pipeline, 4.4): the best p95t is
+`vocal_voicing`'s 20.9 ms; `vocal_bp_periodic` reaches 24.7 ms, against 34.2 ms for `split`.
 
 ## 8. What failed
 
@@ -538,6 +824,8 @@ hits. 13.2 % of the audio lies within ±15 ms of a drum hit.
   - On speech, independent re-measurements put this method at 51 to 60 % within 10 ms on TIMIT
     (Tripathi & Rao 2022; Sharma & Prasanna 2017).
   - The steepest rise is a poor landmark for sung attacks, which rise over 20 to 80 ms.
+  - On the constructed set it is the worst of my four too: chart p95t 36.1 ms separated, no
+    better than `split` (4.6).
 - **Flux-based timing for vocals.**
   - `bp_noteband` (E-band) and `bp_fluxpair` (SuperFlux, as in SPLIT's E-pair) on the vocal
     stem: p95t 34.5 and 33.3 ms on the dev half, no better than Basic Pitch's frame (31.7 ms).
@@ -552,43 +840,96 @@ hits. 13.2 % of the audio lies within ±15 ms of a drum hit.
   Scoops split into two notes are the likely cause: an open question.
 - **Filtering Basic Pitch's notes by amplitude, onset activation or length:** all graded, no
   threshold separates matched from unmatched notes; left to the selector, whose job it is.
-- **Removing per-song offsets:** not worth it (section 7).
+- **Removing per-song offsets** (RWC-P, dev harness, all 30 songs): the song medians have an
+  SD of 4.1 ms, and removing them moves `vocal_bp_periodic`'s p95 from 21.6 to 21.0 ms. The
+  tail is per note, not per song.
 
-## 9. Open questions
+## 9. Open questions and proposals
 
-- The final landmark and its parameters (level, band, attack peak) come from the truth
-  sub-agent and the lead. The detectors' `fraction`, `band_hz` and `peak` take them.
-- Calibration on the constructed set's calibration singers replaces the proxy calibration,
-  which is a definition mismatch (section 5).
-- The two couplings of vocal events to the other parts (section 4.2) need a decision.
-- Basic Pitch's legato and scoop notes on real singing: merge a short scoop into the note it
-  leads into?
-- `vocal_voicing` on stems with backing vocals: harmonies read as unvoiced (low correlation),
-  which helps precision but can drop lead notes sung over a harmony.
+- **Ship `vocal_bp_periodic`** as the vocal timing (profile `split_vocal_periodic`): the final
+  ranking's winner (4.6). The lead's call.
+- **The two couplings** of vocal events to the other parts' charts (4.2) need a decision. Any
+  new vocal timing changes a few notes of the other parts.
+- **Rule 2's second key and sparse vocal charts** (4.5).
+  - `vocal_voicing` wins every F1t tie-break while charting a third as many notes as the truth
+    has onsets: 594 against 1852 on the constructed set, 1607 against 3141 on RWC-P.
+  - Against all truth it is behind `vocal_periodic`: F1 at 10 ms 0.367 against 0.440 (true
+    stems), 0.338 against 0.432 (separated).
+  - For a part whose tight truth is a minority of its onsets (vocals: 568 of 1852 here), a
+    proposed diff to `bench/BENCHMARK.md`, decision rule 2:
+
+    ```diff
+        Split charts rank per instrument on the hardest tier, on truth known to 3 ms:
+        `part_timing_p95_ms_tight`, then `part_f1_tight_10ms`, then cost, then licence class.
+    +   Where tight truth is under half of a part's truth onsets, the second key is
+    +   `part_f1_10ms` (all truth) instead, and `part_f1_tight_10ms` is reported beside it.
+    ```
+
+    Under it the final ranking picks `vocal_periodic` on the second key, not on cost: F1 at
+    10 ms +0.094 over `vocal_voicing` [+0.053, +0.133]
+    (`construct_030_6740d98/construct030all+sep.evaluation.rank_f1all.txt`).
+- **Scoop notes.** Basic Pitch often emits a short note (a scoop or a voiced consonant) 25 to
+  50 ms before the vowel's note.
+  - At expert, the selector sometimes keeps it instead of the right one: 5 of batch 2's 16 tail
+    errors (4.5).
+  - Proposal, in `vocal_bp_periodic` (a backend may choose its notes; the selector stays
+    untouched): merge a note shorter than about 60 ms into the note it leads into, keeping the
+    later time.
+  - On RWC-P, dropping Basic Pitch's legato notes outright cost vocal_proxy's real glides (8),
+    so the merge must be by length and adjacency, not by legato alone.
+- **Legato on VocalSet singers** (p95 35 ms on true stems, 23 notes): inspect the transitions
+  one by one. Is the midpoint rule wrong for slow glides, or is Basic Pitch's note boundary?
+- **`vocal_voicing` on stems with backing vocals.** Harmonies read as unvoiced (low
+  correlation). That helps precision, but can drop lead notes sung over a harmony.
+- **Calibration spread.** Every backend's song-to-song spread is 1.9 to 6.2 ms, over the 1 ms
+  stability rule (5.1). Its source is not measured.
 
 ## 10. Reproduction
 
 All commands run from the repository root, inside the dev shell (`direnv exec . <cmd>`
-otherwise).
+otherwise). Benches run from a detached checkout of the commit, so results carry a clean stamp;
+`construct.sh bench` makes one. Never wrap a separating run in `flock`.
 
 - **Unit tests:** `pytest tests/test_events_vocal.py`.
-- **Calibration** (the six vox cases of vocal_proxy):
-  `m2m calibrate events.<key> --dataset shared/datasets/vocal_proxy --cases
-  vox_detached_84/vox,vox_detached_120/vox,vox_detached_150/vox,vox_legato_96/vox,vox_legato_120/vox,vox_legato_132/vox`.
-- **Benches, one command per dataset.**
-  - Run from a detached checkout of the commit, so that results carry a clean stamp:
-    `BENCH_TREE=<checkout> scripts/track_v/detect/bench.sh rwc|proxy|proxy_sep|tier_a|tier_a_struct
-    split split_vocal_periodic split_vocal_voicing ...`.
+- **Constructed set, one command per step** (`scripts/track_v/detect/construct.sh`; its header
+  documents the steps).
+  - **Calibration** (5.1), on build_0.2.1's calibration group:
+    `DATA=shared/cache/track_v/truth/build_0.2.1 scripts/track_v/detect/construct.sh 5c2327c
+    build calibrate commit`.
+  - **True stems, 40 songs** (4.5):
+    `TAG=construct030all RUNS=construct DATA=shared/datasets/tier_b_vocal_construct
+    BENCH_ROOT=<scratch dir> scripts/track_v/detect/construct.sh d66f696 bench score landmarks`.
+  - **Separated, the 20 evaluation songs** (4.6, the final ranking):
+    `TAG=construct030all RUNS= SEP=1 DATA=shared/datasets/tier_b_vocal_construct
+    BENCH_ROOT=<scratch dir> scripts/track_v/detect/construct.sh d66f696 bench score`.
+    - `bench.sh construct_sep` hard-links each song that the truth sub-agent has finished
+      separating (`shared/cache/track_v/truth/split_work`) into
+      `shared/cache/track_v/detect/work_construct_sep`, on every call.
+    - A song whose separation is not finished there is separated again by the bench.
+  - **Batch 1 against build_0.2.1** (tempo oracle and voice-only runs at bff2a1f):
+    `DATA=shared/cache/track_v/truth/build_0.2.1 scripts/track_v/detect/construct.sh 5c2327c
+    bench score landmarks`, with `SEP=1` for the separated run.
+  - The score step writes ci and rank tables per set (all songs, evaluation, and each batch by
+    `vocal_bench.py subset --match`) into `shared/cache/track_v/detect/construct_<v>_<sha>/`.
+- **Landmarks per batch** (4.5, 7):
+  `scripts/track_v/detect/landmarks.py vocal_bp_periodic vocal_bp_periodic_broad vocal_voicing
+  vocal_bp_vop [bp_attack] --dataset shared/datasets/tier_b_vocal_construct --score-group
+  evaluation --match '_vs/' --shift-match '^Track[0-9]+/'`.
+  - Batch 1: `--match '^Track[0-9]+/'`.
+  - Separated stems: add `--signal sep:shared/cache/track_v/detect/work_construct_sep`.
+- **Other datasets:**
+  - `BENCH_TREE=<checkout> scripts/track_v/detect/bench.sh rwc|proxy|tier_a <profiles>`;
+    results in `shared/results/SPLIT/vocal_<name>+<suffix>/`.
   - A new dataset in Tier A layout:
     `WORK=<own dir> SUFFIX=<name> scripts/track_v/detect/bench.sh <dataset dir> <profiles>`.
-  - Results go to `shared/results/SPLIT/vocal_<name>+<suffix>/`.
-- **Scoring:**
+- **Scoring by hand:**
   - `scripts/split_bench.py ci|compare|rank <files> --keys
     f1_tight_5ms,f1_tight_10ms,f1_tight_20ms,f1_tight_50ms,timing_p95_ms_tight,timing_bias_ms_tight`;
   - `scripts/track_v/detect/vocal_bench.py debias <files> --dataset <dataset>` (bias removed);
+  - `vocal_bench.py subset <files> --match REGEX --tag TAG` (a batch);
   - `vocal_bench.py same A B` (the other parts);
   - `split_bench.py gate <files> --dataset shared/datasets/tier_a`.
-- **Dev harness** (no pipeline, Basic Pitch notes cached under
+- **Dev harness** (no pipeline; Basic Pitch notes cached under
   `shared/cache/track_v/detect/bp/`):
   - `scripts/track_v/detect/devrun.py 'KEY:param=value;...' ... --data
     rwc|rwc_dev|rwc_test|proxy_vox|proxy_mix|<dir>`;

@@ -20,8 +20,8 @@
 #                      the case's stems: the vocal stem is the voice itself);
 #                      suffix construct_voice+oracle_tempo_stems
 #   construct_sep      flac items, separated stems reused from the truth sub-agent's split run
-#                      (a `cp -al` copy of shared/cache/track_v/truth/split_work), tempo
-#                      detected; suffix construct+sep
+#                      (hard links of each finished song of shared/cache/track_v/truth/split_work,
+#                      added on every call), tempo detected; suffix construct+sep
 #   <path>     any split dataset (Tier A layout); WORK and SUFFIX from the environment
 # CASES (comma-separated case ids), when set, restricts any dataset to those cases.
 #
@@ -32,6 +32,12 @@
 # first use). Profiles run one after another (split_bench reads each chart right after its run).
 # While shared/cache/track_v/detect/STOP exists, a call exits at once (to drain a queue of calls).
 set -euo pipefail
+
+has_stems() {  # a finished separation in the song work dir $1
+  local f
+  for f in "$1"/10_stems/*/stage.json; do [ -e "$f" ] && return 0; done
+  return 1
+}
 
 main() {  # one function, read whole before it runs: editing this file mid-run is then safe
 here="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -98,7 +104,19 @@ case "$ds" in
     work="${WORK:-$cache/work_construct_sep}"
     suffix="${SUFFIX:-construct+sep}"
     variants=(--variants flac)
-    if [ ! -e "$work" ]; then cp -al "$shared/cache/track_v/truth/split_work" "$work"; fi
+    # Link in each song the truth sub-agent has finished separating (10_stems/<sep>/stage.json):
+    # new songs, and songs first copied while their separation was still running (a copy made
+    # then keeps an empty stems directory, and the bench would separate that song again).
+    src="$shared/cache/track_v/truth/split_work"
+    mkdir -p "$work"
+    for d in "$src"/*/; do
+      b="$(basename "$d")"
+      has_stems "$src/$b" || continue
+      if ! has_stems "$work/$b"; then
+        rm -rf "${work:?}/$b"
+        cp -al "$src/$b" "$work/$b"
+      fi
+    done
     ;;
   *)
     data="$ds"

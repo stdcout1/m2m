@@ -16,6 +16,7 @@ Usage: landmarks.py METHOD ... [--dataset shared/datasets/tier_b_vocal_construct
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -55,11 +56,34 @@ def main(argv=None) -> int:
         default="evaluation",
         help="the group whose errors are reported (calibration: to choose parameters there)",
     )
+    ap.add_argument(
+        "--signal",
+        default="true",
+        help="true (the true vocal stem) or sep:<work dir> (the separated one; scored songs only)",
+    )
+    ap.add_argument("--match", help="report only songs whose item id matches this regex")
+    ap.add_argument(
+        "--shift-match", help="take each shift from calibration songs whose item id matches"
+    )
     a = ap.parse_args(argv)
     root = Path(a.dataset)
     index = read_json(root / "index.json")
     group_of = {c: g for g, v in index["groups"].items() for c in v["cases"]}
-    items = [it for it in dl.load_proxy("flac", "true", root=root)]
+    # a separated stem exists only for the scored songs: take the shifts from the true stems
+    cal = (
+        None
+        if a.signal == "true"
+        else dl.load_proxy(
+            "flac", "true", root=root, cases={c for c, g in group_of.items() if g == "calibration"}
+        )
+    )
+    items = dl.load_proxy(
+        "flac",
+        a.signal,
+        root=root,
+        cases=None if cal is None else {c for c, g in group_of.items() if g == a.score_group},
+    )
+    items = (cal or []) + items
     notes = {}
     for it in items:
         case = it.id.split("/")[0]
@@ -75,6 +99,10 @@ def main(argv=None) -> int:
             tight = notes[it.id]
             ref = np.array([n["chart_time"] for n in tight], dtype=float)
             g = group_of[it.id.split("/")[0]]
+            if g == a.score_group and a.match and not re.search(a.match, it.id):
+                g = "unscored"
+            if g == "calibration" and a.shift_match and not re.search(a.shift_match, it.id):
+                g = "unscored"
             for i, j in metrics._match(ref, est, it.sr, 50):
                 for k in LANDMARKS:
                     t = landmark(tight[i], k)
