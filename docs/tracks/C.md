@@ -2498,7 +2498,8 @@ the version 3 runs' events. The benches and the paired bootstraps ran on a clean
 
 Version 5: rebased onto main past `9b0390d` (`3a7a3ff`). `76fa5ea` (`ride_lane`, split_v1
 0.10.0, heuristic_v1 1.4.1, the exporter's ride maps, the profile `split_ride_lane`), `3d1ab24`
-(easy changes only lanes, split_v1 0.10.1, heuristic_v1 1.4.2) and `f231315` (`m2m.replay`).
+(easy changes only lanes, split_v1 0.10.1, heuristic_v1 1.4.2), `f231315` (`m2m.replay`) and
+`e8faec4` (`whole_song` merges the ladder key by key).
 The two rock lattices ran at `76fa5ea` with this section's scratch profiles (the `src/m2m/replay.py`
 and its test untracked then; no source file changed during the runs). The per-tier numbers are
 selections at `3d1ab24` replayed on them.
