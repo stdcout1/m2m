@@ -296,7 +296,7 @@ def test_v3_profiles_repeat_splits_settings():
     """A profile's `select` replaces its parent's whole: the candidates repeat split's settings
     and differ from each other only in the rule."""
     base = load_profile("split").select.params
-    for rule in RULES:
+    for rule in ("layered", "prominent", "pulse_changes", "melody"):
         cand = load_profile(f"v3_{rule}").select.params
         assert cand["mix_rule"] == rule
         for k, v in base.items():
@@ -304,6 +304,56 @@ def test_v3_profiles_repeat_splits_settings():
         assert {k: v for k, v in cand.items() if k != "mix_rule"} == V3
     whole = load_profile("v3_whole_cut").select.params
     assert whole["hold_mode"] == "fit" and whole["hold_truncate"] and whole["ladder"]
+
+
+def test_v4_profile_is_v3_with_pulse_lead_on_v3s_events():
+    """v4_pulse_lead: v3_layered's selection with the rule `pulse_lead`, over the events of
+    the v3 runs (split_vocal_fluxpair), so it pairs with v3's results and the human's clips."""
+    v4 = load_profile("v4_pulse_lead")
+    assert {k: v for k, v in v4.select.params.items() if k != "mix_rule"} == V3
+    assert v4.select.params["mix_rule"] == "pulse_lead"
+    assert v4.resolved()["events"] == load_profile("split_vocal_fluxpair").resolved()["events"]
+
+
+def _slot(beat, phrase=0):
+    from m2m.backends.select_heuristic import Slot
+
+    return Slot(Fraction(beat), 0, [], phrase=phrase)
+
+
+def test_pulse_lead_takes_turns_per_phrase():
+    """`_interleave`: per phrase the pulse has `lead_share` of the first slots, each class in
+    its own score order; a slot plays the note of the class that placed it; whatever is in
+    neither class comes after both."""
+    pool = [_slot(b) for b in range(10)]
+    ev = {b: {"id": f"e{b}"} for b in range(10)}
+    mine = {Fraction(b): [Source("x", "c", {}, ev[b])] for b in range(10)}
+    pulse = {f"e{b}" for b in range(4)}  # the best scores
+    lead = {f"e{b}" for b in range(4, 8)}
+    shared = {Fraction(b): 5.0 - 0.1 * b for b in range(10)}
+    sets = {"pulse": pulse, "lead": lead}
+    for share, want in ((0.5, 2), (0.75, 3), (0.25, 1)):
+        d = Deriver({"rule": "pulse_lead", "lead_share": share})
+        lift, prefer = d._interleave(pool, mine, shared, sets)
+        order = sorted(pool, key=lambda s: -(shared[s.beat] + lift[s.beat]))
+        top4 = [f"e{s.beat}" for s in order[:4]]
+        assert sum(e in pulse for e in top4) == want, share
+        assert [f"e{s.beat}" for s in order[-2:]] == ["e8", "e9"]  # neither: last
+        assert all(prefer[Fraction(b)] is pulse for b in range(4))
+        assert all(prefer[Fraction(b)] is lead for b in range(4, 8))
+        # within a class, its own score order
+        assert [e for e in map(lambda s: f"e{s.beat}", order) if e in lead] == sorted(lead)
+
+
+def test_pulse_lead_plays_the_pulse_and_a_part_that_is_not_drums(tmp_path):
+    """On the fixture: every easy whole-song note is the pulse (kick, snare, crash) or the
+    phrase's leader, never the drums as leader; both have notes."""
+    charts, inp, _ = run_split(tmp_path, kick_808_events(), v3_params("pulse_lead"))
+    by_id = {e["id"]: e for e in [*inp.events, *(inp.split_events or [])]}
+    mix = by_inst(charts)[split.MIX]["easy"]
+    pulse = [n for n in mix["notes"] if by_id[n["event"]]["class"] in ("kick", "snare", "cymbal")]
+    rest = [by_id[n["event"]]["stem"] for n in mix["notes"] if n not in pulse]
+    assert pulse and rest and "drums" not in rest
 
 
 def test_deriver_single_lane_merges_the_other_sources(tmp_path):
@@ -373,7 +423,7 @@ def test_repeats_share_the_rules_lift(tmp_path, monkeypatch):
     still score the same in both choruses, as repeated sections share the lift as they share
     scores, so a repeat keeps its positions."""
 
-    def first_chorus_offbeats(self, inp, top, slots, bars, tm, diag):
+    def first_chorus_offbeats(self, inp, top, slots, bars, tm, diag, phrases=()):
         return {
             x.event["id"]
             for s in slots

@@ -168,7 +168,8 @@ class SplitSelector(SelectorBackend):
         #        the instrument charts; m2m.backends.derive); the same charts without them;
         # 0.9.0: with `piece_charts`, the piece charts are charts of the file (`piece`), not
         #        `stats.pieces`; derived notes name their source (`from`), as the contract
-        #        allows since 2e37ac3; the same notes otherwise, and the default's charts;
+        #        allows since 2e37ac3; `mix_rule: pulse_lead` (version 4); the same notes
+        #        otherwise, and the default's charts;
         version="0.9.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",

@@ -38,6 +38,13 @@ notes; it never creates or moves a time (CLAUDE.md, invariant 2).
    - `melody`: per bar, the vocals when they have notes in it, else the pitched part of
      `melody_parts` with the most strength times confidence there (kept unless another beats
      it by `layer_switch_margin`). Its notes come first.
+   - `pulse_lead` (version 4: the human's ear picked `pulse_changes` on bladee, `layered` on
+     RWC_P037, and "a mix" of the two on Highway to Hell): the pulse, every note of
+     `pulse_classes` (kick, snare, crash), under the leader, per phrase layered's leader among
+     the stems that are not drums (`lead_exclude`; no layer bonus). Both come first, and per
+     phrase they take turns: the pulse has `lead_share` (half) of the first slots and the
+     leader the rest, each its best-scored slots first (`_interleave`); a slot plays the note
+     of the one that placed it.
 4. Notes. Each names its source note, `from: {chart, event}` (spec/FORMAT.md, charts).
    - Single lane (`lanes: null`, the whole song): one note per chosen slot, the source note the
      rule puts first, then a hold, then the best event score; the slot's other source events
@@ -69,9 +76,10 @@ from m2m.jsonio import write_json
 from m2m.stages import StageInputs
 from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat
 
-RULES = ("layered", "prominent", "pulse_changes", "melody")
+RULES = ("layered", "prominent", "pulse_changes", "melody", "pulse_lead")
 DRUM_LANES = {"kick": 0, "snare": 1, "hihat": 2, "tom": 3, "cymbal": 4}  # m2m.split's
 PULSE = ("kick", "snare")
+INTERLEAVE = 1000.0  # pulse_lead: the priority span of a phrase's first slots (>> any score)
 
 
 @dataclass
@@ -103,6 +111,11 @@ class Deriver(HeuristicSelector):
             "default": ["kick", "snare", "cymbal", "hihat", "tom"],
         },
         "stems_of": {},  # part -> stems (prominent); default: the stem of the same name
+        # pulse_lead: the pulse's drum classes, the stems that never lead (they are the
+        # pulse), and the pulse's share of each phrase's first notes (the leader has the rest)
+        "pulse_classes": ["kick", "snare", "cymbal"],
+        "lead_exclude": ["drums"],
+        "lead_share": 0.5,
     }
 
     def derive(
@@ -151,8 +164,11 @@ class Deriver(HeuristicSelector):
         diag: dict = {"rule": p["rule"]}
         if p["rule"] == "layered":
             self._layers(phrases, sections, groups, hardest, span_s)
+        elif p["rule"] == "pulse_lead":
+            self._leaders(phrases, sections, groups, hardest, span_s, diag)
         self._share_scores(slots, groups)
-        first = self._firsts(inp, top, slots, bars, tm, diag)
+        first = self._firsts(inp, top, slots, bars, tm, diag, phrases)
+        sets = diag.pop("sets", None)
         shared = {s.beat: s.score for s in slots}
 
         out: dict[str, dict] = {}
@@ -160,14 +176,20 @@ class Deriver(HeuristicSelector):
         chosen_by: dict[str, list[Slot]] = {}
         member_of = {m: gi for gi, g in enumerate(groups) for m in g}
         pool = slots
+        prefer_by: dict[str, dict[Fraction, set[str]]] = {}
         for t in order:
             name = t["tier"]
             mine = at[name]
             pool = [s for s in pool if s.beat in mine]
-            lift = {
-                s.beat: p["rule_lift"] if any(x.event["id"] in first for x in mine[s.beat]) else 0.0
-                for s in pool
-            }
+            if p["rule"] == "pulse_lead":
+                lift, prefer_by[name] = self._interleave(pool, mine, shared, sets)
+            else:
+                lift = {
+                    s.beat: p["rule_lift"]
+                    if any(x.event["id"] in first for x in mine[s.beat])
+                    else 0.0
+                    for s in pool
+                }
             # Repeats share the lift as they share scores, so they keep the same positions.
             pooled: dict[tuple[int, Fraction], list[Slot]] = defaultdict(list)
             for s in pool:
@@ -192,9 +214,12 @@ class Deriver(HeuristicSelector):
         pick: dict[Fraction, Source] = {}
         for t in reversed(order):
             name = t["tier"]
+            prefer = prefer_by.get(name, {})
             for s in chosen_by[name]:
                 if s.beat not in pick:
-                    pick[s.beat] = self._pick(s, at[name][s.beat], first, phrases)
+                    pick[s.beat] = self._pick(
+                        s, at[name][s.beat], first, phrases, prefer.get(s.beat)
+                    )
         # Kit lanes: a slot keeps the piece notes an easier tier played there (tiers nest).
         kept: dict[Fraction, set[str]] = defaultdict(set)
         made = {}
@@ -213,12 +238,43 @@ class Deriver(HeuristicSelector):
 
     # -- rules ------------------------------------------------------------------------- #
 
-    def _firsts(self, inp, top, slots, bars: BarGrid, tm: TempoMap, diag: dict) -> set[str]:
+    def _leaders(self, phrases, sections, groups, hardest, span_s, diag: dict) -> None:
+        """Rule `pulse_lead`: per phrase, layered's leader among the stems not in
+        `lead_exclude` (their layer prior 0), without its layer bonus (the scores stay)."""
+        p = self.params
+        keep = dict(p["layer_prior"]), p["layer_bonus"]
+        try:
+            p["layer_prior"] = {**keep[0], **dict.fromkeys(p["lead_exclude"], 0.0)}
+            p["layer_bonus"] = 0.0
+            self._layers(phrases, sections, groups, hardest, span_s)
+        finally:
+            p["layer_prior"], p["layer_bonus"] = keep
+        for ph in phrases:  # an excluded stem leads only where nothing else plays
+            if ph.layer in p["lead_exclude"]:
+                ph.layer = None
+        diag["leaders"] = [[fraction_to_beat(ph.start), ph.layer] for ph in phrases]
+
+    def _firsts(
+        self, inp, top, slots, bars: BarGrid, tm: TempoMap, diag: dict, phrases=()
+    ) -> set[str]:
         """Event ids the rule puts first (from the hardest tier's source notes)."""
         rule = self.params["rule"]
         srcs = [x for s in slots for x in top[s.beat]]
         if rule == "layered":
             return set()
+        if rule == "pulse_lead":
+            classes = set(self.params["pulse_classes"])
+            pulse = {x.event["id"] for x in srcs if x.event["class"] in classes}
+            lead = {
+                x.event["id"]
+                for s in slots
+                for x in top[s.beat]
+                if phrases[s.phrase].layer is not None
+                and x.event["stem"] == phrases[s.phrase].layer
+            }
+            diag["pulse"], diag["lead"] = len(pulse), len(lead)
+            diag["sets"] = {"pulse": pulse, "lead": lead}
+            return pulse | lead
         if rule == "pulse_changes":
             pulse = {x.event["id"] for x in srcs if x.event["class"] in PULSE}
             change = self._changes(srcs)
@@ -343,14 +399,50 @@ class Deriver(HeuristicSelector):
 
     # -- notes ------------------------------------------------------------------------- #
 
-    def _pick(self, s: Slot, cands: list[Source], first: set[str], phrases) -> Source:
-        """The source note a slot plays: the rule's first, then the phrase's layer
-        (`layered`), then a hold, then the best event score."""
-        layer = phrases[s.phrase].layer if self.params["rule"] == "layered" else None
+    def _interleave(self, pool, mine, shared, sets) -> tuple[dict, dict]:
+        """Rule `pulse_lead`: per phrase, the pulse slots and the leader's slots each in score
+        order, merged so that the pulse has `lead_share` w of every phrase's first slots: rank
+        i of a class with share q comes at (i + 1/2) / q. The lift is rule_lift plus a priority
+        by that order wide enough to outweigh any score; a slot plays the note of the class
+        that placed it (`prefer`)."""
+        p = self.params
+        w = float(p["lead_share"])
+        lift = {s.beat: 0.0 for s in pool}
+        prefer: dict[Fraction, set[str]] = {}
+        by_phrase: dict[int, list[Slot]] = defaultdict(list)
+        for s in pool:
+            by_phrase[s.phrase].append(s)
+        for slots in by_phrase.values():
+            keys: dict[Fraction, tuple[float, str]] = {}
+            for name, q in (("pulse", w), ("lead", 1.0 - w)):
+                if q <= 0:
+                    continue
+                mem = [s for s in slots if any(x.event["id"] in sets[name] for x in mine[s.beat])]
+                mem.sort(key=lambda s: (-shared[s.beat], s.beat))
+                for i, s in enumerate(mem):
+                    k = (i + 0.5) / q
+                    if s.beat not in keys or k < keys[s.beat][0]:
+                        keys[s.beat] = (k, name)
+            if not keys:
+                continue
+            top = max(k for k, _n in keys.values()) + 1.0
+            for b, (k, name) in keys.items():
+                lift[b] = p["rule_lift"] + INTERLEAVE * (1.0 - k / top)
+                prefer[b] = sets[name]
+        return lift, prefer
+
+    def _pick(self, s: Slot, cands: list[Source], first: set[str], phrases, prefer=None) -> Source:
+        """The source note a slot plays: the rule's first (of the class that placed the slot,
+        `pulse_lead`), then the phrase's layer (`layered`, `pulse_lead`), then a hold, then the
+        best event score."""
+        layer = (
+            phrases[s.phrase].layer if self.params["rule"] in ("layered", "pulse_lead") else None
+        )
 
         def key(x: Source):
             return (
                 x.event["id"] in first,
+                prefer is not None and x.event["id"] in prefer,
                 layer is not None and x.event["stem"] == layer,
                 x.note["type"] == "hold",
                 self._event_score(x.event, s),
