@@ -22,7 +22,7 @@ the others).
 
 Usage:
   vocal_bench.py debias A.split.json ... --dataset D [--tier expert] [--shift-from GROUP]
-  vocal_bench.py subset A.split.json ... --dataset D --group GROUP
+  vocal_bench.py subset A.split.json ... --dataset D --group GROUP [--match RE --tag TAG]
   vocal_bench.py same A.split.json B.split.json
 """
 
@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -79,17 +80,20 @@ def summary(songs: dict) -> dict:
 
 def cmd_subset(a) -> int:
     ids = group_items(Path(a.dataset), a.group)
+    if a.match:  # only the items whose id matches (e.g. one batch of the dataset)
+        ids = {i for i in ids if re.search(a.match, i)}
+    tag = a.tag or a.group
     for path in a.files:
         doc = load(path)
         songs = {k: v for k, v in doc["songs"].items() if k in ids}
         out = {
             **{k: v for k, v in doc.items() if k not in ("songs", "summary", "presence")},
-            "subset": {"group": a.group, "from": str(path), "songs": len(songs)},
+            "subset": {"group": a.group, "match": a.match, "from": str(path), "songs": len(songs)},
             "presence": sm.presence(list(songs.values())),
             "summary": summary(songs),
             "songs": songs,
         }
-        dst = Path(path).with_name(Path(path).name.replace(".split.json", f".{a.group}.split.json"))
+        dst = Path(path).with_name(Path(path).name.replace(".split.json", f".{tag}.split.json"))
         write_json(dst, out)
         print(f"{dst}: {len(songs)} songs")
     return 0
@@ -223,6 +227,8 @@ def main(argv=None) -> int:
     g.add_argument("files", nargs="+")
     g.add_argument("--dataset", required=True)
     g.add_argument("--group", required=True)
+    g.add_argument("--match", help="regular expression: keep only the item ids it matches")
+    g.add_argument("--tag", help="the output's tag (default: the group)")
     g.set_defaults(func=cmd_subset)
     s = sub.add_parser("same")
     s.add_argument("a")

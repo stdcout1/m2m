@@ -29,6 +29,11 @@
 #              the refiners start from) against every landmark, shift from the calibration
 #              group, errors on the evaluation group; into the same directory.
 #
+# RUNS (default "construct construct_tempo construct_voice"; may be empty) chooses the true-stem
+# runs of the bench step.
+# TAG (default construct<v>) names the runs (variants vocal_<name>+<TAG>...): give a new TAG when
+# the same truth version is benched on another set of songs, so kept charts are not overwritten.
+#
 # The tree must be clean for merge, calibrate and bench (no tracked edits while a bench runs).
 set -euo pipefail
 
@@ -82,6 +87,7 @@ for step in "${steps[@]}"; do
         data="$cache/tier_b_vocal_construct_${v//./}"
       fi
       vv="${v//./}"
+      tag="${TAG:-construct$vv}"
       view="$cache/calib_construct_$vv"
       ;;&
     build)
@@ -128,17 +134,21 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
       if [ ! -e "$tree" ]; then git worktree add --detach "$tree" "$sha"; fi
       rm -f "$cache/STOP"
       export BENCH_TREE="$tree" CONSTRUCT="$data"
-      # shellcheck disable=SC2086
-      SUFFIX="construct$vv+oracle_stems" scripts/track_v/detect/bench.sh construct $profiles
-      # shellcheck disable=SC2086
-      SUFFIX="construct$vv+oracle_tempo_stems" scripts/track_v/detect/bench.sh construct_tempo $profiles
-      # shellcheck disable=SC2086
-      SUFFIX="construct${vv}_voice+oracle_tempo_stems" scripts/track_v/detect/bench.sh construct_voice $profiles
+      for run in ${RUNS-construct construct_tempo construct_voice}; do
+        case "$run" in
+          construct) sfx="$tag+oracle_stems" ;;
+          construct_tempo) sfx="$tag+oracle_tempo_stems" ;;
+          construct_voice) sfx="${tag}_voice+oracle_tempo_stems" ;;
+          *) echo "unknown run $run" >&2; exit 2 ;;
+        esac
+        # shellcheck disable=SC2086
+        SUFFIX="$sfx" scripts/track_v/detect/bench.sh "$run" $profiles
+      done
       if [ "${SEP:-0}" = 1 ]; then
         eval_cases="$(py -c 'import json,sys; print(",".join(json.load(open(sys.argv[1]))["groups"]["evaluation"]["cases"]))' \
           "$data/index.json" | tail -n 1)"
         # shellcheck disable=SC2086
-        CASES="$eval_cases" SUFFIX="construct$vv+sep" scripts/track_v/detect/bench.sh construct_sep $profiles
+        CASES="$eval_cases" SUFFIX="$tag+sep" scripts/track_v/detect/bench.sh construct_sep $profiles
       else
         echo "construct_sep skipped (SEP=1 once the separated stems are complete)"
       fi
@@ -149,7 +159,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
       mkdir -p "$out"
       # shellcheck disable=SC2086
       py scripts/track_v/detect/construct_score.py --dataset "$data" --sha "$sha" --out "$out" \
-        --suffixes "construct$vv+oracle_stems,construct$vv+oracle_tempo_stems,construct${vv}_voice+oracle_tempo_stems,construct$vv+sep" \
+        --suffixes "$tag+oracle_stems,$tag+oracle_tempo_stems,${tag}_voice+oracle_tempo_stems,$tag+sep" \
         --profiles "${profiles// /,}" --work "$cache/work_construct_stems"
       echo "scores: $out"
       ;;

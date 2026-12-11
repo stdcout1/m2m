@@ -315,38 +315,66 @@ the band gains less here than in `vocal_bp_periodic`.
 
 ### 5.1 The committed calibration: tier_b_vocal_construct's calibration singers
 
-- **Truth.** The truth sub-agent's constructed set (`tier_b_vocal_construct@0.1.0`, labeller
-  0.1.0), the 10 songs of its calibration group (singers kept apart from the evaluation
-  group's), on the true vocal stem.
-  - Landmark: the tight chart landmark (`truth.vocal_ref`): `vowel_onset`, the first cycle at
-    10 dB below the attack peak (`level10`). Legato notes are timed at `pitch_mid`.
+- **Truth.** The truth sub-agent's build `shared/cache/track_v/truth/build_0.2.1` (the lead's
+  "0.2.1"; its index says `tier_b_vocal_construct@0.3.0`, builder 0.3.0, labeller 0.2.0;
+  track-v-truth 5c2327c).
+  - The 10 songs of its calibration group, whose singers are kept apart from the evaluation
+    group's, on the true vocal stem.
+  - Landmark: the tight chart time (`truth.vocal_ref`): `vowel_onset` (section 2), or
+    `pitch_mid` for legato notes. A tight note must also keep its chart time within 1 ms when
+    the stem is labelled at inverted polarity. 407 tight notes.
 - **How.** `m2m calibrate` reads `<case>/mix.flac` and every truth event, so
   `scripts/track_v/detect/calib_view.py` writes a view under
-  `shared/cache/track_v/detect/calib_construct/`:
+  `shared/cache/track_v/detect/calib_construct_030/`:
   - per case, `mix.flac` is a hard link to `stems/vocals.flac`;
-  - the truth holds only the `truth.vocal_ref` vocal events: 432 notes.
-- **Command:** `m2m calibrate events.<key> --dataset shared/cache/track_v/detect/calib_construct
-  --cases Track02056,Track01932,Track01911,Track01995,Track01901,Track01950,Track02042,Track02003,Track01887,Track02062`.
+  - the truth holds only the `truth.vocal_ref` vocal events.
+- **Command:** `DATA=shared/cache/track_v/truth/build_0.2.1 scripts/track_v/detect/construct.sh
+  5c2327c build calibrate commit`, which runs `m2m calibrate events.<key> --dataset
+  <view> --cases <the 10 cases>` per key (commit 3c94b00).
 
 | backend | bias | n | MAD | spread between songs | stable (≤ 1 ms) | per-song medians |
 |---|---|---|---|---|---|---|
-| `vocal_bp_periodic` 0.2.0 | −2.38 ms | 398 | 2.06 ms | 7.31 ms | no | −1.1 to −4.8 ms; Track01995 −8.4 ms |
-| `vocal_voicing` 0.1.0 | −3.08 ms | 298 | 1.64 ms | 6.12 ms | no | −2.1 to −6.9 ms; Track01995 −8.3 ms |
-| `vocal_bp_vop` 0.1.0 | +1.95 ms | 397 | 2.90 ms | 2.38 ms | no | +1.3 to +3.7 ms |
+| `vocal_bp_periodic` 0.3.0 | +1.59 ms | 387 | 1.68 ms | 2.70 ms | no | +0.6 to +3.3 ms |
+| `vocal_bp_periodic_broad` 0.1.0 | −2.73 ms | 368 | 2.24 ms | 6.18 ms | no | −1.7 to −4.8 ms; Track01995 −7.9 ms |
+| `vocal_voicing` 0.1.0 | −3.40 ms | 274 | 1.81 ms | 5.59 ms | no | −2.3 to −4.6 ms; Track01995 −7.9 ms |
+| `vocal_bp_vop` 0.1.0 | +1.75 ms | 373 | 3.24 ms | 3.68 ms | no | +0.5 to +4.2 ms |
 
-- **What the biases mean.** Against the chart landmark the periodic-power detectors are about
-  2 to 3 ms early: their level, −13 dB of the peak power, lies below the landmark's −10 dB.
-  Their MAD is 1.6 to 2.1 ms.
+- **What the biases mean.** The broadband detectors are about 3 ms early against the chart
+  landmark: they mark the voicing start (a nasal, a voiced consonant), and their −13 dB level
+  lies below the landmark's −10 dB. `vocal_bp_periodic` 0.3.0 measures the landmark's own
+  quantity and sits 1.6 ms late.
 - **Why the spread fails the rule.**
-  - It comes from one song, Track01995 (singer S1; the calibration group's only single-singer
-    song).
-  - Without that song it is 3.7 ms (periodic) and 4.8 ms (voicing).
+  - For the broadband pair it comes mostly from Track01995 (singer S1). That song's share of
+    voiced-consonant notes is not unusual (43 %; the other calibration songs 28 to 46 %, in
+    the build's index), so why its broadband onsets are earlier is open.
+  - 0.3.0, in the vowel band, puts that song at +0.6 ms. Its own spread, 2.7 ms (song
+    medians +0.6 to +3.3 ms), is still over the 1 ms rule; what sets it is not measured.
   - Reported, not tuned away.
-- **The vocal_proxy calibration** (section 5.2) is kept for the record. Its +20 to +25 ms was
-  the definition mismatch described there, and the constructed set confirms it: the same
-  detectors sit within 3 ms of a level landmark.
-- **Results at 407b487 and before** carry the vocal_proxy calibration. From the commit after
-  407b487 on, the backends carry this one.
+- **Stability across singers: batch 2** (the lead's plan, 2026-12-11).
+  - The committed calibration is kept.
+  - Batch 2 of the shared `tier_b_vocal_construct@0.3.0` (track-v-truth d66f696; VocalSet
+    singers, cases `*_vs`) has its own 10 calibration songs.
+  - On their true vocal stems, `m2m calibrate ... --dry-run` (no file written; output in
+    `shared/cache/track_v/detect/calib_batch2_dryrun.txt`) gives:
+
+  | backend | committed (batch 1, vocadito singers) | batch 2 (VocalSet singers) | difference | batch 2 spread |
+  |---|---|---|---|---|
+  | `vocal_bp_periodic` | +1.59 ms | +0.99 ms (n 254, MAD 1.10 ms) | −0.60 ms | 1.88 ms |
+  | `vocal_bp_periodic_broad` | −2.73 ms | −2.52 ms (n 251, MAD 1.63 ms) | +0.21 ms | 3.52 ms |
+  | `vocal_voicing` | −3.40 ms | −3.15 ms (n 172, MAD 1.46 ms) | +0.25 ms | 2.18 ms |
+  | `vocal_bp_vop` | +1.75 ms | +2.68 ms (n 239, MAD 2.43 ms) | +0.93 ms | 3.13 ms |
+
+  Every bias moves by less than 1 ms between the two singer populations. The spread between
+  songs, within each batch, stays over 1 ms: the per-song variation is larger than the
+  difference between populations.
+- **Earlier calibrations, for the record.**
+  - On tier_b_vocal_construct@0.1.0 (labeller 0.1.0; withdrawn):
+    - `vocal_bp_periodic` 0.2.0: −2.38 ms, spread 7.31 ms;
+    - `vocal_voicing`: −3.08 ms, spread 6.12 ms;
+    - `vocal_bp_vop`: +1.95 ms, spread 2.38 ms.
+  - On vocal_proxy: section 5.2.
+- **Results at 407b487 and before** carry the vocal_proxy calibration, those between 00d23bc
+  and 47d6029 the 0.1.0 one; from 3c94b00 on, this one.
 
 ### 5.2 First calibration: vocal_proxy (superseded)
 

@@ -7,8 +7,9 @@ file of variant vocal_<name>+<suffix> stamped with --sha, then:
   pipeline has already removed the backend's calibrated bias); not for a run without
   calibration songs (the separated run on the evaluation group);
 - subset (vocal_bench.py subset --group evaluation): the evaluation group's 10 songs;
-- ci and rank (scripts/split_bench.py) on four sets: all 20 and the evaluation 10, each as
-  measured and debiased. Rank keys: BENCHMARK.md rule 2 on the tight truth (p95, then F1 at
+- ci and rank (scripts/split_bench.py) on four sets: all songs and the evaluation group's, each
+  as measured and debiased; with both batches of tier_b_vocal_construct@0.3.0, each batch's
+  evaluation songs as well. Rank keys: BENCHMARK.md rule 2 on the tight truth (p95, then F1 at
   10 ms).
 Writes <out>/<suffix>.<set>.ci.txt and .rank.txt, <out>/cost.txt (cost.py on --work) and
 <out>/files.txt (every input and derived file).
@@ -36,6 +37,9 @@ CI_KEYS = (
     "timing_bias_ms_tight,f1_10ms,timing_p95_ms"
 )
 RANK_KEYS = "timing_p95_ms_tight,f1_tight_10ms"
+# tier_b_vocal_construct@0.3.0's two batches, by item id: vocadito (Track01986/flac) and
+# VocalSet (Track01929_vs/flac)
+BATCHES = {"evaluation_vocadito": r"^Track\d+/", "evaluation_vocalset": r"_vs/"}
 
 
 def variant(profile: str, suffix: str) -> str:
@@ -103,6 +107,13 @@ def main(argv=None) -> int:
         if deb:
             sets["all_debiased"] = deb
             sets["evaluation_debiased"] = [derived(f, ".evaluation") for f in deb]
+        if any("_vs/" in k for k in songs):  # both batches: each batch's evaluation songs too
+            for tag, rx in BATCHES.items():
+                run([vb, "subset", *map(str, raw + deb), "--dataset", a.dataset,
+                     "--group", "evaluation", "--match", rx, "--tag", tag])  # fmt: skip
+                sets[tag] = [derived(f, f".{tag}") for f in raw]
+                if deb:
+                    sets[f"{tag}_debiased"] = [derived(f, f".{tag}") for f in deb]
         for name, files in sets.items():
             fs = list(map(str, files))
             listing += [f"{suffix}.{name}: {f}" for f in fs]
