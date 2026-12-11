@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import itertools
 from fractions import Fraction
 
 import pytest
@@ -213,6 +214,32 @@ def test_a_fast_repeated_note_never_jacks_under_the_gap():
             m = keys.measure(c, evs, tempo_map(), SR, {"rule": rule})
             assert m["lane_gap_violations"] == 0 and m["hard_violations"] == 0, (tier, rule, m)
             assert len({n["lane"] for n in c["notes"]}) >= 2
+
+
+def triplet_chords(tier: str = "expert") -> tuple[dict, list[dict]]:
+    """Guitar and bass together on every 32nd triplet (42 ms at 120 BPM): 3 positions in any
+    120 ms, so chords on all of them would need 6 keys within expert's lane gap on 4 lanes."""
+    pitches = [60, 64, 67, 72] * 12
+    gtr = melody(pitches, Fraction(1, 12))
+    bass = [
+        {**e, "id": "b" + e["id"][1:], "pitch_midi": e["pitch_midi"] - 24}
+        for e in melody(pitches, Fraction(1, 12), "bass")
+    ]
+    chart = single_chart(gtr, tier)
+    for n in chart["notes"]:
+        n["merged_events"] = ["b" + n["event"][1:]]
+    return chart, gtr + bass
+
+
+def test_chords_never_force_a_lane_gap_violation():
+    # beam 1 (greedy) takes every chord it can at once: the chord cap alone keeps the gap
+    chart, evs = triplet_chords()
+    for rule, beam in itertools.product(RULES, (1, 24)):
+        k = {"rule": rule, "chord_share": {"expert": 1.0}, "beam": beam}
+        c = keys.assign(chart, evs, tempo_map(), SR, k)
+        m = keys.measure(c, evs, tempo_map(), SR, k)
+        assert m["lane_gap_violations"] == 0 and m["hard_violations"] == 0, (rule, m)
+        assert 0 < m["chord_share"] < 1, (rule, m)
 
 
 def test_a_held_lane_is_free_only_after_release():

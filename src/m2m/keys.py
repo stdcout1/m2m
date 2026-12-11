@@ -12,7 +12,9 @@ sounds there, from one part or several. Each sound belongs to a voice:
 
 A position with two or more voices may become a chord:
 - up to `max_keys` keys per tier (2 in easy and normal);
-- on the positions with the strongest accents, at most `chord_share` of the tier's positions.
+- on the positions with the strongest accents, at most `chord_share` of the tier's positions;
+- no more keys than leave every window of the tier's `lane_gap_ms` with at most `count` keys
+  (more could not keep the lane gap: a chord there would force a violation later).
 
 A chord's extra key is a note that follows the position's own event. So it sounds with the
 first key: a derived chart's parts sit up to 25 ms apart, and their own events would make
@@ -55,6 +57,7 @@ from __future__ import annotations
 
 import copy
 import math
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from dataclasses import dataclass, field
 from fractions import Fraction
@@ -266,13 +269,36 @@ def _positions(chart, by_id, owners, tm: TempoMap, bars: BarGrid, sr: int) -> li
 
 
 def _chords(pos: list[Position], s: dict, tier: str) -> None:
-    max_keys = max(1, min(int(_tier(s["max_keys"], tier)), int(s["count"])))
+    """Chords on the strongest accents, up to `chord_share` of the positions. A chord takes
+    no more keys than leave every window of `lane_gap_ms` with at most `count` keys: one more
+    could not keep the lane gap anywhere (pigeonhole), and the next weaker candidate is tried."""
+    count = int(s["count"])
+    max_keys = max(1, min(int(_tier(s["max_keys"], tier)), count))
     share = float(_tier(s["chord_share"], tier))
+    gap = float(_tier(s["lane_gap_ms"], tier))
+    order = sorted(range(len(pos)), key=lambda k: (pos[k].t, k))
+    times = [pos[k].t for k in order]
+
+    def room(k: int) -> int:
+        """The most keys position k may take: over the windows [t, t + gap) holding it."""
+        free = count
+        for a in range(bisect_right(times, pos[k].t - gap), bisect_right(times, pos[k].t)):
+            hi = bisect_left(times, times[a] + gap)
+            others = sum(pos[order[j]].keys for j in range(a, hi) if order[j] != k)
+            free = min(free, count - others)
+        return free
+
     cands = sorted(
         (k for k, p in enumerate(pos) if len(p.voices) >= 2), key=lambda k: (-pos[k].accent, k)
     )
-    for k in cands[: int(math.floor(share * len(pos) + 1e-9))]:
-        pos[k].keys = min(len(pos[k].voices), max_keys)
+    made, cap = 0, int(math.floor(share * len(pos) + 1e-9))
+    for k in cands:
+        if made >= cap:
+            break
+        keys = min(len(pos[k].voices), max_keys, room(k))
+        if keys >= 2:
+            pos[k].keys = keys
+            made += 1
 
 
 def _targets(pos: list[Position], s: dict, aim: str | None, bars: BarGrid) -> None:
@@ -416,7 +442,16 @@ def _assign(
                     (lane_of, st.path),
                     st.violations + bad,
                 )
-                sig = (recent, tuple(x > p.t for x in held), lane_of)
+                # states merge only where every later cost and limit sees them alike: the
+                # last 4 keys, each lane's last note within the jack window, the held lanes,
+                # each hand's last key within hand_ms (lane use, for balance, is left out)
+                sig = (
+                    recent,
+                    lane_of,
+                    tuple(x if p.t - x < 2 * gap else None for x in last),
+                    tuple(x if x > p.t else None for x in held),
+                    tuple(x if p.t - x < hand_ms else None for x in hand_t),
+                )
                 old = nxt.get(sig)
                 if old is None or (new.cost, new.path[0]) < (old.cost, old.path[0]):
                     nxt[sig] = new

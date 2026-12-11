@@ -203,7 +203,9 @@ class SplitSelector(SelectorBackend):
         # 0.10.2: `ladder.curve` (m2m.ladder: denser or sparser middle tiers, for track H's
         #        search); the same charts without it;
         # 0.11.0: `keys` (rule 12: the whole-song charts on 4 keys); the same charts without it;
-        version="0.11.0",
+        # 0.11.1: `keys`: a chord never takes more keys than its lane-gap window has lanes for;
+        #        the lane search merges only states every later cost sees alike
+        version="0.11.1",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
