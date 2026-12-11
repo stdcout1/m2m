@@ -750,3 +750,23 @@ B f8d13f3 (conflict in `splitmetrics.LOOSE_SOURCES`: the union). check.sh: 415 t
 - **Track G** is rebasing format 1.1.0 onto these merges (conflicts with C's exporter). Its vocal
   maps must carry the per-instrument sync point.
 
+## Version 2: the human's ear on whole-song rules and crash long notes (2026-12-11)
+
+Clips: `shared/cache/ear_check/2026-12-11/` (whole_song_rule/, crash_long_notes/). Easy tier,
+12 s windows where track C's four rules differ most; the drum clips are expert drums in split mode.
+
+- **Whole-song rule ("most significant").** The human chose a different rule for each song:
+  - bladee (trap): `pulse_changes`;
+  - RWC_P037 (live band with a singer): `layered`;
+  - Highway to Hell (track B's rock render, no vocal): "mix of 1 and 3", that is `layered`
+    and `pulse_changes` together.
+
+  Neither `prominent` nor `melody` was picked. The next step is track C's: one rule that
+  reproduces all three picks, or a measured per-genre or per-song choice between the two. The
+  human hears it before it becomes the default.
+- **Crash long notes:** "Crashes only". Long notes for crashes, while ride hits stay taps. This
+  waits on track E telling crash from ride: today's detector names only `cymbal`, so a ride
+  pattern becomes a run of 0.32 s holds (clip B_2). `lattice.ring` stays off until then.
+- **The derivation contract is applied** (2e37ac3, track G's diff): `piece` charts and
+  `notes[].from` links. It is backward compatible, so the chart format stays m2m-chart 0.1.
+
