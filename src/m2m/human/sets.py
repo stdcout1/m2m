@@ -10,6 +10,8 @@ import hashlib
 from fractions import Fraction
 from pathlib import Path
 
+import numpy as np
+
 from m2m import audio as audio_io
 from m2m.human import READER_VERSION, build, simfile
 from m2m.jsonio import read_json, sha256_file, write_json
@@ -391,6 +393,7 @@ def build_ch(raw: Path, out: Path, cache: Path, log=print) -> dict:
         for name, pcm in sorted(stems.items()):
             audio_io.write_flac16(out / iid / "stems" / f"{name}.flac", pcm[start : start + n], sr)
         cases[iid] = case
+    ch_excerpt_lags(out, log)
     build.write_index(
         out,
         dataset,
@@ -403,3 +406,33 @@ def build_ch(raw: Path, out: Path, cache: Path, log=print) -> dict:
         },
     )
     return conv
+
+
+def ch_excerpt_lags(out: Path, log=print) -> dict:
+    """Per item, with the convention applied: the lag (ms; positive: the human notes are late)
+    of the drum chart's onsets against `stems/drums.flac`, and of every chart's against
+    `audio.flac`, over the excerpt itself. The chart's own sync where the item is scored, a
+    diagnostic (never applied), written into case.json as `excerpt_measured_lag_ms`."""
+    from m2m import lattice, metrics, stage6
+
+    def lag(path: Path, samples: set) -> float | None:
+        pcm, sr = audio_io.read_pcm16(path)
+        a = audio_io.CanonicalAudio(Path("-"), pcm, sr)
+        env = stage6.onset_envelope(a, dict(lattice.DEFAULTS))
+        s = np.array(sorted(samples), dtype=np.float64)
+        return metrics.anchored_offset_ms(s, env, sr) if len(s) >= 16 else None
+
+    lags = {}
+    for item in sorted(p for p in out.iterdir() if (p / "case.json").exists()):
+        human = read_json(item / "human.json")
+        drums = {n[0] for c in human["charts"] if c["instrument"] == "drums" for n in c["notes"]}
+        every = {n[0] for c in human["charts"] for n in c["notes"]}
+        r = {"mix": lag(item / "audio.flac", every)}
+        if (item / "stems" / "drums.flac").exists():
+            r["drums"] = lag(item / "stems" / "drums.flac", drums)
+        case = read_json(item / "case.json")
+        case["excerpt_measured_lag_ms"] = r
+        write_json(item / "case.json", case)
+        lags[item.name] = r
+        log(f"{item.name} excerpt lag {r}")
+    return lags
