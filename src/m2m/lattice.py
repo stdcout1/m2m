@@ -545,6 +545,13 @@ def build_layers(
         for j, (e, snap) in enumerate(zip(split, snaps, strict=True))
     ]
     every = events + split_events
+    if ring_stats is not None and any(ring.LABEL_KEY in e for e in primary):
+        # track E's names of the cymbal hits (crash, ride), by event id: m2m.split reads them
+        ring_stats[ring.LABEL_KEY] = {
+            ev["id"]: e[ring.LABEL_KEY]
+            for e, ev in zip(primary, events, strict=True)
+            if e.get(ring.LABEL_KEY)
+        }
 
     stats = {
         "n_candidates": len(candidates),

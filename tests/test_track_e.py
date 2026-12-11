@@ -526,12 +526,13 @@ def test_m2m_backends_lists_and_checks_lattice_bass808(tmp_path, monkeypatch, ca
     assert "lattice.bass808: timing bias missing" in capsys.readouterr().err
 
 
-def _ring_stem(parts, n, seed=0):
-    """A drum stem from (sample, piece, choke sample or None) parts, m2m.synth_ring's sounds;
-    returns (mono signal, {(sample, piece): true end})."""
+def _ring_stem(parts, n, seed=0, case=None):
+    """A drum stem from (sample, piece, choke sample or None) parts, m2m.synth_ring's sounds
+    (the decays of `case`, by default its first case); returns (mono signal, {(sample, piece):
+    true end})."""
     from m2m import synth, synth_ring
 
-    case = synth_ring.CASES[0]
+    case = case or synth_ring.CASES[0]
     rng = np.random.default_rng(seed)
     x = np.zeros(n)
     ends = {}
@@ -588,29 +589,44 @@ def test_ring_lengths_end_at_the_fade_a_choke_or_the_next_hit():
     assert one[0] == (tap - crash, "next_hit") and two[0][1] == "fade"
 
 
-def test_ring_crash_cues_keep_a_crash_and_leave_a_ride_pattern_taps():
+def test_ring_names_a_crash_a_ridden_crash_and_a_ride_pattern():
     """m2m.ring 0.3 (the human: "Crashes only"): a crash struck with a kick and let ring keeps
-    its length; a ride pattern, a tap every 0.3 s with a kick on each, gets none, though each
-    tap would ring past the minimum length on its own (0.2 gave every one a length). Its last
-    tap, let ring, is a crash to the cues: this synthetic ride falls under 5 dB in 100 ms, as
-    a crash does (real rides fall 10 to 20 dB), so only the run is left against it."""
-    from m2m import ring
+    its length; 0.2 gave every hit of a pattern a length. 0.4 (the human: "Long notes, ride
+    stays") names every cymbal hit. A ride pattern, a tap every 0.3 s with a kick on each, of a
+    ride that falls about 10 dB in 100 ms (as real rides do): every hit a ride, a tap. The same
+    pattern of m2m.synth_ring's ride, which falls under 5 dB in 100 ms as a crash does: a crash
+    ridden, each hit a crash ringing to the next (0.3 named all but the last taps: no room, not
+    alone)."""
+    import dataclasses
+
+    from m2m import ring, synth_ring
 
     n = SR * 8
     crash = SR // 2
     rides = [int(3.0 * SR) + k * int(0.3 * SR) for k in range(12)]
-    x, ends = _ring_stem([(crash, "crash", None)] + [(r, "ride", None) for r in rides], n)
     hits = [(crash, "cymbal")] + [(r, "cymbal") for r in rides]
     kicks = [crash] + rides
-    info: dict = {}
-    got = ring.lengths(hits, x, SR, n, ring.settings({}), None, None, kicks, info)
-    assert got[0][1] == "fade" and abs(crash + got[0][0] - ends[(crash, "crash")]) < 0.06 * SR
-    assert all(g == (None, None) for g in got[1:-1]), got
-    cues = info["crash"]
-    assert cues[0]["votes"] >= 3 and all(cues[i]["votes"] < 3 for i in range(1, len(hits) - 1))
-    assert got[-1][1] == "audio_end" and cues[len(hits) - 1]["room_ms"] > 1000
-    old = ring.lengths(hits, x, SR, n, ring.settings({"crash": None}))
-    assert sum(g[0] is not None for g in old[1:]) >= 6  # 0.2: the ride pattern held
+    real_ride = dataclasses.replace(synth_ring.CASES[0], ride_tau_s=0.15)
+    for case in (real_ride, synth_ring.CASES[0]):
+        parts = [(crash, "crash", None)] + [(r, "ride", None) for r in rides]
+        x, ends = _ring_stem(parts, n, case=case)
+        info: dict = {}
+        got = ring.lengths(hits, x, SR, n, ring.settings({}), None, None, kicks, info)
+        assert got[0][1] == "fade" and abs(crash + got[0][0] - ends[(crash, "crash")]) < 0.06 * SR
+        cues = info["crash"]
+        assert cues[0]["votes"] >= 3 and cues[0]["kind"] == "crash"
+        assert all(cues[i]["votes"] < 3 for i in range(1, len(hits) - 1))
+        if case is real_ride:  # a ride pattern: rides, taps
+            assert all(cues[i]["kind"] == "ride" for i in range(1, len(hits))), cues
+            assert all(g == (None, None) for g in got[1:]), got
+            old = ring.lengths(hits, x, SR, n, ring.settings({"crash": None}))
+            assert sum(g[0] is not None for g in old[1:]) >= 6  # 0.2: the ride pattern held
+        else:  # ridden: crashes, each to the next
+            assert all(cues[i]["kind"] == "crash" for i in range(1, len(hits)))
+            assert got[1:-1] == [(int(0.3 * SR), "next_hit")] * (len(hits) - 2), got
+            votes_only = {"crash": {"sustain_db": None}}  # 0.3's names
+            old = ring.lengths(hits, x, SR, n, ring.settings(votes_only), None, None, kicks)
+            assert all(g == (None, None) for g in old[1:-1])
     import pytest
 
     with pytest.raises(ValueError):
@@ -622,8 +638,10 @@ def test_ring_031_ends_a_crash_struck_again_where_the_band_stops_falling_or_at_t
     """m2m.ring 0.3.1: 0.3.0's crash rings could run for tens of seconds (a crash ridden on
     eighths, or a hi-hat pattern or bleed holding the band up so the 20 dB fade never came).
     A crash under steady bleed 15 dB down ends where the band stops falling, before its true
-    end; one struck again on eighths ends at the first re-strike that sustains and rises 1 to
-    8 dB (the first here rises 12 dB, like another piece); the cap ends what nothing else does."""
+    end; the cap ends what nothing else does. A crash struck again on eighths: 0.3.1 ended the
+    ring at the first re-strike that sustains and rises 1 to 8 dB (the first here rises 12 dB,
+    like another piece); 0.4 names that re-strike a crash, so it ends the ring there too, and
+    with one vote (no kick, no room, not alone) it is a tap."""
     import pytest
 
     from m2m import ring
@@ -656,20 +674,27 @@ def test_ring_031_ends_a_crash_struck_again_where_the_band_stops_falling_or_at_t
     info: dict = {}
     got = ring.lengths(hits, z, SR, n, ring.settings(votes2), None, None, [crash], info)
     assert got[0] == (re[1] - crash, "next_hit") and info["crash"][1]["rise_db"] > 8.0
-    assert all(g == (None, None) for g in got[1:-1])  # the re-strikes are taps (the last,
-    # let ring with room and a slow decay, is a crash at two votes)
+    kinds = [info["crash"][i]["kind"] for i in range(len(hits))]
+    assert kinds[1] == "ride" and kinds[2] == "crash"  # 12 dB over the ring: another piece
+    # struck again on eighths it has one vote (its decay): a crash, and a tap (hold_votes)
+    assert info["crash"][2]["votes"] == 1 and got[2] == (None, None)
+    v031 = {"crash": {"min_votes": 2, "sustain_db": None, "restrike_db": 5.0}}
+    got = ring.lengths(hits, z, SR, n, ring.settings(v031), None, None, [crash])
+    assert got[0] == (re[1] - crash, "next_hit")  # 0.3.1: the re-strike ended it ...
+    assert all(g == (None, None) for g in got[1:-1])  # ... and was a tap
     before = ring.lengths(
         hits,
         z,
         SR,
         n,
-        ring.settings({**old, "crash": {"min_votes": 2, "restrike_db": None}}),
+        ring.settings({**old, "crash": {"min_votes": 2, "sustain_db": None}}),
         None,
         None,
         [crash],
     )
     assert before[0][0] > 2 * SR  # 0.3.0: the crash rang over every re-strike
-    c = ring.settings({})["crash"]
+    c = ring.settings({"crash": {"restrike_db": 5.0}})["crash"]
+    assert ring.settings({})["crash"]["restrike_db"] is None  # off since 0.4.0
     assert ring.restrike({"decay_db": 1.0, "rise_db": 4.0}, c)  # stays 3 dB over: struck again
     assert not ring.restrike({"decay_db": 3.0, "rise_db": 4.0}, c)  # back to the ring: a ride
     assert not ring.restrike({"decay_db": 1.0, "rise_db": 12.0}, c)  # a louder, other piece
@@ -683,6 +708,56 @@ def test_ring_031_ends_a_crash_struck_again_where_the_band_stops_falling_or_at_t
     assert cues[0] == cues[1] and cues[0]["room_ms"] > 4000.0
     with pytest.raises(ValueError):
         ring.settings({"plateau": {"no_such": 1}})
+
+
+def test_lattice_names_each_cymbal_hit_for_the_ride_lane(tmp_path):
+    """m2m.ring 0.4 through the lattice: every cymbal event is named crash or ride in the
+    lattice stats (ring -> cymbal -> {event id: name}), where m2m.split reads them; the events
+    themselves carry no `cymbal` field until the contract has it. The crash holds, the rides
+    under it stay taps."""
+    import dataclasses
+    import json
+
+    from m2m import audio as audio_io
+    from m2m import lattice, ring, split, synth_ring
+    from m2m.audio import CanonicalAudio
+
+    n = SR * 6
+    crash = SR
+    rides = [crash + int(0.25 * SR) * k for k in range(2, 13)]  # let ring 0.5 s: room
+    case = dataclasses.replace(synth_ring.CASES[0], ride_tau_s=0.15)
+    x, _ = _ring_stem([(crash, "crash", None)] + [(r, "ride", None) for r in rides], n, case=case)
+    path = tmp_path / "drums.flac"
+    audio_io.write_flac16(path, np.stack([x, x], axis=1) * 0.5, SR)
+    beat = int(0.5 * SR)
+    tm_doc = {
+        "kind": "piecewise_constant",
+        "anchors": [
+            {"beat": [0, 0, 1], "sample": 0},
+            {"beat": [10, 0, 1], "sample": 10 * beat},
+        ],
+        "time_signatures": [{"beat": [0, 0, 1], "numerator": 4, "denominator": 4}],
+    }
+    audio = CanonicalAudio(None, np.zeros((n, 1), dtype=np.int16), SR)
+    cands = [_kick(crash)] + [_kick(s, "cymbal") for s in [crash] + rides]
+    for c in cands:
+        c.pop("raw_sample"), c.pop("timing_source")
+    cfg = lattice.settings({"refine_classes": [], "ring": {}})
+    events, _split, stats = lattice.build_layers(audio, tm_doc, cands, {"drums": path}, cfg)
+    cy = [e for e in events if e["class"] == "cymbal"]
+    names = stats["ring"][ring.LABEL_KEY]
+    assert set(names) == {e["id"] for e in cy}
+    assert [names[e["id"]] for e in cy] == ["crash"] + ["ride"] * len(rides)
+    assert cy[0].get("duration_samples", 0) > 0.5 * SR
+    assert not any("duration_samples" in e for e in cy[1:])
+    assert not any(ring.LABEL_KEY in e for e in events)  # not in the contract yet
+    assert stats["ring"]["crash"]["n_crash"] == 1 and stats["ring"]["crash"]["n_ride"] == 11
+    work = tmp_path / "work"
+    (work / "35_lattice").mkdir(parents=True)
+    (work / "35_lattice" / "lattice.json").write_text(json.dumps(stats))
+    assert split.LABELS_KEY == ring.LABEL_KEY and split.cymbal_labels(work) == names
+    kinds = [split.drum_piece(e) for e in split.with_cymbal_kinds(events, names)]
+    assert kinds.count("ride") == len(rides) and kinds.count("cymbal") == 1
 
 
 def test_lattice_ring_is_off_by_default_and_validated():

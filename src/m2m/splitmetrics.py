@@ -37,9 +37,12 @@ Per (song, instrument, tier), from `score_chart`:
 Holds, the way track C measures them (m2m.chartmetrics: hold_precision/recall at 5, 10, 20
 and 50 ms, sustain_coverage, hold_spill, hold_overlap, hold_time_share; `hold_scores`), but
 per instrument: each split chart's holds against the sustained sounds of its own part only.
-A drum chart's holds are kicks held for the 808 each one starts, which chartmetrics counts as
-a bass sound (sound_family), so they are matched to the bass part's sustains (track S's 808
-set: the 808s its case spec derives). Rows carry them under `holdm`.
+A drum chart's kick holds are kicks held for the 808 each one starts, which chartmetrics counts
+as a bass sound (sound_family), so they are matched to the bass part's sustains (track S's 808
+set: the 808s its case spec derives); its cymbal and hi-hat holds (a crash's ring, an open
+hi-hat's) to the drum part's own rings, where the truth measures them (track E's tier_a_ring),
+and are unscored where it does not (every Tier B truth: chartmetrics.scored_families), never
+spill. Rows carry them under `holdm`.
 
 `aggregate` pools counts over songs (precision, recall, F1 per tolerance; timing bias, p50,
 p95, p99 of |error| after removing the bias, as bench/BENCHMARK.md defines timing_p95_ms).
@@ -275,8 +278,10 @@ def score_chart(
 
 def hold_scores(doc: dict, truth_doc: dict, case_spec: dict | None = None) -> dict:
     """{instrument: {tier: chartmetrics.hold_rows}}: each split chart's holds against the
-    sustained sounds of its own part (a drum chart's: the bass part's, where its kicks' 808s
-    are), with the truth's tempo map for the tiers' minimum lengths."""
+    sustained sounds of its own part, with the truth's tempo map for the tiers' minimum
+    lengths. A drum chart's: the bass part's (its kicks' 808s) and the drum part's rings (its
+    crashes and open hi-hats), each hold in its own family; cymbal and hi-hat holds unscored
+    where the truth measures no ring."""
     sr = truth_doc["audio"]["sample_rate"]
     sustains = chartmetrics.truth_sustains(
         truth_doc["events"], case_spec, sr, truth_doc["audio"].get("num_samples")
@@ -287,8 +292,15 @@ def hold_scores(doc: dict, truth_doc: dict, case_spec: dict | None = None) -> di
         inst = split.chart_instrument(c)
         if inst in (split.MIX, split.LEAD) or c.get("piece"):
             continue
-        stem = chartmetrics.DRUM_SUSTAIN_STEM if inst == "drums" else inst
-        own = [x for x in sustains if x[2] == stem]
+        if inst == "drums":
+            ring = chartmetrics.DRUM_RING_FAMILY
+            own = [
+                x
+                for x in sustains
+                if x[2] == chartmetrics.DRUM_SUSTAIN_STEM or (x[2] == "drums" and x[3] == ring)
+            ]
+        else:
+            own = [x for x in sustains if x[2] == inst]
         row = chartmetrics.hold_rows(
             {**c, "id": c["tier"]}, by_id, doc, own, beat_map=truth_doc.get("tempo_map")
         )
@@ -355,6 +367,7 @@ def pooled_holds(rows: list[dict]) -> dict:
     raw = [h["_hold_match"] for h in hm if "_hold_match" in h]
     out = chartmetrics.aggregate_hold_match(raw) if raw else {}
     out["n_holds"] = sum(h["holds"] for h in hm)
+    out["n_holds_unscored"] = sum(h.get("holds_unscored", 0) for h in hm)
     out["n_sustains"] = sum(r["n_sustains"] for r in raw)
     for key in ("hold_overlap", "hold_time_share"):
         vals = [h[key] for h in hm if h.get(key) is not None]
