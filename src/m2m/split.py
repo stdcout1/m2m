@@ -15,11 +15,24 @@ compare "bass.easy" with "bass.normal", never "bass.expert" with "drums.easy".
 Lanes. A lane is an integer >= 0 or null (FORMAT.md). Drum charts use DRUM_LANES (kick,
 snare, hi-hat, tom, cymbal: the order of a Rock Band drum kit's pads); pitched charts number
 lanes upward in pitch, as a selector defines them and records in stats.lanes.
+
+Crash and ride (2026-12-11). The drum detector names one `cymbal` class; track E's E20 names
+each cymbal hit a crash or a ride (`cymbal_kind`): the class stays `cymbal`, with a field
+`cymbal: crash | ride` (absent: not named). Until the contract has that field, E carries the
+names in the lattice stats (`cymbal_labels`), and split_v1 puts them on its own copies of the
+events. A kit piece (`drum_piece`) is then `ride` for a ride and the class otherwise (a crash
+is the `cymbal` piece). With `ride` (split_v1's
+`ride_lane`) the ride plays on the hi-hat's lane (RIDE_LANES): on a keyboard a tap cannot sit
+on a lane being held, and a crash holds to the next crash while the ride taps go on under it
+(the human: "Long notes, ride stays"). Without it, or before E20, every cymbal hit is on the
+cymbal lane, as before.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
+from pathlib import Path
 
 INSTRUMENTS = ("drums", "bass", "guitar", "piano", "vocals", "other")
 MIX = "mix"  # the whole song: charts without an instrument
@@ -27,6 +40,76 @@ LEAD = "lead"  # the most salient pitched line, from any pitched stem
 CHARTED = (*INSTRUMENTS, LEAD)
 PITCHED = ("bass", "guitar", "piano", "vocals", "other")
 DRUM_LANES = {"kick": 0, "snare": 1, "hihat": 2, "tom": 3, "cymbal": 4}
+RIDE = "ride"
+RIDE_LANES = {**DRUM_LANES, RIDE: DRUM_LANES["hihat"]}  # piece -> lane with the ride lane
+DRUM_PIECES = ("kick", "snare", "hihat", RIDE, "tom", "cymbal")  # piece charts, maps: this order
+
+
+CYMBAL_KINDS = ("crash", RIDE)
+# Where track E's E20 keeps the names until the event field is in the contract: the lattice
+# stats (35_lattice/lattice.json), ring -> LABELS_KEY -> {event id: crash | ride}. E names the
+# exact path when E20 starts; this is the stub's.
+LATTICE_STATS = Path("35_lattice") / "lattice.json"
+LABELS_KEY = "cymbal"
+
+
+def cymbal_kind(e: dict) -> str | None:
+    """'crash', 'ride' or None (not a cymbal hit, or not named): the event's `cymbal` field
+    (track E's E20; the class stays `cymbal`)."""
+    if e.get("class") == "cymbal" and e.get("cymbal") in CYMBAL_KINDS:
+        return e["cymbal"]
+    return None
+
+
+def cymbal_labels(work_dir: Path | None) -> dict[str, str]:
+    """E20's names from the lattice stats of a song's work dir (the stub's second place):
+    event id -> crash | ride; empty when there are none."""
+    if work_dir is None:
+        return {}
+    f = Path(work_dir) / LATTICE_STATS
+    if not f.exists():
+        return {}
+    ring = json.loads(f.read_text()).get("ring") or {}
+    labels = ring.get(LABELS_KEY) or {}
+    return (
+        {k: v for k, v in labels.items() if v in CYMBAL_KINDS} if isinstance(labels, dict) else {}
+    )
+
+
+def with_cymbal_kinds(events: list[dict] | None, labels: dict[str, str]) -> list[dict] | None:
+    """The events, each cymbal hit that `labels` names and that has no `cymbal` field of its
+    own a copy with it (the selector's copies: the chart's events stay the lattice's)."""
+    if events is None or not labels:
+        return events
+    return [
+        {**e, "cymbal": labels[e["id"]]}
+        if e.get("class") == "cymbal" and "cymbal" not in e and e["id"] in labels
+        else e
+        for e in events
+    ]
+
+
+def drum_piece(e: dict, ride: bool = True) -> str | None:
+    """The kit piece of a drum event: a DRUM_LANES key, or `ride` (with `ride`) for a ride;
+    a crash, or a cymbal hit E20 has not named, is the `cymbal` piece. None: no kit piece."""
+    kind = cymbal_kind(e)
+    if kind == RIDE and ride:
+        return RIDE
+    if kind is not None:
+        return "cymbal"
+    cls = e.get("class")
+    return cls if cls in DRUM_LANES else None
+
+
+def drum_lane(e: dict, ride: bool = False) -> int | None:
+    """The kit lane of a drum event; with `ride`, a ride on the hi-hat's lane."""
+    piece = drum_piece(e, ride)
+    return None if piece is None else RIDE_LANES[piece]
+
+
+def kit_lanes(ride: bool = False) -> dict[str, int]:
+    """piece -> lane of a drums chart (its stats.lanes.map)."""
+    return dict(RIDE_LANES if ride else DRUM_LANES)
 
 
 def chart_id(instrument: str, tier: str) -> str:

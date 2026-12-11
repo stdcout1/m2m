@@ -190,7 +190,7 @@ They are suggestions; the game owns judgement.
 | `id`, `part`, `piece`, `tier`, `level`, `difficulty_index` | As in the manifest. |
 | `time_basis` | `grid` or `measured` (Time, above). |
 | `lanes.count` | Lanes; every note's `lane` is in `0 .. count-1`. |
-| `lanes.scheme` | `drum_kit`: kick 0, snare 1, hihat 2, tom 3, cymbal 4 (a drum kit's pad order). `pitch_rank`: lanes ascend with pitch; a pitch keeps its lane within a window of 4 bars and the contour never reverses there (Rock Band authoring practice); easy uses 3 lanes, normal 4, hard and expert 5. `single`: one lane (drum-piece maps; whole-song maps, whose canonical charts define no lanes). Readers accept other schemes. |
+| `lanes.scheme` | `drum_kit`: kick 0, snare 1, hihat 2, tom 3, cymbal 4 (a drum kit's pad order; with track C's ride lane the ride plays on the hihat's lane 2, a crash on 4). `pitch_rank`: lanes ascend with pitch; a pitch keeps its lane within a window of 4 bars and the contour never reverses there (Rock Band authoring practice); easy uses 3 lanes, normal 4, hard and expert 5. `single`: one lane (drum-piece maps; whole-song maps, whose canonical charts define no lanes). Readers accept other schemes. |
 | `lanes.names` | A name per lane where lanes have names (`["kick", "snare", "hihat", "tom", "cymbal"]`, `["kick"]`, `["full"]`). |
 | `source` | `chart`: the canonical chart exported; `selector`: the backend that chose its notes; `filter`: for a drum-piece map, `{"piece": ...}`. |
 | `stats` | `notes`, `taps`, `holds`, `chords` (times with more than one note), `lanes_used`, `first_ms`, `last_ms`, `nps` (notes per second from the first to the last note, at least 1 s), `peak_nps` (most notes starting in any 1 s), `min_lane_gap_ms` (shortest start-to-start interval on one lane), `hold_ms` (total held), `density` (note starts per 1 s window: a density curve). |
@@ -209,7 +209,7 @@ They are suggestions; the game owns judgement.
 | `beat`, `end_beat` | | Exact musical positions `[whole, numerator, denominator]` = whole + numerator/denominator beats (beat 0 is the first downbeat; negative before it). |
 | `event` | | Canonical event id: stable across maps and tiers. |
 | `part` | | Whole-song and (1.1) `lead` maps: the part the sound came from (`drums`, `bass`, ...); the note marks that part's sync point. |
-| `piece` | | Drum sounds: `kick`, `snare`, `hihat`, `tom`, `cymbal`. |
+| `piece` | | Drum sounds: `kick`, `snare`, `hihat`, `ride`, `tom`, `cymbal` (`ride` since track C's ride lane, with track E's crash/ride names; `cymbal` is then the crash). |
 | `pitch` | | Pitched sounds: MIDI note number. |
 | `strength` | | 0 to 1: loudness or accent relative to its stem (velocity, for visuals or hit sounds). |
 | `confidence`, `timing_confidence` | | 0 to 1: that the sound exists; that its time is right. |
@@ -236,7 +236,8 @@ notes name their piece notes through `from`. The rest of this section describes 
 for charts without them.
 
 For every drum kit map `drums.<tier>` (`lanes.scheme: drum_kit`), `drums.<piece>.<tier>` holds
-the notes of that map whose piece is `<piece>`, on one lane. It is a filter: the exporter picks
+the notes of that map whose piece is `<piece>`, on one lane: a note's lane names its piece,
+except a ride on the hihat's lane (track C's ride lane), which is the `ride`. It is a filter: the exporter picks
 no note the kit map does not play, and moves none. So:
 - the piece maps of one tier partition the kit map: every kit note is in exactly one of them
   (tested);

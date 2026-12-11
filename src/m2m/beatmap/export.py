@@ -21,7 +21,8 @@ charts (a drums chart with a `piece`, spec/FORMAT.md since 2e37ac3) become
 `piece_charts` makes its drums charts from them, so the kit notes link to them). Without them,
 and with `pieces`, each drum kit chart gives one map per piece: the kit map's notes whose piece
 is that piece, on a single lane (a filter: the piece maps of one tier partition its kit map); a
-piece gets maps when its hardest tier has at least `min_piece_notes` notes.
+piece gets maps when its hardest tier has at least `min_piece_notes` notes. A ride (track E's
+crash/ride, with split_v1's `ride_lane` on the hi-hat's lane) is its own piece, `ride`.
 
 Format 1.1 (docs/formats/m2m-beatmap.md, changelog):
 - derived-from links: a canonical note's `from` ({chart, event}) becomes the map note's `from`
@@ -60,6 +61,7 @@ from m2m.timebase import BarGrid, TempoMap, beat_to_fraction
 
 FULL = "full"  # part id of the whole-song maps (canonical charts without an instrument)
 PIECES = tuple(split.DRUM_LANES)  # kick, snare, hihat, tom, cymbal: kit lane order
+MAP_PIECES = split.DRUM_PIECES  # the piece maps: the kit's pieces, the ride beside the hi-hat
 TOLERANCES_MS = (5, 10, 20, 50)
 
 # Timing error of each part's notes against the truth, 95th percentile, from the benchmark
@@ -350,7 +352,22 @@ def _part(chart: dict) -> str:
 
 
 def _piece_of(ev: dict) -> str | None:
-    return ev["class"] if ev.get("class") in split.DRUM_LANES else None
+    """The drum piece an event sounds: its class, or `ride` for a ride (m2m.split, E20)."""
+    return split.drum_piece(ev)
+
+
+def _chart_piece(chart: dict, note: dict, ev: dict) -> str | None:
+    """The drum piece of a chart's note: a piece chart's own piece (its events are of it);
+    a cymbal hit on the ride's lane of a kit chart whose lane map has one (split_v1's
+    `ride_lane`), the ride; else the event's piece."""
+    if chart.get("piece"):
+        return chart["piece"]
+    piece = _piece_of(ev)
+    lane_map = ((chart.get("stats") or {}).get("lanes") or {}).get("map") or {}
+    ride = lane_map.get(split.RIDE)
+    if piece == "cymbal" and ride is not None and note.get("lane") == ride != lane_map.get(piece):
+        return split.RIDE
+    return piece
 
 
 def map_id(chart: dict) -> str:
@@ -412,7 +429,7 @@ def _note(song: _Song, chart: dict, note: dict, lane: int, part: str, detail: st
         n["event"] = ev["id"]
         if part in NOT_BAND:  # several stems' notes: each keeps its own (and its sync point)
             n["part"] = ev["stem"]
-        piece = _piece_of(ev)
+        piece = _chart_piece(chart, note, ev)
         if piece is not None:
             n["piece"] = piece
         if ev.get("pitch_midi") is not None:
@@ -457,11 +474,13 @@ def _chart_notes(song: _Song, chart: dict, part: str, detail: str) -> tuple[dict
 
 
 def _note_piece(song: _Song, n: dict, lanes: dict) -> str | None:
-    """The drum piece a kit note plays: its lane's name, else its event's class."""
+    """The drum piece a kit note plays: its lane's name, else its event's class; a ride is
+    the ride (on the hi-hat's lane with split_v1's ride_lane)."""
+    piece = n.get("piece") or _piece_of(song.events[n["event"]])
     names = lanes.get("names")
     if names and n["lane"] < len(names) and names[n["lane"]] in split.DRUM_LANES:
-        return names[n["lane"]]
-    return _piece_of(song.events[n["event"]])
+        return split.RIDE if piece == split.RIDE else names[n["lane"]]
+    return piece
 
 
 def _strip(n: dict, detail: str) -> dict:
@@ -895,7 +914,7 @@ def build_maps(chart: dict, opts: ExportOptions) -> tuple[list[dict], list[str]]
                 kit.append((c, lanes, notes))
         if piece_charts:
             # The canonical chart has drum-piece charts: export them; filter nothing.
-            order = {p: i for i, p in enumerate(PIECES)}
+            order = {p: i for i, p in enumerate(MAP_PIECES)}
             names = sorted({c["piece"] for c in piece_charts}, key=lambda p: (order.get(p, 99), p))
             for piece in names:
                 mine = sorted(
@@ -911,7 +930,7 @@ def build_maps(chart: dict, opts: ExportOptions) -> tuple[list[dict], list[str]]
             continue
         if not (opts.pieces and kit):
             continue
-        for piece in PIECES:
+        for piece in MAP_PIECES:
             per_tier = []
             for c, lanes, notes in kit:
                 mine = [{**n, "lane": 0} for n in notes if _note_piece(song, n, lanes) == piece]

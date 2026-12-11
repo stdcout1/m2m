@@ -212,7 +212,7 @@ if (typeof document !== "undefined") (function () {
   let cur = null; // the prepared map on screen
 
   // ---- colours ----------------------------------------------------------------------- //
-  const PIECE_COL = { kick: "#ff8a3d", snare: "#ff4d6d", hihat: "#ffd23f", tom: "#3ddc97", cymbal: "#4dabff", other: "#b48cff" };
+  const PIECE_COL = { kick: "#ff8a3d", snare: "#ff4d6d", hihat: "#ffd23f", ride: "#c9e66b", tom: "#3ddc97", cymbal: "#4dabff", other: "#b48cff" };
   const PART_COL = { drums: "#ff8a3d", bass: "#4dabff", guitar: "#3ddc97", piano: "#ffd23f", vocals: "#ff4d6d", other: "#b48cff", lead: "#ff7ad9", full: "#e8e8f0" };
   const LANE_COL = ["#4dabff", "#3ddc97", "#ffd23f", "#ff8a3d", "#ff4d6d", "#b48cff", "#ff7ad9", "#7ee8fa"];
   function laneName(i) {

@@ -102,6 +102,15 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    lane, every note an instrument chart's note (`from` names it), a long note stopping at the
    next note; their time basis is the instruments'. Tiers: the ladder over the positions the instrument charts
    play, or `heuristic`'s tiers without it.
+11. Crash and ride (0.10.0, `ride_lane`; track E's crash/ride per cymbal hit, E20, read by
+   m2m.split.cymbal_kind): the ride plays on the hi-hat's lane and a crash on the cymbal's, so
+   a crash holds to the next crash while the ride taps go on under it (the human, Dream On:
+   "Long notes, ride stays"; on a keyboard a tap cannot sit on a lane being held). A ride
+   never holds, and a crash's hold does not absorb it (heuristic_v1's `ride_lane`). A hi-hat
+   and a ride at one position are one note on that lane (`drum_priority` picks it, the other
+   is in its merged_events). With `piece_charts` the ride has its own piece chart,
+   `drums.ride.<tier>`; `drums.cymbal.<tier>` is the crash. A cymbal hit E20 has not named
+   stays on the cymbal lane, as without it.
 A chord tone that a harder tier merged into another note on its lane (pitch-rank lanes put two
 pitches on one lane when its window holds more pitches) is merged in the easier tiers too, so
 the tiers nest by event (0.8.0).
@@ -132,7 +141,7 @@ SPLIT_TIERS = [
     {"tier": "hard", "level": 7, "frac": 0.7, "cap": 5.0, "max_divisor": 4},
     {"tier": "expert", "level": 9, "frac": 1.0, "cap": 8.0, "max_divisor": None},
 ]
-DRUM_PRIORITY = ("kick", "snare", "cymbal", "hihat", "tom")
+DRUM_PRIORITY = ("kick", "snare", "cymbal", "ride", "hihat", "tom")  # ride: with `ride_lane`
 # The default profile's easy target (heuristic_v1's tiers): the drums' easy tier (rule 2).
 DEFAULT_EASY_NPS = next(t["nps"] for t in DEFAULT_TIERS if t["tier"] == "easy")
 # The default profile's hold settings (profiles/holds_kick808_absorb.yaml), for the inner
@@ -180,7 +189,10 @@ class SplitSelector(SelectorBackend):
         #        otherwise, and the default's charts;
         # 0.9.1: `late_window` (track B: late events of a part that sits behind the beat,
         #        up to its own measured lag plus tau); the same charts without it;
-        version="0.9.1",
+        # 0.10.0: `ride_lane` (rule 11: the ride on the hi-hat's lane, its own piece chart;
+        #        track E's crash/ride, E20); two hits on one kit lane merge into that lane's
+        #        note; the same charts without it (no two hits shared a lane before);
+        version="0.10.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -196,7 +208,7 @@ class SplitSelector(SelectorBackend):
         "max_chord": {"easy": 1, "normal": 2, "hard": 2, "expert": 3},
         "drum_max_hits": {"easy": 1, "normal": 2, "hard": 3, "expert": 3},
         "drum_priority": {
-            "easy": ["snare", "cymbal", "kick", "hihat", "tom"],
+            "easy": ["snare", "cymbal", "kick", "ride", "hihat", "tom"],
             "default": list(DRUM_PRIORITY),
         },
         "lane_window_bars": 4,
@@ -226,6 +238,9 @@ class SplitSelector(SelectorBackend):
         # or None (rule 7: heuristic_v1's own)
         "mix_rule": None,
         "derive": {},  # derive.Deriver settings over `heuristic` (switch_db, melody_parts, ...)
+        # rule 11 (0.10.0): the ride on the hi-hat's lane, a crash on the cymbal's (track E's
+        # crash/ride per cymbal hit, m2m.split.cymbal_kind); False: every cymbal on the cymbal's
+        "ride_lane": False,
     }
 
     # ---------------------------------------------------------------------------------- #
@@ -251,6 +266,8 @@ class SplitSelector(SelectorBackend):
         params = copy.deepcopy(self.params["heuristic"])
         if inst is not None:
             params.update(copy.deepcopy(self.params["instrument_holds"].get(inst) or {}))
+        if inst == "drums" and self.params["ride_lane"]:
+            params["ride_lane"] = True  # rule 11: a ride never holds, a crash's hold keeps it
         if tiers is not None:
             params["tiers"] = tiers
             params["time_basis"] = self.params["time_basis"]
@@ -293,6 +310,13 @@ class SplitSelector(SelectorBackend):
         tm = TempoMap(inp.tempo_map["anchors"])
         bars = BarGrid(inp.tempo_map["time_signatures"])
         sr = inp.audio.sample_rate
+        if p["ride_lane"]:  # rule 11: E20's crash/ride names, from the events or the lattice stats
+            labels = split.cymbal_labels(inp.work_dir)
+            inp = replace(
+                inp,
+                events=split.with_cymbal_kinds(inp.events, labels),
+                split_events=split.with_cymbal_kinds(inp.split_events, labels),
+            )
         events = sorted(
             [*(inp.events or []), *(inp.split_events or [])], key=lambda e: (e["sample"], e["id"])
         )
@@ -387,7 +411,7 @@ class SplitSelector(SelectorBackend):
                 c["stats"]["instrument"] = inst
                 c["instrument"] = inst  # FORMAT.md, charts: instrument (since d9a6710)
                 if kit:
-                    self._kit_lanes(c)
+                    self._kit_lanes(c, split.kit_lanes(p["ride_lane"]))
                 elif p["lanes"]:
                     self._lanes(c, inst, by_id, bars)
                 mine.append(c)
@@ -411,10 +435,11 @@ class SplitSelector(SelectorBackend):
         the drums charts and the piece charts (DRUM_LANES order, then tier), each a chart of
         the file; a piece with no note in any tier is left out."""
         p = self.params
+        ride = bool(p["ride_lane"])
         pieces: dict[str, dict[str, dict]] = {}
         rows = {}
-        for piece in split.DRUM_LANES:
-            pev = [e for e in pool if e["class"] == piece]
+        for piece in split.DRUM_PIECES if ride else split.DRUM_LANES:
+            pev = [e for e in pool if split.drum_piece(e, ride) == piece]
             positions = {beat_to_fraction(e["beat"]) for e in pev if eligible(e)}
             nps = len(positions) / span
             r = {"events": len(pev), "eligible_positions": len(positions), "nps": round(nps, 4)}
@@ -442,6 +467,7 @@ class SplitSelector(SelectorBackend):
             **copy.deepcopy(p["derive"]),
             "rule": "layered",
             "lanes": "drum_kit",
+            "kit_lanes": split.kit_lanes(ride),
             "drum_max_hits": p["drum_max_hits"],
             "drum_priority": p["drum_priority"],
         }
@@ -473,8 +499,8 @@ class SplitSelector(SelectorBackend):
         return kit, made
 
     @staticmethod
-    def _kit_lanes(chart: dict) -> None:
-        chart["stats"]["lanes"] = {"scheme": "drum_kit", "map": dict(split.DRUM_LANES)}
+    def _kit_lanes(chart: dict, lanes: dict[str, int]) -> None:
+        chart["stats"]["lanes"] = {"scheme": "drum_kit", "map": dict(lanes)}
         chart["lanes"] = {"count": len(split.DRUM_LANES), "scheme": "drum_kit"}
         chart["stats"]["chord_notes"] = len(chart["notes"]) - chart["stats"]["positions"]
 
@@ -639,9 +665,10 @@ class SplitSelector(SelectorBackend):
         if drums:
             limit = int(p["drum_max_hits"].get(tier, 3))
             prio = p["drum_priority"].get(tier, p["drum_priority"]["default"])
+            ride = bool(p["ride_lane"])
             for _b, note, evs in positions:
-                out += self._drum_notes(note, evs, limit, prio)
-            chart["stats"]["lanes"] = {"scheme": "drum_kit", "map": dict(split.DRUM_LANES)}
+                out += self._drum_notes(note, evs, limit, prio, ride)
+            chart["stats"]["lanes"] = {"scheme": "drum_kit", "map": split.kit_lanes(ride)}
             chart["lanes"] = {"count": len(split.DRUM_LANES), "scheme": "drum_kit"}
         else:
             limit = int(p["max_chord"].get(tier, 1))
@@ -707,33 +734,45 @@ class SplitSelector(SelectorBackend):
         return n
 
     @classmethod
-    def _drum_notes(cls, note: dict, evs: list[dict], limit: int, prio) -> list[tuple]:
+    def _drum_notes(
+        cls, note: dict, evs: list[dict], limit: int, prio, ride: bool = False
+    ) -> list[tuple]:
+        """One note per kit lane at a position (rule 4), at most `limit`: the held hit's lane
+        first, then the lanes in `prio` order of their pieces. Two hits on one lane (with
+        `ride`, a hi-hat and a ride) are one note: the piece first in `prio`, the other in its
+        merged_events; hits on lanes past the limit, or without a lane, merge into the first
+        note."""
         rep = evs[0] if evs else None
+        prio = list(prio)
+
+        def rank(e: dict) -> int:
+            piece = split.drum_piece(e, ride)
+            return prio.index(piece) if piece in prio else len(prio)
+
         by_lane: dict[int, list[dict]] = defaultdict(list)
-        other = []
         for e in evs:
-            lane = split.DRUM_LANES.get(e["class"])
-            (by_lane[lane] if lane is not None else other).append(e)
+            lane = split.drum_lane(e, ride)
+            if lane is not None:
+                by_lane[lane].append(e)
         if not by_lane:  # a generic onset: no kit lane
             return [(rep["sample"], rep["id"], note)] if rep else []
-        order = sorted(
-            by_lane,
-            key=lambda ln: list(prio).index(
-                next(c for c, v in split.DRUM_LANES.items() if v == ln)
-            ),
-        )
-        held_lane = split.DRUM_LANES.get(rep["class"]) if note["type"] == "hold" else None
+        order = sorted(by_lane, key=lambda ln: min(rank(e) for e in by_lane[ln]))
+        held_lane = split.drum_lane(rep, ride) if note["type"] == "hold" else None
         if held_lane is not None:  # the held hit's pad first: the hold is the position's note
             order = [held_lane] + [ln for ln in order if ln != held_lane]
         keep = order[:limit]
         notes = []
         for ln in keep:
-            first = rep if ln == held_lane else sorted(by_lane[ln], key=lambda e: e["id"])[0]
+            first = rep if ln == held_lane else min(by_lane[ln], key=lambda e: (rank(e), e["id"]))
             n = {**cls._held(note, first), "lane": ln}
             notes.append([first, n])
-        rest = [e["id"] for e in evs if e["id"] not in {x[0]["id"] for x in notes}]
-        if rest:
-            notes[0][1]["merged_events"] = rest
+        played = {e["id"] for e, _n in notes}
+        on_lane = {n["lane"]: n for _e, n in notes}
+        for e in evs:
+            if e["id"] in played:
+                continue
+            target = on_lane.get(split.drum_lane(e, ride), notes[0][1])
+            target.setdefault("merged_events", []).append(e["id"])
         return [(e["sample"], e["id"], n) for e, n in notes]
 
     @staticmethod

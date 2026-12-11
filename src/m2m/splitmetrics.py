@@ -31,7 +31,7 @@ Per (song, instrument, tier), from `score_chart`:
 | bleed | chart onsets unmatched at 50 ms that lie within 50 ms of another part's truth |
 | lane_steps, lane_agree, lane_reversals | pitched charts, successive matched single-note onsets with a single truth pitch where the true pitch changes: steps, steps whose lane moves the same way, steps whose lane moves the other way |
 | lane_repeat_steps, lane_repeat_agree | the same where the true pitch repeats: steps, and steps that keep the lane |
-| drum_lane_notes, drum_lane_ok | drum charts: notes at matched onsets, and those whose lane's class sounds there |
+| drum_lane_notes, drum_lane_ok | drum charts: notes at matched onsets, and those whose lane's class sounds there (the hi-hat lane's ride, with split_v1's ride_lane: a `cymbal`) |
 | holds, holds_ok | hold notes at matched onsets, and those whose truth note lasts at least half the hold |
 
 Holds, the way track C measures them (m2m.chartmetrics: hold_precision/recall at 5, 10, 20
@@ -93,6 +93,9 @@ class ChartOnsets:
     tier: str
     level: float
     onsets: list[Onset] = field(default_factory=list)
+    # drum charts: lane -> the truth classes its pieces sound (stats.lanes.map; the ride on
+    # the hi-hat's lane with split_v1's ride_lane is a truth `cymbal`); empty: DRUM_LANES
+    lane_classes: dict[int, frozenset[str]] = field(default_factory=dict)
 
 
 # ------------------------------------------------------------------------------------ #
@@ -144,6 +147,12 @@ def chart_onsets(chart: dict, by_id: dict[str, dict], tempo_map: dict, sr: int) 
             groups.append((t, []))
         groups[-1][1].append((n, by_id[n["event"]]))
     out = ChartOnsets(split.chart_instrument(chart), chart["tier"], chart["level"])
+    lane_map = ((chart.get("stats") or {}).get("lanes") or {}).get("map")
+    if isinstance(lane_map, dict) and split.RIDE in lane_map:
+        classes: dict[int, set[str]] = {}
+        for piece, lane in lane_map.items():
+            classes.setdefault(int(lane), set()).add("cymbal" if piece == split.RIDE else piece)
+        out.lane_classes = {k: frozenset(v) for k, v in classes.items()}
     for t, notes in groups:
         holds = []
         for n, e in notes:
@@ -246,14 +255,14 @@ def score_chart(
         prev = (o.lanes[0], t.pitches[0]) if single else None
     out["lane_steps"], out["lane_agree"], out["lane_reversals"] = steps, agree, rev
     out["lane_repeat_steps"], out["lane_repeat_agree"] = rsteps, ragree
-    lane_class = {v: k for k, v in split.DRUM_LANES.items()}
+    lane_classes = chart.lane_classes or {v: frozenset({k}) for k, v in split.DRUM_LANES.items()}
     dn = dok = 0
     for i, j in pairs if drums else []:
         for lane in est[j].lanes:
-            if lane is None or lane not in lane_class:
+            if lane is None or lane not in lane_classes:
                 continue
             dn += 1
-            dok += lane_class[lane] in truth[i].classes
+            dok += any(c in truth[i].classes for c in lane_classes[lane])
     out["drum_lane_notes"], out["drum_lane_ok"] = dn, dok
     holds = hok = 0
     for i, j in pairs:

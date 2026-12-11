@@ -52,8 +52,10 @@ notes; it never creates or moves a time (CLAUDE.md, invariant 2).
      ("on the full it should get cut ... same logic to 808s on the full, it should stop"); it
      is a tap when that leaves less than the tier's `hold_min_beats`.
    - Lanes (`lanes: "drum_kit"`, the drums chart from its piece charts): every source note of
-     the slot on its piece's lane, at most `drum_max_hits[tier]` of them: those an easier tier
-     played there (so tiers nest), then a held lane, then `drum_priority`. Holds keep their source's end: a piece chart has no note of its own
+     the slot on its piece's lane (`kit_lanes`; with split_v1's `ride_lane` the ride shares the
+     hi-hat's), at most `drum_max_hits[tier]` of them: those an easier tier played there (so
+     tiers nest), then a held lane, then `drum_priority`. A second piece on a lane merges into
+     that lane's note. Holds keep their source's end: a piece chart has no note of its own
      inside its holds, and the other lanes play on inside ("on the lane splitting, there is
      value of it").
 
@@ -100,6 +102,8 @@ class Deriver(HeuristicSelector):
         "rule": "layered",
         "rule_lift": 10.0,
         "lanes": None,  # None (one lane) | "drum_kit"
+        # drum_kit: piece -> lane (split_v1's ride_lane puts the ride on the hi-hat's lane)
+        "kit_lanes": dict(DRUM_LANES),
         "switch_db": 2.0,
         "prominent_window": "beat",  # beat | bar
         "prominent_measure": "peak",  # peak (loudest frame) | mean (mean power)
@@ -107,8 +111,8 @@ class Deriver(HeuristicSelector):
         "melody_parts": ["vocals", "guitar", "piano", "other", "lead"],
         "drum_max_hits": {"easy": 1, "normal": 2, "hard": 3, "expert": 3},
         "drum_priority": {
-            "easy": ["snare", "cymbal", "kick", "hihat", "tom"],
-            "default": ["kick", "snare", "cymbal", "hihat", "tom"],
+            "easy": ["snare", "cymbal", "kick", "ride", "hihat", "tom"],
+            "default": ["kick", "snare", "cymbal", "ride", "hihat", "tom"],
         },
         "stems_of": {},  # part -> stems (prominent); default: the stem of the same name
         # pulse_lead: the pulse's drum classes, the stems that never lead (they are the
@@ -509,34 +513,36 @@ class Deriver(HeuristicSelector):
                 _id_key(x.event),
             )
 
-        order = sorted((x for x in cands if x.part in DRUM_LANES), key=rank)
-        keep, lanes = [], set()
+        lane_of = p["kit_lanes"]
+        order = sorted((x for x in cands if x.part in lane_of), key=rank)
+        keep, lanes = [], {}
         for x in order:
             if len(keep) >= limit and x.event["id"] not in before:
                 break
-            if DRUM_LANES[x.part] in lanes:
+            if lane_of[x.part] in lanes:  # a second piece on a lane (hi-hat, ride): merged
                 continue
             keep.append(x)
-            lanes.add(DRUM_LANES[x.part])
+            lanes[lane_of[x.part]] = x
         out = []
         for x in keep:
-            note = {"event": x.event["id"], "type": x.note["type"], "lane": DRUM_LANES[x.part]}
+            note = {"event": x.event["id"], "type": x.note["type"], "lane": lane_of[x.part]}
             if x.note["type"] == "hold":
                 note["end_beat"] = x.note["end_beat"]
             if x.note.get("merged_events"):
                 note["merged_events"] = list(x.note["merged_events"])
             note["from"] = _link(x)
             out.append((x, note))
-        kept = {id(x) for x in keep}
-        rest = [
-            i
-            for x in cands
-            if id(x) not in kept
-            for i in [x.event["id"], *x.note.get("merged_events", [])]
-        ]
-        if out and rest:
-            head = out[0][1]
-            head["merged_events"] = list(dict.fromkeys([*head.get("merged_events", []), *rest]))
+        if not out:
+            return out
+        note_of = {id(x): note for x, note in out}
+        kept = set(note_of)
+        for x in cands:  # the rest: into its lane's note, else into the first
+            if id(x) in kept:
+                continue
+            on = lanes.get(lane_of.get(x.part))
+            target = note_of[id(on)] if on is not None else out[0][1]
+            ids = [x.event["id"], *x.note.get("merged_events", [])]
+            target["merged_events"] = list(dict.fromkeys([*target.get("merged_events", []), *ids]))
         return out
 
     def _stats(self, tier: dict, notes: list[dict], span_s: float, parts: dict, chosen=None):
