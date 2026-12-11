@@ -231,7 +231,8 @@ def deltas(res: Results, keys: list[tuple[str, dict]], against: str = "default")
             if ci and (ci[0] > 0 or ci[1] < 0):
                 s = f"**{s}**"
             cells.append(s)
-        out.append(f"| {k} | " + " | ".join(cells) + " |")
+        label = k + (f" ({where['pairing']})" if "pairing" in where else "")
+        out.append(f"| {label} | " + " | ".join(cells) + " |")
     return out
 
 
