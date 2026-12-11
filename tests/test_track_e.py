@@ -569,7 +569,7 @@ def test_ring_lengths_end_at_the_fade_a_choke_or_the_next_hit():
     x, ends = _ring_stem(parts, n)
     hits = [(crash, "cymbal"), (crash, "hihat"), (crash + SR // 2, "hihat"), (choked, "cymbal")]
     hits += [(hat_open, "hihat"), (hat_next, "hihat")]
-    cfg = ring.settings({})
+    cfg = ring.settings({"crash": None})  # every cymbal hit rings (0.2): the end rules alone
     got = ring.lengths(hits, x, SR, n, cfg)
     (l0, r0), (l1, _), (l2, _), (l3, r3), (l4, r4), (l5, _) = got
     assert r0 == "fade" and abs(crash + l0 - ends[(crash, "crash")]) < 0.06 * SR, (l0, r0)
@@ -586,6 +586,36 @@ def test_ring_lengths_end_at_the_fade_a_choke_or_the_next_hit():
     one = ring.lengths([(crash, "cymbal"), (tap, "cymbal")], y, SR, n, cfg)
     two = ring.lengths([(crash, "cymbal"), (tap, "cymbal")], y, SR, n, cfg, None, ["crash", "ride"])
     assert one[0] == (tap - crash, "next_hit") and two[0][1] == "fade"
+
+
+def test_ring_crash_cues_keep_a_crash_and_leave_a_ride_pattern_taps():
+    """m2m.ring 0.3 (the human: "Crashes only"): a crash struck with a kick and let ring keeps
+    its length; a ride pattern, a tap every 0.3 s with a kick on each, gets none, though each
+    tap would ring past the minimum length on its own (0.2 gave every one a length). Its last
+    tap, let ring, is a crash to the cues: this synthetic ride falls under 5 dB in 100 ms, as
+    a crash does (real rides fall 10 to 20 dB), so only the run is left against it."""
+    from m2m import ring
+
+    n = SR * 8
+    crash = SR // 2
+    rides = [int(3.0 * SR) + k * int(0.3 * SR) for k in range(12)]
+    x, ends = _ring_stem([(crash, "crash", None)] + [(r, "ride", None) for r in rides], n)
+    hits = [(crash, "cymbal")] + [(r, "cymbal") for r in rides]
+    kicks = [crash] + rides
+    info: dict = {}
+    got = ring.lengths(hits, x, SR, n, ring.settings({}), None, None, kicks, info)
+    assert got[0][1] == "fade" and abs(crash + got[0][0] - ends[(crash, "crash")]) < 0.06 * SR
+    assert all(g == (None, None) for g in got[1:-1]), got
+    cues = info["crash"]
+    assert cues[0]["votes"] >= 3 and all(cues[i]["votes"] < 3 for i in range(1, len(hits) - 1))
+    assert got[-1][1] == "audio_end" and cues[len(hits) - 1]["room_ms"] > 1000
+    old = ring.lengths(hits, x, SR, n, ring.settings({"crash": None}))
+    assert sum(g[0] is not None for g in old[1:]) >= 6  # 0.2: the ride pattern held
+    import pytest
+
+    with pytest.raises(ValueError):
+        ring.settings({"crash": {"no_such_cue": 1}})
+    assert ring.settings({"crash": {"min_votes": 2}})["crash"]["room_ms"] == 400.0
 
 
 def test_lattice_ring_is_off_by_default_and_validated():

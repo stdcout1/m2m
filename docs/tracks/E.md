@@ -2406,3 +2406,350 @@ Result files (version 2), under `shared/results/E/`:
   (the gates pass; the lengths are scored by the ring bench);
 - `ends/long_notes__{a808,babyslakh,slakh_test}__df41a8c.json`,
   `ends/kick_ends__a808__df41a8c.json` and `ends/kick_ends.py`: kick, 808 and bass ends.
+
+## Version 3: crashes only (`m2m.ring` 0.3.0)
+
+Request (coordinator, main 72f682f; `docs/DECISIONS.md`, "Version 2: the human's ear on
+whole-song rules and crash long notes"). The human heard RWC_P037 with `long_ring` (0.2.1):
+- A_2, the crash at 7.51 s held 1.03 s: wanted;
+- B_2 (26.7 to 34.7 s), a ride pattern became ten 0.32 s long notes, one every 0.65 s: not
+  wanted.
+
+The answer was **"Crashes only"**: long notes for crashes, while ride hits stay taps.
+`lattice.ring` stays off until crash and ride are told apart. The task:
+1. truth with the two apart;
+2. a discriminator on the cymbal events;
+3. the report, with clips at the same RWC_P037 windows;
+4. `long_ring` with the discriminator, and a proposal for the default.
+
+### Truth with crash and ride apart
+
+Every set below names each cymbal hit's piece from its MIDI. A crash is crash 1 or 2, splash
+or china (General MIDI 49, 57, 55, 52; E-GMD's TD-17 pads 49/55, 57/52). A ride is ride, ride
+2 or bell (51, 59, 53).
+
+| Set | Kit | Crash hits | Ride hits | Ends known | How the piece is known |
+|---|---|---|---|---|---|
+| E-GMD (32 items) | Roland TD-17, played | 66 | 1,414 | yes (true stem) | the MIDI, paired by one offset per file (version 2) |
+| Slakh test split (32) | sampled kits | 259 | 1,000 | yes (true stem) | the MIDI, as E-GMD |
+| B's rock (25) | SoundFont kits | 530 notes | 897 notes | yes (true stem) | `cymbal_pieces.py` (new): the GigaMIDI file, by each truth event's note-on |
+| B's rock played live (25) | SoundFont kits | 190 notes | 975 notes | yes (true stem) | as rock |
+| RWC-P (30 excerpts) | recorded drums | 235 notes | 472 notes | **no** (no stems) | `cymbal_pieces.py`: the aligned MIDI (DTW, loose) |
+| tier_a_ring (3) | synthetic | 21 | 66 | exact | case.json |
+
+- **B's renders.** Their truth names classes only, so `scripts/track_e/cymbal_pieces.py`
+  reads each song's MIDI the way the builder did and pairs every drum truth event with the
+  note whose note-on is its `raw_sample`. All 4,536 (rock) and 3,673 (rock played live)
+  cymbal and hi-hat events found their note; none was left unpaired. The output stays in
+  `shared/cache/track_e/v3/pieces/` (GigaMIDI is CC BY-NC 4.0 and gated).
+- **What RWC-P's MIDI gives.** The aligned MIDI of rwc-annotations has General MIDI drum
+  notes on channel 10 (or a track named DRUM), so the pieces are there. All 5,274 cymbal and
+  hi-hat truth events of the 30 excerpts paired with their notes. The rides are mostly bow
+  (51, 257) and bell (53, 215); the crashes are 49 (119) and 57 (98), with a few splashes and
+  chinas. There are no stems, so no ring ends; the MIDI is DTW-aligned, so pairing at 50 ms is
+  loose there. RWC-P is scored on which hits hold, not on their ends.
+- **RWC_P037.** The excerpt's MIDI holds 57 ride-bell and 40 ride notes and 8 crashes. The B
+  window is a ride-bell pattern; the A crash at 7.51 s is a 49.
+
+The crash hold truth is the version 2 ring truth with pieces: a crash whose ring on the true
+stem (20 dB fade, a choke, or the next hit of the same piece) reaches 150 ms. On RWC-P every
+crash hit counts.
+
+### The discriminator: four crash cues (`m2m.ring` 0.3.0)
+
+The drum detector (ADTOF) names one `cymbal` class. On its cymbal hits, measured on the
+separated drum stem's 4 to 16 kHz level (the ring rule's), a crash and a ride tap differ in
+four ways. Detected cymbal hits, labelled by the truth they pair with (crashes: those with a
+ring of at least 150 ms):
+
+| Set | Piece | Hits | Decay in 100 ms, median | Decays at most 5 dB | Room, median | Room of 400 ms | With a kick | Alone | 3 of 4 votes |
+|---|---|---|---|---|---|---|---|---|---|
+| E-GMD | crash | 41 | 2.2 dB | 0.66 | 452 ms | 0.56 | 0.88 | 0.44 | 0.59 |
+| E-GMD | ride | 1,167 | 12.7 dB | 0.07 | 212 ms | 0.01 | 0.29 | 0.02 | 0.01 |
+| Slakh test split | crash | 88 | 8.0 dB | 0.31 | 419 ms | 0.56 | 0.88 | 0.55 | 0.41 |
+| Slakh test split | ride | 501 | 16.1 dB | 0.05 | 150 ms | 0.11 | 0.36 | 0.33 | 0.04 |
+| B's rock | crash | 388 | 0.9 dB | 0.92 | 400 ms | 0.50 | 0.77 | 0.35 | 0.47 |
+| B's rock | ride | 719 | 9.6 dB | 0.00 | 203 ms | 0.01 | 0.34 | 0.02 | 0.00 |
+| RWC-P | crash | 138 | 1.5 dB | 0.72 | 599 ms | 0.72 | 0.99 | 0.64 | 0.72 |
+| RWC-P | ride | 294 | 14.8 dB | 0.04 | 178 ms | 0.02 | 0.52 | 0.03 | 0.00 |
+
+The detector's cymbal hits on true hi-hats (Slakh 1,353, RWC-P 383) get three votes 1 % and
+6 % of the time.
+
+- **Decay**: a crash washes on, falling a median 1 to 2 dB in the 100 ms after its peak
+  (Slakh 8 dB); a ride tap's ping dies away, 10 to 16 dB.
+- **Room**: a crash is let ring; a ride tap's ring is cut by the next tap (median 150 to 210
+  ms to the next cymbal hit or the fade).
+- **Kick**: 77 to 99 % of crashes are struck with a kick, against 29 to 52 % of ride taps.
+- **Alone**: a ride repeats on the beat. 2 to 33 % of ride taps have at most two other
+  cymbal hits within 1 s, against 35 to 64 % of crashes.
+
+The rule: a cymbal hit is a crash with three of the four votes. The settings are under
+`lattice.ring.crash` (`m2m.ring.CRASH_DEFAULTS`):
+
+| Cue | Setting | Vote when |
+|---|---|---|
+| decay | `decay_db` 5, `decay_ms` 100 | the level falls at most 5 dB in the 100 ms after its peak |
+| room | `room_ms` 400 | its ring-out, the next cymbal hit of any kind ending it, lasts 400 ms |
+| kick | `kick_ms` 30 | a kick event within 30 ms |
+| alone | `run_s` 1, `run_max` 2 | at most two other cymbal hits within 1 s either side |
+| | `min_votes` 3 | crash |
+
+- **Everything else is a tap.** A crash's ring then ends at the next *crash*, its fade or a
+  choke, not at the ride taps over it (`ended_by: crash`, the truth's own rule). `crash: null`
+  gives 0.2.1's behaviour (every cymbal hit rings, ended by the next cymbal hit).
+- **Where the values come from.** I read them off E-GMD and the Slakh test split (the
+  cue quantiles above), then checked them on rock and RWC-P while choosing between rules. B's
+  rock played live is the only set I had not looked at.
+- **Why not a trained classifier.** A logistic regression on the same cues and five more
+  (spectral balance, inter-onset times, loudness), trained leave-one-set-out, was no better at
+  any threshold, and its threshold did not carry over between sets: the crash share of detected
+  cymbal hits is 4 % on E-GMD and 30 % on rock, and the intercept learns the training set's.
+  The vote needs no training and states its reasons.
+- **Not a measuring backend.** It moves no time: it picks which cymbal hits get a length, so
+  it needs no calibration. The end rule is unchanged: its calibration was rerun at 0.3.0 with
+  the cues off and gives the same +35.1 ms over 15 ends (unstable, not removed). Own code
+  (MIT), deterministic; the version is in the lattice stats and cache key.
+
+### Results
+
+`scripts/track_e/ring_bench.py` at 6b01d1b, three rules on the same hits:
+- 0.2.1: every cymbal hit rings, ended by the next cymbal hit (`crash: null`);
+- **0.3.0: three of the four cues** (the default of `m2m.ring`);
+- two of the four cues (`crash: {min_votes: 2}`), for comparison.
+
+"Accents / in a run" splits the crash recall: an accent crash has at most two other truth
+cymbal hits within 1 s either side; a crash in a run has more (a crash ridden like a ride, or
+struck among ride taps). Holds per minute count every estimated cymbal length, over the
+minutes of audio: those on a ride hit, on a true hi-hat (the detector's class error), and
+every one that is not a crash hold ("other", which includes the first two).
+
+**The full pipeline** (`detected`: ADTOF's cymbal and kick hits, the separated drum stem):
+
+| Set | Rule | Crash recall | Accents / in a run | Crash precision | Ride holds/min | Hi-hat holds/min | Other holds/min | Crash ends within 5/10/20/50/100 ms |
+|---|---|---|---|---|---|---|---|---|
+| E-GMD | 0.2.1 | 0.76 | 0.64 / 0.88 | 0.04 | 43.9 | 1.5 | 46.4 | 0.24/0.27/0.29/0.41/0.49 |
+| E-GMD | **0.3.0** | 0.44 | 0.54 / 0.35 | 0.46 | 0.4 | 0.9 | 1.5 | 0.67/0.71/0.75/0.83/0.83 |
+| E-GMD | 2 of 4 | 0.61 | 0.57 / 0.65 | 0.39 | 1.2 | 1.2 | 2.7 | 0.64/0.67/0.70/0.82/0.85 |
+| Slakh test split | 0.2.1 | 0.57 | 0.61 / 0.47 | 0.06 | 7.8 | 16.0 | 38.7 | 0.11/0.21/0.23/0.27/0.33 |
+| Slakh test split | **0.3.0** | 0.26 | 0.23 / 0.33 | 0.53 | 0.6 | 0.2 | 1.0 | 0.47/0.50/0.50/0.50/0.61 |
+| Slakh test split | 2 of 4 | 0.44 | 0.45 / 0.42 | 0.32 | 1.7 | 1.2 | 4.2 | 0.37/0.40/0.42/0.48/0.55 |
+| B's rock | 0.2.1 | 0.92 | 0.87 / 0.94 | 0.30 | 28.1 | 4.8 | 36.7 | 0.42/0.52/0.55/0.57/0.59 |
+| B's rock | **0.3.0** | 0.43 | 0.84 / 0.21 | 0.95 | 0.0 | 0.2 | 0.4 | 0.47/0.54/0.59/0.62/0.66 |
+| B's rock | 2 of 4 | 0.78 | 0.85 / 0.74 | 0.82 | 0.3 | 0.5 | 3.0 | 0.51/0.58/0.61/0.64/0.66 |
+| RWC-P | 0.2.1 | 0.76 | 0.77 / 0.68 | 0.18 | 9.1 | 13.6 | 28.0 | no ends |
+| RWC-P | **0.3.0** | 0.55 | 0.62 / 0.19 | 0.76 | 0.0 | 1.0 | 1.4 | no ends |
+| RWC-P | 2 of 4 | 0.69 | 0.72 / 0.52 | 0.50 | 0.6 | 3.5 | 5.4 | no ends |
+
+**The cues alone** (`sep_class`: the true hits and true kicks on the separated stem, so no
+detector errors):
+
+| Set | Rule | Crash recall | Accents / in a run | Crash precision | Ride holds/min | Crash ends within 5/10/20/50/100 ms |
+|---|---|---|---|---|---|---|
+| E-GMD | 0.2.1 | 0.93 | 0.93 / 0.92 | 0.05 | 52.1 | 0.32/0.34/0.40/0.56/0.58 |
+| E-GMD | **0.3.0** | 0.50 | 0.82 / 0.15 | 0.75 | 0.5 | 0.74/0.78/0.81/0.89/0.89 |
+| Slakh test split | 0.2.1 | 0.89 | 0.92 / 0.82 | 0.18 | 18.0 | 0.37/0.40/0.43/0.52/0.57 |
+| Slakh test split | **0.3.0** | 0.48 | 0.61 / 0.12 | 0.93 | 0.2 | 0.49/0.52/0.57/0.64/0.73 |
+| B's rock | 0.2.1 | 0.99 | 0.99 / 0.98 | 0.36 | 30.1 | 0.60/0.62/0.65/0.68/0.69 |
+| B's rock | **0.3.0** | 0.53 | 0.91 / 0.32 | 1.00 | 0.0 | 0.66/0.69/0.73/0.76/0.78 |
+| RWC-P | 0.2.1 | 0.95 | 0.97 / 0.87 | 0.39 | 12.0 | no ends |
+| RWC-P | **0.3.0** | 0.73 | 0.85 / 0.13 | 1.00 | 0.0 | no ends |
+
+Sizes: E-GMD 19.2 min, 54 crash holds (28 accents, 26 in a run); Slakh 32.0 min, 141 (101, 40);
+B's rock 25.0 min, 423 (148, 275); RWC-P 22.5 min, 180 crash hits (149, 31). On
+`tier_a_ring` the detector finds 23 of the synthetic cymbal hits, 21 of them crashes, and all
+three rules give the same: recall 1.00, precision 0.91.
+
+Findings:
+- **Ride holds are gone.** On the full pipeline, ride holds per minute fall from 28.1 to 0.0
+  on B's rock, 9.1 to 0.0 on RWC-P, 43.9 to 0.4 on E-GMD and 7.8 to 0.6 on Slakh. Every false
+  cymbal hold (rides, hi-hats, false hits) falls from 28 to 46 per minute to 0.4 to 1.5.
+  Crash precision goes from 0.04 to 0.30 (by set) to 0.46 to 0.95.
+- **Crashes in a run become taps.** Accent crashes keep their length (0.84 on rock, 0.62 on
+  RWC-P, 0.54 on E-GMD with the detector; 0.82 to 0.91 with true hits, Slakh 0.61). Crashes in a run
+  mostly do not (0.19 to 0.35). On B's rock, 275 of the 423 crash holds are in a run: rock
+  files often ride the crash. Whether a ridden crash should be a long note is the human's
+  call (What is left).
+- **Slakh is the weak set.** Its crashes decay a median 8 dB in 100 ms on the separated stem
+  (0.9 to 2.2 dB elsewhere), so the decay cue misses two thirds of them. With the detector,
+  accent recall is 0.23 (0.61 with true hits).
+- **Crash ends improve** where they are known, because a ride tap no longer cuts a crash's
+  ring. Within 100 ms, with the detector: E-GMD 0.49 to 0.83, Slakh 0.33 to 0.61, rock 0.59 to
+  0.66; signed medians -0.5, -2.5 and -0.6 ms. The tail is long (95th percentile 0.4 to 3.2
+  s): an estimate and a truth that end at different crashes, when the detector misses one.
+- **Two of four cues** trades the other way: rock recall 0.78 at precision 0.82, but on
+  RWC-P 5.4 false holds per minute (3.5 of them on hi-hats) and 0.6 ride holds per minute.
+- **B's rock played live** (the one set I had not looked at) is not in the table. Its
+  separation was still running when I wrote this (2 of 25 songs after an hour, alternating with
+  track B's separations under the heavy lock). The command is under Reproducing.
+
+How many ride hits still become holds: the table counts lattice lengths, the most holds any
+tier can have (the selector drops lengths under a tier's minimum, never adds one). On
+RWC_P037's expert drums chart it is 19 ride holds before and none after (next section).
+
+### RWC_P037: the clips
+
+Rendered as A and B were: `m2m run` with `profiles/v3_layered_crash.yaml` (track C's
+`v3_layered` plus `lattice.ring: {}`) on the RWC_P037 excerpt, `m2m audition --tier
+drums.expert --mode split`, then 4.4 s for 5.9 s looped 3 times and 26.7 s for 8 s looped
+twice. In `shared/cache/ear_check/2026-12-11/crash_long_notes/`:
+- `A_3_crashes_only_4.4s.flac`: **sample for sample the same as A_2**. The crash at 7.51 s
+  holds 1.03 s (it ends at its fade).
+- `B_3_crashes_only_26.7s.flac`: **sample for sample the same as B_1**. The ride-bell pattern
+  is all taps.
+- `rwc_p037_v3_layered_crash/`: the chart, its validation, the audio and the full audition.
+
+So the human has already heard both outcomes: A_2 was wanted and B_1 had no ride holds.
+
+What changed in the chart:
+- `drums.expert` has 1 hold where 0.2.1 had 22. The other 21 were short holds of 0.31 to
+  0.34 s: 19 on ride hits (16 bell, 3 bow; the B pattern, and the same pattern at 10.4 s, 18 s
+  and from 37 s on), and 2 on crashes struck inside the ride pattern (25.77 s and 36.19 s,
+  each cut by the next tap). All 21 are taps now.
+- The crash at 7.51 s holds in every drums tier and in the whole-song easy, normal and hard
+  charts. Nothing else changes: same events, same times, same notes.
+- My `v3_layered` at 2418894 gives the same drums chart as the coordinator's at bd6e755 (299
+  notes), so the rule is the only difference.
+- In the lattice, the cues name 2 of 142 cymbal hits crashes: 4.90 s and 7.51 s, four votes
+  each. The vote counts are 0: 37, 1: 89, 2: 14, 3: 0, 4: 2; the hit at 10.11 s, a crash in
+  the MIDI, has two (a cymbal hit 0.33 s later).
+- The 4.90 s crash has its length but no drums note: the selector keeps the kick at 4.88 s
+  there, with or without the rule (track C's).
+
+### Bladee: no cymbals
+
+ADTOF finds no cymbal on bladee (2.67 minutes, 0 cymbal events), so the cues have nothing to
+decide: `v3_layered` and `v3_layered_crash` (with `--bpm 150`) give the same charts, note for
+note, including the 808 kick holds (65 in drums easy, 178 in expert). Version 2's `long_ring`
+had no cymbal lengths there either.
+
+### The profile and the proposal for the default
+
+- **`long_ring`** is the default plus `lattice.ring: {}`, which is now crashes only (the
+  cues are `m2m.ring`'s default). `v3_layered_crash` is the same on track C's candidate.
+- **Proposal:** add `ring: {}` to the lattice block that `split` inherits
+  (`profiles/split_bass808.yaml`), so the default, `split` and the `v3_*` candidates get crash
+  long notes. I have not changed the default.
+- **Rule 1 (Tier A gates):** `m2m bench --profile long_ring` on Tier A at 2418894 (33 items)
+  passes every gate, as the default does
+  (`shared/results/E/v3_tier_a_long_ring/20261211T084001Z_2418894.json`; the default's:
+  `v3_tier_a_default/20261211T083603Z_2418894.json`).
+- **Rule 2 (ranking keys):** all 816 metrics of the two Tier A results are identical. The rule
+  moves no time and adds no note: it only gives lengths. So `part_timing_p95_ms_tight` and
+  `part_f1_tight_10ms` are unchanged on every set, and the event keys too.
+- **Rule 3 (bootstrap):** there is no lead to test on the ranking keys. The case rests on
+  the hold numbers above and the ear:
+  - ride holds per minute fall to 0.0 to 0.6;
+  - crash precision rises from 0.04 to 0.30 (by set) to 0.46 to 0.95;
+  - crash ends within 100 ms improve;
+  - accent crashes keep their length (0.54 to 0.84 with the detector, except Slakh);
+  - A_3 = A_2 and B_3 = B_1.
+- **The cost:** crashes in a run become taps, and the human has not ruled on them.
+
+### What is left (version 3)
+
+- **Ridden crashes.** A crash played like a ride (a hit every beat or eighth) is a tap under
+  three of four cues. That is 65 % of the crash holds on B's rock and 17 to 48 % elsewhere. If
+  the human wants those long, `min_votes: 2` keeps 0.74 of them on rock, but costs 5.4 false
+  holds per minute on RWC-P. A ridden crash's holds would be as short as the ride's in B_2 (a
+  beat or less): the selector's minimum length decides whether any tier shows them.
+- **B's rock played live** is still separating (the bench below; it alternates with track B
+  under the heavy lock). Its ring bench is one command once it is done.
+- **Slakh's crashes** decay fast on the separated stem, so the decay cue misses most of them.
+  A detector with crash and ride classes would not need the cue.
+- **Hi-hats called cymbals** still give 0.2 to 1.0 holds per minute (RWC-P 1.0). That is the
+  detector's class error, as in version 2.
+- **The last tap of a ride pattern**, let ring, can pass with room, a kick and a slow decay.
+  The test shows it on the synthetic ride, which decays like a crash. Real rides fall 10 to 16
+  dB in 100 ms, so it is rare (ride holds per minute 0.0 to 0.6 above).
+- **Values read off the scored sets.** The cue thresholds come from E-GMD and Slakh, and were
+  checked on rock and RWC-P while I compared rules; only rock played live is held out.
+- **The 4.90 s crash on RWC_P037** has a length but no drums note: the selector's choice
+  (track C).
+
+### Changes outside the events stage (version 3)
+
+- `profiles/long_ring.yaml`: its comments; `ring: {}` now means crashes only (the cues are
+  on by default in `m2m.ring`).
+- `profiles/v3_layered_crash.yaml` (new): track C's `v3_layered` with `lattice.ring: {}`,
+  for the clips.
+- Mine: `src/m2m/ring.py` 0.3.0 and its calibration file (version only);
+  `scripts/track_e/ring_bench.py` (crash scores, the rock sets and RWC-P),
+  `scripts/track_e/cymbal_pieces.py` (new), `scripts/track_e/calibrate_ring.py` (cues off);
+  a test for the crash cues.
+- Nothing in `spec/`, `bench/BENCHMARK.md` (the change below is a proposal), the lattice,
+  the pipeline, `chartmetrics`, `splitmetrics` or the selectors changed.
+
+### Proposed change to `bench/BENCHMARK.md`
+
+For the coordinator to apply on main. It scores cymbal lengths against crashes only and adds
+the ride holds per minute:
+
+```diff
+--- a/bench/BENCHMARK.md
++++ b/bench/BENCHMARK.md
+@@ -131,6 +131,17 @@
+ | `end_err_ms_signed_median`, `end_err_ms_median`, `end_err_ms_p95` | Signed median, and median and 95th percentile of the absolute end error (estimate minus truth), over the same pairs. |
+ | `length_recall`, `length_precision` | True lengths whose paired estimate has a length; estimated lengths whose start pairs with a true length. A length on a hit whose truth has none (a closed hi-hat, a kick under a bass guitar) counts against precision. |
+ 
++Cymbals take lengths for crashes only (the human, 2026-12-11: "Crashes only"; ride hits stay
++taps). The truth names the piece (General MIDI: crash 49 and 57, splash 55, china 52; ride 51,
++59 and bell 53); a crash hold is a crash whose ring reaches the lattice's minimum length (150
++ms). Where the truth has pieces but no ends (RWC-P's aligned MIDI), every crash hit is a crash
++hold and only `crash_recall`, `crash_precision` and the per-minute keys are scored.
++
++| Key | Definition |
++|---|---|
++| `crash_recall`, `crash_precision` | Crash holds whose paired cymbal estimate has a length; cymbal lengths whose start pairs with a crash hold. Ends as above, over the same pairs. |
++| `ride_holds_per_min`, `other_holds_per_min` | Cymbal lengths whose start pairs with a ride hit, and cymbal lengths that pair with no crash hold (rides, hi-hats, false hits), per minute of audio. |
++
+ ### Charts
+ 
+ | Key | Definition |
+@@ -165,7 +176,7 @@
+ | `presence_precision`, `presence_recall` | Over (song, part): charted versus playing (at least 16 truth onsets). |
+ | `lane_contour_agreement`, `lane_reversal_rate` | Successive single-note onsets where the true pitch moves: the lane moves the same way; the opposite way. |
+ | `drum_lane_accuracy` | Drum notes whose lane's kit piece sounds at that onset. |
+-| `part_hold_precision_*ms`, `part_hold_recall_*ms`, `part_sustain_coverage`, `part_hold_spill` | Track C's hold metrics (`m2m.chartmetrics`: a hold matches a sustained truth sound whose onset is within the tolerance of its start and whose end is within max(100 ms, 20 %) of its end; recall over sounds at least the tier's minimum length), with a chart's holds matched only to its own part's sustained sounds, and a drum chart's kick holds to the bass part's (the 808 or bass note the kick starts), and its cymbal and hi-hat holds to the drum part's ringing hits (Ends). |
++| `part_hold_precision_*ms`, `part_hold_recall_*ms`, `part_sustain_coverage`, `part_hold_spill` | Track C's hold metrics (`m2m.chartmetrics`: a hold matches a sustained truth sound whose onset is within the tolerance of its start and whose end is within max(100 ms, 20 %) of its end; recall over sounds at least the tier's minimum length), with a chart's holds matched only to its own part's sustained sounds, and a drum chart's kick holds to the bass part's (the 808 or bass note the kick starts), and its cymbal holds to the drum part's crash holds and its hi-hat holds to its ringing open hi-hats (Ends). |
+ | `part_hold_end_within_5ms` ... `part_hold_end_within_100ms` | Of the holds matched by start alone (the onset tolerance, no end condition): fraction whose end is within each tolerance of the true end, at 5, 10, 20, 50 and 100 ms. |
+ 
+ Genre parity. Report each genre set (`tier_b_rock`, `tier_b_rock_live`, `tier_b_pop`,
+```
+
+### Reproducing (version 3)
+
+```sh
+# Pieces for B's renders and RWC-P (GigaMIDI from the local parquet; RWC's aligned MIDI):
+python scripts/track_e/cymbal_pieces.py tier_b_rock tier_b_rock_live tier_b_rwc_p_split
+# Work directories: hard-linked copies (cp -al) of track B's work_rock_sep, split's work_rwc_p
+# and work_slakh_test_sep, and E-GMD's items of phase2/work, in shared/cache/track_e/v3/.
+# The ring bench, per set and rule (rules: none = 0.3.0; '{"crash": {"min_votes": 2}}';
+# '{"crash": null}' = 0.2.1):
+python scripts/track_e/ring_bench.py --dataset tier_b_rock --work shared/cache/track_e/v3/work_rock_sep \
+  --settings '{"crash": null}' --out R.json
+# B's rock played live: separate first (the separator takes the heavy lock itself; no flock):
+m2m bench --profile long_ring --dataset shared/datasets/tier_b_rock_live --variants flac \
+  --keep-work shared/cache/track_e/work_rock_live --reuse-work --track E --variant long_ring_rock_live
+python scripts/track_e/ring_bench.py --dataset tier_b_rock_live --work shared/cache/track_e/work_rock_live --out R.json
+# Tier A gates and keys (rule 1 and 2):
+m2m bench --profile long_ring --keep-work shared/cache/track_e/v3/work_tier_a --reuse-work --track E --variant v3_tier_a_long_ring
+m2m bench --profile default --keep-work shared/cache/track_e/v3/work_tier_a --reuse-work --track E --variant v3_tier_a_default
+# The clips (RWC_P037 excerpt; bladee with --bpm 150):
+m2m run shared/datasets/tier_b_rwc_p_split/RWC_P037/mix.flac --profile v3_layered_crash \
+  --work shared/cache/track_e/v3/work_clips --out OUT
+m2m audition OUT/chart.json --tier drums.expert --mode split --out OUT/audition_drums.expert.split.flac
+python -c "import sys, numpy as np, soundfile as sf; a, sr = sf.read(sys.argv[1], dtype='int16'); \
+s, n = round(float(sys.argv[2]) * sr), round(float(sys.argv[3]) * sr); \
+sf.write(sys.argv[5], np.tile(a[s:s + n], (int(sys.argv[4]), 1)), sr, subtype='PCM_16')" \
+  OUT/audition_drums.expert.split.flac 4.4 5.9 3 A_3_crashes_only_4.4s.flac   # B: 26.7 8 2
+```
+
+Result files (version 3), under `shared/results/E/`:
+- `ring_v3/<set>__{crash,votes2,v2}__6b01d1b.json` (and `.log`): the ring bench with 0.3.0,
+  two of four cues and 0.2.1, on E-GMD, the Slakh test split, B's rock, RWC-P and
+  tier_a_ring;
+- `v3_tier_a_long_ring/20261211T084001Z_2418894.json` and
+  `v3_tier_a_default/20261211T083603Z_2418894.json`: Tier A, rule 1 and 2;
+- the clips and charts in `shared/cache/ear_check/2026-12-11/crash_long_notes/` and
+  `shared/cache/track_e/v3/clips/`.

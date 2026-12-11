@@ -15,8 +15,25 @@ Truth, per ringing hit (a crash, ride or open hi-hat; the truth's `cymbal` and `
   events by the one offset that pairs most of them (1 ms bins), within 3 ms.
   BabySlakh (tier_b_slakh_split) is band-limited at 8 kHz: its cymbal band is mostly empty.
 
+- tier_b_rock, tier_b_rock_live (track B's GigaMIDI renders) and tier_b_rwc_p_split: the
+  truth names classes only; scripts/track_e/cymbal_pieces.py gives each truth event its General
+  MIDI note again (shared/cache/track_e/v3/pieces/<dataset>.json), by its note-on. The renders'
+  true drum stems give ring-outs as for Slakh. RWC-P has no stems: its crashes and rides are
+  known (the aligned MIDI, DTW-timed), their ends are not, so it is scored on which hits hold.
+
 Both classes are scored: the cymbal (on by default in m2m.ring) and the hi-hat (opt-in, as
 with `classes: [cymbal, hihat]`).
+
+Crashes only (version 3, the human's "Crashes only"): `crash` in the result scores the cymbal
+lengths against the crash rings alone. A crash hold is a truth crash (crash 1 and 2, splash,
+china) whose ring reaches 150 ms (on RWC-P, every crash hit); crash_recall and
+crash_precision pair estimated cymbal lengths with them; ends as above on those pairs;
+ride_holds_per_min counts estimated lengths paired with a ride hit, hihat_holds_per_min those
+at a truth hi-hat hit (an estimate of the class cymbal within 50 ms of one, unpaired among the
+cymbals), other_holds_per_min every estimated length that is no crash hold, over the minutes
+of audio scored. crash_recall_accent and crash_recall_run split the recall: a crash with at
+most two other truth cymbal hits within 1 s either side is an accent; one with more is in a
+run (a crash ridden like a ride, or struck among ride taps).
 
 Estimates (variants):
 - `clean_class`: the true hits on the clean stem with the classes only (what the lattice
@@ -56,6 +73,11 @@ from m2m.metrics import _match  # noqa: E402
 from m2m.paths import shared_dir  # noqa: E402
 
 TOLS = (5, 10, 20, 50, 100)
+CRASH = {"crash", "crash1", "crash2", "splash", "china"}
+PIECE_SETS = ("tier_b_rock", "tier_b_rock_live", "tier_b_rwc_p_split")
+# a truth crash with more than RUN_MAX other truth cymbal hits within RUN_S either side is in a
+# run (a crash ridden like a ride, or struck among ride taps); otherwise it is an accent
+RUN_S, RUN_MAX = 1.0, 2
 PAIR_MS = 50.0
 CLASSES = ("cymbal", "hihat")
 # MIDI note -> piece (the next-hit rule's unit). E-GMD: Roland TD-17 (bow/edge of a pad).
@@ -162,11 +184,32 @@ def truth_pieces(
     return out + [(s, "pedal", "hihat") for s in pedal]
 
 
+def truth_pieces_raw(truth: dict, named: dict) -> list[tuple[int, str, str]]:
+    """As truth_pieces, for a set whose truth events carry their note-on (raw_sample) and whose
+    notes cymbal_pieces.py found again (named: its record for the case)."""
+    out = set()
+    for e in truth["events"]:
+        for n in named["events"].get(e["id"], ()):
+            p = PIECES_GM.get(n)
+            if p is None or CLASS_OF[p] != e["class"]:
+                continue
+            out.add(
+                (e["sample"], e["class"], p if p != "hihat" or n in OPEN_HH else "hihat_closed")
+            )
+    return sorted(out) + [(s, "pedal", "hihat") for s in named["pedal"]]
+
+
 def rings_of(
-    hits: list[tuple[int, str]], x: np.ndarray, sr: int, cfg: dict, pieces=None, biases=None
+    hits: list[tuple[int, str]],
+    x: np.ndarray,
+    sr: int,
+    cfg: dict,
+    pieces=None,
+    biases=None,
+    kicks=None,
 ) -> dict:
     """{(sample, class): (end, rule)} of the hits with a ring (the longest per hit)."""
-    got = ring.lengths(hits, x, sr, len(x), cfg, biases, pieces)
+    got = ring.lengths(hits, x, sr, len(x), cfg, biases, pieces, kicks)
     out: dict = {}
     for (s, c), (length, rule) in zip(hits, got, strict=True):
         if length is None:
@@ -194,6 +237,56 @@ def score(pairs_all: list[dict]) -> dict:
         out["end_err_ms_median"] = round(float(np.median(np.abs(err))), 1)
         out["end_err_ms_p95"] = round(float(np.percentile(np.abs(err), 95)), 1)
         out["end_err_ms_signed_median"] = round(float(np.median(err)), 1)
+    return out
+
+
+def crash_score(rows: list[dict], minutes: float, has_ends: bool) -> dict:
+    """Cymbal lengths against the crash holds (module docstring)."""
+    cy = [r for r in rows if r["class"] == "cymbal"]
+
+    def is_hold(r):
+        return r.get("t_piece") in CRASH and (r.get("t_end") is not None or not has_ends)
+
+    holds = [r for r in cy if is_hold(r)]
+    est = [r for r in cy if r.get("e_end") is not None]
+    both = [r for r in holds if r.get("e_end") is not None]
+    accent = [r for r in holds if r.get("t_run", 0) <= RUN_MAX]
+    run = [r for r in holds if r.get("t_run", 0) > RUN_MAX]
+    out = {
+        "n_crash_holds": len(holds),
+        "n_est_lengths": len(est),
+        "crash_recall": round(len(both) / len(holds), 4) if holds else None,
+        "n_accent_crashes": len(accent),
+        "crash_recall_accent": (
+            round(sum(r.get("e_end") is not None for r in accent) / len(accent), 4)
+            if accent
+            else None
+        ),
+        "n_run_crashes": len(run),
+        "crash_recall_run": (
+            round(sum(r.get("e_end") is not None for r in run) / len(run), 4) if run else None
+        ),
+        "crash_precision": round(len(both) / len(est), 4) if est else None,
+        "minutes": round(minutes, 2),
+        "ride_holds_per_min": round(sum(r.get("t_piece") == "ride" for r in est) / minutes, 3),
+        "hihat_holds_per_min": round(sum(r.get("x_hihat", False) for r in est) / minutes, 3),
+        "other_holds_per_min": round((len(est) - len(both)) / minutes, 3),
+        "crash_holds_per_min": round(len(holds) / minutes, 3),
+    }
+    if has_ends and both:
+        err = np.array([(r["e_end"] - r["t_end"]) * 1000.0 / r["sr"] for r in both])
+        out.update({f"end_within_{t}ms": round(float(np.mean(np.abs(err) <= t)), 4) for t in TOLS})
+        out["end_err_ms_median"] = round(float(np.median(np.abs(err))), 1)
+        out["end_err_ms_p95"] = round(float(np.percentile(np.abs(err), 95)), 1)
+        out["end_err_ms_signed_median"] = round(float(np.median(err)), 1)
+    if est:
+        ln = np.array(
+            [(r["e_end"] - r["e_start"]) * 1000.0 / r["sr"] for r in est if "e_start" in r]
+        )
+        false = [r for r in est if not is_hold(r) and "e_start" in r]
+        fl = np.array([(r["e_end"] - r["e_start"]) * 1000.0 / r["sr"] for r in false])
+        out["est_length_ms_median"] = round(float(np.median(ln)), 1) if len(ln) else None
+        out["false_length_ms_median"] = round(float(np.median(fl)), 1) if len(fl) else None
     return out
 
 
@@ -239,18 +332,42 @@ def pair(truth: dict, est: dict, sr: int) -> list[dict]:
                     "t_piece": tp,
                     "e_end": ee,
                     "e_rule": er,
+                    "e_start": ek[j][0],
+                    "t_start": tk[i][0],
                 }
             )
         for i, k in enumerate(tk):
             if i not in used_t:
                 te, tr, tp = truth[k]
                 rows.append(
-                    {"class": c, "sr": sr, "t_end": te, "t_rule": tr, "t_piece": tp, "e_end": None}
+                    {
+                        "class": c,
+                        "sr": sr,
+                        "t_end": te,
+                        "t_rule": tr,
+                        "t_piece": tp,
+                        "e_end": None,
+                        "t_start": k[0],
+                    }
                 )
+        other = np.array(sorted(k[0] for k in truth if k[1] != c), dtype=float)
         for j, k in enumerate(ek):
             if j not in used_e:
                 ee, er, _ = est[k]
-                rows.append({"class": c, "sr": sr, "t_end": None, "e_end": ee, "e_rule": er})
+                x_other = (
+                    bool(len(other)) and float(np.min(np.abs(other - k[0]))) <= PAIR_MS * sr / 1000
+                )
+                rows.append(
+                    {
+                        "class": c,
+                        "sr": sr,
+                        "t_end": None,
+                        "e_end": ee,
+                        "e_rule": er,
+                        "e_start": k[0],
+                        "x_hihat": x_other and c == "cymbal",
+                    }
+                )
     return rows
 
 
@@ -300,24 +417,35 @@ def main() -> None:
     git = git_sha()
     ds_dir = shared / "datasets" / a.dataset
     cfg = ring.settings(json.loads(a.settings))
-    truth_cfg = ring.settings({})
+    # the truth's own pieces end its rings (no crash cues: the MIDI names the crash)
+    truth_cfg = ring.settings({"crash": None})
     biases = ring.end_biases()["by_class"] if a.bias else None
     items = work_items(Path(a.work), a.dataset)
+    named = (
+        read_json(shared / "cache" / "track_e" / "v3" / "pieces" / f"{a.dataset}.json")
+        if a.dataset in PIECE_SETS
+        else None
+    )
     rows: dict[str, list[dict]] = defaultdict(list)
     per_case = {}
+    minutes = 0.0
+    has_ends = True
     for case in sorted(items):
         if a.cases and case not in a.cases:
             continue
         cdir = ds_dir / case
         t = read_json(cdir / "truth.chart.json")
         sr = t["audio"]["sample_rate"]
-        clean, _ = mono(cdir / "stems" / "drums.flac")
+        clean_path = cdir / "stems" / "drums.flac"
+        clean = mono(clean_path)[0] if clean_path.exists() else None
+        has_ends = has_ends and clean is not None
         w = items[case]
         sep_path = w / "10_stems" / "bs_roformer_sw" / "drums.flac"
         if not sep_path.exists():
             print(f"{case}: no separated drum stem in {w}", flush=True)
             continue
         sep, _ = mono(sep_path)
+        found: dict = defaultdict(list)  # (sample, class) -> [(piece, end, rule)]
         if a.dataset == "tier_a_ring":
             cj = read_json(cdir / "case.json")
             hits = sorted(
@@ -327,63 +455,95 @@ def main() -> None:
                     if e["stem"] == "drums" and e["class"] in CLASSES
                 }
             )
-            truth = {k: (None, None, None) for k in hits}
             for g in cj["rings"]:
                 k = (g["sample"], g["class"])
-                if g["end_sample"] - g["sample"] < ring.min_ms(truth_cfg, g["class"]) * sr / 1000.0:
-                    continue
-                if truth[k][0] is None or g["end_sample"] > truth[k][0]:
-                    truth[k] = (g["end_sample"], g["end_rule"], g["piece"])
+                long = (
+                    g["end_sample"] - g["sample"]
+                    >= ring.min_ms(truth_cfg, g["class"]) * sr / 1000.0
+                )
+                found[k].append((g["piece"], g["end_sample"] if long else None, g["end_rule"]))
         else:
-            notes = midi_hits(cdir, a.dataset, shared)
-            pieces_of = PIECES_EGMD if a.dataset == "tier_b_egmd_mix" else PIECES_GM
-            tp = truth_pieces(t, notes or [], pieces_of, sr)
+            if named is not None:
+                tp = truth_pieces_raw(t, named[case])
+            else:
+                notes = midi_hits(cdir, a.dataset, shared)
+                pieces_of = PIECES_EGMD if a.dataset == "tier_b_egmd_mix" else PIECES_GM
+                tp = truth_pieces(t, notes or [], pieces_of, sr)
             hits = sorted({(s, c) for s, c, _p in tp if c != "pedal"})
             # a pedal hit has no band of its own (no ring); it only ends the hi-hat's
-            tcfg = {**truth_cfg, "bands_hz": {**truth_cfg["bands_hz"]}}
             unit = [("hihat" if p == "hihat_closed" else p) for _s, _c, p in tp]
-            tr = ring.lengths([(s, c) for s, c, _p in tp], clean, sr, len(clean), tcfg, None, unit)
-            truth = {k: (None, None, None) for k in hits}
+            if clean is not None:
+                tr = ring.lengths(
+                    [(s, c) for s, c, _p in tp], clean, sr, len(clean), truth_cfg, None, unit
+                )
+            else:  # no true stem (RWC-P): the pieces are known, the ends are not
+                tr = [(None, None)] * len(tp)
             for (s, c, p), (length, rule) in zip(tp, tr, strict=True):
-                if (
-                    c != "pedal"
-                    and p != "hihat_closed"
-                    and length is not None
-                    and (truth[(s, c)][0] is None or s + length > truth[(s, c)][0])
-                ):
-                    truth[(s, c)] = (s + length, rule, p)
-            for s, c, p in tp:  # closed hi-hats: no ring, named for the false-length counts
-                if p == "hihat_closed" and truth.get((s, c), (1,))[0] is None:
-                    truth[(s, c)] = (None, None, p)
-            # the piece of a hit without a ring: for the by-piece counts of false lengths
-        ests = {
-            "clean_class": rings_of(hits, clean, sr, cfg, None, biases),
-            "sep_class": rings_of(hits, sep, sr, cfg, None, biases),
-        }
+                if c == "pedal":
+                    continue
+                ok = p != "hihat_closed" and length is not None
+                found[(s, c)].append((p, s + length if ok else None, rule if ok else None))
+        # one truth record per hit: a ringing crash first (a crash struck with a ride is a
+        # crash), then the longest ring; a hit without a ring keeps its piece (crash first)
+        truth = {}
+        for k in hits:
+            got = found.get(k, [])
+            ringing = [g for g in got if g[1] is not None]
+            crash_r = [g for g in ringing if g[0] in CRASH]
+            if crash_r or ringing:
+                pc, e_, r_ = max(crash_r or ringing, key=lambda g: g[1])
+                truth[k] = (e_, r_, pc)
+            else:
+                pcs = [g[0] for g in got]
+                pc = next((q for q in pcs if q in CRASH), pcs[0] if pcs else None)
+                truth[k] = (None, None, pc)
+        lattice_ev = read_json(w / "35_lattice" / "events.json")
         det = sorted(
             {
                 (e["sample"], e["class"])
-                for e in read_json(w / "35_lattice" / "events.json")
+                for e in lattice_ev
                 if e["stem"] == "drums" and e["class"] in CLASSES
             }
         )
-        ests["detected"] = rings_of(det, sep, sr, cfg, None, biases)
+        det_kicks = sorted(
+            {e["sample"] for e in lattice_ev if e["stem"] == "drums" and e["class"] == "kick"}
+        )
+        true_kicks = sorted(
+            {e["sample"] for e in t["events"] if e["stem"] == "drums" and e["class"] == "kick"}
+        )
+        ests = {}
+        if clean is not None:
+            ests["clean_class"] = rings_of(hits, clean, sr, cfg, None, biases, true_kicks)
+        ests["sep_class"] = rings_of(hits, sep, sr, cfg, None, biases, true_kicks)
+        ests["detected"] = rings_of(det, sep, sr, cfg, None, biases, det_kicks)
         est_all = {"clean_class": hits, "sep_class": hits, "detected": det}
+        case_min = len(sep) / sr / 60.0
+        minutes += case_min
         per_case[case] = {
             "work": str(w.relative_to(shared)),
             "n_truth_rings": sum(1 for v in truth.values() if v[0] is not None),
+            "minutes": round(case_min, 3),
         }
+        tcy = np.array(sorted(k[0] for k in truth if k[1] == "cymbal"), dtype=float)
         for var, e in ests.items():
             full = {
                 k: (e[k][0], e[k][1], None) if k in e else (None, None, None) for k in est_all[var]
             }
             r = pair(truth, {k: v for k, v in full.items()}, sr)
+            for x in r:
+                if x["class"] == "cymbal" and x.get("t_start") is not None:
+                    x["t_run"] = int(np.sum(np.abs(tcy - x["t_start"]) <= RUN_S * sr)) - 1
             rows[var] += [{**x, "case": case} for x in r]
             per_case[case][var] = score(r)
+            per_case[case][var]["crash"] = crash_score(r, case_min, clean is not None)
         print(
             case,
             {
-                v: (per_case[case][v]["recall"], per_case[case][v].get("end_within_100ms"))
+                v: (
+                    per_case[case][v]["crash"]["crash_recall"],
+                    per_case[case][v]["crash"]["crash_precision"],
+                    per_case[case][v]["crash"]["ride_holds_per_min"],
+                )
                 for v in ests
             },
             flush=True,
@@ -396,11 +556,14 @@ def main() -> None:
         "settings": cfg,
         "end_bias_removed": biases,
         "variants": {v: summarize(r) for v, r in rows.items()},
+        "crash": {v: crash_score(r, minutes, has_ends) for v, r in rows.items()},
         "cases": per_case,
     }
     write_json(Path(a.out), res)
     for v, s in res["variants"].items():
         print(v, {k: s[k] for k in s if not k.startswith("by_")})
+    for v, s in res["crash"].items():
+        print("crash", v, s)
 
 
 if __name__ == "__main__":
