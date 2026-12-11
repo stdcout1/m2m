@@ -7,7 +7,7 @@ directory per set (so every file holds the same items):
   split_bass_offgrid         bass off the grid (B.md 3.2)
   split_guitar_floor65_only  the guitar floor alone (B.md 3.5)
   split_guitar_floor65       both
-  split_bass_late            the bass eligible late by its own lag plus tau (B.md 8.3)
+  split_bass_late            the bass eligible late by its own lag plus tau (B.md 8.4)
   split_bass_late_floor65    that and the guitar floor
 
 `gate`: rule 1, split_bench.py's per-instrument Tier A gate (p99 of |error - bias| of the
@@ -17,7 +17,8 @@ chart's notes on tight truth, non-soft items, against 12 ms), easy and expert, p
 on the songs both chart the instrument in (`--charted-by-all`): the paired bootstrap 95 %
 interval over songs (the same draws for both keys) of the difference in
 `part_timing_p95_ms_tight`, then in `part_f1_tight_10ms`. A proposal wins (or loses) on the
-first key whose interval excludes zero; otherwise it is tied.
+first key whose interval excludes zero; otherwise it is tied. `pivot`: the same, one table per
+instrument, a row per set and a column per proposal.
 
 Usage (from the checkout, results under shared/results/B/<variant>+<set>+main/):
   python -I scripts/track_b/rules.py gate --sha 3eb118c,d43fc74
