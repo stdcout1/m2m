@@ -31,7 +31,8 @@ TOLS = (5, 10, 20, 50)
 def _attacks(song: Song) -> np.ndarray:
     t = song.truth
     i = t["event_fields"].index("attack_sample")
-    a = np.array(sorted({int(e[i]) for e in t["events"]}), dtype=np.int64)
+    # An attack is null where the keysound is silent or missing, or cut before it: no sound.
+    a = np.array(sorted({int(e[i]) for e in t["events"] if e[i] is not None}), dtype=np.int64)
     return cl.onsets(a, None, song.sample_rate)[0]
 
 
