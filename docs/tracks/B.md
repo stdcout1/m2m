@@ -1,6 +1,6 @@
 # Track B: every genre with equal benchmarks, rock and band first-class
 
-Brief: `tracks/B-band-genres.md`. Status 2026-12-10: **report**. Every number below comes from a
+Brief: `tracks/B-band-genres.md`. Status 2026-12-11: **report, round 2** (section 8: the proposals under the decision rules, at main). Every number below comes from a
 result file under `shared/results/B/` (or SPLIT's, named) and the commands in
 "Reproduce".
 
@@ -16,16 +16,25 @@ result file under `shared/results/B/` (or SPLIT's, named) and the commands in
   It is behind on **bass recall**, **guitar precision** and, when played live, on the
   **whole-song chart at 5 ms** and **soft drum hits**.
 - **Rock's losses** (section 3):
-  - **Fixed here: bass notes behind the beat.** `split` charts the bass on the grid only, and
-    46 % of rock's bass notes sit more than the lattice's 12 ms behind it. The
-    `split_bass_offgrid` profile lets them in at their measured time. Expert bass F1 at 50 ms
-    rises on every set: rock 0.694 → 0.935, pop 0.713 → 0.863, Slakh test 0.836 → 0.907.
-    Precision is unchanged. It is proposed as `split`'s setting (SPLIT and the coordinator
-    decide).
+  - **Fixed here: bass notes behind the beat.**
+    - `split` charts the bass on the grid only, and 46 % of rock's bass notes sit more than the
+      lattice's 12 ms behind it.
+    - The `split_bass_offgrid` profile lets them in at their measured time. Expert bass F1 at
+      50 ms rises on every set: rock 0.694 → 0.935, pop 0.713 → 0.863, Slakh test 0.836 →
+      0.907.
+    - **Round 2 (section 8): it fails Tier A's bass gate and loses p95 on the ranking set.**
+    - Its replacement, `split_bass_late` (split_v1 0.8.3's `late_window`), admits only late
+      notes of a song whose bass sits behind the beat. It passes the gate, wins or ties on the
+      ranking set, and wins on every genre set. It is proposed for `split`.
   - **Fixed here: distorted-guitar false onsets.** A guitar onset-confidence floor of 0.65
     (`split_guitar_floor65`) raises guitar precision at 50 ms on rock from 0.694 to 0.869.
     Expert guitar F1 at 50 ms: rock 0.745 → 0.848, rock played live 0.792 → 0.851, Slakh
-    test 0.712 → 0.812, pop flat (0.793 → 0.791), rap −0.008. Also proposed for `split`.
+    test 0.712 → 0.812, pop flat (0.793 → 0.791), rap −0.008.
+    - Round 2 (section 8): alone, it wins guitar on the ranking set (F1 tight at 10 ms, true
+      and separated) and on separated rock. It is proposed for `split`; guitar is ungated.
+- **Round 2: the proposals under the decision rules** (section 8, at main): each alone and
+  both together, against `split`, on Tier A, the Slakh test split and every genre set.
+  `split` would take both as `split_bass_late_floor65`.
   - **Handed over with numbers:**
     - the whole-song chart's grid time basis on live playing (track C);
     - soft drum hits in the expert tier (track C);
@@ -39,7 +48,8 @@ result file under `shared/results/B/` (or SPLIT's, named) and the commands in
 - **The aligner** for the human's recordings is built, measured and calibrated (section 5).
   Its truth is loose, scored at 20 and 50 ms only. Its arrangement check refuses another song
   and a missing section.
-- **Contract:** two additions to `bench/BENCHMARK.md` (section 6). No change to `spec/`.
+- **Contract:** two additions to `bench/BENCHMARK.md` (section 6). No change to `spec/`. Round
+  2 adds none; its proposal is a profile change (section 8.6).
 
 ## 1. The sets
 
@@ -335,6 +345,9 @@ stems, to separate our losses from the separator's.
   piano, vocals]`. The bass becomes eligible off the grid at its measured time, as the other
   pitched parts already are. Only selection changes: the events and the whole-song charts are
   `split`'s.
+- **Round 2 (section 8): not eligible.** On Tier A the bass sits on the grid, so its off-grid
+  events are timing errors: `split_bass_offgrid` fails the bass gate. The late window
+  (section 8.4) keeps the late notes of a bass that sits behind the beat, and passes.
 - **Result** (true stems, expert, bass; F1 against tight truth; P and R at 50 ms):
 
 | set | stems | profile | notes | P50 | R50 | F1 5 | F1 10 | F1 20 | F1 50 | lane contour | lane reversals |
@@ -477,8 +490,10 @@ stems, to separate our losses from the separator's.
   - F1 against tight truth rises.
   - F1 against all truth falls, because Slakh's loose stems and RWC-P's aligned MIDI lose
     recall.
-  - Separated rock (section 3.7) decides whether the floor belongs in the default. If it does
-    not, it suits true stems and live rigs with clean separation.
+  - Separated rock (section 3.7) was to decide whether the floor belongs in the default.
+    - It gains there at every key, F1 at 50 ms against all truth included (+0.038 [+0.006,
+      +0.068]; section 8.5).
+    - By the rules, which rank on tight truth, it wins on separated Slakh test too (section 8).
 
 ### 3.6 Handed over: picked-bass attack timing (SPLIT)
 
@@ -519,7 +534,31 @@ stems, to separate our losses from the separator's.
   0.14), but their truth there is DTW-aligned MIDI. Only 20 and 50 ms say anything: drums
   0.57 / 0.84, bass 0.28 / 0.59, guitar 0.31 / 0.57, vocals 0.34 / 0.59.
 
-<!-- SEPARATED -->
+- **Separated rock** (`split` at main, 3eb118c, so section 8's code; expert, true →
+  separated stems, each pooled over the songs it charts):
+
+  | part | songs, true / separated | F1 5 ms | F1 10 ms | F1 20 ms | F1 50 ms |
+  |---|---|---|---|---|---|
+  | drums | 24 / 24 | 0.933 → 0.931 | 0.937 → 0.936 | 0.938 → 0.937 | 0.938 → 0.937 |
+  | bass | 24 / 24 | 0.452 → 0.340 | 0.559 → 0.453 | 0.614 → 0.545 | 0.690 → 0.702 |
+  | guitar | 25 / 24 | 0.338 → 0.263 | 0.555 → 0.487 | 0.677 → 0.598 | 0.782 → 0.725 |
+  | piano | 7 / 13 | 0.505 → 0.340 | 0.865 → 0.585 | 0.931 → 0.642 | 0.932 → 0.670 |
+  | whole-song chart, note precision | 25 / 25 | 0.962 → 0.962 | 0.986 → 0.986 | 0.992 → 0.992 | 0.993 → 0.993 |
+
+  - On rock the separator costs nothing on the drums and the whole-song chart.
+  - At 10 ms it costs the bass 0.11 and the guitar 0.07, as on the Slakh test split.
+  - Bass at 50 ms is level: the separated bass stem's notes are found, but timed worse.
+  - Piano is charted in 6 songs that have none, from the piano stem's bleed. Vocals are charted
+    in 2 songs of 25, with no vocals in the renders. Presence precision falls from 1.000 to
+    0.908.
+  - Built by `scripts/split_bench.py parity` on the `split+rock+oracle_stems+main` and
+    `split+rock+sep+main` files (`@shared/datasets/tier_b_rock`).
+- **The fixes on separated rock** (section 8):
+  - The bass's late window wins on p95 tight (−2.77 ms [−7.43, −0.66]) and adds +0.097 of F1
+    tight at 10 ms.
+  - The guitar floor adds +0.051 [+0.018, +0.084] there and gains at every key (section 8.5).
+
+<!-- SEPARATED_POP -->
 
 - **What the other separated sets would add.**
   - The separator runs at about 7 to 8 minutes per minute of audio here (SPLIT's runs: 420 and
@@ -707,6 +746,22 @@ python -I -m m2m.align_eval mismatch --rwc --cache shared/cache/track_b_align --
 
 # The human's recordings, when they arrive
 python -I -m m2m.tier_b_user_rock build
+
+# Round 2 (section 8), from detached worktrees at 3eb118c and d43fc74, one run at a time.
+# Per set, `split` first on a hard-linked copy of the set's work dir (it re-derives the
+# lattice at main), then each proposal on a hard-linked copy of that:
+python -I scripts/split_bench.py run --profile P --dataset shared/datasets/D --work W \
+  [--oracle stems] [--variants flac] --variant P+SET[+oracle_stems|+sep]+main --results-track B
+#   P: split, split_bass_offgrid, split_guitar_floor65_only, split_guitar_floor65,
+#      split_bass_late, split_bass_late_floor65
+#   SET: tiera (tier_a), tiera_struct and tiera808 (--variants flac, no --oracle),
+#        slakhtest, rock, rock_live, pop, electronic, rap (true), slakhtest, rock, pop (separated)
+python -I scripts/track_b/rules.py gate --sha 3eb118c,d43fc74          # 8.2
+python -I scripts/track_b/rules.py pivot --sha 3eb118c,d43fc74 --instrument bass \
+  --proposals split_bass_offgrid,split_guitar_floor65,split_bass_late,split_bass_late_floor65
+python -I scripts/track_b/rules.py pivot --sha 3eb118c,d43fc74 --instrument guitar \
+  --proposals split_guitar_floor65_only,split_guitar_floor65,split_bass_late_floor65
+python -I scripts/track_b/rules.py rank --sha 3eb118c,d43fc74          # every part, long form
 ```
 
 The analyses in section 3 read the kept charts (`shared/cache/split/charts/<variant>/`), the
@@ -724,6 +779,321 @@ work dirs' candidates and the truth with `m2m.splitmetrics`. Their scripts are i
 | `bass_err.py` | bass timing by patch | 3.6 |
 
 Each runs with `python -I` from the checkout.
+
+## 8. Round 2: the proposals under the decision rules (at main)
+
+After the merge (f8d13f3) the coordinator asked for the two proposals of section 3 to be judged
+by `bench/BENCHMARK.md`'s decision rules before either becomes `split`'s setting:
+
+- rule 1, the per-instrument Tier A gate (bass; guitar);
+- rules 2 and 3 on the expert tier: `part_timing_p95_ms_tight`, then `part_f1_tight_10ms`,
+  each a paired bootstrap interval of the difference against `split` on identical items, on
+  the songs both files chart (`--charted-by-all`);
+- on the Slakh test split (the ranking set), true and separated, and on each genre set;
+- separated rock for the guitar floor;
+- each proposal alone, and both together.
+
+**In short:**
+
+- **Bass off the grid (`split_bass_offgrid`) is not eligible.**
+  - It fails Tier A's bass gate: expert p99 14.29 ms on `tier_a` and 19.69 ms on
+    `tier_a_struct`, against 12 ms.
+  - On the ranking set it also loses on the first key, p95 tight: +5.84 ms [+0.16, +10.67]
+    on true stems and +2.29 ms [+0.49, +3.69] separated.
+  - So `split_guitar_floor65`, which carries it, is not eligible for bass either.
+- **A bass rule that passes: `split_bass_late`** (new, section 8.4).
+  - The bass is eligible late, up to its own measured lag plus the lattice's tau, when the
+    song's bass as a whole sits behind the beat.
+  - On Tier A its charts are `split`'s: the bass there sits on the beat. So it passes rule 1.
+  - On the ranking set it wins separated, on F1 tight at 10 ms: +0.036 [+0.005, +0.080],
+    with p95 tied at +0.27 ms [−0.56, +0.92].
+  - With true stems it is tied: p95 +1.06 ms [−1.36, +4.61], F1 +0.035 [−0.004, +0.089].
+  - It wins on every genre set, and never loses. On separated rock it wins on p95 tight itself
+    (−2.77 ms [−7.43, −0.66]).
+- **The guitar floor (`split_guitar_floor65_only`) wins guitar on the ranking set.**
+  - F1 tight at 10 ms: +0.090 [+0.044, +0.149] with true stems and +0.068 [+0.017, +0.123]
+    separated, with p95 tight tied.
+  - It also wins on rock (true, separated and live) and pop, is tied on electronic and rap,
+    and never loses.
+  - Guitar has no Tier A truth, so rule 1 does not gate it; results say so. The floor leaves
+    every gated chart unchanged.
+- **Together.** The two proposals change different parts' charts. They meet only in the song
+  span over which split_v1 sets every part's notes per second (section 8.3). So "both" gives
+  the bass and guitar verdicts of each alone.
+- **Proposal:** `split` takes the late window for the bass and the guitar floor, which together
+  are `split_bass_late_floor65`. The coordinator decides; section 8.6 gives what each rule
+  says.
+
+### 8.1 Method
+
+- **Code.**
+  - The runs are at main plus profiles only: 3eb118c is f8d13f3 plus
+    `split_guitar_floor65_only`.
+  - The late window's runs are at d43fc74, which adds split_v1 0.8.3's `late_window`.
+  - Without it, 0.8.3 gives 0.8.2's charts. On rock (true stems), `split` at d43fc74 gives
+    the same charts as at 3eb118c on all 25 songs (variant `split+rock+oracle_stems+check083`).
+- **`split` itself is rerun at main.** Main's split_v1 0.8.2 nests chord tones across tiers,
+  and the lattice has track E's changes. So `split`'s numbers here differ slightly from
+  section 2's, which were made before the merge.
+- **Selection reruns only.**
+  - Each set's work directory was hard-linked (`cp -al`) from the one sections 2 and 3 used.
+    `split` ran on it first at main, which re-derived the lattice. Every proposal then ran on
+    a hard-linked copy of that.
+  - So all variants share the items, the stems, the events and the lattice. Only the charts
+    differ.
+  - Separated pop was separated at main for this round (section 3.7).
+- **Variants:**
+
+  | profile | bass | guitar |
+  |---|---|---|
+  | `split` | on the grid | floor 0.5 (the default) |
+  | `split_bass_offgrid` | off the grid | 0.5 |
+  | `split_guitar_floor65_only` | on the grid | 0.65 |
+  | `split_guitar_floor65` (both) | off the grid | 0.65 |
+  | `split_bass_late` | the late window | 0.5 |
+  | `split_bass_late_floor65` (both) | the late window | 0.65 |
+
+- **Rule 1.**
+  - `split_bench.py gate`: p99 of |error − bias| of each instrument's chart notes, matched at
+    50 ms to tight truth, on non-soft items, against 12 ms. Tiers easy and expert.
+  - Sets:
+    - `tier_a`: 33 items;
+    - `tier_a_struct`: 6 FLAC songs;
+    - `tier_a_808`: 5 FLAC songs, tempo detected.
+- **Rules 2 and 3.**
+  - Expert tier.
+  - Paired bootstrap over the songs both files chart: 1,000 draws, the same draws for both
+    keys. The difference is proposal minus `split`.
+  - A proposal wins or loses on the first key whose 95 % interval excludes zero. Otherwise it
+    is tied, and rule 3 keeps the simpler variant, `split`.
+- **Script:** `scripts/track_b/rules.py` (`gate`, `rank`, `pivot`).
+
+### 8.2 Rule 1: the Tier A gate
+
+| set | variant | drums p99 ms, easy / expert | bass p99 ms, easy / expert | passes |
+|---|---|---|---|---|
+| `tier_a` | `split` | 5.22 / 2.34 | 11.00 / 11.42 | yes |
+| `tier_a` | off the grid | 5.22 / 2.34 | 16.55 **fail** / 14.29 **fail** | **no** (bass) |
+| `tier_a` | guitar floor | 5.22 / 2.34 | 11.00 / 11.42 | yes |
+| `tier_a` | both (off the grid, floor) | 5.22 / 2.34 | 16.55 **fail** / 14.29 **fail** | **no** (bass) |
+| `tier_a` | late window | 5.22 / 2.34 | 11.00 / 11.42 | yes |
+| `tier_a` | both (late window, floor) | 5.22 / 2.34 | 11.00 / 11.42 | yes |
+| `tier_a_struct` | `split` | 4.47 / 2.65 | 8.22 / 8.05 | yes |
+| `tier_a_struct` | off the grid | 4.47 / 2.65 | 20.23 **fail** / 19.69 **fail** | **no** (bass) |
+| `tier_a_struct` | guitar floor | 4.47 / 2.65 | 8.22 / 8.05 | yes |
+| `tier_a_struct` | both (off the grid, floor) | 4.47 / 2.65 | 20.23 **fail** / 19.69 **fail** | **no** (bass) |
+| `tier_a_struct` | late window | 4.47 / 2.65 | 8.22 / 8.05 | yes |
+| `tier_a_struct` | both (late window, floor) | 4.47 / 2.65 | 8.22 / 8.05 | yes |
+| `tier_a_808` | `split` | 3.67 / 3.53 | 0.50 / 1.72 | yes |
+| `tier_a_808` | off the grid | 3.67 / 3.53 | 0.50 / 1.72 | yes |
+| `tier_a_808` | guitar floor | 3.67 / 3.53 | 0.50 / 1.72 | yes |
+| `tier_a_808` | both (off the grid, floor) | 3.67 / 3.53 | 0.50 / 1.72 | yes |
+| `tier_a_808` | late window | 3.67 / 3.53 | 0.50 / 1.72 | yes |
+| `tier_a_808` | both (late window, floor) | 3.67 / 3.53 | 0.50 / 1.72 | yes |
+
+Limit 12 ms (p99 of |error − bias| on tight truth, non-soft items). Guitar, piano and vocals
+have no Tier A truth: not gated.
+
+- **Off-grid bass fails on `tier_a` and `tier_a_struct`.** Tier A's bass sits exactly on its
+  grid, so a bass event off the grid there is a timing error of the detector.
+  - On `tier_a_struct`, 24 of the expert chart's 403 matched bass notes are off the grid.
+    Their |error − bias| has median 16.7 ms, in both directions.
+  - The on-grid notes have p99 8.1 ms.
+- **On the 808 set off-grid bass passes.** It changes the bass charts of 3 of the 5 songs,
+  but the gated values stay `split`'s, 0.50 and 1.72 ms.
+- **The late window adds no event on Tier A.** Its charts are `split`'s on all 44 items,
+  every part and tier.
+  - The bass's lag there is −11.8 to +2.2 ms per song (median −3.8 ms): the detector's own
+    small lead.
+- **The guitar floor changes no gated chart.** Tier A has no guitar, so the guitar is not
+  gated. Piano and vocals also have no Tier A truth.
+
+### 8.3 Rules 2 and 3: the bass
+
+Expert bass, against `split`:
+
+| set | songs | `split`: p95 tight; F1 tight @10 | off the grid | late window | with the guitar floor |
+|---|---|---|---|---|---|
+| Slakh test, true (ranking) | 31 | 8.62 ms; 0.797 | +5.84 [+0.16, +10.67] ms; +0.028 [-0.033, +0.102]: **loses on p95t** | +1.06 [-1.36, +4.61] ms; +0.035 [-0.004, +0.089]: tied | the same |
+| Slakh test, separated (ranking) | 31 | 10.88 ms; 0.715 | +2.29 [+0.49, +3.69] ms; +0.034 [-0.009, +0.086]: **loses on p95t** | +0.27 [-0.56, +0.92] ms; +0.036 [+0.005, +0.080]: **wins on F1t@10** | the same |
+| rock, true | 24 | 24.71 ms; 0.559 | -0.17 [-6.01, +4.22] ms; +0.113 [+0.013, +0.229]: **wins on F1t@10** | -2.10 [-9.98, +0.41] ms; +0.135 [+0.044, +0.242]: **wins on F1t@10** | the same |
+| rock, separated | 24 | 37.57 ms; 0.453 | -2.94 [-6.17, +0.89] ms; +0.083 [+0.012, +0.167]: **wins on F1t@10** | -2.77 [-7.43, -0.66] ms; +0.097 [+0.034, +0.175]: **wins on p95t** | the same |
+| rock_live, true | 25 | 24.10 ms; 0.681 | -1.26 [-5.34, +2.72] ms; +0.064 [+0.020, +0.118]: **wins on F1t@10** | -0.84 [-2.91, +0.10] ms; +0.030 [+0.007, +0.058]: **wins on F1t@10** | the same |
+| pop, true | 24 | 26.81 ms; 0.577 | +2.31 [-0.65, +20.70] ms; +0.093 [+0.018, +0.179]: **wins on F1t@10** | +2.07 [-1.58, +20.96] ms; +0.053 [+0.000, +0.121]: **wins on F1t@10** | the same |
+| electronic, true | 24 | 24.53 ms; 0.729 | +0.10 [-2.55, +11.31] ms; +0.032 [-0.017, +0.091]: tied | -0.45 [-6.24, +0.22] ms; +0.034 [+0.002, +0.077]: **wins on F1t@10** | the same |
+| rap, true | 24 | 35.24 ms; 0.663 | -10.63 [-15.63, +7.44] ms; +0.073 [+0.012, +0.162]: **wins on F1t@10** | -3.97 [-13.81, +3.15] ms; +0.053 [+0.014, +0.125]: **wins on F1t@10** | the same |
+
+Each cell: the difference in p95 tight (ms), then in F1 tight at 10 ms, with their paired 95 %
+intervals, then rules 2 and 3's verdict. "With the guitar floor": the proposal together with the
+floor (`split_guitar_floor65`, `split_bass_late_floor65`), compared with `split` the same way.
+
+- **Off the grid.**
+  - On every genre set but electronic (tied) it wins on F1 tight at 10 ms, with p95 tied.
+  - On the ranking set its p95 tight is worse beyond the interval, true and separated. These
+    are the extra notes off the grid: on the Slakh test split, the off-grid notes' timing p95
+    is 18.7 ms, against 8.2 ms for the on-grid notes (all truth, on section 3.2's kept charts).
+- **The late window keeps part of the gain and none of the cost.**
+  - It never loses. It wins on separated Slakh test and every genre set, and is tied on true
+    Slakh test.
+  - On pop the F1 interval's lower end is +0.0001, at the edge.
+  - Its p95 tight on the ranking set stays within 1.1 ms of `split`'s, where off the grid adds
+    2.3 to 5.8 ms.
+- **What each gives** (expert bass; each file pooled over its own songs, so the p95 differs a
+  little from the paired table):
+
+  | set | profile | notes | P50 | R50 | F1t 5 | F1t 10 | F1t 20 | F1t 50 | p95 tight ms |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Slakh test, true | `split` | 3396 | 0.910 | 0.745 | 0.746 | 0.797 | 0.825 | 0.834 | 8.62 |
+  | Slakh test, true | `split_bass_offgrid` | 4492 | 0.903 | 0.960 | 0.778 | 0.827 | 0.890 | 0.905 | 14.31 |
+  | Slakh test, true | `split_bass_late` | 3948 | 0.917 | 0.857 | 0.786 | 0.835 | 0.869 | 0.877 | 9.32 |
+  | Slakh test, separated | `split` | 3508 | 0.866 | 0.732 | 0.531 | 0.715 | 0.796 | 0.807 | 10.88 |
+  | Slakh test, separated | `split_bass_offgrid` | 4541 | 0.862 | 0.926 | 0.567 | 0.754 | 0.842 | 0.860 | 13.05 |
+  | Slakh test, separated | `split_bass_late` | 3918 | 0.877 | 0.813 | 0.570 | 0.757 | 0.834 | 0.844 | 11.05 |
+  | rock, true | `split` | 2647 | 0.901 | 0.559 | 0.452 | 0.559 | 0.614 | 0.690 | 24.71 |
+  | rock, true | `split_bass_offgrid` | 4817 | 0.904 | 0.972 | 0.567 | 0.686 | 0.820 | 0.937 | 24.38 |
+  | rock, true | `split_bass_late` | 4113 | 0.916 | 0.841 | 0.573 | 0.699 | 0.813 | 0.877 | 22.77 |
+  | rock, separated | `split` | 2832 | 0.879 | 0.584 | 0.340 | 0.453 | 0.545 | 0.702 | 37.57 |
+  | rock, separated | `split_bass_offgrid` | 4716 | 0.883 | 0.929 | 0.419 | 0.555 | 0.724 | 0.905 | 34.29 |
+  | rock, separated | `split_bass_late` | 3882 | 0.893 | 0.774 | 0.415 | 0.560 | 0.694 | 0.829 | 34.62 |
+  | rock_live, true | `split` | 2984 | 0.876 | 0.713 | 0.637 | 0.681 | 0.733 | 0.786 | 24.10 |
+  | rock_live, true | `split_bass_offgrid` | 3753 | 0.867 | 0.887 | 0.696 | 0.746 | 0.821 | 0.877 | 22.85 |
+  | rock_live, true | `split_bass_late` | 3163 | 0.880 | 0.759 | 0.665 | 0.711 | 0.764 | 0.816 | 23.26 |
+  | pop, true | `split` | 2165 | 0.856 | 0.602 | 0.507 | 0.577 | 0.632 | 0.706 | 26.81 |
+  | pop, true | `split_bass_offgrid` | 3158 | 0.855 | 0.864 | 0.599 | 0.667 | 0.754 | 0.859 | 28.99 |
+  | pop, true | `split_bass_late` | 2569 | 0.870 | 0.726 | 0.561 | 0.630 | 0.702 | 0.791 | 28.88 |
+  | electronic, true | `split` | 4327 | 0.915 | 0.731 | 0.665 | 0.729 | 0.756 | 0.813 | 24.53 |
+  | electronic, true | `split_bass_offgrid` | 5423 | 0.904 | 0.898 | 0.685 | 0.763 | 0.821 | 0.901 | 24.63 |
+  | electronic, true | `split_bass_late` | 4699 | 0.918 | 0.790 | 0.689 | 0.764 | 0.796 | 0.850 | 24.09 |
+  | rap, true | `split` | 2078 | 0.871 | 0.655 | 0.634 | 0.663 | 0.692 | 0.747 | 35.24 |
+  | rap, true | `split_bass_offgrid` | 2732 | 0.866 | 0.845 | 0.686 | 0.733 | 0.798 | 0.855 | 27.63 |
+  | rap, true | `split_bass_late` | 2339 | 0.878 | 0.743 | 0.675 | 0.717 | 0.754 | 0.805 | 31.27 |
+
+  - Off the grid recovers recall at 50 ms to 0.85 to 0.97. The late window recovers it to
+    0.73 to 0.86.
+  - At 10 ms the late window's F1 tight is at least the off-grid one's on Slakh test (true and
+    separated), rock (true and separated) and electronic. It is lower on rock_live, pop and
+    rap.
+  - The late window's precision at 50 ms is the highest of the three on every set.
+- **Together.** The bass columns with the guitar floor ("both") are the same as alone.
+  - The guitar floor never changes a bass chart.
+  - split_v1 sets each part's notes per second over the span of all eligible events. So a
+    bass rule can move another part's chart where it widens that span.
+  - That happened in one song of rock true stems, whose drums and guitar charts changed by
+    less than 0.001 of F1.
+
+### 8.4 The late window (split_v1 0.8.3, `late_window`)
+
+- **Rule.** Per song, the bass's lag is the median `residual_samples` of its events that pass
+  the confidence floors. At least 16 events are needed, or no lag is measured.
+  - When the lag is positive, a bass event late by up to the lag plus 12 ms (the lattice's
+    tau) is eligible too.
+  - Only late events are added, and only when the bass as a whole is late.
+  - No time moves: a note is charted at its measured sample, as in `split`.
+- **Why late only.**
+  - The bass sits behind the beat for two reasons: a patch's attack (section 3.2) and a
+    laid-back player. Both are late.
+  - Early off-grid events are what fails Tier A.
+- **Lags measured** (the `late_window` row of each song's `split.json`):
+
+  | set | songs with a lag | lag > 0 | lag per song, median (range) ms | events added (of the candidates) |
+  |---|---|---|---|---|
+  | `tier_a`, `tier_a_struct` | 19 | 1 | −3.8 (−11.8 to +2.2) | 0 of 3,309 |
+  | `tier_a_808` | 5 | 1 | −0.3 (−0.4 to +0.4) | 0 of 197 |
+  | Slakh test, true | 32 | 25 | +3.3 (−9.2 to +15.8) | 1,168 of 8,346 (14.0 %) |
+  | Slakh test, separated | 32 | 21 | +2.8 (−10.3 to +15.9) | 823 of 7,232 (11.4 %) |
+  | rock, true | 25 | 23 | +7.7 (−4.3 to +24.0) | 2,670 of 8,093 (33.0 %) |
+  | rock, separated | 25 | 23 | +4.9 (−5.1 to +22.9) | 1,505 of 6,735 (22.3 %) |
+  | rock_live, true | 25 | 14 | +0.3 (−13.6 to +9.8) | 331 of 6,484 (5.1 %) |
+  | pop, true | 25 | 21 | +3.5 (−2.7 to +17.7) | 714 of 5,551 (12.9 %) |
+  | electronic, true | 25 | 13 | +0.2 (−9.0 to +17.3) | 562 of 8,801 (6.4 %) |
+  | rap, true | 25 | 20 | +3.7 (−12.9 to +16.4) | 505 of 4,209 (12.0 %) |
+
+  - The Tier A items without a bass part have no lag.
+  - Rendered rock sits furthest behind, as section 3.2 found.
+  - Live rock's bass has a median lag near zero. There the late window adds little, and the
+    off-grid bass's gain there is mostly early or very late notes.
+- **Tested:** `tests/test_split.py::test_late_window_adds_a_late_part_only`. A bass 20 ms
+  late is charted within lag plus tau, and notes 45 ms late or 20 ms early stay out. A bass on
+  the beat gets the charts it gets without the window, and other parts are untouched.
+
+### 8.5 Rules 2 and 3: the guitar, and separated rock
+
+Expert guitar, against `split`:
+
+| set | songs | `split`: p95 tight; F1 tight @10 | guitar floor | with a bass rule (both) |
+|---|---|---|---|---|
+| Slakh test, true (ranking) | 32 | 19.42 ms; 0.633 | +0.42 [-1.99, +0.94] ms; +0.090 [+0.044, +0.149]: **wins on F1t@10** | the same |
+| Slakh test, separated (ranking) | 30 | 21.47 ms; 0.538 | -1.32 [-4.95, +0.05] ms; +0.068 [+0.017, +0.123]: **wins on F1t@10** | the same |
+| rock, true | 25 | 20.81 ms; 0.588 | +1.03 [-0.18, +7.73] ms; +0.078 [+0.040, +0.120]: **wins on F1t@10** | with off the grid, F1 +0.079 [+0.041, +0.120] (one song, through the span; section 8.3); with the late window, the same |
+| rock, separated | 24 | 25.16 ms; 0.522 | +0.12 [-2.89, +5.95] ms; +0.051 [+0.018, +0.084]: **wins on F1t@10** | the same |
+| rock_live, true | 25 | 22.57 ms; 0.564 | +0.02 [-1.24, +0.93] ms; +0.051 [+0.027, +0.080]: **wins on F1t@10** | the same |
+| pop, true | 17 | 14.95 ms; 0.649 | -0.22 [-2.87, +0.84] ms; +0.029 [+0.005, +0.053]: **wins on F1t@10** | the same |
+| electronic, true | 21 | 21.01 ms; 0.565 | -1.02 [-13.46, +1.14] ms; +0.011 [-0.007, +0.035]: tied | the same |
+| rap, true | 15 | 23.54 ms; 0.767 | -0.09 [-1.60, +0.49] ms; -0.008 [-0.030, +0.017]: tied | the same |
+
+Each cell: the difference in p95 tight (ms), then in F1 tight at 10 ms, with their paired 95 %
+intervals, then rules 2 and 3's verdict. "With a bass rule": the floor together with a bass rule
+(`split_guitar_floor65`, `split_bass_late_floor65`), compared with `split` the same way.
+
+- **Separated rock** (the coordinator's item 3), expert guitar, 24 songs, paired:
+
+  | key | `split` | floor 0.65 | difference [95 %] |
+  |---|---|---|---|
+  | precision at 50 ms | 0.703 | 0.869 | +0.166 [+0.108, +0.216] |
+  | recall at 50 ms | 0.748 | 0.679 | −0.069 [−0.094, −0.048] |
+  | F1 at 10 ms, all truth | 0.487 | 0.518 | +0.031 [+0.008, +0.054] |
+  | F1 at 50 ms, all truth | 0.725 | 0.762 | +0.038 [+0.006, +0.068] |
+  | F1 tight at 10 ms | 0.522 | 0.573 | +0.051 [+0.018, +0.084] |
+  | F1 tight at 50 ms | 0.701 | 0.758 | +0.058 [+0.017, +0.100] |
+
+  On separated rock the floor gains at every key, unlike separated Slakh against all truth
+  (section 3.5). The rules rank on tight truth: there separated Slakh gains too.
+
+### 8.6 What the rules say, per instrument
+
+| part | variant | rule 1 (Tier A) | ranking set, true | ranking set, separated | genre sets | verdict |
+|---|---|---|---|---|---|---|
+| bass | off the grid (`split_bass_offgrid`; with the floor, `split_guitar_floor65`) | **fails** (14.29 and 19.69 ms) | loses on p95 | loses on p95 | wins 5, tied 1 | not eligible |
+| bass | late window (`split_bass_late`; with the floor, `split_bass_late_floor65`) | passes (`split`'s charts) | tied | **wins** on F1t@10 | wins 6 of 6 | eligible; wins separated, tied true |
+| guitar | floor 0.65 (`split_guitar_floor65_only`, and in both) | not gated (no truth) | **wins** on F1t@10 | **wins** on F1t@10 | wins 4, tied 2 | wins |
+| drums, piano, vocals, lead | every variant | `split`'s values | the same charts | the same charts | the same charts (one rock song's drums under off the grid, through the span) | no change |
+
+- **Bass.**
+  - Off the grid is out by rule 1, whatever it gains on Tier B.
+  - The late window is eligible. By rule 3 it wins the separated ranking set, which is what
+    the pipeline charts from a song. With true stems it is tied, and rule 3 would keep
+    `split` there.
+  - Since the late window never loses anywhere, I propose it for `split`.
+- **Guitar.** The floor wins on the ranking set, true and separated. It also wins on separated
+  rock (section 8.5). Rule 1 cannot gate it, and that should be said wherever it ships.
+- **Proposed `split` setting** (a profile change, not the contract; the coordinator decides).
+  `profiles/split.yaml` takes `split_bass_late_floor65`'s selector:
+
+```diff
+ name: split
+ extends: split_bass808
+ description: per-instrument charts (drums, bass with its 808s, guitar, piano, vocals) beside the default's whole-song charts.
++select:
++  backend: split_v1
++  params:
++    time_basis: measured
++    off_grid: [guitar, piano, vocals]
++    late_window: [bass]
++    instruments: [drums, bass, guitar, piano, vocals]
++    instrument_holds:
++      drums:
++        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
++        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
++      guitar:
++        min_confidence: 0.65
+```
+
+  The comment block above it would gain one line each for the bass and the guitar.
+  `bench/BENCHMARK.md` and `spec/` need no change.
+- **For `docs/DECISIONS.md`** (the coordinator's):
+  - the late window and the floor, with sections 8.2 to 8.5's numbers;
+  - and that `split_bass_offgrid` failed rule 1.
+
 
 ## Appendix: five whole songs for track C (early deliverable, 2026-12-10)
 
