@@ -163,6 +163,7 @@ def osu_inventory(root: Path, keys: int = 4) -> list[dict]:
     return rows
 
 
+# ------------------------------------------------------------------------------------ #
 # BMS: keysounded charts rendered by our own code (m2m.human.render), so note times are exact
 # ------------------------------------------------------------------------------------ #
 
