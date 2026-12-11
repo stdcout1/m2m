@@ -194,7 +194,9 @@ class SplitSelector(SelectorBackend):
         #        note; the same charts without it (no two hits shared a lane before);
         # 0.10.1: with `ride_lane`, easy ranks the ride where the cymbal was and absorbs by
         #        class (heuristic_v1 1.4.2): easy changes only lanes;
-        version="0.10.1",
+        # 0.10.2: `ladder.curve` (m2m.ladder: denser or sparser middle tiers, for track H's
+        #        search); the same charts without it;
+        version="0.10.2",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -231,7 +233,7 @@ class SplitSelector(SelectorBackend):
         "instrument_holds": DEFAULT_INSTRUMENT_HOLDS,
         # instrument -> tier -> absolute notes per second (rule 2)
         "tier_targets": {"drums": {"easy": DEFAULT_EASY_NPS}},
-        # rule 8 (0.8.0): {easy_nps, min_ratio, expert_cap} (derive.ladder_targets), or None
+        # rule 8 (0.8.0): {easy_nps, min_ratio, expert_cap, curve} (m2m.ladder), or None
         "ladder": None,
         # rule 9: the drums chart from drum-piece charts (one per kit piece with enough hits)
         "piece_charts": False,

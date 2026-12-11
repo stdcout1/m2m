@@ -68,6 +68,21 @@ def test_ladder_spreads_four_tiers_in_equal_ratios():
     assert [r["tier"] for r in ladder_targets(3.0, TIER_ROWS[::-1])] == TIERS[::-1]
 
 
+def test_ladder_curve_moves_the_middle_tiers_only():
+    flat = {r["tier"]: r["nps"] for r in ladder_targets(8.0, TIER_ROWS)}
+    assert {r["tier"]: r["nps"] for r in ladder_targets(8.0, TIER_ROWS, curve=1.0)} == flat
+    dense = {r["tier"]: r["nps"] for r in ladder_targets(8.0, TIER_ROWS, curve=0.5)}
+    sparse = {r["tier"]: r["nps"] for r in ladder_targets(8.0, TIER_ROWS, curve=2.0)}
+    for t in ("easy", "expert"):
+        assert dense[t] == sparse[t] == flat[t]
+    for t in ("normal", "hard"):
+        assert sparse[t] < flat[t] < dense[t]
+    assert dense["easy"] < dense["normal"] < dense["hard"] < dense["expert"]
+    assert dense["normal"] == pytest.approx(8.0 ** ((1 / 3) ** 0.5), rel=1e-3)
+    with pytest.raises(ValueError):
+        ladder_targets(8.0, TIER_ROWS, curve=0)
+
+
 def test_all_tier_takes_every_eligible_position(tmp_path):
     """heuristic_v1 1.4.0: a tier with `all` (the ladder's expert) plays every eligible slot."""
     tiers = ladder_targets(4.0, TIER_ROWS)
