@@ -21,3 +21,6 @@ devenv.local.nix
 result
 # workmux worktrees (.workmux.yaml worktree_dir)
 .worktrees/
+
+# osu-collect search downloads (track H): copyrighted audio, moved into shared/datasets/osu/ when done
+/search-*/
