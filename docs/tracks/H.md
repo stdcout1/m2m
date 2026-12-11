@@ -38,8 +38,9 @@ It ends with four questions for the human:
   - convention offset +2.07 ms applied: the lag's interval is [−2.32, −1.28] ms and its MAD over
     22 train songs 1.0 ms.
 - **Scoring** (`scripts/track_h/score.py`, `m2m.human.score`):
-  - replays C's committed rule profiles (`v3_layered`, `v3_prominent`, `v3_pulse_changes`,
-    `v3_melody`, `v4_pulse_lead`) and the default on cached work dirs;
+  - replays C's five rules (`layered`, `prominent`, `pulse_changes`, `melody`, `pulse_lead`),
+    all on `v3_layered`'s events as track C's `m2m.replay.whole_song` does, and the default, on
+    cached work dirs. `m2m.replay` replaces this replay once it is on main;
   - closeness under both pairings, the event ceiling, the intrinsic keys per tier, and the human
     charts' own values.
 - **Running:** the StepMania train songs through `v3_layered`, one at a time, about 10 minutes
