@@ -1,7 +1,7 @@
 # Track V, sub-task truth: vocal onset truth to 3 ms, or its measured limit
 
 Branch `track-v-truth`. Labeller `m2m.vocal_ref` 0.2.0, synthesizer `m2m.synth_vocals` 0.2.0,
-constructed benchmark `m2m.tier_b_vocal_construct` 0.2.0. Every number below is copied from a
+constructed benchmark `m2m.tier_b_vocal_construct` 0.3.0 (songs 0.2.1). Every number below is copied from a
 result file named beside it, under `shared/cache/track_v/truth/` unless the path says
 otherwise; `scripts/track_v/truth/report.py SECTION` prints the tables from those files.
 Results of labeller 0.1.0 are kept in `shared/cache/track_v/truth/v0.1.0/` and are quoted only
@@ -401,16 +401,24 @@ Source: `segment/vocadito.summary.json`. Notes are segmented from pYIN F0 and ba
   98.8 % within 3 ms;
 - 80 notes whose chart time repeated the previous note's were dropped.
 
-On VocalSet's first 15 straight excerpts (scratch run), 42 % of segmented notes are robust,
-and legato is 43 % of notes. So VocalSet is usable. The batch is built by
-`tier_b_vocal_construct plan-vocalset` and is on hold (lead, 2026-12-10) until the
-evaluation group is separated.
+**VocalSet.** The same segmentation was run on all 60 straight song excerpts (20 singers ×
+"Caro mio ben", "Dona nobis pacem", "Row, row, row your boat"). The hints are committed as
+`src/m2m/tier_b_vocal_construct.vocalset_notes.json`: 19 to 97 notes per excerpt, from pYIN F0
+in `shared/cache/track_v/truth/f0/`. In the built batch (section 5.2), 33 % of notes are
+tight (508 of 1543), against 31 % for vocadito (736 of 2397), so VocalSet is usable. A note's boundary is one of:
+
+- run: a voiced run starts;
+- step: the pitch steps by 70 cents or more inside a run;
+- dip: the level dips by 8 dB or more inside a run.
+
+Tight notes start mostly at runs (309 of 508) and at steps (175). Few start at dips (24).
 
 ## 5. The constructed benchmark `tier_b_vocal_construct`
 
 Module `m2m.tier_b_vocal_construct`. Its docstring has the full method. The manifest is
 `src/m2m/tier_b_vocal_construct.manifest.json`, committed, with no audio. Statistics below
-are from the 0.2.1 build, `shared/cache/track_v/truth/build_0.2.1`.
+are from the 0.3.0 build, `shared/cache/track_v/truth/build_0.3.0`, which is also the shared
+copy `shared/datasets/tier_b_vocal_construct`.
 
 ### 5.1 Construction
 
@@ -423,29 +431,55 @@ are from the 0.2.1 build, `shared/cache/track_v/truth/build_0.2.1`.
   active 30 ms blocks). The range spans what is reported for commercial mixes: Knoll &
   Siedenburg 2022; JASA Express Letters 3(4) 043201, 2023. Both were read in abstracts
   only, so they are unverified in detail.
+- **Batch 2 (VocalSet).** 20 more songs (`*_vs`), built the same way from VocalSet's
+  straight song excerpts. Batch 2 is used because vocadito has only 29 singers.
+  - VocalSet has 20 singers and is licensed CC BY 4.0 (Zenodo 1442513).
+  - Note hints come from the segmentation of section 4.8, since VocalSet has no note
+    annotations.
+  - Backings: the 12 test-split backings batch 1 left unused, alternating groups, then 8 of
+    batch 1's backings. A reused backing stays in its own group, so neither group hears the
+    other's backings.
+  - Phrases were planned with labeller 0.2.0. A phrase's first chart time lies 0 ms from its
+    beat (median); 96 % are within 5 ms.
 - **Groups.** Singers are split by a seeded shuffle; a song uses one group's phrases only.
-  - Calibration: 14 singers, 10 songs.
-  - Evaluation: 15 singers, 10 songs.
+  - Calibration: 14 vocadito singers and 9 VocalSet singers (4 female, 5 male), 20 songs.
+  - Evaluation: 15 vocadito singers and 11 VocalSet singers (5 female, 6 male), 20 songs.
+  - The two datasets' singer ids are disjoint by construction (`S<n>` and `VS-F<n>`/`VS-M<n>`).
+    Whether one person sang in both datasets cannot be checked from either (unverified).
 - **Layout.** As `tier_b_slakh_test_split`, plus a `voice` variant (the vocal alone),
   `landmarks.json` per song (every landmark of every vocal note, its context, robustness,
   annotator times and `polarity_ms`), and `case.json`.
-- **Rebuilds.** The set rebuilds byte for byte from the manifest and the sources. The
-  0.2.x audio is identical to 0.1.0's: 0 of 160 FLAC files differ.
+- **Rebuilds.** The set rebuilds byte for byte from the manifest and the sources.
+  - The 0.2.x audio is identical to 0.1.0's: 0 of 160 FLAC files differ.
+  - Adding batch 2 left every batch-1 file unchanged: 0 of 240 files differ between the 0.2.1
+    and 0.3.0 builds; only `index.json` changes.
 - **Truth sources.**
-  - `truth.vocal_ref` (tight, `timing_confidence` 0.9): both annotators have the note, its
-    chart time is robust, and labelling the stem at the inverted polarity moves it by at
-    most 1 ms.
+  - `truth.vocal_ref` (tight, `timing_confidence` 0.9): both annotators have the note
+    (VocalSet: a segmented note), its chart time is robust, and labelling the stem at the
+    inverted polarity moves it by at most 1 ms.
   - `truth.vocal_ref_loose` (0.5, in `splitmetrics.LOOSE_SOURCES`): every other note.
 
 ### 5.2 Notes, by group, source and context
 
-| group | singing s | tight | after silence | unvoiced | voiced cons. | legato | loose |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| calibration | 414 | 407 | 70 | 113 | 201 | 23 | 836 |
-| evaluation | 338 | 329 | 98 | 95 | 112 | 24 | 825 |
+Tight notes are split by onset context; loose notes are counted in total:
 
-- Gains drawn: calibration −5.94 to +1.35 dB, evaluation −5.46 to +0.81 dB.
-- The polarity rule removed 19 of 754 robust notes (2.5 %).
+| batch | group | songs | singing s | tight | after silence | unvoiced | voiced cons. | legato | loose |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 (vocadito) | calibration | 10 | 414 | 407 | 70 | 113 | 201 | 23 | 836 |
+| 1 (vocadito) | evaluation | 10 | 338 | 329 | 98 | 95 | 112 | 24 | 825 |
+| 2 (VocalSet) | calibration | 10 | 500 | 269 | 66 | 26 | 154 | 23 | 557 |
+| 2 (VocalSet) | evaluation | 10 | 487 | 239 | 53 | 49 | 109 | 28 | 478 |
+| all | calibration | 20 | 914 | 676 | | | | | 1393 |
+| all | evaluation | 20 | 825 | 568 | | | | | 1303 |
+
+- **Tight notes per batch-2 song:** 15 to 44, at or above the floor of 15 that the lead set
+  for keeping a song. So all 20 songs are built.
+- **Why VocalSet gives fewer tight notes per second of singing.** Its excerpts are slow and
+  sung straight, so more of their notes are legato and pitch steps.
+- **Gains drawn.**
+  - Batch 1: calibration −5.94 to +1.35 dB, evaluation −5.46 to +0.81 dB.
+  - Batch 2: calibration −5.44 to −0.46 dB, evaluation −5.94 to +1.99 dB.
+- **The polarity rule** removed 19 of 755 robust notes in batch 1 and 10 of 518 in batch 2.
 - Phrase placement was planned with labeller 0.1.0. Re-measured at 0.2.0, a phrase's first
   chart time lies 0.7 ms from its beat (median); 90 % are within 5 ms (`case.json`
   `placement_check_samples`). This affects only how musical the song is, not the truth,
@@ -458,11 +492,10 @@ are from the 0.2.1 build, `shared/cache/track_v/truth/build_0.2.1`.
 | 0.1.0 | first build, labeller 0.1.0 |
 | 0.2.0 | labeller 0.2.0; per-song files carry `SONG_VERSION`, so adding songs leaves them unchanged |
 | 0.2.1 | the polarity rule for tight notes |
-| 0.3.0 | the dataset can hold batch 2 (VocalSet, section 4.8); the code is in, the batch is not planned (on hold) |
+| 0.3.0 | batch 2 (VocalSet): 20 songs added; batch-1 files unchanged |
 
-The shared copy, `shared/datasets/tier_b_vocal_construct`, is still the 0.1.0 build: the
-calibration group's separation run scores against it. It will be replaced by the final
-build (with batch 2) once nothing of mine reads it.
+`shared/datasets/tier_b_vocal_construct` is the 0.3.0 build. The 0.1.0 copy it replaced is
+kept in `shared/cache/track_v/truth/build_0.1.0_shared_copy`.
 
 ## 6. Does separation keep vocal onsets to 3 ms?
 
@@ -479,9 +512,15 @@ alone.
   split_vocal_construct_eval`, with work dir `shared/cache/track_v/truth/split_work`. The
   split metrics are in
   `shared/results/SPLIT/split_vocal_construct_eval/20261211T010402Z_5c2327c.split.json`.
-- **Songs.** All 10 evaluation-group songs are separated. So are 2 calibration songs
-  (Track01932, Track02056), done before the evaluation songs were prioritised. The rest of
-  the calibration group is being separated (`split_vocal_construct_cal`).
+- **Songs.**
+  - Batch 1: all 10 evaluation songs are separated, and 5 of the 10 calibration songs. Two
+    calibration songs were done before the evaluation songs were prioritised; three came
+    from `split_vocal_construct_cal`, which was stopped between songs to give the separator
+    to batch 2.
+  - Batch 2 (VocalSet): the 10 evaluation songs are being separated
+    (`split_vocal_construct_vs_eval`, on the 0.3.0 shared copy).
+  - The rest of batch 1's calibration group follows, so that the `var_db` threshold
+    (section 6.3) can be chosen on calibration songs.
 - **Cost.** The lead measured about 34 min per song while the load average was about 33.
 - **Measurement** (`scripts/track_v/truth/separation_eval.py`, output
   `separation/separation.rows.json` and `.summary.json`).
@@ -493,7 +532,7 @@ alone.
   - "Missing" counts notes the true stem times and the separated one does not.
 - **Tables:** `scripts/track_v/truth/report.py separation`.
 
-### 6.2 Evaluation group (10 songs)
+### 6.2 Evaluation group, batch 1 (vocadito, 10 songs)
 
 Chart time (the vowel onset for tight notes):
 
@@ -546,7 +585,7 @@ Per song, the share of tight notes beyond 3 ms ranges from 3.6 % (Track01913) to
 
 ### 6.3 What moves an onset: the vocal against the backing at that note
 
-`scripts/track_v/truth/separation_factors.py`, `separation/separation.factors.evaluation.json`.
+`scripts/track_v/truth/separation_factors.py`, `separation/separation.factors.evaluation.vocadito.json`.
 Three quantities, all in the labeller's level band (400 to 3000 Hz), with t the true chart
 time:
 
@@ -590,7 +629,7 @@ Tight notes, by quartile:
   separated, and then reported on the evaluation group. These numbers are from the
   evaluation group and only describe it.
 
-### 6.4 Calibration songs so far (2 of 10)
+### 6.4 Calibration songs of batch 1 (2 of 10 measured so far)
 
 Tight notes: 86, median −0.05 ms, MAD 1.54 ms, 34.9 % beyond 3 ms, 23.3 % beyond 5 ms; 68.6 %
 still robust on the separated stem. Two songs are within the evaluation group's per-song range
@@ -695,7 +734,7 @@ Two changes to `bench/BENCHMARK.md`. I have not edited `spec/` or `bench/`.
 
 ```diff
  | `tier_b_rwc_p_split` | Split charts on recorded pop songs, vocals above all | ... |
-+| `tier_b_vocal_construct` | Vocal onsets in a mix, to 5 ms and below | 20 Slakh test-split backings (as `tier_b_slakh_test_split`) of 60 s, each with a lead vocal of real sung phrases (vocadito, CC BY 4.0) moved by whole samples onto beats, gain −6 to +2 dB; true stems and a voice-only variant. Vocal truth is measured on the written vocal stem by `m2m.vocal_ref` (relative-level vowel onset, 10 dB below the attack peak): `truth.vocal_ref` where robust (both annotators, ±1 dB of level moves it ≤ 3 ms, same within 1 ms at either polarity), else `truth.vocal_ref_loose` (20 and 50 ms only). Singers split into calibration and evaluation groups: calibrate on the first, report on the second. Rebuilt from a committed manifest (docs/tracks/V/truth.md). |
++| `tier_b_vocal_construct` | Vocal onsets in a mix, to 5 ms and below | 40 songs of 60 s on Slakh test-split backings (as `tier_b_slakh_test_split`), each with a lead vocal of real sung phrases (20 from vocadito, 20 from VocalSet's straight excerpts; both CC BY 4.0) moved by whole samples onto beats, gain −6 to +2 dB; true stems and a voice-only variant. Vocal truth is measured on the written vocal stem by `m2m.vocal_ref` (relative-level vowel onset, 10 dB below the attack peak): `truth.vocal_ref` where robust (both annotators, ±1 dB of level moves it ≤ 3 ms, same within 1 ms at either polarity), else `truth.vocal_ref_loose` (20 and 50 ms only). Singers split into calibration and evaluation groups: calibrate on the first, report on the second. Rebuilt from a committed manifest (docs/tracks/V/truth.md). |
 ```
 
 **2. RWC-P's F0-timed notes are not 5 ms truth** (section 7). In the
@@ -714,7 +753,7 @@ No other gate or rule changes are proposed. Track V's own gates are the lead's.
 |---|---|
 | `src/m2m/vocal_ref.py` | the labeller (0.2.0) |
 | `src/m2m/synth_vocals.py` | `vocal_syllables`, synthetic singing with exact truth (0.2.0) |
-| `src/m2m/tier_b_vocal_construct.py`, `.manifest.json` | the constructed benchmark (0.3.0, songs 0.2.1) |
+| `src/m2m/tier_b_vocal_construct.py`, `.manifest.json`, `.vocalset_notes.json` | the constructed benchmark (0.3.0, songs 0.2.1); batch 2's note hints |
 | `src/m2m/tier_b_vocal_segment.py` | note hints from F0 and band power (VocalSet) |
 | `src/m2m/splitmetrics.py` | `truth.vocal_ref_loose` in `LOOSE_SOURCES` |
 | `scripts/track_v/truth/synth_eval.py` | section 3: precision and parameters on synth |
@@ -729,5 +768,5 @@ No other gate or rule changes are proposed. Track V's own gates are the lead's.
 | `tests/test_vocal_ref.py`, `tests/test_tier_b_vocal_construct.py`, `tests/test_tier_b_vocal_segment.py` | tests |
 | `shared/cache/track_v/truth/` | every result file named above; `v0.1.0/` holds labeller 0.1.0's |
 | `shared/cache/track_v/truth/split_work` | the separated work dir (`split` profile) |
-| `shared/cache/track_v/truth/build_0.2.1` | the 0.2.1 build of the constructed set |
+| `shared/cache/track_v/truth/build_0.3.0` | the 0.3.0 build (= the shared copy); `build_0.2.1` is batch 1 alone |
 | `shared/envs/vocal_ref` | librosa, pyreaper, praat-parselmouth (measurement only) |

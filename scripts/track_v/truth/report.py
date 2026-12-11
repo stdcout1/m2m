@@ -270,12 +270,15 @@ def separation(c: Path) -> None:
             r["robust_sep"] and r["context_sep"] in ("silence", "unvoiced")
         ),
     }
-    for g in ("evaluation", "calibration"):
-        rg = [r for r in rows if r["group"] == g]
-        if not rg:
+    subsets = [
+        (g, v) for g in ("evaluation", "calibration") for v in ("vocadito", "vocalset", None)
+    ]
+    for g, v in subsets:
+        rg = [r for r in rows if r["group"] == g and v in (None, r.get("vocals", "vocadito"))]
+        if not rg or (v is None and len({r.get("vocals", "vocadito") for r in rg}) < 2):
             continue
         songs = sorted({r["song"] for r in rg})
-        print(f"**{g} group** ({len(songs)} songs, {len(rg)} notes)\n")
+        print(f"**{g} group, {v or 'both batches'}** ({len(songs)} songs, {len(rg)} notes)\n")
         print(SHEAD.format(k="notes: chart time"))
         for name, f in sel.items():
             print(_srow(name, _sep_stats([r["d_chart_time"] for r in rg if f(r)])))
@@ -301,7 +304,9 @@ def separation(c: Path) -> None:
         print()
     for name in sorted((c / "separation").glob("separation.factors*.json")):
         fs = _j(name)["summary"]
-        print(f"`separation/{name.name}` (tight notes; group {fs['group'] or 'all'}):\n")
+        print(
+            f"`separation/{name.name}` (tight notes; group {fs['group'] or 'all'}, vocals {fs.get('vocals') or 'all'}):\n"
+        )
         print("| quartile of | range dB | n | >3 ms % | >5 ms % | early >3 ms % | late >3 ms % |")
         print("|---|---|---:|---:|---:|---:|---:|")
         for key in ("var_db", "leak_db", "pre_db"):

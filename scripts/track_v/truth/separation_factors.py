@@ -84,6 +84,7 @@ def main() -> None:
     ap.add_argument("--rows", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--group", default=None, help="only this group (calibration, evaluation)")
+    ap.add_argument("--vocals", default=None, help="only this vocal source (vocadito, vocalset)")
     a = ap.parse_args()
     ds = Path(a.dataset)
     doc = read_json(a.rows)
@@ -94,6 +95,8 @@ def main() -> None:
     by_song: dict[str, list[dict]] = {}
     for r in doc["rows"]:
         if r["d_chart_time"] is None or (a.group and r["group"] != a.group):
+            continue
+        if a.vocals and r.get("vocals", "vocadito") != a.vocals:
             continue
         by_song.setdefault(r["song"], []).append(r)
     for name, rs in sorted(by_song.items()):
@@ -134,6 +137,7 @@ def main() -> None:
         "band_hz": band,
         "windows_ms": {"pre": PRE_MS, "post": POST_MS},
         "group": a.group,
+        "vocals": a.vocals,
         "tight": shares(tight),
         "tight_by_var_db": by_quartile(tight, "var_db"),
         "tight_by_leak_db": by_quartile(tight, "leak_db"),
@@ -144,7 +148,7 @@ def main() -> None:
     }
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    stem = "separation.factors" + (f".{a.group}" if a.group else "")
+    stem = "separation.factors" + "".join(f".{x}" for x in (a.group, a.vocals) if x)
     (out / f"{stem}.json").write_text(json.dumps({"summary": summ, "notes": notes}, indent=1))
     print(
         json.dumps({k: summ[k] for k in ("tight", "tight_by_var_db", "tight_by_leak_db")}, indent=1)
