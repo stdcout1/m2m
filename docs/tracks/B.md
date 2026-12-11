@@ -24,8 +24,8 @@ result file under `shared/results/B/` (or SPLIT's, named) and the commands in
     decide).
   - **Fixed here: distorted-guitar false onsets.** A guitar onset-confidence floor of 0.65
     (`split_guitar_floor65`) raises guitar precision at 50 ms on rock from 0.694 to 0.869.
-    Expert guitar F1 at 50 ms: rock 0.745 → 0.848, Slakh test 0.712 → 0.812, pop flat
-    (0.793 → 0.791).
+    Expert guitar F1 at 50 ms: rock 0.745 → 0.848, rock played live 0.792 → 0.851, Slakh
+    test 0.712 → 0.812, pop flat (0.793 → 0.791), rap −0.008. Also proposed for `split`.
   - **Handed over with numbers:**
     - the whole-song chart's grid time basis on live playing (track C);
     - soft drum hits in the expert tier (track C);
@@ -416,6 +416,20 @@ stems, to separate our losses from the separator's.
     proposal; SPLIT and the coordinator decide.
   - A floor that rises with the stem's saturation might keep pop's and rap's recall. It is
     untested.
+- **On separated stems the trade is less clear.** Separation lowers Basic Pitch's onset
+  confidence on true notes too. Expert guitar with the 0.65 floor:
+
+  | set | P50 | R50 | F1@50, all truth | F1@50, tight truth | F1@10, tight truth |
+  |---|---|---|---|---|---|
+  | Slakh test, separated | 0.772 → 0.885 | 0.639 → 0.550 | 0.700 → 0.678 | 0.670 → 0.739 | 0.538 → 0.606 |
+  | RWC-P, separated (loose truth) | 0.522 → 0.632 | 0.628 → 0.462 | 0.570 → 0.534 | – | – |
+
+  - Precision rises by about 0.11 and recall falls by 0.09 to 0.17.
+  - F1 against tight truth rises.
+  - F1 against all truth falls, because Slakh's loose stems and RWC-P's aligned MIDI lose
+    recall.
+  - Separated rock (section 3.7) decides whether the floor belongs in the default. If it does
+    not, it suits true stems and live rigs with clean separation.
 
 ### 3.6 Handed over: picked-bass attack timing (SPLIT)
 
