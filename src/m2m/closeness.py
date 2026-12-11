@@ -21,8 +21,9 @@ convention offset).
   hold, the share whose ends agree within 5, 10, 20, 50 and 100 ms (100 ms: the human's
   release rule, BENCHMARK.md "Ends").
 - **Lane contour** (optional, where both charts carry lanes and the game's lanes order by
-  pitch or position): over successive single-note onset pairs, the share where our lane
-  moves the same way as the human's (up, down, same).
+  pitch or position), over successive human onsets both matched at 50 ms, by splitmetrics'
+  rule: where the human's lane moves, `lane_contour_agreement` (ours moves the same way) and
+  `lane_reversal_rate` (the other way); where it stays, `lane_repeat_agreement` (ours stays).
 
 Per song the keys are computed for every pair (human chart, our tier) that the tier matching
 pairs; `aggregate` averages over songs, never pooling notes across songs, so each song
@@ -146,19 +147,32 @@ def song(
         else:
             out[f"hold_end_within_{tol}ms"] = None
     if lane_contour:
-        out["lane_contour_agreement"] = _contour(pairs, o_l, h_l)
+        out.update(_contour(pairs, o_l, h_l))
     return out
 
 
-def _contour(pairs: list[tuple[int, int]], o_l: np.ndarray, h_l: np.ndarray) -> float | None:
+def _contour(pairs: list[tuple[int, int]], o_l: np.ndarray, h_l: np.ndarray) -> dict:
+    """Over successive human onsets both matched and on a lane, splitmetrics' rule: where the
+    human's lane moves, our lane moves the same way (agreement) or the other way (reversal);
+    where it stays, ours stays (repeat agreement)."""
     seq = [(i, j) for i, j in sorted(pairs) if o_l[j] >= 0 and h_l[i] >= 0]
-    agree = total = 0
+    steps = agree = rev = rsteps = ragree = 0
     for (i0, j0), (i1, j1) in zip(seq, seq[1:], strict=False):
         if i1 != i0 + 1:
             continue  # only successive human onsets
-        total += 1
-        agree += int(np.sign(o_l[j1] - o_l[j0]) == np.sign(h_l[i1] - h_l[i0]))
-    return agree / total if total else None
+        dh, do = np.sign(h_l[i1] - h_l[i0]), np.sign(o_l[j1] - o_l[j0])
+        if dh == 0:
+            rsteps += 1
+            ragree += int(do == 0)
+        else:
+            steps += 1
+            agree += int(do == dh)
+            rev += int(do == -dh)
+    return {
+        "lane_contour_agreement": agree / steps if steps else None,
+        "lane_reversal_rate": rev / steps if steps else None,
+        "lane_repeat_agreement": ragree / rsteps if rsteps else None,
+    }
 
 
 # ------------------------------------------------------------------------------------ #
