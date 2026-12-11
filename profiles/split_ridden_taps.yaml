@@ -1,0 +1,37 @@
+# `split` with the cymbals of before 2026-12-11's Dream On clip 3: a cymbal hit is a crash by
+# m2m.ring's votes alone (0.3.1's names and its re-strike end), so a crash ridden like a ride is
+# a tap; and every cymbal hit plays on the cymbal lane (no `ride_lane`). Kept selectable
+# (BENCHMARK.md rule 4). The lattice and selector blocks repeat split's: `extends` replaces a key.
+name: split_ridden_taps
+extends: split
+description: split with ridden crashes as taps and every cymbal on the cymbal lane, as before 2026-12-11's clip 3.
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  timing_band_floor_db: -20
+  timing_level_gate_db: 15
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+  sustain:
+    classes: [kick]
+    stem: bass
+    bass_events: true
+  ring:
+    crash: {sustain_db: null, restrike_db: 5.0}
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65

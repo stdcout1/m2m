@@ -22,6 +22,11 @@
 #   kicks only ("on the full it should get cut"). The human's ear: "Crashes only". It moves no
 #   time and adds no note, so every ranking key is the same; split_ring_off keeps the cymbals
 #   as taps.
+# - ridden crashes: since 2026-12-11, every cymbal hit is named crash or ride (m2m.ring 0.4.0),
+#   so a crash ridden like a ride holds to the next crash, and the ride goes on the hi-hat's lane
+#   as taps under it (split_v1 `ride_lane`, track C). The human, on Dream On's clip 3: "Yes, make
+#   it the default" ("Long notes, ride stays"). split_ridden_taps keeps the cymbals of before
+#   (names by votes only, every cymbal on the cymbal lane).
 # History: split_bp_only (split_v1 0.6.1, Basic Pitch bass) until 2026-12-09; then split_bass808,
 # whose vocals (bp_attack's SuperFlux pairing) stay selectable as split_vocal_fluxpair.
 # 2026-12-11: the bass's late window (track B; split_bass_offgrid, every bass event off the grid,
@@ -70,6 +75,7 @@ select:
         hold_absorb: {easy: true, normal: true, hard: true, expert: true}
       guitar:
         min_confidence: 0.65
+    ride_lane: true
 sync_convention:
   per_instrument:
     vocals:

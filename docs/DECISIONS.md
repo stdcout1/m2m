@@ -950,3 +950,34 @@ failed): 621 ranked osu!mania 4K beatmapsets, 3.9 GB, without video, moved to
 - `search-496274c1`, `search-5afa1ca5` and `search-ef2f1dac`: 200 sets each of electronic, pop
   and rock, in an order osu-collect did not record.
 
+## Version 2: ridden crashes hold, the ride stays (2026-12-11)
+
+Track E's m2m.ring 0.4.0 names every cymbal hit crash or ride:
+- a crash by three of four crash votes, or by its sustain;
+- a crash named by sustain alone holds only with two votes;
+- a crash's ring ends at the next crash.
+
+Crashes in a run are now found: detected, crash recall in a run 0.23 → 0.87 on B's rock, 0.48 → 1.00
+on rock played live, 0.26 → 0.70 on RWC-P. Ride recall stays at least 0.94 on every set. The costs:
+- E-GMD's crash precision 0.39, detected (1167 rides against 41 crashes);
+- RWC-P's hi-hat holds 1.0 → 1.9 per minute, detected;
+- Slakh stays weak (crash recall 0.36, detected).
+
+Track E's report: docs/tracks/E.md, "Version 4".
+
+The human heard Dream On's clip 3 (`ridden_crash/3_crash_holds_ride_taps.flac`: 7 crash long notes
+on the cymbal lane, 19 ride taps on the hi-hat lane) and answered **"Yes, make it the default"**.
+So:
+- **`split` sets `ride_lane`** (split_v1 rule 11, track C). The ride goes on the hi-hat's lane and
+  never holds, and a crash's hold does not absorb it. Without it, 0.4.0's default sounded like clip
+  2: the crash holds swallowed the ride taps.
+- **The contract** has the event field `cymbal` (`crash` | `ride`). I5 allows it only on class
+  `cymbal`; I9 requires a `ride` piece chart's events to be named `ride`. The lattice copies each
+  hit's name onto its event (E's two diffs, applied).
+- **`split_ridden_taps`** keeps the cymbals of before (BENCHMARK.md rule 4): 0.3.1's names, with
+  `crash: {sustain_db: null, restrike_db: 5.0}`, and no ride lane. `split_ride_lane` is removed:
+  it is now `split`.
+- **Split hold metrics** match a drums chart's crash holds to the drum part's rings, not to the
+  bass (track H's finding, fixed by E). Tier B truths have no ring ends, so those holds are
+  reported as unscored.
+

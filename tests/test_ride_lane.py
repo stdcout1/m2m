@@ -257,19 +257,23 @@ def test_the_field_and_the_lattice_stats_give_the_same_charts(tmp_path):
 def test_without_the_option_a_named_ride_changes_nothing(tmp_path):
     named, _ = ridden_events(field=True)
     plain, _ = ridden_events(field=False)
-    a, _, _ = run_split(tmp_path / "a", named, drums_params())
-    b, _, _ = run_split(tmp_path / "b", plain, drums_params())
+    a, _, _ = run_split(tmp_path / "a", named, drums_params(ride_lane=False))
+    b, _, _ = run_split(tmp_path / "b", plain, drums_params(ride_lane=False))
     assert [c["notes"] for c in a] == [c["notes"] for c in b]
     assert SplitSelector.defaults["ride_lane"] is False
 
 
-def test_the_default_profile_does_not_set_it():
+def test_the_default_profile_sets_it():
+    """Since 2026-12-11 (the human on Dream On's clip 3) `split`, and so the default, sets
+    `ride_lane`; split_ridden_taps keeps the cymbals of before."""
     from m2m.pipeline import load_profile
 
-    assert not load_profile("split").select.params.get("ride_lane")
-    on = load_profile("split_ride_lane")
-    assert on.select.params == {**load_profile("split").select.params, "ride_lane": True}
-    assert on.lattice == load_profile("split").lattice and on.events == load_profile("split").events
+    split = load_profile("split")
+    assert split.select.params["ride_lane"] is True
+    assert load_profile("default").select.params == split.select.params
+    taps = load_profile("split_ridden_taps")
+    assert "ride_lane" not in taps.select.params
+    assert taps.events == split.events
 
 
 # -- piece charts and the export ------------------------------------------------------------ #

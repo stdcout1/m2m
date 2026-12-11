@@ -502,15 +502,29 @@ def test_split_profile_is_bp_only_with_bass_808s():
     # Since 2026-12-11 track B's late window for the bass (split_v1 `late_window`) and guitar
     # onset floor (instrument_holds.guitar.min_confidence). split_late_floor_off keeps the bass
     # and guitar of before, and is split otherwise.
-    params = dict(split.select.params)
+    params = copy.deepcopy(split.select.params)
     holds = params.pop("instrument_holds")
     drums = holds.pop("drums")
     assert drums == {**DEFAULT_INSTRUMENT_HOLDS["drums"], "hold_drum_classes": ["kick", "cymbal"]}
     assert holds == {"guitar": {"min_confidence": 0.65}}
     assert params.pop("late_window") == ["bass"]
+    # Since 2026-12-11 (clip 3) the ride on the hi-hat's lane (track C); split_ridden_taps keeps
+    # the cymbals of before.
+    assert params.pop("ride_lane") is True
     assert params == b808.select.params and split.select.backend == b808.select.backend
     before = load_profile("split_late_floor_off")
-    assert before.select.params == {**params, "instrument_holds": {"drums": drums}}
+    assert before.select.params == {
+        **params,
+        "ride_lane": True,
+        "instrument_holds": {"drums": drums},
+    }
+    taps = load_profile("split_ridden_taps")
+    assert taps.select.params == {k: v for k, v in split.select.params.items() if k != "ride_lane"}
+    assert taps.lattice["ring"]["crash"]["sustain_db"] is None
+    assert taps.lattice["ring"]["crash"]["restrike_db"] == 5.0
+    assert {k: v for k, v in taps.lattice.items() if k != "ring"} == {
+        k: v for k, v in split.lattice.items() if k != "ring"
+    }
     for k in ("stems", "tempo", "events", "lattice", "structure", "sync_convention"):
         assert getattr(before, k) == getattr(split, k), k
     ring_off = load_profile("split_ring_off")
@@ -929,7 +943,8 @@ def test_split_hold_candidates_keep_splits_settings(name):
     base = load_profile("split").resolved()["select"]
     cand = load_profile(name).resolved()["select"]
     assert cand["backend"] == base["backend"]
-    holds = ("heuristic", "instrument_holds")
+    # `ride_lane` (2026-12-11, the ride on the hi-hat's lane) came after these candidates.
+    holds = ("heuristic", "instrument_holds", "ride_lane")
     rest = {k: v for k, v in cand["params"].items() if k not in holds}
     assert rest == {k: v for k, v in base["params"].items() if k not in holds}
 
