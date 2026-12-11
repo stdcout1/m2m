@@ -592,11 +592,11 @@ def test_ring_lengths_end_at_the_fade_a_choke_or_the_next_hit():
 def test_ring_names_a_crash_a_ridden_crash_and_a_ride_pattern():
     """m2m.ring 0.3 (the human: "Crashes only"): a crash struck with a kick and let ring keeps
     its length; 0.2 gave every hit of a pattern a length. 0.4 (the human: "Long notes, ride
-    stays") names every cymbal hit. A ride pattern, a tap every 0.3 s with a kick on each, of a
-    ride that falls about 10 dB in 100 ms (as real rides do): every hit a ride, a tap. The same
-    pattern of m2m.synth_ring's ride, which falls under 5 dB in 100 ms as a crash does: a crash
-    ridden, each hit a crash ringing to the next (0.3 named all but the last taps: no room, not
-    alone)."""
+    stays") names every cymbal hit. A ride pattern, a tap every 0.3 s with a kick on each, of
+    m2m.synth_ring's ride (0.2.0: it falls 10 to 20 dB in 100 ms, as real rides do): every hit a
+    ride, a tap. The same pattern of synth_ring 0.1.0's ride, which falls under 5 dB in 100 ms
+    as a crash does: a crash ridden, each hit a crash ringing to the next (0.3 named all but the
+    last taps: no room, not alone)."""
     import dataclasses
 
     from m2m import ring, synth_ring
@@ -606,8 +606,9 @@ def test_ring_names_a_crash_a_ridden_crash_and_a_ride_pattern():
     rides = [int(3.0 * SR) + k * int(0.3 * SR) for k in range(12)]
     hits = [(crash, "cymbal")] + [(r, "cymbal") for r in rides]
     kicks = [crash] + rides
-    real_ride = dataclasses.replace(synth_ring.CASES[0], ride_tau_s=0.15)
-    for case in (real_ride, synth_ring.CASES[0]):
+    real_ride = synth_ring.CASES[0]
+    ridden = dataclasses.replace(real_ride, ride_ping=0.4)  # 0.1.0's ride: a crash's fall
+    for case in (real_ride, ridden):
         parts = [(crash, "crash", None)] + [(r, "ride", None) for r in rides]
         x, ends = _ring_stem(parts, n, case=case)
         info: dict = {}
@@ -678,6 +679,12 @@ def test_ring_031_ends_a_crash_struck_again_where_the_band_stops_falling_or_at_t
     assert kinds[1] == "ride" and kinds[2] == "crash"  # 12 dB over the ring: another piece
     # struck again on eighths it has one vote (its decay): a crash, and a tap (hold_votes)
     assert info["crash"][2]["votes"] == 1 and got[2] == (None, None)
+    # name_votes 2: a crash by sustain alone that would not hold is named a ride
+    info2: dict = {}
+    nv = ring.settings({"crash": {"min_votes": 2, "name_votes": 2}})
+    ring.lengths(hits, z, SR, n, nv, None, None, [crash], info2)
+    assert info2["crash"][2]["kind"] == "ride" and info2["crash"][0]["kind"] == "crash"
+    assert all(c["kind"] == "ride" for c in info2["crash"].values() if c["votes"] < 2)
     v031 = {"crash": {"min_votes": 2, "sustain_db": None, "restrike_db": 5.0}}
     got = ring.lengths(hits, z, SR, n, ring.settings(v031), None, None, [crash])
     assert got[0] == (re[1] - crash, "next_hit")  # 0.3.1: the re-strike ended it ...
@@ -785,3 +792,30 @@ def test_synth_ring_true_end_is_the_20_db_point_or_the_next_hit():
     k = int(np.argmax(env))
     assert rule == "fade" and env[end] <= 0.1 * env[k] < env[end - 1]
     assert synth_ring.true_end(env, 0, SR // 2, n) == (SR // 2, "next_hit")
+
+
+def test_tier_a_ring_names_its_cymbals_and_its_ride_falls_as_a_real_one(tmp_path):
+    """m2m.synth_ring 0.2.0: the ride falls 10 to 20 dB in the 100 ms after its peak (0.1.0's
+    fell under 5 dB, as a crash does, so m2m.ring named its hits crashes), and the truth names
+    every cymbal hit (the `cymbal` field) by the piece that rang it. generate_case validates the
+    truth (strict) before it writes it."""
+    import json
+
+    from m2m import synth_ring
+
+    case = synth_ring.CASES[2]  # fast_160: ride quarters, crashes, open hi-hats; the shortest
+    n = int(0.5 * SR)
+    for piece, lo, hi in (("ride", 10.0, 20.0), ("crash", 0.0, 6.0)):
+        env = synth_ring.envelope(piece, n, case)
+        k = int(np.argmax(env))
+        fall = 20 * np.log10(env[k] / env[k + int(0.1 * SR)])
+        assert lo <= fall <= hi, (piece, fall)
+    info = synth_ring.generate_case(case, tmp_path)
+    truth = json.loads((tmp_path / case.id / "truth.chart.json").read_text())
+    events = truth["events"]
+    cy = [e for e in events if e["stem"] == "drums" and e["class"] == "cymbal"]
+    named = sorted((e["sample"], e["cymbal"]) for e in cy)
+    rung = sorted((g["sample"], g["piece"]) for g in info["rings"] if g["class"] == "cymbal")
+    assert named == rung and {p for _s, p in named} == {"crash", "ride"}
+    assert not any("cymbal" in e for e in events if e["class"] != "cymbal")
+    assert info["generator_version"] == "0.2.0"

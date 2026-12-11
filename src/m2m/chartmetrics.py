@@ -278,7 +278,9 @@ def merge_ties(truth_events: list[dict], sr: int | None = None) -> list[tuple[in
     chains: dict[tuple, list[tuple[int, int]]] = defaultdict(list)
     for e in truth_events:
         d = e.get("duration_samples")
-        if not d:
+        # a cymbal hit the truth names a ride rings, but it is a tap: no sustained sound (the
+        # human, "Long notes, ride stays": docs/DECISIONS.md, "Ridden crashes")
+        if not d or e.get("cymbal") == "ride":
             continue
         s, end = int(e["sample"]), int(e["sample"]) + int(d)
         if (
