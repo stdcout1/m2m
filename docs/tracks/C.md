@@ -63,10 +63,287 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   swallowed; on the "Long notes" lattice it brings back 293. Every crash hold stays, and
   same-lane overlap is 0 in every tier. Easy changes only lanes. The ride gets its own piece
   chart, `drums.ride.*` (spec diff `docs/tracks/C/ride-piece-contract.diff`), and `m2m.replay`
-  replays a selection on a cached song. Section "Version 5".
+  replays a selection on a cached song. Section "Version 5". Since main `78c221c`, `split` sets
+  `ride_lane` (the human, on track E's clip 3: "Yes, make it the default").
+- **Version 6, the whole-song chart on 4 keys (2026-12-11):** option `keys` (split_v1 0.11.1,
+  `m2m.keys`, off by default; profiles `split_keys_<rule>`) puts each whole-song tier on 4 keys,
+  lanes only, by one of three rules. `contour` follows height across parts, `piece_melody` puts
+  drums on their piece's lanes and the melody by contour, and `pattern` evens the hands and avoids
+  jacks and anchors. A chord gives keys to other parts' sounds at one position: up to 2 keys in
+  easy and normal, 3 in hard and expert. On 25 songs every chart is valid and lanes only, and
+  track H's hard violations are 0. Lane-gap violations are 0 except 4 forced by one derived expert
+  chart's own flams. The scheme `keys` needs a FORMAT.md row (diff
+  `docs/tracks/C/keys-scheme-contract.diff`), and the game export carries it. One 4K clip per rule
+  waits for the human. Section "Version 6".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 6: the whole-song chart on 4 keys (2026-12-11)
+
+Brief (coordinator; the human's decision in `docs/DECISIONS.md`, main `166bbfa`): the whole-song
+chart is one lane today (`lanes.scheme: single`). It should play like an osu!mania 4K or
+StepMania chart. The task:
+
+- build a 4-lane assignment as an option, with a few lane rules as variants;
+- lanes only: no time moves and no note is created (invariant 2);
+- decide how simultaneous notes of several parts become chords;
+- give it a lanes scheme, carried by the game export;
+- make it playable by itself: no two notes on one lane closer than a tier's minimum, no tap on
+  a held lane, chord limits per tier (track H's playability keys, its scorecard's family 4);
+- make each variant replayable through `m2m.replay` for track H's closeness;
+- leave the default as it is;
+- report per tier and per variant, and cut one 4K clip per rule on the whole_song_rule windows.
+
+**The default is unchanged.** The new option is `keys` (split_v1 0.11.1, module `m2m.keys`), off
+by default. The profiles `split_keys_contour`, `split_keys_piece_melody` and
+`split_keys_pattern` are `split` with it on, one rule each. Without the option the charts are
+identical to main's (`78c221c`, with `ride_lane` in `split`): 40 cached songs (Tier A, Tier A
+808, rock) were replayed with main's code and with this branch, stats included.
+
+### For the human: what to listen to
+
+One clip per rule and song, in `shared/cache/ear_check/2026-12-11/whole_song_keys/<song>/`:
+`contour.flac`, `piece_melody.flac`, `pattern.flac`. Each uses the same 12 s window as the
+`whole_song_rule` clips (bladee from 37 s, RWC_P037 from 22 s, Highway to Hell from 129 s),
+played twice.
+
+- **The chart:** the hard tier of `pulse_lead`, the rule of version 4's `combined.flac`. The
+  notes are the ones `v4_pulse_lead` chose; only the keys are new. Hard rather than easy,
+  because easy has too few notes in 12 s for the lanes to show a pattern.
+- **The clicks:** each key's click is pitched and panned by its lane: lane 0 low and left
+  (700 Hz) through lane 3 high and right (2000 Hz). A chord's keys click together, and a hold
+  hums at its lane's pitch until it ends. The music plays at the auditions' level (-3 dB).
+
+Listen for whether the keys make sense with the music:
+
+- **`contour`:** the clicks climb and fall with the melody. Drums rank by a nominal height:
+  kick low, snare in the middle, cymbals high.
+- **`piece_melody`:** the kick stays low and left, the crash high and right, the snare on lane
+  2. Hi-hat and ride alternate between lanes 1 and 3, and the melody moves among the lanes
+  the drums leave.
+- **`pattern`:** the keys spread evenly and alternate hands; pitch barely matters.
+
+Each rule's folder `shared/cache/track_c/v6_<song>_keys_<rule>/` holds:
+
+- `chart.json` (all tiers; stage 6 rerun);
+- `audition_keys.hard.flac` (the whole song, with the same clicks);
+- `package/preview.html` (track G's preview, which draws the 4 lanes; load `audio.flac` into
+  the page to play it).
+
+### What was built (split_v1 0.11.0 `dc4fa18`, 0.11.1 `0db0abb`)
+
+`m2m.keys.assign` takes a whole-song chart and returns a copy on keys. Rule 12 of split_v1
+calls it on each whole-song tier after selection, when `keys` is set. It handles both kinds of
+whole-song chart: the default's (`heuristic_v1` on the mix, `grid`) and the derived ones of
+version 3's rules (`pulse_lead` and the others, `measured`, with `from` links).
+
+- **Positions.** A whole-song note is one position, at its judged time (its beat's sample on
+  `grid`, its event's on `measured`). Its sounds (`event`, `merged_events`) belong to voices:
+  in a derived chart the part's note each came from, otherwise the stem, and for drums the
+  piece.
+- **Chords** (next section) give some positions' other voices keys of their own.
+- **The search.** A beam search (24 states) walks the positions in time order. Each option is
+  a lane for every key, a chord's keys left to right by height. Each rule weights the same
+  costs: target lane, direction, jack, hand, anchor, balance, one-handed chord, dropped chord
+  key. Two states merge only where every later cost and limit sees them alike.
+- **Hard limits**, which no chord key breaks:
+  - the tier's lane gap: 400, 250, 150 and 120 ms from easy to expert;
+  - nothing on a held lane until 50 ms after the hold ends;
+  - `max_keys`.
+
+  A single note always takes its best lane, and a violation it cannot avoid is counted in
+  `stats.keys.violations`.
+- **Empty lanes.** If a tier leaves a lane empty and has at least 4 keys, the search runs
+  again with the balance weight raised and an unused lane preferred, up to 3 times. One Slakh
+  song with 5 to 7 whole-song notes needed this.
+- **What it reports.** `stats.keys` per chart: the rule, positions, chords, chord keys, chord
+  keys dropped and linked, violations, rebalances, lane use and the settings. The selector's
+  report gets a `keys` entry per tier.
+- **`m2m.keys.measure`** scores a keys chart without a reference:
+  - the hard limits above;
+  - track H's family 4 with H's thresholds: hard violations, flam rate, gap violations per
+    minute, jacks, anchors, chord share, hand balance;
+  - the lane contour against the notes' heights.
+- **Cost:** on the largest song (200 s), about 3 s for the four tiers of the default's charts
+  and 7 s for the derived ones (1585 notes in expert).
+
+### Chords
+
+A chord needs sounds of two or more voices at one position. The selector never adds a note
+for one; it only gives keys to sounds the whole-song chart already plays there.
+
+- **Its keys:** the first key follows the position's own event, as the one-lane note did. Each
+  extra key is a `tap` that follows the same event, on another lane, and names its voice's
+  sounds in `merged_events`. The first note keeps the rest.
+  - So a chord's keys are judged at one time. A derived chart's parts sit up to 24 ms apart;
+    following their own events would make flams.
+  - In a derived chart an extra key also names its part's note (`from`), but only where that
+    note is at the key's own time. Track G's exporter refused the first export: a link to a
+    note 11 ms away reads as a moved time.
+- **How many:** at most 2 keys in easy and normal, 3 in hard and expert (`max_keys`). At most
+  15%, 20%, 25% and 30% of a tier's positions (`chord_share`) become chords, those with the
+  strongest accents first: downbeats, then beats, then more voices and louder ones.
+- **Never a forced violation** (0.11.1): a chord takes no more keys than leave every window of
+  the tier's lane gap with 4 keys at most. A fifth key in 120 ms could not keep expert's gap on
+  4 lanes. The 25-song run's derived expert charts had 1 to 9 lane-gap violations before this.
+- **Why 2 in easy and normal:** a 2-key chord can always be split between the hands, and the
+  search prefers that (cost `one_hand`). Track H's family 4 marks only more than 6 keys as a
+  hard fault, and H measures the human charts' chord share. The caps are settings (`max_keys`, `chord_share`, per tier) for H's
+  search.
+
+### The contract and the export
+
+- **Contract:** `lanes: {count: 4, scheme: "keys"}`. The schema already takes any scheme name,
+  and I9 (event and lane unique) holds, since a chord's keys share an event on different
+  lanes. FORMAT.md's `lanes` row lists the schemes, so the diff adds `keys` and how a chord is
+  written: `docs/tracks/C/keys-scheme-contract.diff` (checked with `git apply --check`; not
+  applied).
+- **The export (track G's format 1.1)** carries any chart's lanes and scheme. `lanes.scheme`
+  is an open enumeration there. The format doc (`docs/formats/m2m-beatmap.md`) and the
+  `map.schema.json` description, in both copies, now name `keys`; the format version is
+  unchanged. A test exports a derived 4-key chart and checks:
+  - four `full.<tier>` maps on 4 lanes, scheme `keys`;
+  - chords on distinct lanes;
+  - every `from` link resolving (G's `check_links`).
+- **The preview** draws `lanes.count` columns. All 9 packages exported with it. Track G's node
+  harness ran one package's page (Highway, `pattern`, hard and expert) without errors and
+  scheduled one click per note.
+
+### Replaying a variant (for track H)
+
+```python
+from m2m import replay
+
+# split's charts, the whole-song tiers on 4 keys by one rule
+charts = replay.replay(work_dir, "split_keys_pattern")
+# the same, with other settings (m2m.keys.DEFAULTS; a rule's weights can be overridden)
+charts = replay.select(
+    replay.inputs(work_dir),
+    "split",
+    {"keys": {"rule": "contour", "max_keys": {"hard": 2}, "weights": {"jack": 1.0}}},
+)
+# a version 3 rule's derived tiers on keys, with the ladder's curve
+tiers = replay.whole_song(
+    work_dir, "pulse_lead", {"keys": {"rule": "piece_melody"}, "ladder": {"curve": 0.5}}
+)
+```
+
+`m2m.keys.measure(chart, events, tempo_map, sample_rate, keys)` gives the intrinsic numbers of
+any keys chart. `events` must include the split-only events (`inputs.split_events`).
+
+### Results: 25 songs, two bases, three rules, four tiers
+
+The run covered 25 cached songs: 5 separated rock renders (`tier_b_rock`) and 20 Slakh songs. Each
+song ran on two bases: the default's whole-song charts (`split`) and the derived charts of
+`v4_pulse_lead`. Every song ran under every rule, at `a5949ec` on a clean tree (a scratch
+script around `m2m.replay` and `m2m.keys.measure`). Results:
+
+- **Lanes only.** Every keys chart has the same positions, sounds and holds as its one-lane
+  chart; every other chart of the file is unchanged. All 600 charts pass strict validation.
+- **Hard limits.** No tap lands on a held lane, no chord exceeds `max_keys`, and track H's hard
+  violations are 0 in every tier: one lane at once, holds under 24 ms, more than 6 keys, an
+  empty lane.
+  - Lane-gap violations are 0 except in 4 places on one song (a81b5118d2d1c49a), the same
+    under the three rules. There the `pulse_lead` expert chart has 5 single notes within
+    120 ms (Open items).
+  - The one-lane `v4` packages raise 183 to 400 `short_gap` warnings in expert. Track G's
+    export checks on the 36 whole-song keys maps (3 songs, 3 rules, 4 tiers) raise none.
+- **Empty lanes.** One Slakh song (9f4dc8ca5df11d16, 5 to 7 whole-song notes) left a lane empty
+  under `contour` and `piece_melody`. The rebalance fills it.
+- **Cost.** The selection with keys takes a median 1.1 s per song and rule, all tiers, and at
+  most 6.8 s.
+
+Means over the 25 songs. Flams and gaps per minute are the one-lane chart's, so they are the
+same under every rule.
+
+- **jacks, fast:** per 100 notes, a note on the lane the previous onset used; fast means under
+  twice the tier's gap.
+- **anchors:** per 100 keys, a key whose lane took 2 of the previous 3.
+- **left:** the left hand's share of the keys (lanes 0 and 1).
+- **agree, rev:** where the height moves between successive single keys, the share where the
+  lane moves the same way (agree) or the other way (rev).
+- **repeat:** where the height repeats, the share where the lane stays.
+
+**Base `split`** (heuristic_v1's whole-song charts; flams 0.03 and gaps 0.07 per minute in
+expert, 0 below):
+
+| rule | tier | jacks | fast | anchors | chords | left | agree | rev | repeat |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| contour | easy | 13.6 | 2.5 | 5.4 | 0.12 | 0.64 | 0.99 | 0.00 | 0.50 |
+| contour | normal | 11.8 | 2.5 | 4.1 | 0.15 | 0.59 | 0.98 | 0.00 | 0.47 |
+| contour | hard | 18.9 | 4.7 | 5.1 | 0.18 | 0.58 | 0.99 | 0.00 | 0.54 |
+| contour | expert | 25.1 | 3.4 | 6.7 | 0.20 | 0.58 | 1.00 | 0.00 | 0.68 |
+| piece_melody | easy | 11.7 | 1.8 | 4.6 | 0.12 | 0.64 | 0.99 | 0.00 | 0.47 |
+| piece_melody | normal | 10.4 | 2.3 | 3.7 | 0.15 | 0.60 | 0.98 | 0.00 | 0.47 |
+| piece_melody | hard | 17.1 | 4.1 | 4.3 | 0.18 | 0.58 | 0.99 | 0.00 | 0.51 |
+| piece_melody | expert | 24.0 | 3.1 | 6.1 | 0.20 | 0.58 | 1.00 | 0.00 | 0.64 |
+| pattern | easy | 11.6 | 0.0 | 0.0 | 0.12 | 0.50 | 0.97 | 0.03 | 0.41 |
+| pattern | normal | 9.3 | 0.0 | 0.0 | 0.15 | 0.50 | 0.95 | 0.03 | 0.35 |
+| pattern | hard | 12.8 | 0.1 | 0.0 | 0.18 | 0.50 | 0.96 | 0.02 | 0.38 |
+| pattern | expert | 18.0 | 0.0 | 0.0 | 0.20 | 0.50 | 0.98 | 0.01 | 0.51 |
+
+**Base `v4_pulse_lead`** (derived; in expert, flams 6.3 to 6.6 per 100 notes and 38.9 gaps
+under 35 ms per minute, 0 below):
+
+| rule | tier | jacks | fast | anchors | chords | left | agree | rev | repeat |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| contour | easy | 12.9 | 2.3 | 3.2 | 0.15 | 0.56 | 0.82 | 0.12 | 0.52 |
+| contour | normal | 13.6 | 3.3 | 2.9 | 0.19 | 0.61 | 0.86 | 0.05 | 0.48 |
+| contour | hard | 22.8 | 7.6 | 1.9 | 0.25 | 0.56 | 0.84 | 0.04 | 0.43 |
+| contour | expert | 22.0 | 9.3 | 0.8 | 0.30 | 0.53 | 0.85 | 0.03 | 0.40 |
+| piece_melody | easy | 13.4 | 1.9 | 2.9 | 0.15 | 0.56 | 0.82 | 0.11 | 0.49 |
+| piece_melody | normal | 13.9 | 2.9 | 2.8 | 0.19 | 0.61 | 0.84 | 0.06 | 0.45 |
+| piece_melody | hard | 23.0 | 7.5 | 1.9 | 0.25 | 0.56 | 0.83 | 0.05 | 0.42 |
+| piece_melody | expert | 22.3 | 9.2 | 0.8 | 0.30 | 0.53 | 0.83 | 0.04 | 0.37 |
+| pattern | easy | 8.2 | 0.0 | 0.0 | 0.15 | 0.51 | 0.80 | 0.15 | 0.35 |
+| pattern | normal | 6.7 | 0.0 | 0.0 | 0.19 | 0.50 | 0.84 | 0.09 | 0.33 |
+| pattern | hard | 12.8 | 1.2 | 0.0 | 0.25 | 0.50 | 0.76 | 0.09 | 0.31 |
+| pattern | expert | 12.6 | 2.7 | 0.0 | 0.29 | 0.50 | 0.72 | 0.14 | 0.33 |
+
+What the tables say:
+
+- **`pattern` plays most evenly.** It halves the fast jacks or better and has no anchors. It
+  splits the hands 50/50 and still follows the height 72% to 98% of the time.
+- **`contour` and `piece_melody` follow the height more closely.** Their agreement is 0.82 to
+  1.00. Reversals are 0 on the default's charts and 0.03 to 0.12 on the derived ones. The cost
+  is a lean to the left hand (0.53 to 0.64; kick and bass sit low) and more fast jacks in the
+  derived hard and expert tiers (7.5 to 9.3 per 100).
+- **They are nearly one rule on these charts.** On the three clip songs, `piece_melody` gives a
+  position a different first key than `contour` on only 2% to 9% of positions, in every tier;
+  `pattern` does on 47% to 61%. Contour's nominal drum heights already put the kick low and the
+  cymbals high. So H's closeness will probably not tell the two apart. `piece_melody` is kept
+  because it fixes a drum piece to its lanes, which a song with more drums than melody may
+  show.
+- **Chord shares** meet the caps on the derived charts. The default's whole-song charts have
+  fewer positions with sounds of two voices (at most 2 merged events per note), so every tier
+  falls short: 0.12, 0.15, 0.18 and 0.20 against caps of 0.15, 0.20, 0.25 and 0.30.
+- **Track H's numbers.** The human band (chord share, jacks, reversals of the human 4K charts)
+  is track H's measurement. These are the intrinsic numbers only.
+
+In the clip windows (hard, `pulse_lead`), 74 to 99 keys fall in 12 s. Lane use there is
+[15, 16, 23, 21] (bladee, `contour`) to [22, 21, 21, 23] (Highway, `pattern`). The chord share
+is 0.24 to 0.25, and there are no lane-gap violations.
+
+### Open items
+
+- **Flams in the derived expert charts.** `pulse_lead`'s expert tier has 6.3 to 6.6 flams per
+  100 notes (successive onsets 1 to 35 ms apart, H's `flam_rate`; a chord's keys count as
+  notes), the same under every lane rule. On a81b5118d2d1c49a, the one song with violations
+  left, the one-lane expert chart has 323 flams in 1585 notes.
+  - 144 of them are two guitar notes 14 to 33 ms apart: the guitar part's own expert chart
+    keeps Basic Pitch onsets that close (perhaps one strum detected as several onsets).
+  - The rest are between parts: drums and guitar 71, guitar and piano 40, bass and guitar 36.
+  - In 4 places on that song, 5 single notes fall within 120 ms. No 4-lane assignment keeps
+    expert's gap there, and they are the only lane-gap violations left.
+  - Lanes cannot fix them. A minimum gap in the guitar part's chart, or a merge window in
+    `derive`, could. Either changes which notes the chart has: a selection change for track H
+    to score, not part of this option.
+- **Which rule:** track H's closeness to the human 4K charts (lane contour, reversals, jacks,
+  chord share against the human band) and the human's ear on the clips. The default stays one
+  lane until then.
+- **The contract diff** (`docs/tracks/C/keys-scheme-contract.diff`) is the coordinator's.
+- **Chord caps:** `max_keys` and `chord_share` per tier are guesses until H's human band.
 
 ## Version 5: crash and ride on separate lanes (2026-12-11)
 
@@ -2510,3 +2787,9 @@ Version 5: rebased onto main past `9b0390d` (`3a7a3ff`). `76fa5ea` (`ride_lane`,
 The two rock lattices ran at `76fa5ea` with this section's scratch profiles (the `src/m2m/replay.py`
 and its test untracked then; no source file changed during the runs). The per-tier numbers are
 selections at `3d1ab24` replayed on them.
+
+Version 6: rebased onto main `78c221c`. `e98fd62` (the ladder's curve, split_v1 0.10.2, from
+version 5), `dc4fa18` (`keys`, split_v1 0.11.0: `m2m.keys`, rule 12, the profiles, the beatmap
+docs), `0db0abb` (0.11.1: the chord cap and the search's merge key), `b9fdf55` and `a5949ec`
+(the contract diff; the profiles repeat main's `split`, `ride_lane` included). The 25-song run,
+the clips and the `v6_*` folders are selections at `a5949ec` on a clean tree.
