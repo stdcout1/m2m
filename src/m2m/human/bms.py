@@ -16,7 +16,11 @@ length (channel 02, a decimal; 1 by default). Channels read here:
 
 Every played note and every BGM id names a keysound file (`#WAVxx`). Ids are base 36, case
 blind, unless `#BASE 62`. Lanes: BMS scratch (16 or 26) is lane 0 of its side and keys 1-7
-are 11-15 and 18-19; PMS's nine buttons are 11-15 then 22-25. Control flow (`#RANDOM`,
+are 11-15 and 18-19; PMS's nine buttons are 11-15 then 22-25. A PMS chart that uses only
+the middle five buttons (13-15, 22-23: pop'n's five-button mode) is `pms-5k` with lanes 0-4.
+A `.bms`/`.bme`/`.bml` file whose notes fit PMS's nine buttons and use a 2P key is read as
+PMS (a warning says so). A note on a channel with no lane in its mode is dropped, counted in
+a warning, and gives no sound. Control flow (`#RANDOM`,
 `#IF`, `#ELSE`, `#ENDIF`, `#SWITCH` ...) is resolved deterministically: every random value is
 1, and a warning says so.
 
@@ -28,7 +32,7 @@ plays the keysounds at these times, so every note's time in the render is exact.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -207,6 +211,17 @@ def parse(text: str, file: str = "") -> BmsSong:
     clock = BeatClock(bpms, stops=stops)
 
     pms = file.lower().endswith(".pms")
+    # A .bms/.bme/.bml whose notes use only PMS's nine buttons (1P keys 1-5, 2P keys 2-5) and
+    # at least one 2P key is a nine-button chart in a BMS file (OutFox Serenity's
+    # "9X_Telperion.bms"): read it as PMS, not as a 14-key double-play chart.
+    sides = {
+        ("1" if ch[0] in "15" else "2") + ch[1]
+        for _, ch, _ in events
+        if ch[0] in "1256" and ch[1] in "123456789"
+    }
+    if not pms and sides and sides <= set(PMS_LANES) and any(c[0] == "2" for c in sides):
+        pms = True
+        warnings.append("BMS file with PMS's nine-button layout (1P 1-5, 2P 2-5): read as PMS")
     lnobj = norm(headers["LNOBJ"]) if headers.get("LNOBJ") else None
     if headers.get("LNTYPE", "1").strip() not in ("", "1"):
         warnings.append(f"#LNTYPE {headers['LNTYPE']} read as 1")
@@ -225,6 +240,7 @@ def parse(text: str, file: str = "") -> BmsSong:
     notes: list[Note] = []
     open_ln: dict[str, tuple[Fraction, str]] = {}  # channel -> (beat, id)
     last_note_at: dict[int, int] = {}  # lane -> index in notes of the lane's last note
+    no_lane = 0
     events.sort(key=lambda e: (e[0], e[1]))
     for b, ch, x in events:
         if ch == "01":
@@ -232,6 +248,7 @@ def parse(text: str, file: str = "") -> BmsSong:
         elif ch[0] in "12" and ch[1] in "123456789":
             lane = lane_of(ch)
             if lane is None:
+                no_lane += 1
                 continue
             if lnobj and x == lnobj:
                 k = last_note_at.get(lane)
@@ -247,6 +264,7 @@ def parse(text: str, file: str = "") -> BmsSong:
         elif ch[0] in "56" and ch[1] in "123456789":
             lane = lane_of(ch)
             if lane is None:
+                no_lane += 1
                 continue
             if ch in open_ln:
                 sb, sx = open_ln.pop(ch)
@@ -268,8 +286,14 @@ def parse(text: str, file: str = "") -> BmsSong:
     except (ValueError, ZeroDivisionError):
         level = None
     diff_num = headers.get("DIFFICULTY", "").strip()
+    if no_lane:
+        warnings.append(f"{no_lane} notes on channels without a lane: dropped (and silent)")
     used = {n.lane for n in notes}
-    if pms:
+    if pms and used and used <= {2, 3, 4, 5, 6}:
+        # Pop'n's five-button mode uses the middle five buttons (PMS lanes 2-6): lanes 0-4.
+        mode, lanes = "pms-5k", 5
+        notes = [replace(n, lane=n.lane - 2) for n in notes]
+    elif pms:
         mode, lanes = "pms-9k", 9
     elif any(lane >= 9 for lane in used):
         mode, lanes = "bms-14k", 18
