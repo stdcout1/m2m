@@ -4,7 +4,8 @@ Usage: scorecard.py SET_DIR WORK_ROOT [--split train|heldout|all] [--variants a,
                     [--items N] [--no-parts] [--out shared/results/H/scorecard] [--profile P]
 
 Songs are those with an ok run of PROFILE (default v3_layered) in WORK_ROOT/runs.jsonl, in the
-set's order; `--items N` keeps the first N. Writes `<out>/<dataset>/<UTC>_<sha>.json`.
+set's order; `--items N` keeps the first N. Writes `<out>/<dataset>/<UTC>_<sha>.json` and the
+tables beside it (`.md`, m2m.scorecard.table).
 """
 
 import argparse
@@ -92,6 +93,9 @@ def main() -> None:
             "rows": rows,
         },
     )
+    from m2m.scorecard import table
+
+    out.with_suffix(".md").write_text(table.render(read_json(out)))
     errors = {}
     for r in rows:
         for m, e in r.get("errors", {}).items():
