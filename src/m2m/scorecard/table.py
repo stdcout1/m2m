@@ -224,6 +224,25 @@ def family_table(res: Results, family: str, group: str = "whole") -> list[str]:
     return out
 
 
+def loop_guard(res: Results) -> list[str]:
+    """The musicality guard: the share of our whole-song tiers whose `loop_rate` is above the
+    human band's 90th percentile for the tier, where `repeat_consistency` (and
+    `close_repeat_agreement`) would reward looping and are flagged, not read."""
+    out = ["| variant | tiers flagged (loop_rate above the human band) |", "|---|---|"]
+    any_row = False
+    for v in res.variants:
+        flags = []
+        for r in res.select(kind="chart", group="whole", variant=v):
+            x = r["values"].get("loop_rate")
+            b = res.human_band("loop_rate", r.get("tier"))
+            if x is not None and b is not None:
+                flags.append(x > b[1])
+        if flags:
+            any_row = True
+            out.append(f"| {v} | {np.mean(flags):.2f} ({sum(flags)} of {len(flags)}) |")
+    return out if any_row else []
+
+
 def deltas(res: Results, keys: list[tuple[str, dict]], against: str = "default") -> list[str]:
     """Each variant minus `against`, paired by song, for (key, where) pairs."""
     others = [v for v in res.variants if v != against]
@@ -261,6 +280,9 @@ def render(doc: dict) -> str:
             t = family_table(res, fam, group="part")
             if t and len(t) > 2:
                 lines += ["", f"**{fam}**, per-part maps:", "", *t]
+    g = loop_guard(res)
+    if g:
+        lines += ["", "The loop guard (musicality):", "", *g]
     tols = (5, 10, 20, 50)
     lines += [
         "",
