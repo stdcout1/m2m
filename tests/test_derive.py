@@ -36,9 +36,11 @@ def ids(c: dict) -> set[str]:
 
 
 def by_inst(charts: list[dict]) -> dict[str, dict[str, dict]]:
+    """{instrument or drums.<piece>: {tier: chart}}."""
     out: dict[str, dict[str, dict]] = {}
     for c in charts:
-        out.setdefault(split.chart_instrument(c), {})[c["tier"]] = c
+        key = ".".join(x for x in (split.chart_instrument(c), c.get("piece")) if x)
+        out.setdefault(key, {})[c["tier"]] = c
     return out
 
 
@@ -150,7 +152,8 @@ def test_derived_charts_validate(derived):
 
 def test_whole_song_notes_are_instrument_chart_notes(derived):
     """Every whole-song note is a note of an instrument chart of its tier (same event, so the
-    same time); a hold keeps its source's end or stops at the next note."""
+    same time), which its `from` names; a hold keeps its source's end or stops at the next
+    note."""
     _rule, charts, inp, _ = derived
     by_id = {e["id"]: e for e in [*inp.events, *(inp.split_events or [])]}
     groups = by_inst(charts)
@@ -160,12 +163,19 @@ def test_whole_song_notes_are_instrument_chart_notes(derived):
         src = {
             n["event"]: n
             for inst, cs in groups.items()
-            if inst != split.MIX
+            if inst in split.INSTRUMENTS
+            for n in cs[tier]["notes"]
+        }
+        chart_of = {
+            n["event"]: cs[tier]["id"]
+            for inst, cs in groups.items()
+            if inst in split.INSTRUMENTS
             for n in cs[tier]["notes"]
         }
         beats = sorted({beat_to_fraction(by_id[n["event"]]["beat"]) for n in mix["notes"]})
         for n in mix["notes"]:
             assert n["event"] in src, (tier, n)
+            assert n["from"] == {"chart": chart_of[n["event"]], "event": n["event"]}
             assert n["lane"] is None
             if n["type"] != "hold":
                 continue
@@ -188,32 +198,46 @@ def test_tiers_nest_by_event_everywhere(derived):
 
 
 def test_drums_chart_is_made_from_its_piece_charts(derived):
-    """Every drums-chart note is its piece chart's note at the same tier (event, type, end), on
-    its piece's lane; the piece charts nest; a held kick keeps its whole 808 on its lane."""
+    """The piece charts are charts of the file (`drums.<piece>.<tier>`, `piece`), after the
+    drums charts. Every drums-chart note is its piece chart's note at the same tier (event,
+    type, end), which its `from` names, on its piece's lane; the piece charts nest; a held
+    kick keeps its whole 808 on its lane."""
     _rule, charts, inp, report = derived
     by_id = {e["id"]: e for e in inp.events}
-    drums = by_inst(charts)["drums"]
+    groups = by_inst(charts)
+    drums = groups["drums"]
     assert report["instruments"]["drums"]["pieces"]["cymbal"]["charted"]  # one crash is enough
-    pieces = drums["expert"]["stats"]["pieces"]
+    pieces = [k.split(".")[1] for k in groups if k.startswith("drums.")]
     assert {"kick", "snare", "hihat", "cymbal"} <= set(pieces)
-    for c in drums.values():
+    ids_in_order = [c["id"] for c in charts]
+    assert max(ids_in_order.index(f"drums.{t}") for t in TIERS) < min(
+        ids_in_order.index(f"drums.{p}.{t}") for p in pieces for t in TIERS
+    )
+    for piece in pieces:
+        for tier in TIERS:
+            pc = groups[f"drums.{piece}"][tier]
+            assert (pc["id"], pc["instrument"], pc["piece"]) == (
+                f"drums.{piece}.{tier}",
+                "drums",
+                piece,
+            )
+            assert pc["level"] == drums[tier]["level"]
+            assert all(by_id[n["event"]]["class"] == piece for n in pc["notes"])
+    for tier, c in drums.items():
         assert c["lanes"] == {"count": 5, "scheme": "drum_kit"}
+        assert "pieces" not in c["stats"]
         own = {
             n["event"]: (piece, n)
-            for piece, pc in c["stats"]["pieces"].items()
-            for n in pc["notes"]
+            for piece in pieces
+            for n in groups[f"drums.{piece}"][tier]["notes"]
         }
         for n in c["notes"]:
             piece, pn = own[n["event"]]
+            assert n["from"] == {"chart": f"drums.{piece}.{tier}", "event": n["event"]}
             assert (
                 n["lane"] == split.DRUM_LANES[piece] == split.DRUM_LANES[by_id[n["event"]]["class"]]
             )
             assert (n["type"], n.get("end_beat")) == (pn["type"], pn.get("end_beat"))
-    for piece in pieces:
-        for easier, harder in zip(TIERS, TIERS[1:], strict=False):
-            a = {n["event"] for n in drums[easier]["stats"]["pieces"][piece]["notes"]}
-            b = {n["event"] for n in drums[harder]["stats"]["pieces"][piece]["notes"]}
-            assert a <= b, (piece, easier)
     holds = [n for c in drums.values() for n in c["notes"] if n["type"] == "hold"]
     assert holds and all(n["lane"] == split.DRUM_LANES["kick"] for n in holds)
     for n in holds:
@@ -391,7 +415,8 @@ def test_export_takes_the_selected_piece_charts(tmp_path):
         names = kit["lanes"]["names"]
         for n in kit["notes"]:
             pm = by[f"drums.{names[n['lane']]}.{tier}"]
-            assert pm["source"]["piece_chart"] == f"drums.{names[n['lane']]}.{tier}"
+            assert pm["source"]["chart"] == pm["id"] and "filter" not in pm["source"]
+            assert n["from"] == {"map": pm["id"], "event": n["event"]}
             same = [
                 x for x in pm["notes"] if x["event"] == n["event"] and x["time_ms"] == n["time_ms"]
             ]

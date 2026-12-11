@@ -13,9 +13,9 @@ tests/fixtures/beatmap/conformance.json:
   everywhere (must load, same notes), a newer major version, a wrong format name, a map whose
   bytes do not match the manifest's sha256, a hold without an end, a lane out of range (must
   each be rejected at the stated stage). `split_v1` (format 1.1) is song_34 in the shape
-  track C's split_v1 writes (piece charts in `stats.pieces`, whole-song charts derived from
-  the instrument charts, no link field): the exporter links each derived note to its source,
-  and the vocals mark their own sync point.
+  track C's split_v1 writes (drum-piece charts, whole-song charts derived from the instrument
+  charts, every derived note naming its source): the links come from the chart, and the
+  vocals mark their own sync point.
 
 core_sha256 of a map: SHA-256 of UTF-8 text with one line per note, in file order,
 "<time_ms> <lane> <type> <end_time_ms or ->\\n".
@@ -55,8 +55,8 @@ GOLDEN = {
     ),
     "split_v1": (
         "tests/fixtures/beatmap/split_v1/chart.json",
-        "Tier A song_34, split_v1's derived charts (format 1.1: links from the derivation, "
-        "piece charts in stats.pieces, the vocals' own sync point)",
+        "Tier A song_34, split_v1's derived charts (format 1.1: piece charts and links from "
+        "the derivation, the vocals' own sync point)",
     ),
 }
 PIECES = ("kick", "snare", "hihat", "tom", "cymbal")
@@ -180,56 +180,51 @@ def derived_chart(chart: dict, until_s: float = 6.0) -> dict:
 
 def split_v1_chart(chart: dict, until_s: float = 6.0) -> dict:
     """song_34's first `until_s` seconds in the shape split_v1 writes with `piece_charts` and
-    `mix_rule` (track C, version 3; m2m.backends.derive), which the chart contract allows
-    today: no `piece` field and no links (synthetic, for the conformance suite; the rules are
-    simplified and this is not a selector's output):
+    `mix_rule` (track C; m2m.backends.derive; synthetic, for the conformance suite; the rules
+    are simplified and this is not a selector's output):
 
-    - each `drums.<tier>` keeps its notes and carries its piece charts in `stats.pieces`
-      (`{"chart": "drums.<piece>.<tier>", "notes": [...]}`, the kit's notes of that piece);
+    - the drum-piece charts of `derived_chart` (`drums.<piece>.<tier>`, `piece`), every tier
+      of a piece (an empty one where the kit plays none of it, as split_v1 writes them), and
+      each `drums.<tier>`'s notes naming their piece note (`from`);
     - the vocals part of `derived_chart`, which `sync_convention.per_instrument` says marks the
       vowel onset (`perceptual_attack`);
     - the whole-song chart of each tier made from that tier's instrument charts: per position
-      one source note (a hold first, then drums, bass, vocals), the others' events merged; a
-      long note stops at the next position, and is a tap when less than a beat is left; time
-      basis measured, as its sources'. Both derived kinds write `stats.rule`."""
+      one source note (a hold first, then drums, bass, vocals), the others' events merged, its
+      `from` naming the source; a long note stops at the next position, and is a tap when less
+      than a beat is left; time basis measured, as its sources'. Both derived kinds write
+      `stats.rule`."""
     c = derived_chart(chart, until_s)
     c.pop("validation", None)
-    for x in c["charts"]:
-        for n in x["notes"]:
-            n.pop("from", None)
-    pieces = [x for x in c["charts"] if x.get("piece")]
-    c["charts"] = [x for x in c["charts"] if not x.get("piece")]
     for e in c["events"]:
         if e["stem"] == "vocals":
             e["source"] = "events.bp_attack"
     events = {e["id"]: e for e in c["events"]}
-    for kit in (x for x in c["charts"] if x.get("instrument") == "drums"):
-        mine = [x for x in pieces if x["tier"] == kit["tier"]]
-        kit["stats"] = {
-            **kit["stats"],
-            "rule": "layered",
-            "pieces": {
-                x["piece"]: {
-                    "chart": x["id"],
-                    "holds": sum(1 for n in x["notes"] if n["type"] == "hold"),
-                    "notes": x["notes"],
-                }
-                for x in mine
-            },
-        }
-    inst = [x for x in c["charts"] if x.get("instrument")]
+    kits = [x for x in c["charts"] if x.get("instrument") == "drums" and not x.get("piece")]
+    for kit in kits:
+        kit["stats"] = {**kit["stats"], "rule": "layered"}
+    have = {x["id"]: x for x in c["charts"] if x.get("piece")}
+    for piece in dict.fromkeys(x["piece"] for x in have.values()):
+        like = next(x for x in have.values() if x["piece"] == piece)
+        for kit in kits:
+            pid = f"drums.{piece}.{kit['tier']}"
+            if pid not in have:
+                c["charts"].append(
+                    {**like, "id": pid, "tier": kit["tier"], "level": kit["level"], "notes": []}
+                )
+    inst = [x for x in c["charts"] if x.get("instrument") and not x.get("piece")]
     order = {"drums": 0, "bass": 1, "vocals": 2}
     for full in (x for x in c["charts"] if not x.get("instrument")):
         at: dict = {}
         for x in (x for x in inst if x["tier"] == full["tier"]):
             for n in x["notes"]:
                 b = beat_to_fraction(events[n["event"]]["beat"])
-                at.setdefault(b, []).append((order[x["instrument"]], x["instrument"], n))
+                at.setdefault(b, []).append((order[x["instrument"]], x["id"], n))
         beats = sorted(at)
         notes, parts = [], {}
         for i, b in enumerate(beats):
             cands = sorted(at[b], key=lambda t: (t[2]["type"] != "hold", t[0], t[2]["event"]))
-            _o, part, src = cands[0]
+            _o, source, src = cands[0]
+            part = source.split(".")[0]
             note = {"event": src["event"], "type": "tap", "lane": None}
             if src["type"] == "hold":
                 end = beat_to_fraction(src["end_beat"])
@@ -243,6 +238,7 @@ def split_v1_chart(chart: dict, until_s: float = 6.0) -> dict:
             merged = list(dict.fromkeys(m for m in merged if m != src["event"]))
             if merged:
                 note["merged_events"] = merged
+            note["from"] = {"chart": source, "event": src["event"]}
             notes.append(note)
             parts[part] = parts.get(part, 0) + 1
         notes.sort(key=lambda n: (events[n["event"]]["sample"], n["event"]))

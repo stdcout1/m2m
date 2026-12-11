@@ -16,14 +16,12 @@ half to even of the exact rational sample * 1000 / sample_rate, so |time_ms - ex
 ms; the exact `sample` and `beat` are written beside it. Nothing else is rounded.
 
 Maps. Every canonical chart becomes one map; the whole-song charts are part `full`. Drum-piece
-charts (a drums chart with a `piece`, proposed in docs/tracks/G/derivation-contract.diff) become
-`drums.<piece>.<tier>`. Without them, and with `pieces`, each drum kit chart gives one map per
-piece: the kit map's notes whose piece is that piece, on a single lane (a filter: the piece
-maps of one tier partition its kit map); a piece gets maps when its hardest tier has at least
-`min_piece_notes` notes. When the kit chart carries the selector's own piece charts
-(`stats.pieces`, split_v1's `piece_charts`: the kit chart is made from them; track C, version
-3), a piece map is that piece chart instead (`source.piece_chart`): every kit note is in its
-piece's map, which may hold more.
+charts (a drums chart with a `piece`, spec/FORMAT.md since 2e37ac3) become
+`drums.<piece>.<tier>`, every one of them, however few its notes (track C's split_v1 with
+`piece_charts` makes its drums charts from them, so the kit notes link to them). Without them,
+and with `pieces`, each drum kit chart gives one map per piece: the kit map's notes whose piece
+is that piece, on a single lane (a filter: the piece maps of one tier partition its kit map); a
+piece gets maps when its hardest tier has at least `min_piece_notes` notes.
 
 Format 1.1 (docs/formats/m2m-beatmap.md, changelog):
 - derived-from links: a canonical note's `from` ({chart, event}) becomes the map note's `from`
@@ -882,7 +880,7 @@ def build_maps(chart: dict, opts: ExportOptions) -> tuple[list[dict], list[str]]
     song = _Song(chart)
     notices: list[str] = []
     maps: list[dict] = []
-    for part_key, group in split.group_by_instrument(chart["charts"]).items():
+    for part_key, group in split.group_by_instrument(chart["charts"], pieces=True).items():
         part = FULL if part_key == split.MIX else part_key
         charts = [c for c in group if not c.get("piece")]
         piece_charts = [c for c in group if c.get("piece")]
@@ -916,96 +914,21 @@ def build_maps(chart: dict, opts: ExportOptions) -> tuple[list[dict], list[str]]
         for piece in PIECES:
             per_tier = []
             for c, lanes, notes in kit:
-                own = ((c.get("stats") or {}).get("pieces") or {}).get(piece)
-                if own is not None:  # the selector's piece chart, the kit's source (track C)
-                    mine = [_note(song, c, n, 0, part, "full") for n in own["notes"]]
-                    mine.sort(key=lambda n: (n["sample"], n.get("event", "")))
-                    per_tier.append((c, mine, own.get("chart")))
-                    continue
                 mine = [{**n, "lane": 0} for n in notes if _note_piece(song, n, lanes) == piece]
-                per_tier.append((c, mine, None))
+                per_tier.append((c, mine))
             hardest = max(per_tier, key=lambda x: x[0]["level"])
             total = len(hardest[1])
-            if any(own for _c, _m, own in per_tier):
-                # The kit is made from these piece charts: each is exported, as the source of
-                # the kit notes it gave (their links), however few notes it has.
-                if not any(mine for _c, mine, _o in per_tier):
-                    continue
-                if total < opts.min_piece_notes:
-                    notices.append(
-                        f"drums.{piece}: {total} notes in {hardest[0]['id']}, fewer than "
-                        f"{opts.min_piece_notes}; its maps are exported as the drums maps' source"
-                    )
-            elif total < opts.min_piece_notes:
+            if total < opts.min_piece_notes:
                 if total:
                     notices.append(
                         f"drums.{piece}: no piece maps ({total} notes in {hardest[0]['id']}, "
                         f"fewer than {opts.min_piece_notes})"
                     )
                 continue
-            for k, (c, mine, own) in enumerate(per_tier):
+            for k, (c, mine) in enumerate(per_tier):
                 lanes = {"count": 1, "scheme": "single", "names": [piece]}
-                doc = _map_doc(c, part, piece, k, lanes, mine, None if own else {"piece": piece})
-                if own:
-                    doc["source"]["piece_chart"] = own
-                maps.append(doc)
-    _derived_links(chart, maps, notices)
+                maps.append(_map_doc(c, part, piece, k, lanes, mine, {"piece": piece}))
     return maps, notices
-
-
-def _derivation(chart: dict) -> str | None:
-    """How split_v1 made a chart from other charts (track C, version 3), when it did:
-    "pieces" (a drums chart from its piece charts, which ride in `stats.pieces`) or
-    "instruments" (a whole-song chart from the instrument charts of its tier). Both write
-    `stats.rule`, which no other chart has (m2m.backends.derive)."""
-    st = chart.get("stats") or {}
-    if chart.get("selector") != "select.split_v1" or st.get("rule") is None:
-        return None
-    if chart.get("instrument") == "drums" and isinstance(st.get("pieces"), dict):
-        return "pieces"
-    if chart.get("instrument") is None and isinstance(st.get("parts"), dict):
-        return "instruments"
-    return None
-
-
-def _derived_links(chart: dict, maps: list[dict], notices: list[str]) -> None:
-    """`from` on the notes of maps made by a derivation whose notes carry no link (the chart
-    contract has no link field yet: docs/tracks/G/derivation-contract.diff). The derivation's
-    own rule says where each note came from: every note is a note of exactly one source chart
-    of its tier, with the same event (m2m.backends.derive). A note found in no source map, or
-    in more than one, is an error: the chart is not what it says."""
-    kinds = {c["id"]: k for c in chart["charts"] if (k := _derivation(c))}
-    for m in maps:
-        kind = kinds.get(m["source"]["chart"])
-        if kind is None or m["piece"] is not None or any("from" in n for n in m["notes"]):
-            continue
-        if kind == "pieces":
-            pool = [
-                x
-                for x in maps
-                if x["source"].get("piece_chart") and x["source"]["chart"] == m["source"]["chart"]
-            ]
-            if not pool:
-                notices.append(f"{m['id']}: its piece maps are not exported; no links")
-                continue
-        else:
-            pool = [
-                x
-                for x in maps
-                if x["piece"] is None and x["part"] not in NOT_BAND and x["tier"] == m["tier"]
-            ]
-        index: dict[str, list[str]] = defaultdict(list)
-        for x in pool:
-            for n in x["notes"]:
-                index[n["event"]].append(x["id"])
-        for n in m["notes"]:
-            found = index.get(n["event"], [])
-            if len(found) != 1:
-                raise ExportError(
-                    f"{m['id']}: the note at {n['time_ms']} ms (event {n['event']}) is a note "
-                    f"of {len(found)} source maps ({kind}); a derived note comes from exactly one"
-                )
-            n["from"] = {"map": found[0], "event": n["event"]}
 
 
 def _map_doc(chart, part, piece, index, lanes, notes, filt) -> dict:

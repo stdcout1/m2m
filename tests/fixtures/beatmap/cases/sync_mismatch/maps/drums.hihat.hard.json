@@ -15,9 +15,8 @@
     "names": ["hihat"]
   },
   "source": {
-    "chart": "drums.hard",
-    "selector": "select.split_v1",
-    "piece_chart": "drums.hihat.hard"
+    "chart": "drums.hihat.hard",
+    "selector": "select.split_v1"
   },
   "stats": {
     "notes": 15,

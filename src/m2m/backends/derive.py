@@ -38,7 +38,7 @@ notes; it never creates or moves a time (CLAUDE.md, invariant 2).
    - `melody`: per bar, the vocals when they have notes in it, else the pitched part of
      `melody_parts` with the most strength times confidence there (kept unless another beats
      it by `layer_switch_margin`). Its notes come first.
-4. Notes.
+4. Notes. Each names its source note, `from: {chart, event}` (spec/FORMAT.md, charts).
    - Single lane (`lanes: null`, the whole song): one note per chosen slot, the source note the
      rule puts first, then a hold, then the best event score; the slot's other source events
      go to `merged_events`. A hold keeps its source's end but stops at the tier's next note
@@ -393,6 +393,7 @@ class Deriver(HeuristicSelector):
             merged = list(dict.fromkeys(m for m in merged if m != src.event["id"]))
             if merged:
                 note["merged_events"] = merged
+            note["from"] = _link(src)
             rows.append((src.event["sample"], src.event["id"], note))
             parts[src.part] += 1
         rows.sort(key=lambda r: (r[0], r[1], r[2]["lane"] if r[2]["lane"] is not None else -1))
@@ -432,6 +433,7 @@ class Deriver(HeuristicSelector):
                 note["end_beat"] = x.note["end_beat"]
             if x.note.get("merged_events"):
                 note["merged_events"] = list(x.note["merged_events"])
+            note["from"] = _link(x)
             out.append((x, note))
         kept = {id(x) for x in keep}
         rest = [
@@ -459,6 +461,11 @@ class Deriver(HeuristicSelector):
             "rule": self.params["rule"],
             "parts": dict(sorted(parts.items())),
         }
+
+
+def _link(src: Source) -> dict:
+    """The derived note's `from` (spec/FORMAT.md, charts: notes[].from): its source note."""
+    return {"chart": src.chart, "event": src.event["id"]}
 
 
 def _clamp(x) -> float:
