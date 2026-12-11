@@ -2753,3 +2753,111 @@ Result files (version 3), under `shared/results/E/`:
   `v3_tier_a_default/20261211T083603Z_2418894.json`: Tier A, rule 1 and 2;
 - the clips and charts in `shared/cache/ear_check/2026-12-11/crash_long_notes/` and
   `shared/cache/track_e/v3/clips/`.
+
+## Version 3, follow-up: a clip for ridden crashes, and crash holds that do not end
+
+Request (coordinator, main dcf64e9, after `lattice.ring: {}` went into `split`): a clip to ask
+the human whether ridden crashes should be long notes. They are taps today; `min_votes: 2` would
+make them holds. One rock render, 8 to 10 s with a ridden crash and an accent nearby. Expert
+drums, `m2m audition --mode split`: (a) the default, (b) the default with
+`lattice.ring.crash.min_votes: 2` (a profile in the work dir, not committed). Both cut at the
+same window and looped twice.
+
+### What a ridden crash is in the chart
+
+The expert and hard tiers hold a note of at least 1 beat; easy and normal need 1.5 beats
+(`split_v1`'s `hold_min_beats`). A crash's length runs to the next crash or its fade. That
+decides more than the vote count does:
+- **A crash ridden in eighths** is a tap whatever the votes, because each length is half a
+  beat. On B's rock, 82 % of the detected crash hits in a run have another cymbal hit within
+  0.6 beat.
+- **A crash ridden on every beat** often holds 1 beat each in the default already. It has the
+  decay, the room (a beat is at least 400 ms below 150 BPM) and a kick. Examples: Dream On (3)
+  at 80 BPM, 10.75 to 13.75 s; Live With Me at 126 BPM, 12.43 to 14.81 s.
+- **A crash among a ride or hi-hat pattern** is where `min_votes: 2` changes the chart. The
+  next ride tap comes within 400 ms, so the crash has no room and the hits around it make it
+  not alone; it keeps two votes (decay, kick). With two votes it holds to the next crash. Its
+  hold then takes in the ride taps under it, because a drum hold absorbs its lane and ride and
+  crash share the cymbal lane.
+
+Offline count on B's rock (track B's lattice events, scan script in the scratch directory):
+of 262 detected crash hits in a run, the default holds 42 (1 beat or more) and `min_votes: 2`
+holds 74.
+
+### The clip
+
+Aerosmith, "Dream On" (B's render `356dd782d0a4`, "Dream On (3)", SoundFont `fluidr3_gm`, 80
+BPM), the full pipeline on the mix. Window 15.5 to 25.5 s, looped twice (20 s). In
+`shared/cache/ear_check/2026-12-11/ridden_crash/`:
+- `1_default_taps.flac`: the default as on main (dcf64e9);
+- `2_min_votes2_holds.flac`: the same with `min_votes: 2`;
+- `charts/`: both charts with their validation, and the profile file.
+
+In the window, the drummer plays ride eighths with a crash (with the ride) on beats 1 and 3,
+after a tom fill:
+- **16.0 s, the accent:** two crashes and the ride together. Both charts hold it 1.5 s.
+- **6 crashes of the pattern:** 17.5, 19.0, 20.5, 22.0, 23.5 and 25.0 s, every 2 beats.
+  - (a): taps.
+  - (b): holds of 1.50, 1.31, 1.50, 1.31, 1.50 and 1.31 s, each to the next crash. The last
+    one runs past the window's end.
+- **19 ride-only hits between the crashes:**
+  - (a): 16 are taps; the 3 under the 16.0 s hold are absorbed.
+  - (b): every one is absorbed by the crash holds. Expert drums has 28 notes in the window
+    instead of 44, and the cymbal lane is 7 holds and no taps.
+- No ride or hi-hat hit becomes a hold in (b). The holds are the crash hits; the ride is
+  struck with each of them.
+- The clips differ from 17.5 s on, and nowhere before.
+
+### A defect in the default: crash rings that do not end
+
+While looking for the window I found crash holds of 4 s to 48 s in the default. A crash's ring
+ends at the next crash, at a choke, or where the 4 to 16 kHz band falls 20 dB below its
+peak. When something keeps that band up, the fade never comes and the ring runs to the next
+crash:
+- **Crash taps after a crash.** The ridden crash taps are not crashes, so they do not end the
+  ring, and they keep the band up. In Live With Me's default chart (expert drums), the crash
+  at 15.29 s holds 15.2 s and absorbs 62 cymbal hits: the lane is empty under it. Holds of
+  4.3 s and 6.2 s later in the song absorb 17 and 25.
+- **A hi-hat pattern or bleed after a crash.** Ramble On (45 and 48 s in the two renders), Go
+  Down (28 s), Sink The Pink (23 s), and on RWC-P one excerpt (RWC_P096: 7.4 s and 14.8 s).
+  They take in at most one cymbal hit, but a hold of tens of seconds is not a crash.
+
+Offline on the separated stems (the same scan, track B's lattice events): B's rock has 12
+lengths of 4 s or more in 25 minutes (0.48 per minute), with 265 cymbal hits under them; RWC-P
+has 2 in 22.5 minutes. `min_votes: 2` does not remove them (13 on rock).
+
+The ring bench now counts them (`long_holds_per_min`, `est_length_ms_max`, `end_late_1s`).
+Ending a crash at the next cymbal hit of any kind (`ended_by: cymbal`) does not fix it:
+
+The full pipeline (`detected`):
+
+| Set | Crash ends at | Lengths of 4 s or more per minute | Longest | Crash ends over 1 s late | Crash ends within 5/10/20/50/100 ms |
+|---|---|---|---|---|---|
+| B's rock | next crash (main) | 0.48 | 48.0 s | 0.06 | 0.47/0.54/0.59/0.62/0.66 |
+| B's rock | next cymbal hit | 0.28 | 48.0 s | 0.00 | 0.48/0.54/0.59/0.62/0.66 |
+| E-GMD | next crash (main) | 0.16 | 7.0 s | 0.04 | 0.67/0.71/0.75/0.83/0.83 |
+| E-GMD | next cymbal hit | 0.00 | 2.1 s | 0.00 | 0.33/0.38/0.42/0.58/0.58 |
+| Slakh test split | next crash (main) | 0.00 | 1.9 s | 0.00 | 0.47/0.50/0.50/0.50/0.61 |
+| Slakh test split | next cymbal hit | 0.00 | 1.7 s | 0.00 | 0.14/0.36/0.39/0.39/0.50 |
+| RWC-P | next crash (main) | 0.09 | 14.8 s | - | no ends |
+| RWC-P | next cymbal hit | 0.09 | 14.8 s | - | no ends |
+
+The end scores see the first kind: the truth ends a crash at the next hit of the same
+piece, so 6 % of rock's paired crash ends are over 1 s late. They do not see the second
+kind: the true ends come from the same fade rule on the whole kit's stem, so a ring a hi-hat
+keeps from fading is long in the truth too, and only `long_holds_per_min` counts it.
+`ended_by: cymbal` removes the first kind (none over 1 s late) but leaves the second (48 s on
+rock, 14.8 s on RWC-P). It also cuts crashes at ride taps, which costs crash ends: within
+100 ms, E-GMD falls from 0.83 to 0.58 and Slakh from 0.61 to 0.50. A fix needs an end rule that does not
+rest on the 20 dB fade alone, and a truth that does not either:
+- end a crash at the next cymbal hit that sounds like a crash struck again (its own decay cue,
+  whatever its votes). In the clip's song the ride taps under the 16.0 s crash have none, and
+  the ridden crash taps in Live With Me have it;
+- end a ring where the band stops falling (the crash has decayed into the hi-hat or the
+  bleed), not only 20 dB below the peak;
+- for the truth, the GM crash sample's own length in B's SoundFonts bounds the ring.
+
+Not done: it changes the default's lengths, so it waits for the coordinator.
+
+Result files: `shared/results/E/ring_v3b/5dac120/<set>__{crash,endcy}.json`, the current
+rule and `ended_by: cymbal`, on B's rock, E-GMD, the Slakh test split and RWC-P.
