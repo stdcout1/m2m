@@ -2,6 +2,291 @@
 
 Status, 2026-12-11. The track's brief: `tracks/H-human-charts.md`.
 
+## Deliverable 3: the first scorecard table (all families; 22 StepMania songs, BMS timing)
+
+The plan is approved (docs/DECISIONS.md, version 2), and the scorecard is built
+(`src/m2m/scorecard/`). This is its first table, on main 78c221c's default (`ride_lane`).
+The 4K lane keys' human bands for track C's `pattern` rule are below.
+
+**What was scored.**
+- **Songs:** the 22 train songs of `tier_h_sm` (StepMania 4-panel, mostly electronic and
+  chiptune, 60 s excerpts), and 8 train songs of `tier_h_bms` for timing on exact truth.
+  Held-out songs are untouched.
+- **Variants:** the default as it now is, and track C's five whole-song rules (on
+  `v3_layered`'s events). Each is replayed with `m2m.replay` (0.3 s per song) on one cached
+  run per song, so every variant chooses among the same events at the same times.
+- **Families** (seven in the plan): timing, closeness, difficulty, playability, musicality and
+  cost. Per instrument is built, but needs Clone Hero runs, which are separating now.
+  Sub-agents built three families, each with corruption tests on synthetic charts and real
+  songs:
+  - [H/difficulty.md](H/difficulty.md);
+  - [H/playability.md](H/playability.md);
+  - [H/musicality.md](H/musicality.md).
+- **Results:** `shared/results/H/scorecard/tier_h_sm/20261211T223049Z_d03f49b.{json,md}` and
+  `shared/results/H/scorecard/tier_h_bms/20261211T225809Z_b22d56d.{json,md}`. Each row is one song, variant and chart or pair, so any interval can be
+  recomputed.
+- **Commands:**
+  - score: `scripts/track_h/scorecard.py SET WORK_ROOT`;
+  - table: `python -m m2m.scorecard.table RESULTS.json`.
+- **Reading:** mean over songs, 95 % bootstrap interval over songs, differences paired by
+  song. A band is the human charts' 10th to 90th percentile on the same set and tier.
+
+### Headlines (StepMania, 22 songs; 0 to 1, equal weights as the human chose)
+
+| variant | timing | closeness | difficulty | playability | musicality | instrument | cost | overall |
+|---|---|---|---|---|---|---|---|---|
+| default | (BMS below) | 0.79 [0.71, 0.86] | 0.96 [0.94, 0.98] | 0.74 [0.68, 0.81] | 0.81 [0.74, 0.90] | – | 1.00 | 0.86 [0.83, 0.90] |
+| layered | | 0.83 [0.75, 0.89] | 0.97 [0.95, 0.99] | 0.63 [0.59, 0.68] | 0.88 [0.81, 0.95] | – | 1.00 | 0.86 [0.84, 0.89] |
+| prominent | | 0.83 [0.75, 0.89] | 0.97 [0.95, 0.99] | 0.63 [0.59, 0.68] | 0.88 [0.81, 0.95] | – | 1.00 | 0.86 [0.84, 0.89] |
+| pulse_changes | | 0.83 [0.76, 0.89] | 0.97 [0.95, 0.99] | 0.63 [0.59, 0.68] | 0.88 [0.81, 0.95] | – | 1.00 | 0.86 [0.84, 0.89] |
+| melody | | 0.82 [0.75, 0.88] | 0.97 [0.95, 0.99] | 0.63 [0.59, 0.68] | 0.88 [0.81, 0.95] | – | 1.00 | 0.86 [0.84, 0.89] |
+| pulse_lead | | 0.81 [0.73, 0.87] | 0.97 [0.95, 0.99] | 0.63 [0.59, 0.68] | 0.88 [0.81, 0.94] | – | 1.00 | 0.86 [0.83, 0.89] |
+
+How each headline is mapped to 0 to 1 (`m2m.scorecard.table`'s docstring):
+- **Closeness:** `close_f1_50ms` paired by density, as a share of the human ceiling.
+- **Difficulty:** `sr_1lane` against the human band of its tier.
+- **Playability:** the mean of two parts. First, the share of our maps with no hard violation
+  (per-part maps: the whole song has no lanes yet). Second, `flam_rate` of the whole-song
+  tiers against the human band.
+- **Musicality:** `coverage_gap_s` and `notes_in_silence` against the band.
+- **Cost:** every variant is a replay of one run, so it is equal.
+
+**The overall number is the same for all six variants (0.86), and it hides opposite
+results.** The rules win closeness and musicality and lose playability; the default the
+reverse. It should be read beside the headlines, never alone, as the plan warned.
+
+### Timing on exact truth (BMS keysounds; the gate)
+
+Our whole-song notes against the exact attacks of the rendered keysounds (−30 dB of each
+keysound's peak), on 8 BMS train songs, one to one:
+
+| key | default | the five rules (range of means) | human charts |
+|---|---|---|---|
+| `keysound_precision_5ms` | 0.755 [0.525, 0.979] | 0.456 to 0.484 | 0.971 |
+| `keysound_precision_10ms` | 0.900 [0.728, 0.993] | 0.674 to 0.692 | 0.996 |
+| `keysound_precision_20ms` | 0.905 | 0.822 to 0.829 | 0.999 |
+| `keysound_precision_50ms` | 0.912 | 0.862 to 0.866 | 0.999 |
+| **`keysound_timing_p95_ms`** | 5.96 [2.77, 9.75] | 17.4 to 17.9 (layered 17.48 [13.71, 21.06]) | 1.39 (band 0 to 2.8) |
+| `keysound_timing_bias_ms` | +2.9 [+1.4, +4.7] | +3.8 to +4.5 | −0.4 |
+| before selection (every event): recall at 10 / 50 ms, p95 | 0.72 / 0.90, 26.8 ms | | |
+
+- **The rules fail the timing gate.** Their notes' p95 error is three times the default's, with
+  intervals far apart, and a third fewer notes sit within 10 ms of a sound.
+  - This is the cost track C described: derived notes keep their part's Basic Pitch times.
+  - On exact truth it is 18 ms at p95, not the 2.4 ms MAD the closeness pairs suggested.
+- **Our notes sit about 3 ms after the attack** (−30 dB) on real material, every variant. That
+  is the onset envelope's convention (the BMS sub-agent measured 2.4 ms); it is not a fault.
+- **The timing headline (0 to 1 against the human band):** default 0.47 [0.23, 0.70]; the
+  rules 0.05.
+- **On BMS the rules do not win closeness either.** Against the default by density they are
+  +0.001 to +0.010 at 50 ms (no interval clear). By name they lose −0.041 to −0.049 (all
+  clear). The BMS ceiling is 0.692.
+- **The BMS overall number:** default 0.78 [0.72, 0.84], the rules 0.68 to 0.69.
+
+### Closeness (StepMania, 22 songs, paired by density)
+
+| key | default | the five rules (range of means) | human |
+|---|---|---|---|
+| `close_f1_5ms` | 0.453 [0.361, 0.534] | 0.348 to 0.369 | – |
+| `close_f1_10ms` | 0.476 [0.397, 0.543] | 0.478 to 0.497 | – |
+| `close_f1_20ms` | 0.533 [0.487, 0.572] | 0.560 to 0.571 | – |
+| **`close_f1_50ms`** | 0.542 [0.495, 0.581] | 0.577 to 0.589 | ceiling 0.650 [0.570, 0.712] |
+| `close_pair_mad_ms` | 0.53 | 2.6 to 3.0 | – |
+| `close_hold_recall` | 0.03 | 0.10 to 0.13 | – |
+| event ceiling (recall) | 5 ms 0.437, 50 ms 0.971 | | |
+
+**Each rule minus the default, paired by song.** Bold: the interval excludes zero.
+
+| | layered | prominent | pulse_changes | melody | pulse_lead |
+|---|---|---|---|---|---|
+| F1 5 ms | **−0.091** | **−0.084** | **−0.089** | **−0.105** | **−0.102** |
+| F1 10 ms | +0.013 | +0.021 | +0.020 | +0.002 | +0.009 |
+| F1 20 ms | **+0.037** | **+0.036** | **+0.039** | +0.031 | +0.027 |
+| F1 50 ms | **+0.043** [+0.010, +0.085] | **+0.044** | **+0.047** [+0.016, +0.087] | **+0.044** | **+0.035** [+0.001, +0.078] |
+| F1 50 ms, paired by name | +0.018 | +0.018 | +0.022 | +0.018 | +0.008 |
+
+With 22 songs the rules' gain at 50 ms is half what 10 songs showed (+0.08). It is still clear
+of zero, and the rules still cannot be told apart. At 5 ms the default's tighter drum and
+onset times win clearly.
+
+### Difficulty (StepMania)
+
+- **The rating:** osu!mania's star rating, ported from ppy/osu (MIT). It equals rosu-pp on all
+  1,820 osu! maps.
+  - Within a song it ranks the human charts as people did on every source: StepMania 0.99,
+    BMS 0.92, Clone Hero 0.95 to 1.00, osu! 0.97.
+  - It ranks them no better than onsets per second. So it is a band score, never an objective.
+- **Our tiers:** every variant's `sr_1lane` sits inside the human band (all variants 0.96 to
+  0.97 as a headline).
+- **The ladders differ:**
+
+  | | default | the rules | human (StepMania band) |
+  |---|---|---|---|
+  | `tier_spread` (log of expert over easy onsets per second) | 0.99 | 1.78 | 1.10 to 2.02 |
+  | `tier_order_ok` | 0.91 (2 songs fail) | 1.00 | – |
+  | `ladder_ratio` easy / normal / hard / expert | 1.62 / 0.98 / 0.89 / 0.70 | 1.15 / 0.68 / 0.79 / 1.15 | 1 |
+  | `ladder_log_err` | 0.51 | 0.39 | 0 |
+
+  C's ladder has the right spread, but its normal and hard are light. Track C's ladder `curve`
+  (now on its branch) is the first search variant.
+
+### Playability (StepMania; human band zero unless shown)
+
+| key | default | the rules | human |
+|---|---|---|---|
+| whole song: `flam_rate` (per 100 notes) | 0.12 | 1.37 to 1.39 | 0 |
+| whole song: `gap_violations_per_min` | 0.24 | 6.6 to 6.8 | 0 |
+| whole song: `snap_violations` | 0.08 | 0 | up to 0.67 |
+| per-part maps: no hard violation (`hard_ok`) | 0.55 | 0.51 | 0.98 |
+| per-part maps: `flam_rate` | 6.8 | 2.5 | 0 |
+
+- **Whole song.** The rules' notes flam, mostly 20 to 35 ms apart: adjacent grid positions
+  taken from two parts. The default's whole-song chart barely does.
+- **Per part:**
+  - Every hard violation is an empty lane, mostly drums' tom and cymbal lanes.
+  - The drum maps flam on one beat: each drum piece is timed on its own band, so a kick-and-hat
+    chord lands a few ms apart.
+  - The default's part maps flam more than v3's.
+- C's per-part minimum gap (coordinator, 2026-12-11) is what `flam_rate` will gate.
+
+### Musicality (StepMania)
+
+| key | default | the rules | human band |
+|---|---|---|---|
+| **`coverage_gap_s`** (longest uncharted loud stretch) | 2.32 | 1.67 to 1.74 | 0.3 to 2.3 (mean 1.0) |
+| `notes_in_silence` | 0 | 0 | 0 (these excerpts have almost no silence) |
+| `loudness_corr` | 0.47 | 0.42 to 0.43 | −0.11 to 0.68 |
+| `loop_rate` | 0.57 | 0.31 to 0.33 | 0.50 to 0.89 |
+| `repeat_consistency` (S, guarded) | 0.64 | 0.50 to 0.52 | 0.14 to 0.97 |
+| `close_repeat_agreement` | 0.77 | 0.70 to 0.72 | – |
+
+- The rules cover the loud passages better.
+- Both choose less repetitive patterns than people do, the rules much less: their charts spread
+  over many intervals, where human charts reuse one or two.
+- The loop guard flags 5 of the default's 88 tiers (`loop_rate` above the human band), where
+  `repeat_consistency` would reward looping; it flags none of the rules'.
+
+### The 4K lane keys' human bands (for C's `pattern` rule)
+
+10th to 90th percentile over charts, by tier (easy / normal / hard / expert).
+- **StepMania:** 106 charts, from `scripts/track_h/playability_table.py` ([H/playability.md](H/playability.md)).
+- **osu!mania 4K:** all 621 sets, 194 to 306 charts per tier, content-blind
+  (`scripts/track_h/osu_lane_bands.py`).
+
+| key | StepMania dance-single | osu!mania 4K |
+|---|---|---|
+| `chord_share` | 0–0.16 / 0–0.11 / 0–0.09 / 0–0.07 | 0.02–0.32 / 0.17–0.46 / 0.28–0.58 / 0.24–0.65 |
+| `jack_rate` (per 100 notes) | 0 / 0 / 0–0.22 / 0–4.8 | 0 / 0 / 0–6.6 / 0–21 |
+| `anchor_rate` (per 100 notes) | 0 / 0–3.8 / 0–7.7 / 1.2–13.3 | 0 / 0–6.0 / 0.8–20 / 6.5–28 |
+| `hand_balance` (1 even) | 0.65–0.90 / 0.83–0.93 / 0.88–0.95 / 0.87–0.96 | 0.92–0.96 / 0.94–0.97 / 0.95–0.98 / 0.96–0.98 |
+| `flam_rate` (per 100 notes) | 0 | 0 / 0 / 0 / 0–1.6 |
+
+The two games disagree on chords:
+- StepMania's chord share falls with the tier and stays under 16 %;
+- osu!'s rises to 24 to 65 % at expert.
+
+C's caps (15 / 20 / 25 / 30 %) sit between the two, and no single cap fits both. Which game
+the 4-key chart should feel like is the human's choice. The tuning then targets that game's
+band, with the other reported beside it. Sent to track C.
+
+### What it says
+
+1. **C's rules choose better notes and cost timing and playability.**
+   - On StepMania, closeness at 50 ms is +0.035 to +0.047 over the default, clear of zero.
+     That is 0.81 to 0.83 of the human ceiling as a headline, against the default's 0.79.
+   - They lose at 5 ms (−0.08 to −0.11, clear).
+   - On exact keysound truth their note timing is 17 to 18 ms at p95, against 6 ms for the
+     default. On BMS their closeness gain vanishes.
+   - Their whole-song charts flam and break the 35 ms gap rule, which human charts never do.
+   - The plan's gate is no timing or flam loss beyond the default's interval, so by it no rule
+     may replace the default as it stands. The fixes are upstream: C's per-part minimum gap
+     for flams, and tighter pitched onsets for timing.
+2. **The five rules still tie** on every family. This source cannot choose among them.
+3. **The ladder is the clearest gap.** The default's spread is too narrow and C's middle is
+   light; the curve variant comes first.
+4. **Musicality:** the rules cover loud passages better. Both are less repetitive than human
+   charts.
+5. **The overall number ties everything (0.86).** Equal weights let opposite strengths cancel.
+   The headlines and gates, not the overall number, should decide.
+
+**Caveats.**
+- These are train songs from one source, mostly electronic.
+- BMS timing rests on 8 songs.
+- The bands come from the same set's human charts, so they say "like these charts", not
+  "good".
+
+### Found along the way
+
+- **Clone Hero reader (fixed, ff2c651).** `m2m.midifile` paired a note-off with a note of any
+  track on the same channel and pitch. Clone Hero puts every part on channel 0, and HARM1
+  repeats PART VOCALS. The result was 1-tick vocal notes in 23 of 40 vocal charts, and holds
+  flipped on 6 to 13 % of the bass, guitar, keys and rhythm notes. The instrument sub-agent found it.
+  - The fix: `parse(..., per_track=True)`, off by default, so track B's renders do not change.
+    Track B has been told.
+  - `tier_h_ch`'s `human.json` has been rewritten, of 105,074 notes:
+    - the onsets are unchanged;
+    - hold or tap flipped on 4,837 notes;
+    - 1,157 ends moved;
+    - 2,867 vocal releases changed.
+
+    The audio was not rebuilt. The old files are in `shared/cache/track_h/ch_human_v1/`.
+- **For the coordinator:** `m2m bench`'s `f1_10ms` interval is the mean of per-song F1, set
+  around F1 pooled over songs, so it need not contain its point. Bootstrap the pooled value by
+  resampling songs, as `split_bench.py` does.
+- **For the coordinator:** the drum maps' flams come from each drum piece being timed on its
+  own band (`timing_source: stem_band`): a kick-and-hat chord lands a few ms apart. Whether the
+  exporter or the lattice merges them is a decision for you or track C (see
+  [H/playability.md](H/playability.md)).
+- **Track E** fixed the crash holds that were counted as spill (merged).
+
+### The osu! set (`tier_h_osu`, 60 songs, built content-blind)
+
+- **Genres per folder,** worked out from the share of sets whose tags or source name a genre:
+  - `5afa1ca5` electronic (100 %);
+  - `496274c1` pop (98 %);
+  - `ef2f1dac` rock (100 %);
+  - `c85b0510` hip hop (100 %).
+
+  Each folder's next genre reaches 48 % at most, so the assignment is clear.
+- **The set:** 60 songs of 90 s or more with at least two 4K charts, one per audio file, split
+  70/30 by hash per genre:
+
+  | genre | train | held out |
+  |---|---|---|
+  | electronic | 11 | 4 |
+  | hip hop | 12 | 3 |
+  | pop | 8 | 7 |
+  | rock | 11 | 4 |
+
+  There are 344 candidates in all, so batches can grow it.
+- **Convention:** +23.6 ms, with a lag interval of [−25.5, −20.8] and a MAD of 3.9 ms. The
+  human notes are early by the MP3 encoder delay, which osu! keeps and ffmpeg removes. It was
+  frozen at the first build and is the same in every genre within 3 ms.
+- **The human ceiling** (adjacent charts by density, all sets):
+
+  | | F1 at 5 ms | F1 at 50 ms |
+  |---|---|---|
+  | electronic | 0.84 | 0.88 |
+  | hip hop | 0.84 | 0.88 |
+  | pop | 0.86 | 0.89 |
+  | rock | 0.87 | 0.90 |
+- **Runs:** the osu! songs separate after the BMS and Clone Hero train songs, one song per lock
+  hold, with a 30 s yield after each separation.
+
+### Next (unchanged order; the coordinator's message of 2026-12-11)
+
+1. **The search,** on train songs, with gates as in the plan:
+   - track C's ladder `curve`;
+   - `pattern`'s 4-key settings (`m2m.keys` weights, `max_keys`, `chord_share` per tier)
+     toward the human 4K band. This uses `replay.select(inputs, "split", {"keys": {...}})` once
+     I rebase on 1e8896b;
+   - C's per-part minimum gap, scored by `flam_rate`.
+
+   A tuned setting reaches the default only with its gates passed and a clip for the human.
+2. **Instrument headline:** on the Clone Hero train songs as their runs finish. The runner
+   loads the family once its module, from the sub-agent, is merged.
+3. **Held out:** the ranking on held-out songs once the search is frozen.
+
 ## Deliverable 2: the first table, C's five rules and the default (10 StepMania songs)
 
 **What was scored.**
@@ -184,16 +469,21 @@ It ends with four questions for the human:
   - `tier_h_ch` ([H/ch.md](H/ch.md)): 40 Clone Hero songs (28, 12) with a separate audio file
     per part (true stems); drums (pro), guitar, bass, keys and pitched vocals. Convention
     +2.19 ms; the drums against their own stem agree.
-- **Scoring** (`scripts/track_h/score.py`, `m2m.human.score`, `scripts/track_h/table.py`).
-  - It replays C's five rules (all on `v3_layered`'s events, as track C's
-    `m2m.replay.whole_song` does), the `+other` variants and the default, on cached work dirs.
-    `m2m.replay` replaces this replay once it is on main.
-  - It reports closeness under both pairings, the human and event ceilings, the intrinsic keys
-    per tier, and the human charts' own values.
-- **Running,** one song at a time, about 10 minutes each (`scripts/track_h/run_items.py`): the
-  StepMania train songs (10 of 22 done), then the BMS train songs (queued).
-- **osu!:** waiting for the coordinator to move the download to `shared/datasets/osu/`. The
-  inventory code is ready and content-blind (`m2m.human.sets.osu_inventory`).
+- **Scoring:** the scorecard (`m2m.scorecard`, `scripts/track_h/scorecard.py`,
+  `python -m m2m.scorecard.table`).
+  - A registry of metrics by family, each key with a direction, a reference and the needs it
+    has. A metric is skipped, and recorded as skipped, when a need is missing.
+  - Every variant is replayed with `m2m.replay` on one cached run per song.
+  - The scores are per song, with a bootstrap over songs and human bands per set and tier.
+  - Corruption tests: `tests/test_scorecard_*.py`. Deliverable 2's `scripts/track_h/score.py` is
+    kept for its table.
+- **Running,** one song at a time under the heavy lock (`scripts/track_h/run_items.py`, with a
+  30 s yield after each separation):
+  - done: the StepMania train songs (22, on main 78c221c's default);
+  - running: the BMS train songs (8 of 10);
+  - next: 10 Clone Hero train songs, then the 42 osu! songs, then the rest of BMS and Clone
+    Hero.
+- **osu!:** `tier_h_osu` (60 songs), built content-blind from `shared/datasets/osu/` (above).
 
 ## Questions from the sets, for the coordinator
 
@@ -211,7 +501,11 @@ From [H/ch.md](H/ch.md):
    with and without?
 6. One vocal chart per song: pair it with each of our vocal tiers by density?
 
-Contract diffs, for main:
-- Tier H in `bench/result.schema.json`, and closeness keys in place of `ref_f1_25ms`
-  ([H/scorecard_inventory.md](H/scorecard_inventory.md), section 8).
-- Dataset rows for `tier_h_bms` and `tier_h_ch` (in their documents).
+Contract diffs, for main: **final**, in [H/contract.diff](H/contract.diff). It applies cleanly
+to main's `bench/result.schema.json` and `bench/BENCHMARK.md` (`git apply --check`):
+- track and tier `H` in the result schema;
+- a "Tier H" dataset section after Tier C;
+- the `ref_f1_25ms` row replaced by the `close_*` keys;
+- a "Closeness to human charts (Tier H)" section with the key table.
+
+When it lands, `src/m2m/bench.py:224`, which writes `ref_f1_25ms: None`, should drop that key.
