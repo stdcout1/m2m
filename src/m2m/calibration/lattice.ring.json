@@ -1,6 +1,6 @@
 {
   "model_id": "lattice.ring",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "bias_ms": 35.079,
   "bias_samples_at_44100": 1547,
   "n": 15,
@@ -81,10 +81,18 @@
       "min_ms_by_class": {
         "hihat": 300.0
       },
-      "crash": null
+      "crash": null,
+      "plateau": {
+        "window_ms": 100.0,
+        "ahead_ms": 1000.0,
+        "db": 3.0,
+        "min_fall_db": 10.0,
+        "guard_ms": 200.0
+      },
+      "max_ms": 4000.0
     },
-    "code_sha256": "931c71c5e140db881eeb7833711982ab4898b90cd2efbf0f4248ec74e2d56288"
+    "code_sha256": "c93d2ffd8efd49e8e33c4d8dc050bd73ac6315246936e20bf076de62d47dc5ad"
   },
   "method": "per ringing hit of the set whose true end is a fade or a choke and which m2m.ring ends the same way: m2m.ring.lengths with no bias at the true hits (classes only, crash cues off) on the separated drum stem; each class's median of (end - true end). bias_ms is the cymbal class's; true_stem: the same on the true drum stem.",
-  "created_utc": "2026-12-11T08:21:19Z"
+  "created_utc": "2026-12-11T18:00:35Z"
 }
