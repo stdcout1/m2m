@@ -203,6 +203,122 @@ def segment(c: Path) -> None:
             print(f"`segment/{p.name}`:\n\n```json\n{p.read_text().strip()}\n```\n")
 
 
+def methods(c: Path) -> None:
+    p = c / "methods" / "methods.summary.json"
+    print(f"`methods/{p.name}`:\n\n```json\n{p.read_text().strip()}\n```\n")
+
+
+LANDMARKS = ("chart_time", "vowel_onset", "voicing_start", "sound_start", "steepest")
+TIGHT, LOOSE = "truth.vocal_ref", "truth.vocal_ref_loose"
+SHEAD = (
+    "| {k} | n | missing | median ms | MAD | \\|·\\| p95 | \\|·\\| p99 | >1 ms % | >3 ms % "
+    "| >5 ms % |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
+)
+
+
+def _sep_stats(v: list) -> dict:
+    import statistics
+
+    e = [x for x in v if x is not None]
+    out = {"n": len(v), "missing": len(v) - len(e)}
+    if e:
+        a = sorted(abs(x) for x in e)
+        med = statistics.median(e)
+
+        def pct(q):  # numpy's default (linear) percentile
+            k = (len(a) - 1) * q
+            lo = int(k)
+            return a[lo] + (a[min(lo + 1, len(a) - 1)] - a[lo]) * (k - lo)
+
+        out |= {
+            "median": med,
+            "mad": statistics.median(abs(x - med) for x in e),
+            "p95": pct(0.95),
+            "p99": pct(0.99),
+            **{f"b{t}": sum(x > t for x in a) / len(a) for t in (1, 3, 5)},
+        }
+    return out
+
+
+def _srow(name: str, s: dict) -> str:
+    if "median" not in s:
+        return f"| {name} | {s['n']} | {s['missing']} | | | | | | | |"
+    return (
+        f"| {name} | {s['n']} | {s['missing']} | {_f(s['median'])} | {_f(s['mad'])} | "
+        f"{_f(s['p95'], 1)} | {_f(s['p99'], 1)} | {_pct(s['b1'])} | {_pct(s['b3'])} | "
+        f"{_pct(s['b5'])} |"
+    )
+
+
+def separation(c: Path) -> None:
+    """Separated minus true vocal stem (separation_eval.py), per group, from the rows."""
+    p = c / "separation" / "separation.rows.json"
+    doc = _j(p)
+    rows = doc["rows"]
+    done = {s for s, v in doc["songs"].items() if v != "not separated"}
+    print(f"`separation/{p.name}`; songs separated: {len(done)} of {len(doc['songs'])}.\n")
+    sel = {
+        "tight": lambda r: r["source"] == TIGHT,
+        "tight, robust on the separated stem": lambda r: r["source"] == TIGHT and r["robust_sep"],
+        "tight, not robust on the separated stem": lambda r: (
+            r["source"] == TIGHT and not r["robust_sep"]
+        ),
+        "loose": lambda r: r["source"] == LOOSE,
+        "robust on both stems": lambda r: r["robust_true"] and r["robust_sep"],
+        "robust on the separated stem (any source)": lambda r: r["robust_sep"],
+        "  of which after silence or unvoiced (separated stem's context)": lambda r: (
+            r["robust_sep"] and r["context_sep"] in ("silence", "unvoiced")
+        ),
+    }
+    for g in ("evaluation", "calibration"):
+        rg = [r for r in rows if r["group"] == g]
+        if not rg:
+            continue
+        songs = sorted({r["song"] for r in rg})
+        print(f"**{g} group** ({len(songs)} songs, {len(rg)} notes)\n")
+        print(SHEAD.format(k="notes: chart time"))
+        for name, f in sel.items():
+            print(_srow(name, _sep_stats([r["d_chart_time"] for r in rg if f(r)])))
+        tight = [r for r in rg if r["source"] == TIGHT]
+        print(
+            f"\nTight notes still robust on the separated stem: "
+            f"{_pct(sum(r['robust_sep'] for r in tight) / max(len(tight), 1))} %; "
+            f"onset context changed: "
+            f"{_pct(sum(r['context'] != r['context_sep'] for r in tight) / max(len(tight), 1))} %."
+            "\n"
+        )
+        print(SHEAD.format(k="tight notes: landmark"))
+        for k in LANDMARKS[1:]:
+            print(_srow(k, _sep_stats([r[f"d_{k}"] for r in tight if r[f"has_{k}"]])))
+        print()
+        print(SHEAD.format(k="tight notes: context"))
+        for ctx in CTX:
+            print(_srow(ctx, _sep_stats([r["d_chart_time"] for r in tight if r["context"] == ctx])))
+        print()
+        print(SHEAD.format(k="tight notes: song"))
+        for s in songs:
+            print(_srow(s, _sep_stats([r["d_chart_time"] for r in tight if r["song"] == s])))
+        print()
+    for name in sorted((c / "separation").glob("separation.factors*.json")):
+        fs = _j(name)["summary"]
+        print(f"`separation/{name.name}` (tight notes; group {fs['group'] or 'all'}):\n")
+        print("| quartile of | range dB | n | >3 ms % | >5 ms % | early >3 ms % | late >3 ms % |")
+        print("|---|---|---:|---:|---:|---:|---:|")
+        for key in ("var_db", "leak_db", "pre_db"):
+            for q in fs[f"tight_by_{key}"]:
+                lo, hi = q["range_db"]
+                print(
+                    f"| {key} | {lo} to {hi} | {q['n']} | {_pct(q['beyond_3ms'])} | "
+                    f"{_pct(q['beyond_5ms'])} | {_pct(q['early_3ms'])} | {_pct(q['late_3ms'])} |"
+                )
+        print("\n| song | group | gain dB | n | >3 ms % |\n|---|---|---:|---:|---:|")
+        for s, v in fs["songs"].items():
+            print(
+                f"| {s} | {v['group']} | {v['gain_db']} | {v['n']} | {_pct(v.get('beyond_3ms'))} |"
+            )
+        print()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument(

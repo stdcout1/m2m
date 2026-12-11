@@ -34,7 +34,13 @@ carries the other landmarks beside it.
 depend on a 1 dB change of the level. Legato notes almost never qualify (4 to 9 %), because
 nothing in the audio marks them to the millisecond.
 
-Separation and RWC-P: sections 6 and 7.
+**Separation keeps 86.6 % of tight onsets within 3 ms** (section 6; BS-RoFormer SW,
+evaluation group). It adds no bias (median 0.09 ms), but it adds outliers, mostly where the
+vocal is quiet against the backing at the note. On the 86 % of tight notes the labeller
+still calls robust on the separated stem, 94.4 % are within 3 ms. That flag needs no truth.
+
+**RWC-P's F0-timed truth is good to about ±5 ms, not 3 ms** (section 7). Refining it on a
+separated stem would reach about 80 % within 3 ms. That is not tight truth either.
 
 ## 2. Definitions (the chart landmark is a criterion)
 
@@ -454,14 +460,156 @@ are from the 0.2.1 build, `shared/cache/track_v/truth/build_0.2.1`.
 | 0.2.1 | the polarity rule for tight notes |
 | 0.3.0 | the dataset can hold batch 2 (VocalSet, section 4.8); the code is in, the batch is not planned (on hold) |
 
-The shared copy, `shared/datasets/tier_b_vocal_construct`, is still the 0.1.0 build: my
-separation run scores against it. It will be replaced by the 0.2.1 build when that run
-ends, or earlier when the lead says no one reads it.
+The shared copy, `shared/datasets/tier_b_vocal_construct`, is still the 0.1.0 build: the
+calibration group's separation run scores against it. It will be replaced by the final
+build (with batch 2) once nothing of mine reads it.
 
 ## 6. Does separation keep vocal onsets to 3 ms?
 
-*In progress:* the evaluation group is being separated first
-(`shared/cache/track_v/truth/split_work`).
+**No, not for all tight notes.** In the evaluation group, separation moves 13.4 % of tight
+onsets by more than 3 ms. The labeller can flag most of those itself, from the separated stem
+alone.
+
+### 6.1 Setup
+
+- **Separation.** The pipeline's `split` profile, unchanged. Its separator is BS-RoFormer SW
+  (`bs_roformer_sw`, a mask-based, discriminative model; licence `unverified` in its backend).
+  It was run as `scripts/split_bench.py run --profile split --dataset
+  shared/datasets/tier_b_vocal_construct --cases <the 10 evaluation songs> --variant
+  split_vocal_construct_eval`, with work dir `shared/cache/track_v/truth/split_work`. The
+  split metrics are in
+  `shared/results/SPLIT/split_vocal_construct_eval/20261211T010402Z_5c2327c.split.json`.
+- **Songs.** All 10 evaluation-group songs are separated. So are 2 calibration songs
+  (Track01932, Track02056), done before the evaluation songs were prioritised. The rest of
+  the calibration group is being separated (`split_vocal_construct_cal`).
+- **Cost.** The lead measured about 34 min per song while the load average was about 33.
+- **Measurement** (`scripts/track_v/truth/separation_eval.py`, output
+  `separation/separation.rows.json` and `.summary.json`).
+  - `m2m.vocal_ref` 0.2.0 labels the separated vocal stem and the true one
+    (`stems/vocals.flac` of the 0.2.1 build) from the same hints.
+  - The audio of the 0.2.1 build is identical to the copy that was separated (section 5.3).
+  - The true-stem labels equal `landmarks.json` exactly; the script asserts this.
+  - The tables give separated minus true, in ms.
+  - "Missing" counts notes the true stem times and the separated one does not.
+- **Tables:** `scripts/track_v/truth/report.py separation`.
+
+### 6.2 Evaluation group (10 songs)
+
+Chart time (the vowel onset for tight notes):
+
+| notes | n | missing | median ms | MAD | \|·\| p95 | \|·\| p99 | >1 ms % | >3 ms % | >5 ms % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| tight | 329 | 0 | 0.09 | 0.41 | 9.8 | 28.4 | 29.8 | 13.4 | 8.2 |
+| tight, robust on the separated stem | 284 | 0 | 0.07 | 0.32 | 3.3 | 12.1 | 21.5 | 5.6 | 2.8 |
+| tight, not robust on the separated stem | 45 | 0 | 1.93 | 2.83 | 30.0 | 34.6 | 82.2 | 62.2 | 42.2 |
+| loose | 825 | 122 | 0.00 | 3.97 | 92.2 | 159.8 | 70.7 | 55.9 | 45.4 |
+| robust on both stems (any source) | 313 | 0 | 0.07 | 0.32 | 3.5 | 15.8 | 22.7 | 7.0 | 3.5 |
+| robust on the separated stem (any source) | 406 | 1 | 0.05 | 0.54 | 25.5 | 76.0 | 35.1 | 20.5 | 14.8 |
+| of which after silence or unvoiced sound | 196 | 0 | 0.01 | 0.53 | 18.0 | 46.4 | 34.7 | 19.4 | 12.2 |
+
+- **No bias.** The median is under 0.1 ms. Separation adds no measurable bias to the vowel
+  onset; it adds outliers.
+- **Robustness survives separation.** 86.3 % of tight notes are still robust on the separated
+  stem. The labeller's robust flag on the separated stem needs no truth, and it is a good
+  self-check:
+  - the 13.7 % of tight notes it rejects carry most of the error (62 % beyond 3 ms);
+  - the notes it keeps are within 3 ms on 94.4 %.
+- **Missing.** No tight note is lost. 15 % of loose notes are (122 of 825), mostly legato
+  notes whose level never clears the criterion on the separated stem.
+
+Tight notes, by landmark (separated minus true for each landmark):
+
+| landmark | n | missing | median ms | MAD | \|·\| p95 | \|·\| p99 | >1 ms % | >3 ms % | >5 ms % |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| vowel onset | 329 | 0 | 0.09 | 0.41 | 9.8 | 28.4 | 29.8 | 13.4 | 8.2 |
+| voicing start (ZFF) | 242 | 24 | −0.22 | 3.12 | 34.4 | 69.7 | 66.1 | 50.5 | 35.8 |
+| sound start | 144 | 19 | −5.06 | 8.34 | 122.1 | 171.8 | 80.0 | 72.0 | 64.0 |
+| steepest rise | 329 | 0 | −0.11 | 1.66 | 22.5 | 37.0 | 59.0 | 38.6 | 24.0 |
+
+The vowel onset is by far the landmark separation moves least. This is a second reason, after
+section 4, to chart it rather than voicing or sound start:
+
+- the separator's residue of the backing triggers the voicing detector;
+- it masks soft consonants, or invents them.
+
+Tight notes, by the onset context on the true stem:
+
+| context | n | median ms | MAD | \|·\| p95 | >1 ms % | >3 ms % | >5 ms % |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| after silence | 98 | 0.06 | 0.45 | 10.2 | 35.7 | 14.3 | 8.2 |
+| after an unvoiced consonant | 95 | 0.09 | 0.54 | 14.3 | 32.6 | 17.9 | 11.6 |
+| after a voiced consonant | 112 | 0.17 | 0.31 | 5.3 | 19.6 | 9.8 | 5.4 |
+| legato | 24 | −0.57 | 1.00 | 8.3 | 41.7 | 8.3 | 8.3 |
+
+Per song, the share of tight notes beyond 3 ms ranges from 3.6 % (Track01913) to 37.5 %
+(Track02079). The per-song table is in `report.py separation`.
+
+### 6.3 What moves an onset: the vocal against the backing at that note
+
+`scripts/track_v/truth/separation_factors.py`, `separation/separation.factors.evaluation.json`.
+Three quantities, all in the labeller's level band (400 to 3000 Hz), with t the true chart
+time:
+
+- `var_db`: true vocal stem over the backing, over [t, t + 50 ms]. The backing is the sum of
+  the other true stems; mix minus all stems is below −73 dB on every song.
+- `leak_db`: the separator's error over [t − 30 ms, t], relative to the true vocal over
+  [t, t + 50 ms].
+- `pre_db`: the true vocal over [t − 30 ms, t], relative to [t, t + 50 ms].
+
+Tight notes, by quartile:
+
+| quartile of | range dB | n | >3 ms % | >5 ms % | early >3 ms % | late >3 ms % |
+|---|---|---:|---:|---:|---:|---:|
+| var_db | −20.4 to −3.8 | 82 | 31.7 | 20.7 | 9.8 | 21.9 |
+| var_db | −3.8 to 2.2 | 82 | 14.6 | 7.3 | 6.1 | 8.5 |
+| var_db | 2.2 to 7.8 | 82 | 6.1 | 4.9 | 0.0 | 6.1 |
+| var_db | 7.8 to 22.2 | 83 | 1.2 | 0.0 | 0.0 | 1.2 |
+| leak_db | −37.8 to −26.6 | 82 | 3.7 | 3.7 | 0.0 | 3.7 |
+| leak_db | −26.6 to −22.8 | 82 | 6.1 | 3.7 | 0.0 | 6.1 |
+| leak_db | −22.8 to −19.1 | 82 | 13.4 | 7.3 | 1.2 | 12.2 |
+| leak_db | −19.1 to −4.3 | 83 | 30.1 | 18.1 | 14.5 | 15.7 |
+| pre_db | −32.6 to −19.3 | 82 | 13.4 | 8.5 | 0.0 | 13.4 |
+| pre_db | −19.3 to −16.7 | 82 | 7.3 | 4.9 | 1.2 | 6.1 |
+| pre_db | −16.7 to −13.2 | 82 | 9.8 | 8.5 | 1.2 | 8.5 |
+| pre_db | −13.2 to 1.9 | 83 | 22.9 | 10.8 | 13.2 | 9.6 |
+
+- **Local level, not song gain.** How loud the vocal is against the backing at the note
+  decides the error, not the song's overall gain.
+  - Spearman's ρ between |error| and `var_db` is −0.42; `leak_db` follows `var_db`
+    (ρ = −0.74).
+  - The song gain (−6 to +2 dB) does not sort the songs. The worst song is at −4.25 dB, while
+    the quietest (−5.46 dB) is at 12.5 %.
+- **Quiet notes come out late.** The separator turns a quiet note's start down with the
+  backing. When leakage before the onset is within about 19 dB of the vowel, onsets are
+  pulled early as well.
+- **Cumulative, by `var_db`** (same file; printed by the script):
+  - ≥ 0 dB: 61 % of tight notes, 5.4 % beyond 3 ms;
+  - ≥ 3 dB: 46 %, 3.9 %;
+  - ≥ 10 dB: 17 %, 1.8 %, and none beyond 5 ms.
+- **A threshold is not chosen yet.** It must be chosen on the calibration group, once that is
+  separated, and then reported on the evaluation group. These numbers are from the
+  evaluation group and only describe it.
+
+### 6.4 Calibration songs so far (2 of 10)
+
+Tight notes: 86, median −0.05 ms, MAD 1.54 ms, 34.9 % beyond 3 ms, 23.3 % beyond 5 ms; 68.6 %
+still robust on the separated stem. Two songs are within the evaluation group's per-song range
+(3.6 to 37.5 %). They say little until the whole group is in.
+
+### 6.5 What it means
+
+- **The truth stays exact.** Truth is measured on the true stem, so separation does not
+  degrade the benchmark's truth. It is part of the error of any system that times vocals on a
+  separated stem.
+- **The separator's own floor.** For BS-RoFormer SW, with this labeller on its output:
+  - 86.6 % of tight notes are within 3 ms, 91.8 % within 5 ms, p95 9.8 ms;
+  - with the separated-stem robust flag as a filter (86 % of notes kept), 94.4 % within 3 ms
+    and 97.2 % within 5 ms.
+
+  A detector reading the separated stem cannot be expected to do better on these notes.
+- **For detection.** Two checks are cheap and need no truth: `vocal_ref`'s robust flag on the
+  separated stem, and the stem's own level against its leakage. They are natural confidence
+  inputs.
 
 ## 7. RWC-P: how tight can `truth.rwc_f0` be?
 
@@ -518,9 +666,12 @@ vocal stem: the labeller takes the F0 onset as its hint and measures the time on
   3 ms).
 - So a refined onset is as good as the labeller on a separated stem, which section 6
   measures.
-- The result would still not be tight truth: only RWC-P notes that are robust on the
-  separated stem could be called tight, and section 6 shows how often separation moves a
-  robust onset.
+- **On the constructed set** (section 6.2, evaluation group), take the notes the labeller
+  calls robust on the separated stem, which is all RWC-P could select. After silence or an
+  unvoiced sound, the notes the F0 rule can pair, 80.6 % of them are within 3 ms of the
+  true-stem time, 87.8 % within 5 ms, p95 18 ms.
+- That beats ±5 ms frames, but it is still not tight truth: 1 note in 5 is off by more than
+  3 ms, and nothing on RWC-P says which one.
 
 I did not build such a set (the brief says not to overwrite `tier_b_rwc_p_split`).
 
@@ -570,7 +721,8 @@ No other gate or rule changes are proposed. Track V's own gates are the lead's.
 | `scripts/track_v/truth/vocadito_eval.py` | sections 4.1 to 4.4, 4.6 and 4.7 |
 | `scripts/track_v/truth/methods_eval.py` | section 4.5 (REAPER, Praat, pYIN; vocal_ref env) |
 | `scripts/track_v/truth/f0_tracks.py`, `segment_eval.py` | section 4.8 (pYIN; segmentation) |
-| `scripts/track_v/truth/separation_eval.py` | section 6 |
+| `scripts/track_v/truth/separation_eval.py` | section 6 (separated minus true, per note) |
+| `scripts/track_v/truth/separation_factors.py` | section 6.3 (vocal against backing, leakage) |
 | `scripts/track_v/truth/rwc_sim.py` | section 7 |
 | `scripts/track_v/truth/report.py` | prints the tables from the result files |
 | `scripts/track_v/truth/quick_synth.py` | development helper |
