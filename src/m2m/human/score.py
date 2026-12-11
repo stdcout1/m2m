@@ -6,8 +6,10 @@ selection stage there (`Pipeline.run` with the variant's profile: every earlier 
 cache hit), so every variant chooses among the same events, at the same times (invariant 2),
 and the variants are paired song by song.
 
-C's whole-song rules are its committed profiles (`v3_*`, `v4_pulse_lead`); `default` is the
-default profile (its whole-song charts are heuristic_v1's, `holds_kick808_absorb`).
+C's whole-song rules are its committed v3 profiles, and `pulse_lead` on v3_layered's events
+(VARIANTS); `default` is the default profile (its whole-song charts are heuristic_v1's,
+`holds_kick808_absorb`). Once track C's m2m.replay is on main, it replaces the Pipeline replay
+here: the same charts, without writing to the work dir.
 
 Each whole-song tier is compared with every human chart of the song in the set's mode, paired
 two ways: by name (`closeness.tier_by_name`) and by density (`closeness.tier_by_density`).
@@ -15,31 +17,41 @@ two ways: by name (`closeness.tier_by_name`) and by density (`closeness.tier_by_
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
 from m2m import chartmetrics, closeness, metrics
-from m2m.pipeline import Pipeline, load_profile
+from m2m.pipeline import BackendSpec, Pipeline, load_profile
 from m2m.timebase import TempoMap, beat_to_fraction
 
-# Each variant is a committed profile: track C's whole-song rules (docs/tracks/C.md, versions 3
-# and 4) and the default. The v3 profiles differ only in `mix_rule`; v4 extends
-# split_vocal_fluxpair (vocals timed by bp_attack, as v3 was measured).
+# Each variant is a committed profile with optional select parameters over it: track C's
+# whole-song rules (docs/tracks/C.md, versions 3 to 5) and the default. Every rule runs on
+# v3_layered's events, piece charts and ladder, as track C's m2m.replay.whole_song does, so the
+# rules differ in the rule alone (v4_pulse_lead's own profile also changes the vocal events).
 VARIANTS = {
-    "default": "default",
-    "layered": "v3_layered",
-    "prominent": "v3_prominent",
-    "pulse_changes": "v3_pulse_changes",
-    "melody": "v3_melody",
-    "pulse_lead": "v4_pulse_lead",
+    "default": ("default", {}),
+    "layered": ("v3_layered", {}),
+    "prominent": ("v3_prominent", {}),
+    "pulse_changes": ("v3_pulse_changes", {}),
+    "melody": ("v3_melody", {}),
+    "pulse_lead": ("v3_layered", {"mix_rule": "pulse_lead"}),
 }
 C_RULES = ("layered", "prominent", "pulse_changes", "melody", "pulse_lead")
 
 
 def variant_profile(name: str):
     """The profile of a named variant (VARIANTS), or of any profile by its own name."""
-    return load_profile(VARIANTS.get(name, name))
+    prof_name, params = VARIANTS.get(name, (name, {}))
+    prof = load_profile(prof_name)
+    if params:
+        sel = prof.select
+        prof = replace(
+            prof,
+            select=BackendSpec(sel.backend, {**sel.params, **params}, sel.name, sel.split_only),
+        )
+    return prof
 
 
 def whole_song_tiers(chart: dict) -> dict[str, dict]:
