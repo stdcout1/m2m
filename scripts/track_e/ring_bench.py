@@ -33,7 +33,11 @@ at a truth hi-hat hit (an estimate of the class cymbal within 50 ms of one, unpa
 cymbals), other_holds_per_min every estimated length that is no crash hold, over the minutes
 of audio scored. crash_recall_accent and crash_recall_run split the recall: a crash with at
 most two other truth cymbal hits within 1 s either side is an accent; one with more is in a
-run (a crash ridden like a ride, or struck among ride taps).
+run (a crash ridden like a ride, or struck among ride taps). long_holds_per_min counts
+estimated lengths of 4 s or more and est_length_ms_max gives the longest; end_late_1s is the
+share of paired crash holds whose estimated end is over 1 s after the true one. The true ends
+come from the same fade rule on the whole kit's stem, so a ring that a hi-hat or ride pattern
+keeps from fading is long in the truth too: long_holds_per_min sees it, the end scores do not.
 
 Estimates (variants):
 - `clean_class`: the true hits on the clean stem with the classes only (what the lattice
@@ -78,6 +82,7 @@ PIECE_SETS = ("tier_b_rock", "tier_b_rock_live", "tier_b_rwc_p_split")
 # a truth crash with more than RUN_MAX other truth cymbal hits within RUN_S either side is in a
 # run (a crash ridden like a ride, or struck among ride taps); otherwise it is an accent
 RUN_S, RUN_MAX = 1.0, 2
+LONG_MS = 4000.0  # an estimated length this long is counted (long_holds_per_min)
 PAIR_MS = 50.0
 CLASSES = ("cymbal", "hihat")
 # MIDI note -> piece (the next-hit rule's unit). E-GMD: Roland TD-17 (bow/edge of a pad).
@@ -237,6 +242,7 @@ def score(pairs_all: list[dict]) -> dict:
         out["end_err_ms_median"] = round(float(np.median(np.abs(err))), 1)
         out["end_err_ms_p95"] = round(float(np.percentile(np.abs(err), 95)), 1)
         out["end_err_ms_signed_median"] = round(float(np.median(err)), 1)
+        out["end_late_1s"] = round(float(np.mean(err > 1000.0)), 4)
     return out
 
 
@@ -279,6 +285,7 @@ def crash_score(rows: list[dict], minutes: float, has_ends: bool) -> dict:
         out["end_err_ms_median"] = round(float(np.median(np.abs(err))), 1)
         out["end_err_ms_p95"] = round(float(np.percentile(np.abs(err), 95)), 1)
         out["end_err_ms_signed_median"] = round(float(np.median(err)), 1)
+        out["end_late_1s"] = round(float(np.mean(err > 1000.0)), 4)
     if est:
         ln = np.array(
             [(r["e_end"] - r["e_start"]) * 1000.0 / r["sr"] for r in est if "e_start" in r]
@@ -286,6 +293,8 @@ def crash_score(rows: list[dict], minutes: float, has_ends: bool) -> dict:
         false = [r for r in est if not is_hold(r) and "e_start" in r]
         fl = np.array([(r["e_end"] - r["e_start"]) * 1000.0 / r["sr"] for r in false])
         out["est_length_ms_median"] = round(float(np.median(ln)), 1) if len(ln) else None
+        out["est_length_ms_max"] = round(float(ln.max()), 1) if len(ln) else None
+        out["long_holds_per_min"] = round(float(np.sum(ln >= LONG_MS)) / minutes, 3)
         out["false_length_ms_median"] = round(float(np.median(fl)), 1) if len(fl) else None
     return out
 
