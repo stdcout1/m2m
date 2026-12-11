@@ -30,6 +30,19 @@ For each event of a listed class, on the listed stem's low band (STFT `n_fft`, h
    - `drop`: the band level staying `drop_db` under its post-attack peak for `hold_ms`.
    - `audio_end`.
 3. Lengths under `min_ms` are dropped.
+4. The one-sound test (`one_sound`, 0.4.0): a hit keeps the length only when hit and sound are
+   one sound, an 808 or sub-bass, not a bass guitar's note under a kick (the human,
+   2026-12-10: "A kick under a bass guitar's note stays a tap"). Either:
+   - `drum`: the hit's own stem (the drum stem) holds at least `one_sound_db` less than this
+     stem in `one_sound_band_hz` over the `one_sound_ms` after the hit: the separator heard
+     no kick drum, only the bass sound it starts (an 808 is the kick), or
+   - `sub`: the sound is a near-sine sub-bass (a layered 808 under a real kick): over its
+     body (SUB_BODY_MS, within the length), at least `sub_share` of its 20 to 4000 Hz energy
+     lies under `sub_hz`, and its harmonics 2 to 8 sum `sub_harm_db` or more under the
+     fundamental (the strongest peak from 25 to 300 Hz, or a sub-octave within 10 dB).
+   No drum stem with energy passes the first test. Measured on the separated stems of the
+   808 set and bladee (every length kept) against bass guitars and synth basses (Slakh,
+   RWC-P, Tier A's struct): docs/tracks/E.md ("Kick lengths only for an 808").
 
 The start test (0.3.0) tells a new sound from a transient over the sound that goes on, such
 as a kick's bleed into the separated bass stem, which the flux also marks as an onset. At time
@@ -105,7 +118,9 @@ from m2m.stages import BackendInfo
 # 0.2.0: shape-change cut, drop 20 dB; next_hit_needs_onset added (off).
 # 0.3.0: the start test (bleed-proof "the stem starts a sound") for test 1, next hits and
 #        retriggers; next_hit_needs_onset on, so a kick length runs through a kick inside it.
-VERSION = "0.3.0"
+# 0.4.0: the one-sound test: a hit keeps a length only from an 808 or sub-bass it is one
+#        sound with (a kick under a bass guitar's note stays a tap).
+VERSION = "0.4.0"
 
 DEFAULTS = {
     "classes": ["kick"],
@@ -136,6 +151,14 @@ DEFAULTS = {
     "change_lag_ms": 30.0,
     "change_guard_ms": 80.0,
     "change_lead_ms": 30.0,
+    # the one-sound test (module docstring, step 4); False: every sound gives a length (0.3.0)
+    "one_sound": True,
+    "one_sound_band_hz": [20.0, 250.0],
+    "one_sound_ms": 80.0,
+    "one_sound_db": 20.0,
+    "sub_hz": 120.0,
+    "sub_share": 0.95,
+    "sub_harm_db": -25.0,
     # bass events (module docstring)
     "bass_events": False,
     "bass_agree_ms": 5.0,
@@ -150,7 +173,8 @@ BASS_MODEL_ID = "lattice.bass808"
 #        other note's strength with its pitch (was the hit's). In the lattice the notes are
 #        split-only (main 56f94de's step 4), so whole-song charts are the profile's without.
 # 0.4.0: m2m.sustain 0.3.0's start test decides which hits start a note and where it ends.
-BASS_VERSION = "0.4.0"
+# 0.5.0: only hits that pass m2m.sustain 0.4.0's one-sound test (an 808) make notes.
+BASS_VERSION = "0.5.0"
 # An attack start's timing confidence: the value bp_attack gives a time from the same rule
 # (events_split_notes), which is also the lattice's for a time no envelope peak refined.
 ATTACK_TIMING_CONFIDENCE = 0.3
@@ -190,6 +214,10 @@ START_PEAK_MS = (0.0, 60.0)
 START_AFTER_MS = (60.0, 110.0)
 START_CHANGE_MS = (0.0, 120.0)
 BASS_PITCH = {"skip_ms": 40.0, "win_ms": 250.0, "band_hz": (25.0, 300.0), "sub_db": 10.0}
+# The one-sound test's body of the sound, ms from the hit (step 4), and for a sound shorter
+# than 80 ms of it, the window used instead.
+SUB_BODY_MS = (40.0, 340.0)
+SUB_SHORT_MS = (15.0, 100.0)
 
 
 def code_files(cfg: dict | None) -> list[Path]:
@@ -314,6 +342,67 @@ class Band:
         if float(np.min(np.abs(self.onsets - sample))) > within_ms * self.sr / 1000.0:
             return False
         return self.new_sound(sample)
+
+
+def _power_spectrum(x: np.ndarray, sr: int, a: int, b: int) -> tuple[np.ndarray, np.ndarray] | None:
+    """(frequencies, power) of x[a:b] under a Hann window, zero-padded to at least 2^16."""
+    a, b = max(0, a), min(len(x), b)
+    if b - a < 64:
+        return None
+    n = 1 << 16
+    while n < 2 * (b - a):
+        n <<= 1
+    p = np.abs(np.fft.rfft(x[a:b] * np.hanning(b - a), n)) ** 2
+    return np.fft.rfftfreq(n, 1.0 / sr), p
+
+
+def _band_power(spec: tuple[np.ndarray, np.ndarray] | None, lo: float, hi: float) -> float:
+    if spec is None:
+        return 0.0
+    f, p = spec
+    return float(p[(f >= lo) & (f <= hi)].sum())
+
+
+def one_sound(
+    hit_x: np.ndarray | None, x: np.ndarray, sr: int, s: int, length: int, cfg: dict
+) -> str | None:
+    """Step 4's test for a hit at sample s whose sound on this stem (mono x) lasts length:
+    "drum", "sub", or None (not one sound). hit_x is the hit's own stem (None: no such stem
+    with energy)."""
+    ms = sr / 1000.0
+    lo, hi = cfg["one_sound_band_hz"]
+    w = int(round(cfg["one_sound_ms"] * ms))
+    here = _band_power(_power_spectrum(x, sr, s, s + w), lo, hi)
+    there = 0.0 if hit_x is None else _band_power(_power_spectrum(hit_x, sr, s, s + w), lo, hi)
+    if here > 0 and there <= here * 10 ** (-cfg["one_sound_db"] / 10):
+        return "drum"
+    a, b = (s + int(round(t * ms)) for t in SUB_BODY_MS)
+    b = min(b, s + length)
+    if b - a < 40 * ms:
+        a, b = (s + int(round(t * ms)) for t in SUB_SHORT_MS)
+        b = min(b, s + length)
+    spec = _power_spectrum(x, sr, a, b)
+    if spec is None:
+        return None
+    f, p = spec
+    idx = np.flatnonzero((f >= 25.0) & (f <= 300.0))
+    i = int(idx[np.argmax(p[idx])])
+    f0 = float(f[i])
+    sub = np.flatnonzero((f >= max(25.0, f0 / 2 * 0.94)) & (f <= f0 / 2 * 1.06))
+    if len(sub):
+        j = int(sub[np.argmax(p[sub])])
+        if p[j] >= 0.1 * p[i]:
+            f0 = float(f[j])
+    total = _band_power(spec, 20.0, 4000.0)
+    fund = _band_power(spec, 0.96 * f0, 1.04 * f0)
+    harm = sum(_band_power(spec, 0.96 * k * f0, 1.04 * k * f0) for k in range(2, 9))
+    if total <= 0 or fund <= 0:
+        return None
+    if _band_power(spec, 20.0, cfg["sub_hz"]) >= cfg["sub_share"] * total and harm <= fund * 10 ** (
+        cfg["sub_harm_db"] / 10
+    ):
+        return "sub"
+    return None
 
 
 def lengths(
@@ -538,6 +627,13 @@ def _bass_events(
     return stats
 
 
+def _mono_of(path: Path, sr: int, num_samples: int) -> np.ndarray:
+    pcm, stem_sr = read_pcm16(path)
+    if stem_sr != sr or pcm.shape[0] != num_samples:
+        raise ValueError(f"stem {Path(path).stem} is not aligned with the canonical audio")
+    return pcm.astype(np.float64).mean(axis=1) / 32768.0
+
+
 def apply(
     events: list[dict],
     stems: dict[str, Path],
@@ -553,17 +649,14 @@ def apply(
     merged_models). The lattice passes its split-only layer, so the hits' own layer comes
     out as without bass events. The caller re-sorts the lists.
 
-    Returns stats, with the number of lengths each end rule gave. An event that already has a
-    duration keeps it."""
+    Returns stats, with the number of lengths each end rule gave and (one_sound) each test's
+    verdicts. An event that already has a duration keeps it."""
     stats = {"version": VERSION, "stem": cfg["stem"], "n_hits": 0, "n_sustained": 0}
     path = stems.get(cfg["stem"])
     if path is None:
         stats["skipped"] = f"no {cfg['stem']} stem with energy"
         return stats
-    pcm, stem_sr = read_pcm16(path)
-    if stem_sr != sr or pcm.shape[0] != num_samples:
-        raise ValueError(f"stem {cfg['stem']} is not aligned with the canonical audio")
-    x = pcm.astype(np.float64).mean(axis=1) / 32768.0
+    x = _mono_of(path, sr, num_samples)
     band = Band(x, sr, cfg)
     classes = set(cfg["classes"])
     hits = sorted((e for e in events if e["class"] in classes), key=lambda e: e["sample"])
@@ -577,6 +670,24 @@ def apply(
         own = lengths(
             [e["sample"] for e in hits], band, num_samples, {**cfg, "next_hit_needs_onset": True}
         )
+    if cfg["one_sound"]:  # step 4: only a sound the hit is one sound with (an 808)
+        verdicts: dict[str, int] = {"drum": 0, "sub": 0, "not_one_sound": 0}
+        hit_x: dict[str, np.ndarray | None] = {}
+        keep = []
+        for e, length in zip(hits, found, strict=True):
+            if length is None:
+                keep.append(True)
+                continue
+            if e["stem"] not in hit_x:
+                hp = stems.get(e["stem"]) if e["stem"] != cfg["stem"] else None
+                hit_x[e["stem"]] = _mono_of(hp, sr, num_samples) if hp is not None else None
+            v = one_sound(hit_x[e["stem"]], x, sr, int(e["sample"]), int(length), cfg)
+            verdicts[v or "not_one_sound"] += 1
+            keep.append(v is not None)
+        found = [f if k else None for f, k in zip(found, keep, strict=True)]
+        rules = [r if k else None for r, k in zip(rules, keep, strict=True)]
+        own = [o if k else None for o, k in zip(own, keep, strict=True)]
+        stats["one_sound"] = verdicts
     sounds: list[tuple[dict, int, int]] = []
     for e, length, rule, own_length in zip(hits, found, rules, own, strict=True):
         if length is not None:

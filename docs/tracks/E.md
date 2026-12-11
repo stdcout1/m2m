@@ -2014,3 +2014,395 @@ Result files, under `shared/results/E/` (each `*.json` with a `*.split.json` bes
 - the end clamp at 1148ec5: `split/` 20261210T075340Z (the 808 set), T075905Z (Slakh).
 
 Bladee's charts: `shared/cache/track_e/k030_bladee_{default,default_s020,split,split_s020}_bpm150/`.
+
+## Version 2: drums that ring, kick lengths only from an 808, ends at a loose tolerance (`m2m.sustain` 0.4.0, `m2m.ring` 0.2.1)
+
+Request (coordinator, from the human's answers in `docs/DECISIONS.md`, "Version 2: the
+human's game design", main 6f2cf9f):
+- bladee's same-pitch 808s with kicks are "three separate hits": 0.3.0's start test stands;
+- on RWC_P037 the drums chart held the kick at 7.51 s for 2.26 s because the bass guitar
+  sustains, while the crash was a tap: "the crash should be a long note, with separate lanes
+  where the kicks etc are mapped";
+- "the release of a long note is judged loosely, at about 100 ms or a fraction of a beat".
+
+Three tasks: lengths for drums that ring (crash, ride, open hi-hat); kick lengths only from an
+808-type bass; end accuracy at 5/10/20/50/100 ms with a proposed BENCHMARK.md change.
+
+### Kick lengths only from an 808 (`m2m.sustain` 0.4.0, 6fe360c)
+
+A kick takes a length from the bass stem only when kick and bass are one sound. Step 4 of
+`m2m.sustain` (the one-sound test, `one_sound: true` by default) keeps a kick's 0.3.0 length
+if either holds:
+- **drum**: the kick's own stem (drums) holds at least `one_sound_db` (20 dB) less power
+  than the bass stem in 20–250 Hz over the first 80 ms after the hit. The separator put the
+  kick's low end in the bass stem: kick and bass are one sound, an 808. A missing drum stem
+  passes.
+- **sub**: the bass sound's body (40 ms after the hit to 340 ms or its end; 15–100 ms for a
+  short sound) is a sub: at least 95 % of its 20–4000 Hz energy lies under 120 Hz, and
+  harmonics 2 to 8 sum at least 25 dB under the fundamental (the strongest peak in 25–300
+  Hz, or its sub-octave if within 10 dB). This catches an 808 layered with a separate kick
+  sample (the 808 set's `layered_130`), where the kick stays in the drum stem.
+
+A bass guitar fails both: the kick stays in the drum stem, and the note has harmonics.
+`lattice.bass808`'s bass notes (`bass_events`) are made from the kicks that keep a length.
+So a kick that fails also gives no 808 note, and the bass guitar's notes come from the split's
+bass part alone. `lattice.bass808` went to 0.5.0 with the code change: I recalibrated it,
+and the biases are unchanged.
+
+Bench (`scripts/track_e/kick808_bench.py`, result
+`shared/results/E/kick808/20261210T204856Z_96d49b9.json`). It recomputes 0.3.0's kick
+lengths on each song's separated stems and applies the test. Kicks are the lattice's
+(detected). "On true kicks" means a true kick lies within 50 ms.
+
+| Group | Songs | Kick lengths kept / 0.3.0's | Kept on true kicks | Passed by |
+|---|---|---|---|---|
+| 808 set (`tier_a_808`) | 5 | 227 / 227 | | drum 181, sub 46 (`layered_130`) |
+| bladee (the human's, 150 BPM) | 1 | 239 / 239 | (no truth) | |
+| Slakh electric bass (test split and BabySlakh) | 51 | 42 / 2665 (1.6 %) | 1 / 2526 | |
+| RWC-P live bass guitar | 14 | 12 / 746 | 0 / 682 | |
+| RWC-P sequenced electric bass | 7 | 7 / 351 | 0 / 283 | |
+| RWC-P synth bass (programs 38 and up) | 7 | 7 / 410 | 0 / 305 | |
+| `tier_a_struct` synth bass | 6 | 0 / 259 | | |
+| RWC_P037 (the human's example) | 1 | 0 / 86 | | |
+
+- Every kept length off the 808 sets sits on a false kick (an ADTOF kick on a bass note, no
+  true kick within 50 ms) except one Slakh kick: the test runs per kick, and no song-level
+  gate is needed. Slakh's 52 songs have no synth-bass programs (38 or 39), so synth basses
+  are reported from RWC-P and Tier A only.
+- Synth basses fail like bass guitars: struct's saw bass has harmonics, and RWC-P's synth
+  basses pass neither test at a true kick (I did not break down which part fails). Whether a synth bass under a kick should hold is
+  the human's call; today it does not.
+- RWC_P037: the kick at 7.508 s no longer holds 2.26 s. With `lattice.ring` its crash gets
+  1.03 s, ended by its fade (the separated drum stem of `split/work_rwc_p`,
+  the lattice's own cymbal hit at 7.509 s; no truth: RWC-P has no stems) (below).
+
+### Lengths for drums that ring (`m2m.ring` 0.2.1)
+
+With `lattice.ring` set (profile `long_ring`; off in the default profile until the human has
+heard it), each drum hit of a listed class gets the length of its ring-out on the separated
+drum stem. Its time is untouched (invariant 2). The rule (`src/m2m/ring.py`, docstring):
+- **Band level.** STFT (n_fft 512, hop 2.5 ms) power summed over the class's band (cymbal
+  4–16 kHz, hi-hat 6–16 kHz), averaged over 5 ms, in dB. The peak is the maximum over the
+  40 ms after the hit. A peak more than 30 dB under the band's loud level (95th percentile)
+  gets no length: bleed or a ghost note.
+- **The end** is the first of:
+  - `fade`: the level stays (30 ms) 20 dB under the peak (the human's fade rule);
+  - `choke`: from 100 ms after the peak, the level falls 12 dB within 40 ms;
+  - `next_hit`: the next hit of the same class;
+  - the audio's end.
+
+  For the hi-hat, which sits under the cymbal's ring:
+  - its fade threshold is at least 3 dB over the level before the hit;
+  - a cymbal hit more than 30 ms after it ends its ring;
+  - a hi-hat struck within 30 ms of a cymbal hit gets no length.
+- **Bias.** With `end_bias: true`, fade and choke ends move by the class's calibrated end
+  bias. It is off by default because the bias is unstable (below). Next-hit ends are hit
+  times.
+- **Minimum.** Lengths under the class's minimum are dropped: 150 ms, and 300 ms for the
+  hi-hat (below).
+- **The hi-hat is opt-in** (`classes: [cymbal, hihat]`). The default class is the cymbal,
+  meaning crash and ride.
+
+**The classes are not pieces.** The drum detector (ADTOF) names a `cymbal`, not a crash or a
+ride, and a `hihat`, not an open or a closed one. Two limits follow, both measured below:
+- a crash played over a ride pattern ends at the next ride tap;
+- a closed hi-hat that rings as long as an open one gets a length.
+
+**Truth with known ends.**
+- `tier_a_ring`: new, `m2m.synth_ring` 0.1.0, `python -m m2m.synth_ring`, deterministic,
+  `shared/datasets/tier_a_ring`. Three 16-bar songs (rock_120, pop_96, fast_160) with
+  synthesized crash, ride, and open and closed hi-hats over Tier A's kick, snare and bass.
+  Each ringing hit's true end is exact by construction:
+  - its envelope's 20 dB point;
+  - a choke (τ 6 ms);
+  - a pedal closing the open hi-hat at the next hi-hat hit;
+  - or the next hit of the same piece.
+
+  `case.json` lists them: rock_120 has 60 rings (7 fade, 6 choke, 47 next hit), pop_96 has
+  15 (5, 10, 0), and fast_160 has 36 (7, 6, 23).
+- E-GMD (`tier_b_egmd_mix`, 32 items) and the Slakh test split
+  (`tier_b_slakh_test_split`, 32 songs at 44.1 kHz). Each ring-out is measured by the same
+  rules on the true drum stem (clean audio), with no bias, at the true hits. The true
+  pieces come from the MIDI, so the next-hit rule ends a crash at the next crash, not at a
+  ride tap:
+  - E-GMD's TD-17 notes and Slakh's General MIDI notes name crash 1, crash 2, splash,
+    china, ride and hi-hat;
+  - the notes are paired to the truth events by one offset per file, within 3 ms;
+  - hi-hat pedal notes end an open hi-hat;
+  - only open hi-hat notes (46, and E-GMD's 26) ring.
+
+  BabySlakh is band-limited at 8 kHz: its cymbal band is mostly empty, so it is not used.
+
+**Variants** (`scripts/track_e/ring_bench.py`):
+- `clean_class`: the true hits on the true stem with classes only. It isolates the cost of
+  classes instead of pieces; on `tier_a_ring` it is also the rules' own error.
+- `sep_class`: the same on the separated stem (BS-RoFormer SW), adding the separation's
+  cost.
+- `detected`: the lattice's own cymbal and hi-hat events on the separated stem, adding the
+  detector's times, classes, misses and false hits. This is the full pipeline.
+
+Estimates pair with truth hits one to one per class within 50 ms. Recall counts ringing
+truth hits whose estimate has a length; precision counts estimated lengths on ringing truth
+hits; the end tolerances are over the pairs. A truth ring counts if it reaches the class's
+minimum (150 ms, hi-hat 300 ms). Both classes are scored, the hi-hat as when opted in.
+
+**Calibration** (`scripts/track_e/calibrate_ring.py`, `src/m2m/calibration/lattice.ring.json`,
+at 0.2.1). Hits are scored where truth and estimate both end by a fade or a choke, with the
+true hits and classes, on tier_a_ring's separated drum stem (`track_e/work_ring`):
+
+| Class | Bias | Ends | MAD | Case medians | Stable | True stem |
+|---|---|---|---|---|---|---|
+| cymbal | +35.1 ms | 15 | 76.4 ms | rock_120 −52.8, fast_160 +27.0, pop_96 +111.5 ms | no (spread 164 ms) | +111.5 ms (15) |
+| hi-hat | 0 (none measured) | 0 | | | no | |
+
+- The bias is unstable, and the true stem's is larger: it is the set's busy band (hits
+  struck with the crash raise its peak by about 1 dB, and a loud snare tail delays the
+  fade), not the rule or the separator.
+- On E-GMD and Slakh the rule matches its own clean-stem truth at a median of 0 ms. Removing
+  +35 ms there would move every fade and choke end by 35 ms. Tried with ±50 ms on E-GMD's
+  true stem: fade ends within 20 ms fall from 0.98 to 0.00, and choke ends from 0.70 to
+  0.08.
+- So the bias is recorded and listed (`m2m backends`: "not removed:
+  lattice.ring.end_bias") but not removed. `lattice.ring.end_bias: true` removes it.
+- `m2m backends --check` passes.
+
+**Results** (`shared/results/E/ring/<set>__ba914ab.json`; raw ends, as the lattice gives
+them):
+
+| Set | Variant | Class | True rings | Lengths | Recall | Precision | 5 / 10 / 20 / 50 / 100 ms | Signed median |
+|---|---|---|---|---|---|---|---|---|
+| tier_a_ring | `clean_class` | cymbal | 87 | 87 | 1.00 | 1.00 | 0.72 / 0.72 / 0.72 / 0.79 / 0.80 | +0.0 ms |
+| tier_a_ring | `clean_class` | hihat | 10 | 8 | 0.80 | 1.00 | 1.00 / 1.00 / 1.00 / 1.00 / 1.00 | -5.0 ms |
+| tier_a_ring | `sep_class` | cymbal | 87 | 43 | 0.49 | 1.00 | 0.37 / 0.37 / 0.42 / 0.53 / 0.60 | +0.0 ms |
+| tier_a_ring | `sep_class` | hihat | 10 | 8 | 0.80 | 1.00 | 1.00 / 1.00 / 1.00 / 1.00 / 1.00 | -5.0 ms |
+| tier_a_ring | `detected` | cymbal | 87 | 23 | 0.25 | 0.96 | 0.05 / 0.09 / 0.18 / 0.32 / 0.45 | +16.1 ms |
+| tier_a_ring | `detected` | hihat | 10 | 8 | 0.80 | 1.00 | 1.00 / 1.00 / 1.00 / 1.00 / 1.00 | -3.1 ms |
+| E-GMD | `clean_class` | cymbal | 1069 | 1063 | 0.99 | 1.00 | 0.96 / 0.96 / 0.97 / 0.97 / 0.97 | +0.0 ms |
+| E-GMD | `clean_class` | hihat | 19 | 64 | 1.00 | 0.30 | 0.26 / 0.26 / 0.26 / 0.47 / 0.47 | +106.0 ms |
+| E-GMD | `sep_class` | cymbal | 1069 | 1051 | 0.98 | 1.00 | 0.94 / 0.94 / 0.95 / 0.97 / 0.97 | +0.0 ms |
+| E-GMD | `sep_class` | hihat | 19 | 64 | 1.00 | 0.30 | 0.26 / 0.26 / 0.26 / 0.47 / 0.47 | +106.0 ms |
+| E-GMD | `detected` | cymbal | 1069 | 932 | 0.79 | 0.91 | 0.71 / 0.76 / 0.83 / 0.91 / 0.93 | -0.7 ms |
+| E-GMD | `detected` | hihat | 19 | 46 | 0.37 | 0.15 | 0.00 / 0.00 / 0.14 / 0.86 / 0.86 | +31.2 ms |
+| Slakh test | `clean_class` | cymbal | 847 | 842 | 0.99 | 1.00 | 0.93 / 0.93 / 0.93 / 0.93 / 0.93 | +0.0 ms |
+| Slakh test | `clean_class` | hihat | 38 | 86 | 1.00 | 0.44 | 1.00 / 1.00 / 1.00 / 1.00 / 1.00 | +0.0 ms |
+| Slakh test | `sep_class` | cymbal | 847 | 703 | 0.83 | 1.00 | 0.74 / 0.76 / 0.78 / 0.82 / 0.85 | +0.0 ms |
+| Slakh test | `sep_class` | hihat | 38 | 74 | 0.79 | 0.41 | 0.70 / 0.73 / 0.80 / 0.90 / 0.90 | +0.0 ms |
+| Slakh test | `detected` | cymbal | 847 | 1320 | 0.39 | 0.25 | 0.27 / 0.32 / 0.46 / 0.52 / 0.58 | -9.1 ms |
+| Slakh test | `detected` | hihat | 38 | 39 | 0.08 | 0.08 | 0.33 / 0.67 / 0.67 / 0.67 / 0.67 | -10.0 ms |
+
+By true end rule and piece (sep_class, cymbal and hi-hat together):
+| Set | Rule or piece | True rings | Recall | 5 / 10 / 20 / 50 / 100 ms | Signed median |
+|---|---|---|---|---|---|
+| tier_a_ring | choke | 14 | 1.00 | 0.57 / 0.57 / 0.57 / 0.64 / 0.64 | -5.0 ms |
+| tier_a_ring | fade | 19 | 0.79 | 0.00 / 0.00 / 0.13 / 0.33 / 0.40 | +13.3 ms |
+| tier_a_ring | next_hit | 64 | 0.34 | 0.73 / 0.73 / 0.73 / 0.77 / 0.86 | +0.0 ms |
+| tier_a_ring | crash | 21 | 1.00 | 0.00 / 0.00 / 0.10 / 0.29 / 0.33 | +19.0 ms |
+| tier_a_ring | open_hh | 10 | 0.80 | 1.00 / 1.00 / 1.00 / 1.00 / 1.00 | -5.0 ms |
+| tier_a_ring | ride | 66 | 0.33 | 0.73 / 0.73 / 0.73 / 0.77 / 0.86 | +0.0 ms |
+| E-GMD | audio_end | 1 | 1.00 | 0.00 / 0.00 / 0.00 / 0.00 / 0.00 | -6652.7 ms |
+| E-GMD | choke | 74 | 0.93 | 0.62 / 0.64 / 0.68 / 0.78 / 0.78 | +0.0 ms |
+| E-GMD | fade | 102 | 0.93 | 0.78 / 0.80 / 0.87 / 0.94 / 0.95 | +0.0 ms |
+| E-GMD | next_hit | 911 | 0.99 | 0.97 / 0.97 / 0.97 / 0.97 / 0.98 | +0.0 ms |
+| E-GMD | crash1 | 38 | 0.89 | 0.29 / 0.29 / 0.38 / 0.53 / 0.56 | -42.8 ms |
+| E-GMD | crash2 | 16 | 1.00 | 0.38 / 0.44 / 0.44 / 0.62 / 0.62 | -32.3 ms |
+| E-GMD | hihat | 19 | 1.00 | 0.26 / 0.26 / 0.26 / 0.47 / 0.47 | +106.0 ms |
+| E-GMD | ride | 1015 | 0.99 | 0.97 / 0.97 / 0.98 / 0.99 / 0.99 | +0.0 ms |
+| Slakh test | choke | 153 | 0.92 | 0.58 / 0.59 / 0.59 / 0.60 / 0.61 | +0.0 ms |
+| Slakh test | fade | 282 | 0.67 | 0.47 / 0.55 / 0.62 / 0.74 / 0.81 | -2.5 ms |
+| Slakh test | next_hit | 450 | 0.90 | 0.92 / 0.92 / 0.92 / 0.93 / 0.95 | +0.0 ms |
+| Slakh test | crash1 | 80 | 0.94 | 0.35 / 0.37 / 0.40 / 0.43 / 0.49 | -72.3 ms |
+| Slakh test | crash2 | 38 | 0.74 | 0.18 / 0.21 / 0.29 / 0.43 / 0.46 | -201.9 ms |
+| Slakh test | hihat | 38 | 0.79 | 0.70 / 0.73 / 0.80 / 0.90 / 0.90 | +0.0 ms |
+| Slakh test | ride | 706 | 0.82 | 0.82 / 0.84 / 0.85 / 0.88 / 0.91 | +0.0 ms |
+| Slakh test | splash | 23 | 1.00 | 0.70 / 0.70 / 0.70 / 0.91 / 0.96 | +0.0 ms |
+
+- **Cymbal ends on real stems are right where the hit is known.** E-GMD on the separated
+  stem: recall 0.98, precision 1.00, 0.94/0.94/0.95/0.97/0.97 within 5/10/20/50/100 ms.
+  Slakh: 0.83 and 1.00, 0.74 to 0.85.
+- **Crash over ride.** Crash ends are the weak part: within 100 ms, 0.56 (E-GMD crash 1)
+  and 0.49 (Slakh crash 1), against the ride's 0.99 and 0.91. Their signed medians (−43 and
+  −72 ms) show the cause: a ride tap ends the crash early. With pieces, the same rules on
+  the clean stem are the truth itself; the classes cost this.
+- **tier_a_ring's separated stem loses ride taps.** BS-RoFormer puts part of the synthetic
+  ride in `other` (fast_160: 6 of 24 ride taps 60 dB down in the drum stem). Ride recall
+  there is 0.33; real rides keep 0.98 (E-GMD) and 0.82 (Slakh). Its fade ends are
+  poor even on the true stem: 0.24 within 50 ms, 0.29 within 100 ms (choke 0.64, next hit
+  1.00), for the calibration's reasons above.
+- **The full pipeline (`detected`).** On E-GMD: cymbal recall 0.79, precision 0.91, ends
+  0.71 to 0.93.
+  - On Slakh, precision is 0.25: ADTOF on the mix puts 1,260 of its 2,550 cymbal hits at
+    true hi-hat hits, and those take a crash's minimum.
+  - On tier_a_ring, ADTOF finds 7 or 8 cymbal hits per song (recall 0.25).
+
+  Both are the detector's.
+- **The hi-hat (opt-in).**
+  - Without a minimum, closed hi-hats give most lengths: on E-GMD 234 of 349 hi-hat lengths
+    on the true stem, on Slakh 415 of 601 (precision 0.31).
+  - The 300 ms minimum lifts the whole ring precision on the separated stem from 0.83 to
+    0.96 (E-GMD) and from 0.68 to 0.94 (Slakh). The hi-hat's own stays at 0.30 and 0.41.
+  - E-GMD's open hi-hat ends run late (+106 ms median), past the pedal that closes them.
+
+  Hence opt-in.
+- **RWC_P037**, the human's example: the crash at 7.509 s rings 1.03 s (fade).
+
+### Ends at a loose tolerance
+
+End error is the estimate minus the true end, over lengths whose start pairs one to one with
+a true sound's within 50 ms. The fraction within 5/10/20/50/100 ms is given; 100 ms is the
+human's play tolerance. Sources:
+- `scripts/track_e/long_notes.py` (now `end_within_{5,10,20,50,100,200}ms`, by truth class
+  and by estimate kind, with `lattice.bass808` notes apart);
+- `shared/results/E/ends/kick_ends.py` for kicks against the 808 they are one sound with;
+- the ring bench for cymbals.
+
+Result files: `shared/results/E/ends/*__df41a8c.json`, and the ring files below. The charts
+scored here are the `split` profile's charts in the work directories. Their lattice ran
+`m2m.sustain` 0.3.0 (git 1148ec5 and de07f9c):
+- on the 808 set, 0.4.0 keeps every kick length unchanged (227/227, above), so those kick
+  and 808 ends are 0.4.0's;
+- on Slakh, 0.4.0 drops 98.4 % of the kick lengths, so Slakh's kick row shows what 0.4.0
+  removed.
+
+| Lengths | Set | Pairs | 5 ms | 10 ms | 20 ms | 50 ms | 100 ms | Signed median |
+|---|---|---|---|---|---|---|---|---|
+| Kick (one sound with the 808) | 808 set | 225 of 227 | 0.960 | 0.978 | 0.982 | 0.982 | 0.987 | −1.3 ms |
+| 808 note (`lattice.bass808`) | 808 set | 207 | 0.966 | 0.981 | 0.986 | 0.986 | 0.986 | −1.4 ms |
+| Every 808 (truth side: kick or bass note) | 808 set | 232 of 263 | 0.931 | 0.948 | 0.957 | 0.961 | 0.966 | −1.3 ms |
+| Bass note (split, Basic Pitch) | Slakh test split | 3099 | 0.053 | 0.105 | 0.191 | 0.460 | 0.726 | +47.6 ms |
+| Bass note (split, Basic Pitch) | BabySlakh | 1703 | 0.097 | 0.173 | 0.289 | 0.544 | 0.763 | +35.2 ms |
+| Bass note (`lattice.bass808` on an electric bass; 0.3.0, 0.4.0 drops these) | Slakh test split | 357 | 0.154 | 0.387 | 0.672 | 0.894 | 0.958 | +10.4 ms |
+| Kick from a bass guitar (0.3.0; 0.4.0 drops these) | Slakh test split | 649 | 0.146 | 0.265 | 0.427 | 0.733 | 0.917 | +23.2 ms |
+| Cymbal ring-out (`m2m.ring`, true hits) | E-GMD, separated stem | 1051 | 0.938 | 0.941 | 0.951 | 0.967 | 0.970 | 0.0 ms |
+| Cymbal ring-out (`m2m.ring`, true hits) | Slakh test split, separated stem | 702 | 0.741 | 0.761 | 0.776 | 0.818 | 0.849 | 0.0 ms |
+| Cymbal ring-out (full pipeline) | E-GMD | 845 | 0.710 | 0.757 | 0.834 | 0.908 | 0.930 | −0.7 ms |
+| Cymbal ring-out (full pipeline) | Slakh test split | 327 | 0.272 | 0.315 | 0.465 | 0.523 | 0.578 | −9.1 ms |
+| Cymbal ring-out (true hits, exact truth) | tier_a_ring, separated stem | 43 | 0.372 | 0.372 | 0.419 | 0.535 | 0.605 | 0.0 ms |
+
+- 808 ends are sample-tight: the 808's own fade is the end.
+- Cymbal ends on E-GMD and Slakh are measured against the same rule on the clean stem. They
+  measure the separation and the detector, not the rule's own error. That error is
+  tier_a_ring's, measured against exact ends and noisy: 0.54 within 50 ms.
+- Bass-guitar notes end late (+36 to +48 ms median), and only half are within 50 ms. At the
+  human's 100 ms, three in four pass. The split's bass notes are Basic Pitch's (not this
+  stage's). 0.3.0's `lattice.bass808` notes on the same bass guitars ended better (0.96
+  within 100 ms, a twelfth of the notes). 0.4.0 no longer makes them there.
+
+**Proposed BENCHMARK.md change** (for the coordinator to apply on main; exact diff against
+1aba759):
+
+```diff
+--- a/bench/BENCHMARK.md
++++ b/bench/BENCHMARK.md
+@@ -111,6 +111,23 @@
+ Report raw-detector times and refined times separately, so the refinement step can be
+ judged apart from the detector.
+ 
++#### Ends
++
++For events with a length (`duration_samples`): kick and 808 lengths, bass and other notes,
++cymbal ring-outs. Truth with known ends only: synthesized sets (exact by construction) and
++true stems, where each end is measured on the clean audio by the stated rule (MIDI note-offs
++for pitched notes; the 20 dB fade point, a choke or the next hit of the same piece for drums
++that ring). Pair starts one-to-one per class within 50 ms, as above; score the ends of the
++pairs. The human judges a long note's release loosely, at about 100 ms or a fraction of a
++beat, so ends add a 100 ms tolerance: 100 ms is the play tolerance, 5 to 50 ms the
++engineering ones.
++
++| Key | Definition |
++|---|---|
++| `end_within_5ms`, `end_within_10ms`, `end_within_20ms`, `end_within_50ms`, `end_within_100ms` | Fraction of paired lengths whose end is within the tolerance of the true end. Report per class (kick, 808, bass note, cymbal, hi-hat) and per true end rule where the truth has one (fade, choke, next hit). |
++| `end_err_ms_signed_median`, `end_err_ms_median`, `end_err_ms_p95` | Signed median, and median and 95th percentile of the absolute end error (estimate minus truth), over the same pairs. |
++| `length_recall`, `length_precision` | True lengths whose paired estimate has a length; estimated lengths whose start pairs with a true length. A length on a hit whose truth has none (a closed hi-hat, a kick under a bass guitar) counts against precision. |
++
+ ### Charts
+ 
+ | Key | Definition |
+@@ -145,7 +162,8 @@
+ | `presence_precision`, `presence_recall` | Over (song, part): charted versus playing (at least 16 truth onsets). |
+ | `lane_contour_agreement`, `lane_reversal_rate` | Successive single-note onsets where the true pitch moves: the lane moves the same way; the opposite way. |
+ | `drum_lane_accuracy` | Drum notes whose lane's kit piece sounds at that onset. |
+-| `part_hold_precision_*ms`, `part_hold_recall_*ms`, `part_sustain_coverage`, `part_hold_spill` | Track C's hold metrics (`m2m.chartmetrics`: a hold matches a sustained truth sound whose onset is within the tolerance of its start and whose end is within max(100 ms, 20 %) of its end; recall over sounds at least the tier's minimum length), with a chart's holds matched only to its own part's sustained sounds, and a drum chart's kick holds to the bass part's (the 808 or bass note the kick starts). |
++| `part_hold_precision_*ms`, `part_hold_recall_*ms`, `part_sustain_coverage`, `part_hold_spill` | Track C's hold metrics (`m2m.chartmetrics`: a hold matches a sustained truth sound whose onset is within the tolerance of its start and whose end is within max(100 ms, 20 %) of its end; recall over sounds at least the tier's minimum length), with a chart's holds matched only to its own part's sustained sounds, and a drum chart's kick holds to the bass part's (the 808 or bass note the kick starts), and its cymbal and hi-hat holds to the drum part's ringing hits (Ends). |
++| `part_hold_end_within_5ms` ... `part_hold_end_within_100ms` | Of the holds matched by start alone (the onset tolerance, no end condition): fraction whose end is within each tolerance of the true end, at 5, 10, 20, 50 and 100 ms. |
+ 
+ ### Cost and licence
+ 
+```
+
+### What is left (version 2)
+
+- **Crash over ride.** With classes only, a crash's ring ends at the next ride tap: the
+  cymbal class is one lane of hits. The rules themselves are right when they know the
+  pieces (`clean_class` against piece truth, above). The remedy is a crash/ride split:
+  - from the detector (a model with crash and ride classes), or
+  - from the hit's own spectrum (a crash is broadband and louder than a ride tap: the next
+    cymbal hit ends a ring only if it rises over it by enough).
+
+  I did not try the second: the rise of a ride tap over a crash's ring (Slakh median 5 dB,
+  10th percentile 2 dB) overlaps a cymbal re-struck over its own ring (median 25 dB, 10th
+  percentile 5 dB), so it needs its own measurement.
+- **Open versus closed hi-hat.** By level alone they overlap at every delay after the peak.
+  On Slakh, 9 % of closed hi-hats (411 of 4,367, in 17 of 24 songs) ring 150 ms or more,
+  with the same length spread as open ones. The 300 ms minimum fixes E-GMD but not Slakh.
+  On E-GMD the open hi-hat's end is late: the truth's pedal notes close it, and the level
+  shows no choke there. An open-hi-hat class (and the pedal) from the drum detector would
+  fix both. Until then the hi-hat is opt-in.
+- **The detector's cymbals on Slakh.** ADTOF on the Slakh mixes puts 1,260 of its 2,550
+  `cymbal` hits on true hi-hat hits, so detected cymbal precision is 0.25 there (E-GMD 0.91).
+  That is the drum detector's error, not the ring rule's.
+- **No held-out set for the hi-hat minimum.** 300 ms was read off E-GMD and the Slakh test
+  split, the sets it is scored on.
+- **Ears.** Neither the crash lengths nor the absence of kick lengths under bass guitars has
+  been heard by the human. A clip pair (RWC_P037 at 7.5 s with `long_ring`, and bladee) would
+  settle `lattice.ring`'s default.
+
+### Changes outside the events stage (version 2)
+
+- `src/m2m/lattice.py`: the `ring` setting (`None` by default) and the call after
+  `m2m.sustain`; the stats carry `ring`.
+- `src/m2m/pipeline.py`: the `lattice.ring` model in the provenance when `ring` is set (with
+  a notice if its bias is not measured). The lattice cache key includes the ring code,
+  version and biases.
+- `src/m2m/cli.py`: `m2m backends` lists `lattice.ring` with its per-class end bias;
+  `--check` checks its calibration.
+- `src/m2m/synth_ring.py` (new): the `tier_a_ring` generator.
+- `profiles/long_ring.yaml` (new): the default plus `lattice.ring: {}`.
+- Mine:
+  - `src/m2m/sustain.py` 0.4.0 (the one-sound test);
+  - `lattice.bass808` 0.5.0 (recalibrated);
+  - `src/m2m/ring.py` 0.2.0 and its calibration `src/m2m/calibration/lattice.ring.json`;
+  - scripts `kick808_bench.py`, `ring_bench.py` and `calibrate_ring.py`, and `long_notes.py`'s
+    end tolerances;
+  - tests for the one-sound test, the ring rules, the lattice setting and the synthetic truth.
+- Nothing in `spec/`, `bench/BENCHMARK.md` (the change above is a proposal), `chartmetrics`,
+  `splitmetrics`, `split_bench` or the selectors changed.
+
+### Reproducing (version 2)
+
+```sh
+# Kick lengths only from an 808 (work directories as listed in the script):
+python scripts/track_e/kick808_bench.py --out shared/results/E/kick808/<UTC>_<sha>.json
+# The cymbal set, its separation and lattice, and the ring calibration (the separator takes
+# the heavy lock itself: do not wrap these in flock):
+python -m m2m.synth_ring
+m2m bench --profile long_ring --dataset shared/datasets/tier_a_ring --variants flac --track E \
+  --variant long_ring --keep-work shared/cache/track_e/work_ring --reuse-work
+python scripts/track_e/calibrate_ring.py --work shared/cache/track_e/work_ring
+# Ring-out ends (add --bias to remove the calibrated end bias, as the lattice does):
+python scripts/track_e/ring_bench.py --dataset tier_a_ring --work shared/cache/track_e/work_ring --out R.json
+python scripts/track_e/ring_bench.py --dataset tier_b_egmd_mix --work shared/cache/phase2/work --out R.json
+python scripts/track_e/ring_bench.py --dataset tier_b_slakh_test_split --work shared/cache/split/work_slakh_test_sep --out R.json
+# Kick, 808 and bass ends:
+python scripts/track_e/long_notes.py --dataset shared/datasets/tier_a_808 --work shared/cache/track_e/work_split808 --profile split --variants flac --out R.json
+python scripts/track_e/long_notes.py --dataset shared/datasets/tier_b_slakh_test_split --work shared/cache/split/work_slakh_test_sep --profile split --variants flac --out R.json
+python shared/results/E/ends/kick_ends.py shared/datasets/tier_a_808 shared/cache/track_e/work_split808
+```
+
+Result files (version 2), under `shared/results/E/`:
+- `kick808/20261210T204856Z_96d49b9.json`: the one-sound test by group;
+- `ring/<set>__ba914ab.json` (and `.log`): the ring bench on tier_a_ring, E-GMD and the Slakh
+  test split;
+- `long_ring/20261210T235734Z_ba914ab.json`: `m2m bench --profile long_ring` on tier_a_ring
+  (the gates pass; the lengths are scored by the ring bench);
+- `ends/long_notes__{a808,babyslakh,slakh_test}__df41a8c.json`,
+  `ends/kick_ends__a808__df41a8c.json` and `ends/kick_ends.py`: kick, 808 and bass ends.

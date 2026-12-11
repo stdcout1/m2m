@@ -60,7 +60,7 @@ from pathlib import Path
 
 import numpy as np
 
-from m2m import dsp, sustain
+from m2m import dsp, ring, sustain
 from m2m.audio import CanonicalAudio, read_pcm16
 from m2m.stages import BackendInfo, Bias, load_bias
 from m2m.timebase import BarGrid, TempoMap, fraction_to_beat
@@ -94,6 +94,9 @@ DEFAULTS = {
     # Track E, long notes: a hit of a listed class takes the length of the sound it starts on
     # a stem (an 808 under a kick). None: off. Settings in m2m.sustain.DEFAULTS.
     "sustain": None,
+    # Track E, long notes: a hit of a drum that rings (crash, ride, open hi-hat) takes the
+    # length of its ring-out on the drum stem. None: off. Settings in m2m.ring.DEFAULTS.
+    "ring": None,
 }
 
 REFINE_INFO = BackendInfo(
@@ -181,6 +184,7 @@ def settings(overrides: dict | None) -> dict:
         if s["timing_source"] not in ("stem", "stem_band"):
             raise ValueError("timing_level_gate_db gates timing_source stem or stem_band only")
     s["sustain"] = sustain.settings(s["sustain"])
+    s["ring"] = ring.settings(s["ring"])
     return s
 
 
@@ -525,6 +529,9 @@ def build_layers(
                 split, stems, audio.num_samples, sr, cfg["sustain"], merged_models
             )
         split.sort(key=lambda e: (e["sample"], e["stem"], e["class"], e["source"], e["raw_sample"]))
+    ring_stats = None
+    if cfg["ring"] is not None:  # track E: ring-outs of drums that ring (m2m.ring)
+        ring_stats = ring.apply(primary, stems, audio.num_samples, sr, cfg["ring"])
     snapper = Snapper(tempo_map, sr, cfg, audio.num_samples)
     s_primary = [e["sample"] for e in primary]
     s_split = [e["sample"] for e in split]
@@ -577,6 +584,7 @@ def build_layers(
         ),
         "stem_offset_ms": stem_offset_ms if chosen is not None else None,
         "sustain": sustain_stats,
+        "ring": ring_stats,
         "settings": cfg,
     }
     return events, split_events, stats

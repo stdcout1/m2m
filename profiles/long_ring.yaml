@@ -1,0 +1,25 @@
+# Track E, version 2: the default with lengths for drums that ring (m2m.ring). Each crash, ride
+# and open hi-hat hit (cymbal and hihat events) carries its ring-out on the drum stem: until it
+# falls 20 dB under its peak, a choke, or the next hit of its class (a cymbal's next hit ends a
+# hi-hat's ring too). Closed hi-hats ring under min_ms and stay taps. No new onsets: the events
+# are the default's, so their timing is unchanged. Whether a drum length becomes a hold is the
+# selector's (track C: hold_drum_classes). docs/tracks/E.md, "Lengths for drums that ring".
+# The full lattice block is repeated because `extends` replaces a key, it does not merge it.
+name: long_ring
+extends: default
+description: the default; crash, ride and open hi-hat hits carry their ring-out on the drum stem (m2m.ring).
+lattice:
+  tau_ms: 12
+  divisors: [1, 2, 3, 4, 6, 8, 12, 16]
+  min_step_tau: 3
+  merge_ms: 20
+  refine_window_ms: 30
+  timing_source: stem_band
+  timing_band_floor_db: -20
+  timing_level_gate_db: 15
+  refine_classes: [kick, snare, hihat, cymbal, tom, click]
+  sustain:
+    classes: [kick]
+    stem: bass
+    bass_events: true
+  ring: {}

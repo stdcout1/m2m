@@ -38,11 +38,20 @@ false alarm. Keys:
 - recall, precision: a truth sound is found when an estimate starts within 50 ms of it, or
   within 250 ms for a soft truth class. end_recall, end_precision: found with the end within
   max(50 ms, 20 % of the true duration) (mir_eval's offset rule).
-- end_err_ms_{median,p95} (absolute), end_err_ms_signed_median, end_within_{50,100,200}ms,
-  end_within_mir: over found pairs of the subset's truth.
+- end_err_ms_{median,p95} (absolute), end_err_ms_signed_median,
+  end_within_{5,10,20,50,100,200}ms, end_within_mir: over found pairs of the subset's truth.
+  The human judges a long note's release loosely, about 100 ms or a fraction of a beat
+  (2026-12-10): 100 ms is the play tolerance, 5 to 50 ms the engineering ones.
 - onset_err_ms_*: signed onset error of found pairs, struck and soft truth apart.
-- by_class: per truth family/class: n, recall, end_within_mir, signed median end error.
-- by_est: per estimated stem/class: n, precision.
+- by_class: per truth family/class: n, recall, end_within_mir, signed median end error,
+  end_within_{5,10,20,50,100}ms.
+- by_est: per estimated stem/class (a bass-stem 808 note of m2m.sustain, source
+  lattice.bass808, as `bass/note/bass808`): n, precision, and over its found pairs of the
+  subset's truth: n_pairs, end_within_{5,10,20,50,100}ms, signed median end error.
+
+Drums that ring (cymbal and hihat lengths, m2m.ring) are their own family, `cymbals`, against
+the truth's cymbal and hihat lengths (track E's tier_a_ring); scripts/track_e/ring_bench.py
+scores them in full.
 """
 
 from __future__ import annotations
@@ -69,9 +78,13 @@ SOFT_WINDOW_MS = 250.0
 MERGE_MS = 30.0
 FAMILY = {"bass": "bass", "drums": "drums"}
 DRUM_CLASSES = {"kick", "snare", "hihat", "cymbal", "tom", "click"}
+RING_CLASSES = {"cymbal", "hihat"}  # m2m.ring's lengths: the drum's own ring-out
+END_TOLS = (5, 10, 20, 50, 100)
 
 
 def family(stem: str, cls: str, drum_sustain_stem: str = "bass") -> str:
+    if stem == "drums" and cls in RING_CLASSES:
+        return "cymbals"
     if cls in DRUM_CLASSES:
         stem = drum_sustain_stem
     return FAMILY.get(stem, "melodic")
@@ -186,6 +199,8 @@ def est_sounds(
         r = {
             "stem": e["stem"],
             "class": e["class"],
+            "kind": f"{e['stem']}/{e['class']}"
+            + ("/bass808" if "lattice.bass808" in e.get("source", "") else ""),
             "onset": e["sample"],
             "end": e["sample"] + e["duration_samples"],
             "family": family(e["stem"], e["class"], drum_sustain_stem),
@@ -245,7 +260,7 @@ def score(songs: list[tuple[list[dict], list[dict], int]], min_beats: float) -> 
     n_t = n_e = n_ts = n_es = found_t = found_e = end_t = end_e = 0
     end_err, end_ok, on_struck, on_soft = [], [], [], []
     by_class: dict[str, list] = defaultdict(lambda: [0, 0, 0, []])
-    by_est: dict[str, list] = defaultdict(lambda: [0, 0])
+    by_est: dict[str, list] = defaultdict(lambda: [0, 0, []])
     for tg, eg, sr in songs:
         lt = [g["beats"] >= min_beats for g in tg]
         le = [g["beats"] >= min_beats for g in eg]
@@ -261,7 +276,7 @@ def score(songs: list[tuple[list[dict], list[dict], int]], min_beats: float) -> 
                 by_class[f"{g['family']}/{g['class']}"][1] += 1
         for j, g in enumerate(eg):
             if le[j]:
-                by_est[f"{g['stem']}/{g['class']}"][1] += 1
+                by_est[g["kind"]][1] += 1
         for i, j in pairs(tg, eg, sr):
             t, e = tg[i], eg[j]
             err = (e["end"] - t["end"]) * 1000.0 / sr
@@ -269,9 +284,10 @@ def score(songs: list[tuple[list[dict], list[dict], int]], min_beats: float) -> 
             if le[j]:
                 found_e += 1
                 end_e += ok
-                by_est[f"{e['stem']}/{e['class']}"][0] += 1
+                by_est[e["kind"]][0] += 1
             if not lt[i]:
                 continue
+            by_est[e["kind"]][2].append(err)
             found_t += 1
             end_t += ok
             end_err.append(err)
@@ -297,7 +313,7 @@ def score(songs: list[tuple[list[dict], list[dict], int]], min_beats: float) -> 
         out["end_err_ms_median"] = float(np.median(a))
         out["end_err_ms_p95"] = float(np.percentile(a, 95))
         out["end_err_ms_signed_median"] = float(np.median(end_err))
-        for w in (50, 100, 200):
+        for w in (*END_TOLS, 200):
             out[f"end_within_{w}ms"] = float(np.mean(a <= w))
         out["end_within_mir"] = float(np.mean(end_ok))
     for name, v in (("struck", on_struck), ("soft", on_soft)):
@@ -310,14 +326,26 @@ def score(songs: list[tuple[list[dict], list[dict], int]], min_beats: float) -> 
             "recall": v[0] / v[1] if v[1] else None,
             "end_within_mir": v[2] / v[0] if v[0] else None,
             "end_err_ms_signed_median": float(np.median(v[3])) if v[3] else None,
+            **_within(v[3]),
         }
         for c, v in sorted(by_class.items())
     }
     out["by_est"] = {
-        c: {"n": v[1], "precision": v[0] / v[1] if v[1] else None}
+        c: {
+            "n": v[1],
+            "precision": v[0] / v[1] if v[1] else None,
+            "n_pairs": len(v[2]),
+            "end_err_ms_signed_median": float(np.median(v[2])) if v[2] else None,
+            **_within(v[2]),
+        }
         for c, v in sorted(by_est.items())
     }
     return out
+
+
+def _within(errs: list[float]) -> dict:
+    a = np.abs(errs)
+    return {f"end_within_{w}ms": float(np.mean(a <= w)) if len(a) else None for w in END_TOLS}
 
 
 def est_summary(sounds: list[dict], sr: int) -> dict:

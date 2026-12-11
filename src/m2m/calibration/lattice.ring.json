@@ -1,0 +1,89 @@
+{
+  "model_id": "lattice.ring",
+  "version": "0.2.1",
+  "bias_ms": 35.079,
+  "bias_samples_at_44100": 1547,
+  "n": 15,
+  "mad_ms": 76.417,
+  "spread_between_cases_ms": 164.286,
+  "stable": false,
+  "classes": {
+    "cymbal": {
+      "bias_ms": 35.079,
+      "n": 15,
+      "mad_ms": 76.417,
+      "p95_abs_dev_ms": 142.619,
+      "spread_between_cases_ms": 164.286,
+      "stable": false,
+      "per_case": {
+        "fast_160": {
+          "n": 4,
+          "median_ms": 27.029
+        },
+        "pop_96": {
+          "n": 7,
+          "median_ms": 111.497
+        },
+        "rock_120": {
+          "n": 4,
+          "median_ms": -52.789
+        }
+      },
+      "true_stem": {
+        "bias_ms": 111.497,
+        "n": 15
+      }
+    },
+    "hihat": {
+      "bias_ms": 0.0,
+      "n": 0,
+      "mad_ms": null,
+      "p95_abs_dev_ms": null,
+      "spread_between_cases_ms": null,
+      "stable": false,
+      "per_case": {},
+      "true_stem": {
+        "bias_ms": null,
+        "n": 0
+      },
+      "note": "no fade or choke ends in the set: no bias removed"
+    }
+  },
+  "data": {
+    "dataset": "tier_a_ring@0.1.0",
+    "items_sha256": "cfc3412d6e4e31e38bda69ff8c8af132c7147d92f328f3c395208a4e53989b6e",
+    "variant": "flac",
+    "stems": "stems.bs_roformer_sw (separated)",
+    "settings": {
+      "classes": ["cymbal"],
+      "stem": "drums",
+      "bands_hz": {
+        "cymbal": [4000.0, 16000.0],
+        "hihat": [6000.0, 16000.0]
+      },
+      "n_fft": 512,
+      "hop_ms": 2.5,
+      "smooth_ms": 5.0,
+      "attack_ms": 40.0,
+      "active_db": 30.0,
+      "fade_db": 20.0,
+      "under": {
+        "hihat": ["cymbal"]
+      },
+      "under_ms": 30.0,
+      "floor_ms": [-80.0, -5.0],
+      "floor_db": 3.0,
+      "hold_ms": 30.0,
+      "choke_db": 12.0,
+      "choke_ms": 40.0,
+      "choke_guard_ms": 100.0,
+      "min_ms": 150.0,
+      "min_ms_by_class": {
+        "hihat": 300.0
+      }
+    },
+    "code_sha256": "2b0e850de727c65942bc545deecdbc12e75cfba1d57f3d30da20879b2e2e4dc5"
+  },
+  "method": "per ringing hit of the set whose true end is a fade or a choke and which m2m.ring ends the same way: m2m.ring.lengths with no bias at the true hits (classes only) on the separated drum stem; each class's median of (end - true end). bias_ms is the cymbal class's; true_stem: the same on the true drum stem.",
+  "created_utc": "2026-12-10T23:52:33Z"
+}
