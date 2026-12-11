@@ -39,6 +39,15 @@ VARIANTS = {
     "pulse_lead": ("v3_layered", {"mix_rule": "pulse_lead"}),
 }
 C_RULES = ("layered", "prominent", "pulse_changes", "melody", "pulse_lead")
+# The same rules with the `other` stem (pads, synths) charted as a part. split leaves it out on
+# purpose: it fails its Tier A timing gate (docs/tracks/SPLIT.md, "Not solved"; 58ee217). Its
+# Basic Pitch events are in every cached lattice, so this is a replay too. A diagnostic of
+# where the whole-song charts' gap is, never a candidate on closeness alone.
+SPLIT_PARTS = ["drums", "bass", "guitar", "piano", "vocals"]
+for _r in C_RULES:
+    _prof, _params = VARIANTS[_r]
+    VARIANTS[f"{_r}+other"] = (_prof, {**_params, "instruments": [*SPLIT_PARTS, "other"]})
+OTHER_VARIANTS = tuple(f"{r}+other" for r in C_RULES)
 
 
 def variant_profile(name: str):
