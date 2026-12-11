@@ -90,7 +90,15 @@ from m2m.paths import shared_dir  # noqa: E402
 
 TOLS = (5, 10, 20, 50, 100)
 CRASH = {"crash", "crash1", "crash2", "splash", "china"}
-PIECE_SETS = ("tier_b_rock", "tier_b_rock_live", "tier_b_rwc_p_split")
+PIECE_SETS = (
+    "tier_b_rock",
+    "tier_b_rock_live",
+    "tier_b_rwc_p_split",
+    # held out (version 5): no cue of m2m.ring was read off them
+    "tier_b_pop",
+    "tier_b_electronic",
+    "tier_b_rap",
+)
 # a truth crash with more than RUN_MAX other truth cymbal hits within RUN_S either side is in a
 # run (a crash ridden like a ride, or struck among ride taps); otherwise it is an accent
 RUN_S, RUN_MAX = 1.0, 2
@@ -502,6 +510,11 @@ def main() -> None:
         default="iso",
         help="bound a true crash ring by the crash note alone (crash_iso.py; B's renders only)",
     )
+    ap.add_argument(
+        "--stems",
+        default="bs_roformer_sw",
+        help="the stems backend whose drum stem is measured (oracle: the true stems)",
+    )
     ap.add_argument("--out", required=True)
     ap.add_argument("--dump", help="also write every scored row (JSON) here")
     a = ap.parse_args()
@@ -536,7 +549,7 @@ def main() -> None:
         clean = mono(clean_path)[0] if clean_path.exists() else None
         has_ends = has_ends and clean is not None
         w = items[case]
-        sep_path = w / "10_stems" / "bs_roformer_sw" / "drums.flac"
+        sep_path = w / "10_stems" / a.stems / "drums.flac"
         if not sep_path.exists():
             print(f"{case}: no separated drum stem in {w}", flush=True)
             continue
@@ -662,6 +675,7 @@ def main() -> None:
         "ring_version": ring.VERSION,
         "settings": cfg,
         "truth_bound": a.truth_bound if iso is not None else None,
+        "stems": a.stems,
         "end_bias_removed": biases,
         "variants": {v: summarize(r) for v, r in rows.items()},
         "crash": {v: crash_score(r, minutes, has_ends) for v, r in rows.items()},
