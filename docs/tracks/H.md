@@ -485,6 +485,16 @@ It ends with four questions for the human:
     Hero.
 - **osu!:** `tier_h_osu` (60 songs), built content-blind from `shared/datasets/osu/` (above).
 
+## Questions from the scorecard (deliverable 3)
+
+1. **Which game should the 4-key chart feel like?** StepMania's chord share stays under 16 %
+   and falls with the tier; osu!mania 4K's rises to 24 to 65 % at expert. `pattern`'s tuning
+   needs one band as its target (the other reported beside it), or a choice per tier.
+2. **Drum flams:** each drum piece is timed on its own band, so one beat's chord lands a few
+   ms apart. Should the exporter or the lattice merge them?
+3. **Equal weights tie every variant (0.86 on StepMania).** Keep them and decide by the
+   headlines and gates, as the plan says, or weight timing and playability as gates?
+
 ## Questions from the sets, for the coordinator
 
 From [H/bms.md](H/bms.md):
