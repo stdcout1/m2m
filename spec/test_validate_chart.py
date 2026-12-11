@@ -70,10 +70,13 @@ def test_violations_are_caught(rule, mutate):
     assert any(e.startswith(rule) for e in errors), errors
 
 
-def _ride_chart(doc, cls):
-    """A drums `ride` piece chart of one drum event, made of class `cls`."""
+def _ride_chart(doc, cls, name="ride"):
+    """A drums `ride` piece chart of one drum event, made of class `cls`, named `name` (its
+    `cymbal` field; None: not named)."""
     ev = next(e for e in doc["events"] if e["stem"] == "drums")
     ev["class"] = cls
+    if name is not None:
+        ev["cymbal"] = name
     chart = copy.deepcopy(doc["charts"][0])
     chart.update(id="drums.ride.easy", instrument="drums", piece="ride")
     chart.pop("lanes", None)
@@ -81,10 +84,21 @@ def _ride_chart(doc, cls):
     doc["charts"].append(chart)
 
 
-def test_a_ride_piece_chart_plays_cymbal_hits():
+def test_a_ride_piece_chart_plays_cymbal_hits_named_rides():
     assert errors_after(lambda d: _ride_chart(d, "cymbal")) == []
-    errors = errors_after(lambda d: _ride_chart(d, "kick"))
+    errors = errors_after(lambda d: _ride_chart(d, "kick", None))
     assert any(e.startswith("I9") and "'cymbal'" in e for e in errors), errors
+    for name in ("crash", None):
+        errors = errors_after(lambda d, name=name: _ride_chart(d, "cymbal", name))
+        assert any(e.startswith("I9") and "not named a ride" in e for e in errors), errors
+
+
+def test_only_a_cymbal_event_is_named_crash_or_ride():
+    def name_a_kick(d):
+        next(e for e in d["events"] if e["class"] == "kick")["cymbal"] = "crash"
+
+    errors = errors_after(name_a_kick)
+    assert any(e.startswith("I5") and "field cymbal" in e for e in errors), errors
 
 
 def test_beat_round_trip_and_canonical_form():

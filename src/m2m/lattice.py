@@ -663,6 +663,8 @@ def _event(e: dict, snap: tuple[Fraction, int, int, bool], snapper: Snapper, eid
             ev["end_beat"] = fraction_to_beat(end)
     ev["stem"] = e["stem"]
     ev["class"] = e["class"]
+    if e.get(ring.LABEL_KEY):  # a cymbal hit's name, crash or ride (m2m.ring 0.4)
+        ev[ring.LABEL_KEY] = e[ring.LABEL_KEY]
     if e.get("pitch_midi") is not None:
         ev["pitch_midi"] = int(e["pitch_midi"])
     ev["strength"] = _clamp01(e["strength"])

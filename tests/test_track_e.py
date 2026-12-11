@@ -712,8 +712,8 @@ def test_ring_031_ends_a_crash_struck_again_where_the_band_stops_falling_or_at_t
 
 def test_lattice_names_each_cymbal_hit_for_the_ride_lane(tmp_path):
     """m2m.ring 0.4 through the lattice: every cymbal event is named crash or ride in the
-    lattice stats (ring -> cymbal -> {event id: name}), where m2m.split reads them; the events
-    themselves carry no `cymbal` field until the contract has it. The crash holds, the rides
+    lattice stats (ring -> cymbal -> {event id: name}), where m2m.split reads them, and in
+    each cymbal event's `cymbal` field (spec/FORMAT.md). The crash holds, the rides
     under it stay taps."""
     import dataclasses
     import json
@@ -750,7 +750,8 @@ def test_lattice_names_each_cymbal_hit_for_the_ride_lane(tmp_path):
     assert [names[e["id"]] for e in cy] == ["crash"] + ["ride"] * len(rides)
     assert cy[0].get("duration_samples", 0) > 0.5 * SR
     assert not any("duration_samples" in e for e in cy[1:])
-    assert not any(ring.LABEL_KEY in e for e in events)  # not in the contract yet
+    assert all(e[ring.LABEL_KEY] == names[e["id"]] for e in cy)  # the event field, too
+    assert not any(ring.LABEL_KEY in e for e in events if e["class"] != "cymbal")
     assert stats["ring"]["crash"]["n_crash"] == 1 and stats["ring"]["crash"]["n_ride"] == 11
     work = tmp_path / "work"
     (work / "35_lattice").mkdir(parents=True)

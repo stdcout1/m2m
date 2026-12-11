@@ -158,6 +158,8 @@ def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[
             err(f"I5 {path}: sample {e['sample']} outside the audio")
         if e["source"] not in models:
             err(f"I5 {path}: source {e['source']!r} missing from provenance.models")
+        if "cymbal" in e and e["class"] != "cymbal":
+            err(f"I5 {path}: field cymbal on a {e['class']!r} event")
 
         beat = beat_to_fraction(e["beat"])
         divisor = e["snap_divisor"]
@@ -229,6 +231,9 @@ def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[
                     cls = events_by_id[eid]["class"] if eid in events_by_id else want
                     if cls != want:
                         err(f"I9 {npath}: event {eid!r} is a {cls!r}, not {want!r}")
+                    named = events_by_id[eid].get("cymbal") if eid in events_by_id else piece
+                    if piece == "ride" and named != "ride":
+                        err(f"I9 {npath}: event {eid!r} is not named a ride (cymbal: {named!r})")
             if n_lanes is not None and n["lane"] is not None and n["lane"] >= n_lanes:
                 err(f"I9 {npath}: lane {n['lane']} not below lanes.count {n_lanes}")
             pair = (n["event"], n["lane"])

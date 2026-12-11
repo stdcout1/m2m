@@ -162,6 +162,7 @@
         "stem": { "enum": ["mix", "drums", "bass", "vocals", "other", "guitar", "piano"] },
         "class": { "description": "Recommended vocabulary in FORMAT.md, e.g. kick, snare, hihat, tom, cymbal, note, vocal_note, onset.", "type": "string", "minLength": 1 },
         "pitch_midi": { "type": "integer", "minimum": 0, "maximum": 127 },
+        "cymbal": { "description": "On a cymbal event (class cymbal) only: the hit's piece, where the pipeline names it. Absent: not named (played as a crash).", "enum": ["crash", "ride"] },
         "strength": { "$ref": "#/$defs/unit" },
         "confidence": { "$ref": "#/$defs/unit" },
         "timing_confidence": { "$ref": "#/$defs/unit" },
