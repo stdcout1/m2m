@@ -56,9 +56,10 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    - `hold_density_floor` (a share, or null): the tier replaces the taps inside its holds as
      a `hold_replace_tiers` tier does, without the score test: holds go in score order while
      the tier keeps at least that share of the notes it had before holds;
-   - `hold_absorb`: a drum hold continues through inner hits of the held event's class (a kick
-     inside a kick's 808, the hold's own lane; 1.3.1: drum holds only, a pitched note inside a
-     pitched hold is a new note). With `lanes`, those events are dropped and the
+   - `hold_absorb`: a drum hold continues through inner hits on its own kit lane, which is the
+     held event's class (a kick inside a kick's 808; 1.3.1: drum holds only, a pitched note
+     inside a pitched hold is a new note). With `ride_lane` (1.4.1) a ride is its own piece on
+     the hi-hat's lane: a crash's hold does not absorb it, and a ride never holds. With `lanes`, those events are dropped and the
      rest stay (other lanes); a note left without events goes. Easier tiers drop them too, so
      each tier's events stay a subset of the next's, and a dropped event never holds. In a
      single-lane replace tier, an inner note with such an event costs nothing in the score
@@ -90,7 +91,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 
-from m2m import ladder
+from m2m import ladder, split
 from m2m.jsonio import write_json
 from m2m.ladder import ladder_targets
 from m2m.stages import BackendInfo, SelectorBackend, StageInputs, register
@@ -202,13 +203,17 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
+        # 1.4.2: with `ride_lane`, a tier with no second lane (`hold_overlap: none`) absorbs
+        #        by class as before (easy changes only lanes);
+        # 1.4.1: `ride_lane` (a ride never holds; a drum hold absorbs the hits on its own kit
+        #        lane, which without it is its own class: the same charts without it);
         # 1.4.0: `ladder` (tier targets from the song's activity), a tier with `all` takes
         #        every eligible position, `alloc_rounding: total`, `hold_require` (the same
         #        charts without them);
         # 1.3.1: hold_absorb on drum holds only (the same charts without it);
         # 1.3.0: hold_density_floor, hold_absorb, hold_refill, per-tier hold_budget (the same
         # charts without them)
-        version="1.4.0",
+        version="1.4.2",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -253,6 +258,9 @@ class HeuristicSelector(SelectorBackend):
         "hold_budget": False,  # replace tiers: a hold displaces at least the notes it counts for
         "hold_density_floor": None,  # per tier: replace inner taps down to this share of notes
         "hold_absorb": False,  # per tier: holds continue through inner hits of their class
+        # 1.4.1: the ride is its own kit piece on the hi-hat's lane (m2m.split, track E's E20):
+        # it never holds, and a crash's hold does not absorb it (holds absorb their own lane)
+        "ride_lane": False,
         "hold_refill": False,  # per tier: take back the displaced taps' count per phrase
         "sustain_only": [],
     }
@@ -664,7 +672,9 @@ class HeuristicSelector(SelectorBackend):
         if "end_beat" not in e:
             return False
         if e["class"] in DRUM_CLASSES:
-            if e["class"] not in set(self.params["hold_drum_classes"]):
+            # its kit piece (a crash is the cymbal; with ride_lane a ride is `ride`)
+            piece = split.drum_piece(e, bool(self.params["ride_lane"])) or e["class"]
+            if piece not in set(self.params["hold_drum_classes"]):
                 return False
             need = (self.params["hold_require"] or {}).get(e["class"]) or {}
             return all(e.get(k) == v for k, v in need.items())
@@ -903,7 +913,7 @@ class HeuristicSelector(SelectorBackend):
                 if inside and soak and lanes:
                     for b in inside:
                         soaked[b] |= {
-                            e["id"] for e in notes[b].events if e["class"] == s.hold["class"]
+                            e["id"] for e in notes[b].events if self._same_pad(e, s.hold, lanes)
                         }
                 if inside and not lanes:
                     if replace:
@@ -912,7 +922,10 @@ class HeuristicSelector(SelectorBackend):
                         displaced += math.fsum(
                             notes[b].score
                             for b in inside
-                            if not (soak and self._has_class(notes[b], s.hold["class"]))
+                            if not (
+                                soak
+                                and any(self._same_pad(e, s.hold, lanes) for e in notes[b].events)
+                            )
                         )
                     elif p["hold_truncate"] and inside[0] - s.beat >= min_len:
                         end = inside[0]
@@ -951,9 +964,18 @@ class HeuristicSelector(SelectorBackend):
         gone = {b: ids for b, ids in gone.items() if b in notes and ids}
         return sorted(notes.values(), key=lambda s: s.beat), held, gone
 
-    @staticmethod
-    def _has_class(slot: Slot, cls: str) -> bool:
-        return any(e["class"] == cls for e in slot.events)
+    def _same_pad(self, e: dict, held: dict, lanes: bool = True) -> bool:
+        """Whether a hit sounds on a drum hold's own pad, which the hold absorbs: its kit lane
+        (m2m.split.drum_lane: its class, with ride_lane a ride on the hi-hat's), or its class
+        for a drum without a kit lane. In a tier with no second lane (`hold_overlap: none`,
+        `lanes` False) every note inside a hold goes anyway, and a hit of the held class
+        costs the hold nothing (a ride under a crash's ring), as without ride_lane: the
+        option changes only what a second lane can carry."""
+        ride = bool(self.params["ride_lane"]) and lanes
+        lane = split.drum_lane(held, ride)
+        if lane is None:
+            return e["class"] == held["class"]
+        return split.drum_lane(e, ride) == lane
 
     def _planned_notes(self, slots, held, pinned, gone=None) -> list[dict]:
         notes = []
