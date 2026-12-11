@@ -466,6 +466,81 @@ def crash_bounds(truth: dict, iso_case: dict, how: str, sr: int) -> dict[int, in
     return out
 
 
+def true_rings(
+    dataset: str,
+    cdir: Path,
+    t: dict,
+    clean: np.ndarray | None,
+    shared: Path,
+    named_case: dict | None,
+    iso_case: dict,
+    truth_bound: str,
+    truth_cfg: dict,
+) -> tuple[list[tuple[int, str]], dict[tuple[int, str], tuple]]:
+    """The truth's cymbal and hi-hat hits (sample, class), sorted, and per hit (end sample or
+    None, end rule, piece): one record per hit, a ringing crash first (module docstring). The
+    rings are m2m.ring's fade and choke rules on the true drum stem `clean` (`truth_cfg`), the
+    truth's pieces ending them; a crash's bounded by the note alone on B's renders (`iso_case`,
+    crash_iso.py); None on a set without a true stem. scripts/track_e/ring_truth.py writes the
+    crash rings beside the truth for m2m bench's split hold metrics."""
+    sr = t["audio"]["sample_rate"]
+    found: dict = defaultdict(list)  # (sample, class) -> [(piece, end, rule)]
+    if dataset == "tier_a_ring":
+        cj = read_json(cdir / "case.json")
+        hits = sorted(
+            {
+                (e["sample"], e["class"])
+                for e in t["events"]
+                if e["stem"] == "drums" and e["class"] in CLASSES
+            }
+        )
+        for g in cj["rings"]:
+            k = (g["sample"], g["class"])
+            long = g["end_sample"] - g["sample"] >= ring.min_ms(truth_cfg, g["class"]) * sr / 1000.0
+            found[k].append((g["piece"], g["end_sample"] if long else None, g["end_rule"]))
+    else:
+        if named_case is not None:
+            tp = truth_pieces_raw(t, named_case)
+        else:
+            notes = midi_hits(cdir, dataset, shared)
+            pieces_of = PIECES_EGMD if dataset == "tier_b_egmd_mix" else PIECES_GM
+            tp = truth_pieces(t, notes or [], pieces_of, sr)
+        hits = sorted({(s, c) for s, c, _p in tp if c != "pedal"})
+        # a pedal hit has no band of its own (no ring); it only ends the hi-hat's
+        unit = [("hihat" if p == "hihat_closed" else p) for _s, _c, p in tp]
+        if clean is not None:
+            tr = ring.lengths(
+                [(s, c) for s, c, _p in tp], clean, sr, len(clean), truth_cfg, None, unit
+            )
+        else:  # no true stem (RWC-P): the pieces are known, the ends are not
+            tr = [(None, None)] * len(tp)
+        bound = crash_bounds(t, iso_case, truth_bound, sr)
+        for (s, c, p), (length, rule) in zip(tp, tr, strict=True):
+            if c == "pedal":
+                continue
+            if length is not None and p in CRASH and s in bound and s + length > bound[s]:
+                length, rule = bound[s] - s, "alone"
+                if length * 1000.0 / sr < ring.min_ms(truth_cfg, c):
+                    length = None
+            ok = p != "hihat_closed" and length is not None
+            found[(s, c)].append((p, s + length if ok else None, rule if ok else None))
+    # one truth record per hit: a ringing crash first (a crash struck with a ride is a
+    # crash), then the longest ring; a hit without a ring keeps its piece (crash first)
+    truth = {}
+    for k in hits:
+        got = found.get(k, [])
+        ringing = [g for g in got if g[1] is not None]
+        crash_r = [g for g in ringing if g[0] in CRASH]
+        if crash_r or ringing:
+            pc, e_, r_ = max(crash_r or ringing, key=lambda g: g[1])
+            truth[k] = (e_, r_, pc)
+        else:
+            pcs = [g[0] for g in got]
+            pc = next((q for q in pcs if q in CRASH), pcs[0] if pcs else None)
+            truth[k] = (None, None, pc)
+    return hits, truth
+
+
 def work_items(work: Path, dataset: str) -> dict[str, Path]:
     """case id -> the work song dir of its flac item (else any variant)."""
     out: dict[str, tuple[int, Path]] = {}
@@ -554,63 +629,17 @@ def main() -> None:
             print(f"{case}: no separated drum stem in {w}", flush=True)
             continue
         sep, _ = mono(sep_path)
-        found: dict = defaultdict(list)  # (sample, class) -> [(piece, end, rule)]
-        if a.dataset == "tier_a_ring":
-            cj = read_json(cdir / "case.json")
-            hits = sorted(
-                {
-                    (e["sample"], e["class"])
-                    for e in t["events"]
-                    if e["stem"] == "drums" and e["class"] in CLASSES
-                }
-            )
-            for g in cj["rings"]:
-                k = (g["sample"], g["class"])
-                long = (
-                    g["end_sample"] - g["sample"]
-                    >= ring.min_ms(truth_cfg, g["class"]) * sr / 1000.0
-                )
-                found[k].append((g["piece"], g["end_sample"] if long else None, g["end_rule"]))
-        else:
-            if named is not None:
-                tp = truth_pieces_raw(t, named[case])
-            else:
-                notes = midi_hits(cdir, a.dataset, shared)
-                pieces_of = PIECES_EGMD if a.dataset == "tier_b_egmd_mix" else PIECES_GM
-                tp = truth_pieces(t, notes or [], pieces_of, sr)
-            hits = sorted({(s, c) for s, c, _p in tp if c != "pedal"})
-            # a pedal hit has no band of its own (no ring); it only ends the hi-hat's
-            unit = [("hihat" if p == "hihat_closed" else p) for _s, _c, p in tp]
-            if clean is not None:
-                tr = ring.lengths(
-                    [(s, c) for s, c, _p in tp], clean, sr, len(clean), truth_cfg, None, unit
-                )
-            else:  # no true stem (RWC-P): the pieces are known, the ends are not
-                tr = [(None, None)] * len(tp)
-            bound = crash_bounds(t, (iso or {}).get(case, {}), a.truth_bound, sr)
-            for (s, c, p), (length, rule) in zip(tp, tr, strict=True):
-                if c == "pedal":
-                    continue
-                if length is not None and p in CRASH and s in bound and s + length > bound[s]:
-                    length, rule = bound[s] - s, "alone"
-                    if length * 1000.0 / sr < ring.min_ms(truth_cfg, c):
-                        length = None
-                ok = p != "hihat_closed" and length is not None
-                found[(s, c)].append((p, s + length if ok else None, rule if ok else None))
-        # one truth record per hit: a ringing crash first (a crash struck with a ride is a
-        # crash), then the longest ring; a hit without a ring keeps its piece (crash first)
-        truth = {}
-        for k in hits:
-            got = found.get(k, [])
-            ringing = [g for g in got if g[1] is not None]
-            crash_r = [g for g in ringing if g[0] in CRASH]
-            if crash_r or ringing:
-                pc, e_, r_ = max(crash_r or ringing, key=lambda g: g[1])
-                truth[k] = (e_, r_, pc)
-            else:
-                pcs = [g[0] for g in got]
-                pc = next((q for q in pcs if q in CRASH), pcs[0] if pcs else None)
-                truth[k] = (None, None, pc)
+        hits, truth = true_rings(
+            a.dataset,
+            cdir,
+            t,
+            clean,
+            shared,
+            named[case] if named is not None else None,
+            (iso or {}).get(case, {}),
+            a.truth_bound,
+            truth_cfg,
+        )
         lattice_ev = read_json(w / "35_lattice" / "events.json")
         det = sorted(
             {

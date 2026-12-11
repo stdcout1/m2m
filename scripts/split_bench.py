@@ -5,7 +5,10 @@ shared/results/SPLIT/<variant>/; the file says track "P", a whole-pipeline profi
 bench/result.schema.json has no track SPLIT), then each instrument's charts of every item against that
 instrument's truth (m2m.splitmetrics), written beside the result as `<stem>.split.json`.
 Needs --work (the bench's --keep-work directory, reused): the charts are read from it right
-after the bench, so never run two profiles on one work directory at once.
+after the bench, so never run two profiles on one work directory at once. A case's
+`truth.rings.json` (track E's crash rings, scripts/track_e/ring_truth.py) gives its truth's
+cymbal events their lengths for the hold metrics (splitmetrics.with_ring_truth); the file lists
+the items that had one under `ring_truth` (item: rings given).
 
 `compare`: paired bootstrap over songs (resampled with replacement, the same draws for every
 metric) of the difference between two split files on identical items, per instrument, on the
@@ -143,8 +146,9 @@ def cmd_run(a) -> int:
         truth = read_json(dataset / item["truth"])
         parts_all |= {e["stem"] for e in truth["events"]}
     parts = tuple(p for p in split.INSTRUMENTS if p in parts_all)
+    rings: dict[str, int] = {}
     for item in items:
-        truth = read_json(dataset / item["truth"])
+        truth = ring_truth(dataset, item, rings)
         song_id = sha256_file(dataset / item["file"])[:16]
         doc = read_json(Path(a.work) / song_id / "chart.json")
         # The work directory holds the last chart written for the song: refuse a chart that
@@ -184,6 +188,7 @@ def cmd_run(a) -> int:
         "gates_passed": result.get("gates_passed"),
         "oracle": list(oracle),
         "parts": list(parts),
+        "ring_truth": rings,
         "presence": sm.presence(list(songs.values())),
         "summary": summary(songs),
         "songs": songs,
@@ -361,6 +366,17 @@ PIVOT_HOLDS = (
 )
 
 
+def ring_truth(dataset: Path, item: dict, rings: dict[str, int]) -> dict:
+    """The item's truth with track E's crash rings beside it (splitmetrics.with_ring_truth),
+    counting the rings given per item in `rings`."""
+    truth, n = sm.with_ring_truth(
+        read_json(dataset / item["truth"]), (dataset / item["truth"]).parent
+    )
+    if n:
+        rings[item["id"]] = n
+    return truth
+
+
 def case_spec(dataset: Path, item: dict) -> dict | None:
     """The synthetic case's spec (track S's 808 set derives its 808s' lengths from it)."""
     case_json = (dataset / item["truth"]).parent / "case.json"
@@ -397,16 +413,17 @@ def cmd_rescore(a) -> int:
     doc = read_json(a.split_file)
     dataset = Path(a.dataset)
     index = {i["id"]: i for i in read_json(dataset / "index.json")["items"]}
-    songs = {}
+    songs, rings = {}, {}
     for item_id in doc["songs"]:
         item = index[item_id]
-        truth = read_json(dataset / item["truth"])
+        truth = ring_truth(dataset, item, rings)
         keep = CHARTS / doc["variant"] / f"{item_id.replace('/', '__')}.json.gz"
         with gzip.open(keep, "rt") as fh:
             chart = json.load(fh)
         songs[item_id] = sm.score_song(chart, truth, tuple(doc["parts"]), case_spec(dataset, item))
     doc.update(
         songs=songs,
+        ring_truth=rings,
         presence=sm.presence(list(songs.values())),
         summary=summary(songs),
         rescored={"git_sha": git_sha(), "utc": utc_now()},
