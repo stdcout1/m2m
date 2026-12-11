@@ -837,3 +837,49 @@ Basic Pitch onset confidence of 0.65 are left out.
 - **Kept selectable:** `split_late_floor_off` keeps the bass and guitar of before (rule 4).
 - **Spot check** on rock song `e50fd0a7ca0b`: `split` gives round 2's charts, apart from two
   crash holds (track E's).
+
+## Version 2: human-made charts as the target; ridden crashes (2026-12-11)
+
+- **The whole-song rule.** The human heard `pulse_lead` (`combined.flac`): "I like it, but try
+  other option as well. I would recommend to create a workmux, add an osu target, then try
+  various things in parallel and see what gets closest to each osu beat map. That closeness is
+  a number to optimize."
+  - `pulse_lead` stays selectable (`v4_pulse_lead`) and is not the default.
+  - Track H (`tracks/H-human-charts.md`) builds a closeness metric against human-made charts,
+    from four sources the human named: "ALL 4 can be used as benchmarks".
+  - It searches selection variants against them: train on part of the songs, report on the
+    rest. Timing keys are reported beside closeness and never traded.
+- **The sources.**
+  - **osu!mania 4K: evaluation only.** The human: "Dont train on it or mass fetch it but we
+    are allowed to download it."
+    - osu!'s API terms and data-dump licence refuse AI agents, mass fetching and model
+      training. So no agent fetches osu! data or calls its API.
+    - The human downloads a modest set themselves with `osu-collect` into
+      `shared/datasets/osu/`.
+    - The coordinator reviewed `osu-collect`'s source (ad744cc). It contacts osu!collector,
+      its mirrors, osu.ppy.sh (OAuth for search) and GitHub (checksummed self-update). It
+      starts no process except `tmux display-message`, and deletes only its own temporary
+      files.
+    - Nothing is tuned on osu! maps.
+  - **BMS, StepMania / ITG and Clone Hero / Rock Band customs.** Each source's terms are
+    checked first: no scraping behind logins and nothing against stated terms.
+    - Copyrighted audio is allowed for local research; like the human's songs, it stays in
+      `shared/`.
+    - BMS is keysounded, so its played notes are exact when rendered.
+    - Clone Hero / Rock Band customs are the first human target for per-instrument charts.
+  - **The earlier exclusion stands for agents.** SPLIT's research excluded osu!
+    (`docs/tracks/SPLIT/research_notes/chart_datasets_legal_audio.md`, Q3). That still holds
+    for any agent fetching; the human's own download is the human's decision.
+- **Ridden crashes:** "Long notes, ride stays" (clip
+  `shared/cache/ear_check/2026-12-11/ridden_crash/`). Each crash of a ridden pattern holds to
+  the next crash, and the ride taps under it stay taps.
+  - A tap cannot share a lane with a hold on a keyboard, so the ride moves to the hi-hat lane
+    and the crash keeps the cymbal lane (track C).
+  - Track E classifies every cymbal hit as crash or ride, ridden crashes included; it is a
+    spec diff to come.
+  - The default changes after the human hears `3_crash_holds_ride_taps.flac`.
+- **Crash rings that do not end** (track E, found after dcf64e9): crash lengths of 4 to 48 s
+  where hi-hats or crash taps keep the 4 to 16 kHz band up. That is 0.48 per minute on B's
+  rock and 0.09 on RWC-P. Track E is fixing the end rule before anything else.
+- Merged meanwhile: B 40b4858 (late bass window, guitar floor in `split`) and E's follow-up.
+
