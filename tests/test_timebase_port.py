@@ -107,6 +107,10 @@ MUTATIONS = [
     ),
     # derived charts (FORMAT.md, charts: piece, notes[].from)
     lambda d: d["charts"][0].__setitem__("piece", "kick"),
+    lambda d: (
+        d["charts"][0].__setitem__("instrument", "drums"),
+        d["charts"][0].__setitem__("piece", "ride"),
+    ),
     lambda d: d["charts"][0]["notes"][0].__setitem__(
         "from", {"chart": d["charts"][0]["id"], "event": d["charts"][0]["notes"][0]["event"]}
     ),

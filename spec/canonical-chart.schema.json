@@ -176,7 +176,7 @@
       "properties": {
         "id": { "type": "string", "minLength": 1 },
         "instrument": { "description": "The part the chart plays: a stem name or 'lead'. Absent: the whole song.", "enum": ["drums", "bass", "vocals", "other", "guitar", "piano", "lead"] },
-        "piece": { "description": "Drum-piece charts (instrument drums): the kit piece the chart plays, selected for that piece alone. Absent: every piece.", "enum": ["kick", "snare", "hihat", "tom", "cymbal"] },
+        "piece": { "description": "Drum-piece charts (instrument drums): the kit piece the chart plays, selected for that piece alone; `ride` plays the cymbal hits named rides, `cymbal` the others. Absent: every piece.", "enum": ["kick", "snare", "hihat", "ride", "tom", "cymbal"] },
         "lanes": {
           "description": "How notes[].lane is assigned.",
           "type": "object",

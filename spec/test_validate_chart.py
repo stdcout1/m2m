@@ -70,6 +70,23 @@ def test_violations_are_caught(rule, mutate):
     assert any(e.startswith(rule) for e in errors), errors
 
 
+def _ride_chart(doc, cls):
+    """A drums `ride` piece chart of one drum event, made of class `cls`."""
+    ev = next(e for e in doc["events"] if e["stem"] == "drums")
+    ev["class"] = cls
+    chart = copy.deepcopy(doc["charts"][0])
+    chart.update(id="drums.ride.easy", instrument="drums", piece="ride")
+    chart.pop("lanes", None)
+    chart["notes"] = [{"event": ev["id"], "type": "tap", "lane": None}]
+    doc["charts"].append(chart)
+
+
+def test_a_ride_piece_chart_plays_cymbal_hits():
+    assert errors_after(lambda d: _ride_chart(d, "cymbal")) == []
+    errors = errors_after(lambda d: _ride_chart(d, "kick"))
+    assert any(e.startswith("I9") and "'cymbal'" in e for e in errors), errors
+
+
 def test_beat_round_trip_and_canonical_form():
     assert fraction_to_beat(F(-1, 2)) == [-1, 1, 2]
     assert beat_to_fraction([-1, 1, 2]) == F(-1, 2)

@@ -15,6 +15,10 @@ from importlib import resources
 
 from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat, is_canonical_beat
 
+# A drum-piece chart's events are of the piece's class; the ride's are cymbal hits (track E's
+# crash/ride name for a cymbal hit; FORMAT.md, charts: piece).
+PIECE_CLASS = {"ride": "cymbal"}
+
 
 @cache
 def chart_schema() -> dict:
@@ -220,10 +224,11 @@ def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[
                     if stem != inst:
                         err(f"I9 {npath}: event {eid!r} is on stem {stem!r}, not {inst!r}")
             if piece is not None:
+                want = PIECE_CLASS.get(piece, piece)
                 for eid in [n["event"], *n.get("merged_events", [])]:
-                    cls = events_by_id[eid]["class"] if eid in events_by_id else piece
-                    if cls != piece:
-                        err(f"I9 {npath}: event {eid!r} is a {cls!r}, not {piece!r}")
+                    cls = events_by_id[eid]["class"] if eid in events_by_id else want
+                    if cls != want:
+                        err(f"I9 {npath}: event {eid!r} is a {cls!r}, not {want!r}")
             if n_lanes is not None and n["lane"] is not None and n["lane"] >= n_lanes:
                 err(f"I9 {npath}: lane {n['lane']} not below lanes.count {n_lanes}")
             pair = (n["event"], n["lane"])

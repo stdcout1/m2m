@@ -898,3 +898,33 @@ This replaces "osu!mania 4K: evaluation only" above:
 - **No agent fetches osu! data or calls its API.** The human downloads the maps with
   `osu-collect`, now in the dev shell (`nix/osu-collect.nix`, d7ce7f8).
 
+## Version 2: crash rings that end; the ride's own piece and lane (2026-12-11)
+
+- **Crash rings end** (m2m.ring 0.3.1, track E, docs/tracks/E.md "Version 3.1"; in the default
+  through `split`'s `lattice.ring: {}`). A crash's ring also stops at the first of:
+  - the crash struck again (a cymbal tap that rises 1 to 8 dB and decays slowly);
+  - where the 4 to 16 kHz band stops falling (from 200 ms on, at least 10 dB down);
+  - 4 s.
+
+  Results:
+  - No ring reaches 4 s on any set, and no crash ends over 1 s late. The longest is 2.3 s
+    (before: 48 s on B's rock, 14.8 s on RWC-P).
+  - On B's rock, crash ends within 100 ms rise from 0.46 to 0.56.
+  - Crash recall, precision and ride holds per minute are unchanged everywhere.
+  - **The cost:**
+    - On E-GMD (fade truth), 3 of 24 ends are lost: two to a truth that a ride keeps from
+      fading, and one real early end before a choke (-606 ms).
+    - Dream On's 16.0 s accent ends at 1.01 s (alone it rings 1.15 s), under easy and
+      normal's 1.5 beats, so those two tiers lose that hold.
+  - B's crash truth is now bounded by each crash note rendered alone (`crash_iso.py`).
+- **The ride's lane** (split_v1 0.10.1, track C, docs/tracks/C.md "Version 5"): `ride_lane`,
+  profile `split_ride_lane`.
+  - A ride goes on the hi-hat's lane and never holds. A crash keeps the cymbal lane, and its
+    hold no longer absorbs ride taps.
+  - A hi-hat and a ride at one position are one note. Easy changes only lanes.
+  - **Off by default** until track E names each cymbal hit crash or ride (E20) and the human
+    hears `3_crash_holds_ride_taps.flac`.
+- **Contract: the `ride` piece** (C's `ride-piece-contract.diff`, applied on main). Piece
+  charts may be `drums.ride.*`; I9 checks that a ride chart's events are cymbal hits. The game
+  export writes ride maps. It is backward compatible, so the chart format stays m2m-chart 0.1.
+
