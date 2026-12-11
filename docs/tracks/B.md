@@ -16,9 +16,12 @@ result file under `shared/results/B/` (or SPLIT's, named) and the commands in
   It is behind on **bass recall**, **guitar precision** and, when played live, on the
   **whole-song chart at 5 ms** and **soft drum hits**.
 - **Rock's losses** (section 3):
-  - **Fixed here: repeated bass notes.** Basic Pitch merges runs of one bass pitch. The new
-    `bp_attack_split` backend and the `split_bass_repeats` profile cut them where the stem
-    attacks again.
+  - **Fixed here: bass notes behind the beat.** `split` charts the bass on the grid only, and
+    46 % of rock's bass notes sit more than the lattice's 12 ms behind it. The
+    `split_bass_offgrid` profile lets them in at their measured time. Expert bass F1 at 50 ms
+    rises on every set: rock 0.694 → 0.935, pop 0.713 → 0.863, Slakh test 0.836 → 0.907.
+    Precision is unchanged. It is proposed as `split`'s setting (SPLIT and the coordinator
+    decide).
   - **Handed over with numbers:**
     - the whole-song chart's grid time basis on live playing (track C);
     - soft drum hits in the expert tier (track C);
@@ -111,30 +114,44 @@ stems, to separate our losses from the separator's.
 - **Whole-song expert chart:** note precision within 5 ms is 0.962 on rock, 0.954 on pop and
   0.951 on Slakh test.
 
-### 3.2 Fixed here: repeated bass notes (recall)
+### 3.2 Fixed here: bass notes behind the beat (recall)
 
 - **The loss.** Rock's bass recall at 50 ms is 0.565, against 0.747 on Slakh test (true stems,
   expert).
-  - 43 % of rock's bass truth notes repeat the previous pitch within 400 ms (1,963 of 4,523).
-  - The chart finds 40 % of them; for notes under 200 ms apart, 18 %.
-  - It finds 64 % of the notes that change pitch.
-  - Slakh test, with few fast repeats: 74 % and 75 %.
-  - Basic Pitch 0.4.0 returns a run of one pitch as one long note.
-- **The fix.** `events.bp_attack_split` (`src/m2m/backends/events_split_repeats.py`) cuts a
-  bass note at each SuperFlux onset inside it. An onset counts only when:
-  - it is at least 60 ms after the note's start and 30 ms before its end;
-  - no other note starts within 30 ms of it;
-  - the stem's power shows an attack there (bp_attack's attack-start rule, from a quiet point
-    6 dB below).
+- **Not detection.** Basic Pitch's candidates are there, but the expert chart drops many of
+  them (`scripts/track_b/bass_cand.py`, within 50 ms):
 
-  Then bp_attack times every note. Details:
-  - Profile: `split_bass_repeats`, which is `split` with that backend.
-  - Calibration: +2.26 ms, the same as bp_attack, because the calibration tones have no
-    repeats. It is flagged unstable, as bp_attack's is.
-  - Test: `tests/test_split_repeats.py`.
-- **Result** (true stems, expert, bass):
+  | set | candidates cover: pitch changes / repeats | the chart keeps: pitch changes / repeats |
+  |---|---|---|
+  | rock | 0.994 / 0.960 | 0.599 / 0.493 |
+  | pop | 0.951 / 0.805 | 0.620 / 0.449 |
+  | Slakh test | 0.988 / 0.991 | 0.737 / 0.729 |
 
-<!-- REPEATS -->
+- **Selection.** `split` charts the bass on the grid only: its `off_grid` lists guitar, piano
+  and vocals, not bass.
+  - Rock's bass candidates are on the lattice 54 % of the time; pop's 69 %, Slakh test's 74 %.
+  - The same songs' drums are on it 93 to 100 %, so the grid is right and the bass sits behind
+    it. The residual from the grid is median +8.6 ms and p90 +22 ms, and 46 % of bass
+    candidates are beyond the lattice's 12 ms (Slakh test: +3.6 ms, +17.4 ms, 26 %)
+    (`scripts/track_b/bass_grid.py`).
+  - Why the bass is late: a rendered bass's attack starts after its note-on by its patch's
+    attack time, and a played bass sits behind the beat as well.
+- **The fix.** The `split_bass_offgrid` profile is `split` with `off_grid: [bass, guitar,
+  piano, vocals]`. The bass becomes eligible off the grid at its measured time, as the other
+  pitched parts already are. Only selection changes: the events and the whole-song charts are
+  `split`'s.
+- **Result** (true stems, expert, bass; F1 against tight truth; P and R at 50 ms):
+
+<!-- OFFGRID -->
+
+- **Also tried: cutting repeated notes.**
+  - The idea: Basic Pitch merges some runs of one pitch. `events.bp_attack_split`
+    (`src/m2m/backends/events_split_repeats.py`, profile `split_bass_repeats`) cuts a bass
+    note at each SuperFlux onset inside it where the stem attacks again.
+  - It cut 184 of rock's 7,924 bass candidates. Expert bass F1@50 moved from 0.694 to 0.697 on
+    rock and from 0.713 to 0.718 on pop.
+  - It is kept, calibrated (+2.26 ms, unstable as bp_attack's) and tested, but not proposed.
+    The loss was eligibility, not merging.
 
 ### 3.3 Handed over: the whole-song chart's grid time basis on live playing (track C)
 
