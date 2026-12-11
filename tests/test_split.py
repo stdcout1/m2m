@@ -425,7 +425,9 @@ def test_instruments_whose_stems_are_empty_get_no_charts(tmp_path):
 def test_split_profile_is_bp_only_with_bass_808s():
     """`split` (docs/DECISIONS.md, "Version 2: split beatmaps") is split_bp_only with track E's
     bass-stem 808 notes and, since 2026-12-11, track V's vowel-onset vocals (events and the vocals'
-    sync convention), and nothing else. split_vocal_fluxpair keeps the vocals of before."""
+    sync convention), track E's crash lengths, and track B's bass late window and guitar onset
+    floor, and nothing else. split_vocal_fluxpair keeps the vocals of before, split_ring_off the
+    cymbals, split_late_floor_off the bass and guitar."""
     split, b808, bp_only, periodic, flux = (
         load_profile(n)
         for n in (
@@ -442,16 +444,31 @@ def test_split_profile_is_bp_only_with_bass_808s():
     # defaults: crashes only), and the drums chart holds cymbal lengths (split_v1's drum
     # defaults otherwise; the whole-song charts hold kicks only). split_ring_off keeps the
     # lattice and selector of before.
+    # Since 2026-12-11 track B's late window for the bass (split_v1 `late_window`) and guitar
+    # onset floor (instrument_holds.guitar.min_confidence). split_late_floor_off keeps the bass
+    # and guitar of before, and is split otherwise.
     params = dict(split.select.params)
-    drums = params.pop("instrument_holds")["drums"]
+    holds = params.pop("instrument_holds")
+    drums = holds.pop("drums")
     assert drums == {**DEFAULT_INSTRUMENT_HOLDS["drums"], "hold_drum_classes": ["kick", "cymbal"]}
+    assert holds == {"guitar": {"min_confidence": 0.65}}
+    assert params.pop("late_window") == ["bass"]
     assert params == b808.select.params and split.select.backend == b808.select.backend
+    before = load_profile("split_late_floor_off")
+    assert before.select.params == {**params, "instrument_holds": {"drums": drums}}
+    for k in ("stems", "tempo", "events", "lattice", "structure", "sync_convention"):
+        assert getattr(before, k) == getattr(split, k), k
     ring_off = load_profile("split_ring_off")
     assert split.lattice == {**b808.lattice, "ring": load_profile("long_ring").lattice["ring"]}
     assert split.lattice["ring"]["classes"] == ["cymbal"] and split.lattice["ring"]["crash"]
     assert ring_off.lattice == b808.lattice
     assert ring_off.events == split.events and ring_off.sync_convention == split.sync_convention
-    assert ring_off.select == b808.select
+    ring_params = dict(ring_off.select.params)
+    assert ring_params.pop("instrument_holds") == {
+        "drums": DEFAULT_INSTRUMENT_HOLDS["drums"],
+        "guitar": {"min_confidence": 0.65},
+    }
+    assert ring_params == {**params, "late_window": ["bass"]}
     assert split.events == periodic.events
     assert [e.backend for e in split.events] == ["adtof_mix", "bp_attack", "vocal_bp_periodic"]
     assert "vocals" not in split.events[1].params["stems"]
@@ -876,6 +893,7 @@ def test_split_no_absorb_keeps_the_holds_of_before():
     cymbal = {
         "drums": {**DEFAULT_INSTRUMENT_HOLDS["drums"], "hold_drum_classes": ["kick", "cymbal"]}
     }
-    assert new.params["instrument_holds"] == cymbal
+    # and, since track B's round 2 (2026-12-11), its guitar onset floor
+    assert new.params["instrument_holds"] == {**cymbal, "guitar": {"min_confidence": 0.65}}
     assert named.params["heuristic"] == new.params["heuristic"]
     assert named.params["instrument_holds"] == DEFAULT_INSTRUMENT_HOLDS

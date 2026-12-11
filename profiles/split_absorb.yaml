@@ -11,6 +11,7 @@ select:
     # split's own split_v1 settings (a profile's select replaces its parent's whole)
     time_basis: measured
     off_grid: [guitar, piano, vocals]
+    late_window: [bass]
     instruments: [drums, bass, guitar, piano, vocals]
     heuristic:
       hold_mode: replace

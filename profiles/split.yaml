@@ -4,13 +4,17 @@
 # - drums: the default's ADTOF hits and 808 holds, kit lanes; easy at the default's easy target,
 #   so it holds the 808s the default's easy tier holds;
 # - bass: Basic Pitch notes at the bass stem's attack starts, on the grid, plus a bass-stem note
-#   for every 808 a kick starts (its own measured attack, length and pitch; track E);
+#   for every 808 a kick starts (its own measured attack, length and pitch; track E); since
+#   2026-12-11 also late by up to the song's own bass lag plus tau when the bass sits behind the
+#   beat (split_v1 `late_window`; track B, docs/tracks/B.md section 8);
 # - guitar, piano, vocals: Basic Pitch notes timed by the stem's SuperFlux onsets, off the grid
 #   too. Tier A has no truth for them: they ship ungated, and results say so.
 # An instrument whose stems the separator flagged empty, or with too few notes, gets no charts.
 # - vocals: since 2026-12-11, Basic Pitch notes timed at the vowel onset, the rise of the vocal
 #   stem's periodic power at each note's own period (events.vocal_bp_periodic; track V, BENCHMARK.md
 #   rule 2 on tier_b_vocal_construct). The chart's sync_convention says so for vocals.
+# - guitar: since 2026-12-11, notes with a Basic Pitch onset confidence under 0.65 are left out
+#   (instrument_holds.guitar.min_confidence; track B: the false onsets of distorted guitars).
 # - crashes: since 2026-12-11, a crash hit carries its ring-out (m2m.ring 0.3.0, crashes only:
 #   three of four crash cues; ride taps stay taps; track E, docs/tracks/E.md "Version 3"), and
 #   the drums chart holds it (instrument_holds.drums.hold_drum_classes, over split_v1's drum
@@ -20,10 +24,15 @@
 #   as taps.
 # History: split_bp_only (split_v1 0.6.1, Basic Pitch bass) until 2026-12-09; then split_bass808,
 # whose vocals (bp_attack's SuperFlux pairing) stay selectable as split_vocal_fluxpair.
+# 2026-12-11: the bass's late window (track B; split_bass_offgrid, every bass event off the grid,
+# failed Tier A's bass gate), BENCHMARK.md rule 1 passed with split's Tier A charts and rule 2
+# won on the separated Slakh test split; split_late_floor_off keeps the bass of before.
+# 2026-12-11: the guitar onset floor of 0.65 (track B), rule 2 won on the Slakh test split, true
+# and separated; ungated (no Tier A guitar); split_late_floor_off keeps the guitar of before.
 # The events list, the lattice and the selector are repeated whole because `extends` replaces a key.
 name: split
 extends: split_bass808
-description: per-instrument charts (drums, bass with its 808s, guitar, piano, vocals at the vowel onset) beside the default's whole-song charts.
+description: per-instrument charts (drums, bass with its 808s and late notes, guitar, piano, vocals at the vowel onset) beside the default's whole-song charts.
 events:
   - backend: adtof_mix
   - backend: bp_attack
@@ -52,12 +61,15 @@ select:
   params:
     time_basis: measured
     off_grid: [guitar, piano, vocals]
+    late_window: [bass]
     instruments: [drums, bass, guitar, piano, vocals]
     instrument_holds:
       drums:
         hold_drum_classes: [kick, cymbal]
         hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
         hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
 sync_convention:
   per_instrument:
     vocals:
