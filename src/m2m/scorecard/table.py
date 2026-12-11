@@ -21,8 +21,9 @@ weights (the human, 2026-12-11), over the headlines the set can measure; the tab
 - playability: the mean of the share of our maps with no hard violation and the band score of
   `flam_rate`.
 - musicality: the mean of the band scores of `coverage_gap_s` and `notes_in_silence`.
-- per instrument: `close_part_f1_50ms` as a share of the ceiling (Clone Hero). Missing
-  elsewhere.
+- per instrument: `close_f1_50ms` of our part maps paired by density with the human part
+  charts (Clone Hero), as a share of the part ceiling (`close_part_ceiling_f1_50ms`, adjacent
+  levels within an instrument). Missing elsewhere.
 - cost: every variant here is a replay on one pipeline run, so its cost is that run's: 1.0,
   shown with the run's seconds per audio minute.
 """
@@ -120,7 +121,9 @@ def headline_per_song(res: Results, family: str, variant: str) -> dict[str, floa
     if family == "timing":
         return res.band_per_song("keysound_timing_p95_ms", variant)
     if family == "closeness":
-        f1 = res.per_song("close_f1_50ms", kind="pair", variant=variant, pairing="density")
+        f1 = res.per_song(
+            "close_f1_50ms", kind="pair", variant=variant, pairing="density", group="whole"
+        )
         ceil = res.per_song("close_ceiling_f1_50ms", kind="humans")
         return {i: min(1.0, f1[i] / ceil[i]) for i in f1 if ceil.get(i)}
     if family == "difficulty":
@@ -144,7 +147,9 @@ def headline_per_song(res: Results, family: str, variant: str) -> dict[str, floa
         b = res.band_per_song("notes_in_silence", variant)
         return {i: float(np.mean([x[i] for x in (a, b) if i in x])) for i in set(a) | set(b)}
     if family == "instrument":
-        f1 = res.per_song("close_part_f1_50ms", kind="pair", variant=variant, pairing="density")
+        f1 = res.per_song(
+            "close_f1_50ms", kind="pair", variant=variant, pairing="density", group="part"
+        )
         ceil = res.per_song("close_part_ceiling_f1_50ms", kind="humans")
         return {i: min(1.0, f1[i] / ceil[i]) for i in f1 if ceil.get(i)}
     if family == "cost":
@@ -190,7 +195,7 @@ def family_table(res: Results, family: str, group: str = "whole") -> list[str]:
         cells = []
         for v in res.variants:
             if "pair" in kinds.get(k, ()):
-                ps = res.per_song(k, kind="pair", variant=v, pairing="density")
+                ps = res.per_song(k, kind="pair", variant=v, pairing="density", group=group)
             elif "chart" in kinds.get(k, ()):
                 ps = res.per_song(k, kind="chart", variant=v, group=group)
             elif "ladder" in kinds.get(k, ()):
@@ -262,8 +267,14 @@ def render(doc: dict) -> str:
         "",
         *deltas(
             res,
-            [(f"close_f1_{t}ms", {"kind": "pair", "pairing": "density"}) for t in tols]
-            + [(f"close_f1_{t}ms", {"kind": "pair", "pairing": "name"}) for t in (20, 50)],
+            [
+                (f"close_f1_{t}ms", {"kind": "pair", "group": "whole", "pairing": "density"})
+                for t in tols
+            ]
+            + [
+                (f"close_f1_{t}ms", {"kind": "pair", "group": "whole", "pairing": "name"})
+                for t in (20, 50)
+            ],
         ),
     ]
     return "\n".join(lines) + "\n"

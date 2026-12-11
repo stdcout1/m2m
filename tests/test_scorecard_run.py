@@ -74,6 +74,7 @@ def _doc():
                     **base,
                     "variant": v,
                     "kind": "pair",
+                    "group": "whole",
                     "pairing": "density",
                     "tier": "hard",
                     "values": {"close_f1_50ms": f1},
@@ -104,3 +105,25 @@ def test_table_headline_is_a_share_of_the_ceiling():
         res.per_song("close_f1_50ms", kind="pair", variant="default", pairing="density"),
     )
     assert n == 3 and m == pytest.approx(0.2)
+
+
+def test_part_maps_pair_by_instrument_and_the_part_ceiling():
+    maps = {}
+    for t, r in zip(core.TIERS, (1, 2, 4, 8), strict=True):
+        for inst in ("drums", "bass"):
+            n = notes(np.arange(0, 60000, 1000 // r), t)
+            n.instrument, n.id = inst, f"{inst}.{t}"
+            maps[n.id] = n
+    kick = notes(np.arange(0, 60000, 500), "hard")
+    kick.instrument, kick.piece = "drums", "kick"
+    maps["drums.kick.hard"] = kick
+    drums = run.part_tiers(maps, "drums")
+    assert sorted(drums) == sorted(core.TIERS) and drums["hard"].piece is None
+    song = core.Song(item="x", sample_rate=SR, num_samples=70000, audio_path=None)
+    a = notes(np.arange(2000, 60000, 300))
+    b = notes(np.arange(2000, 60000, 600))
+    a.level, b.level = 2, 1
+    a.instrument = b.instrument = "drums"
+    c = sc_close.human_ceiling([a, b], song)
+    assert c["close_ceiling_f1_50ms"] is None
+    assert c["close_part_ceiling_f1_50ms"] == pytest.approx(2 * 0.5 / 1.5, abs=0.01)

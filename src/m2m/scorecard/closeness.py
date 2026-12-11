@@ -70,21 +70,34 @@ def close(ours: Notes, human: Notes, song: Song) -> dict:
 @metric(
     "closeness",
     "humans",
-    {f"close_ceiling_f1_{t}ms": ("info", "H") for t in TOLS},
+    {
+        **{f"close_ceiling_f1_{t}ms": ("info", "H") for t in TOLS},
+        **{f"close_part_ceiling_f1_{t}ms": ("info", "H") for t in TOLS},
+    },
     corruption="none: human charts only",
 )
 def human_ceiling(humans: list[Notes], song: Song) -> dict:
+    """Adjacent levels within each instrument (None: the whole-song charts); the part
+    ceiling is the mean over the song's instruments."""
     sr = song.sample_rate
-    hs = sorted(humans, key=lambda h: (h.level or 0, len(h)))
-    pairs = []
-    for a, b in zip(hs, hs[1:], strict=False):
-        pairs.append(cl.song(_d(a, False), _d(b, False), sr, span=_span(b, sr)))
-    return {
-        f"close_ceiling_f1_{t}ms": float(np.mean([p[f"f1_{t}ms"] for p in pairs]))
-        if pairs
-        else None
-        for t in TOLS
-    }
+    by_inst: dict = {}
+    for h in humans:
+        by_inst.setdefault(h.instrument, []).append(h)
+    whole, part = [], []
+    for inst, group in by_inst.items():
+        hs = sorted(group, key=lambda h: (h.level or 0, len(h)))
+        pairs = [
+            cl.song(_d(a, False), _d(b, False), sr, span=_span(b, sr))
+            for a, b in zip(hs, hs[1:], strict=False)
+        ]
+        if pairs:
+            (whole if inst is None else part).append(pairs)
+    out = {}
+    for prefix, groups in (("close_ceiling", whole), ("close_part_ceiling", part)):
+        for t in TOLS:
+            v = [np.mean([p[f"f1_{t}ms"] for p in g]) for g in groups]
+            out[f"{prefix}_f1_{t}ms"] = float(np.mean(v)) if v else None
+    return out
 
 
 @metric(

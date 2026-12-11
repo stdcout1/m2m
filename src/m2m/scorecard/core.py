@@ -71,6 +71,8 @@ class Notes:
     difficulty: str | None = None  # humans: the chart's own difficulty name
     level: float | None = None  # humans: the chart's own level (SM meter, BMS level)
     mode: str | None = None  # humans: the chart's mode ("dance-single", "mania-4k", ...)
+    instrument: str | None = None  # a part's chart: our instrument name (Clone Hero's mapped)
+    piece: str | None = None  # ours: a drum piece's chart
 
     def __len__(self) -> int:
         return len(self.start)
@@ -127,6 +129,11 @@ def _frac(x) -> Fraction | None:
     return None if x is None else Fraction(x)
 
 
+# Clone Hero's part names to ours (docs/tracks/H/ch.md: `rhythm` is the bass on the songs that
+# chart it; keys play as our piano part, an open question with the coordinator).
+HUMAN_PART = {"keys": "piano", "rhythm": "bass"}
+
+
 def from_human(c: dict, sample_rate: int, tier: str | None = None) -> Notes:
     """One chart of a Tier H item's human.json (formats m2m-human/0.1 and 0.2)."""
     notes = sorted(c["notes"], key=lambda n: (n[0], n[1] if n[1] is not None else -1))
@@ -144,6 +151,7 @@ def from_human(c: dict, sample_rate: int, tier: str | None = None) -> Notes:
         difficulty=c.get("difficulty"),
         level=c.get("level"),
         mode=c.get("mode"),
+        instrument=HUMAN_PART.get(c.get("instrument"), c.get("instrument")),
     )
 
 
@@ -193,6 +201,8 @@ def from_ours(chart: dict, events: list[dict], tempo_map: dict, sample_rate: int
         part=[r[5] for r in rows],
         n_lanes=n_lanes,
         tier=chart.get("tier") or chart["id"].rsplit(".", 1)[-1],
+        instrument=chart.get("instrument"),
+        piece=chart.get("piece"),
     )
 
 

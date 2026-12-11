@@ -84,10 +84,21 @@ def _onset_nps(n: core.Notes, span: tuple[int, int], sr: int) -> float:
     return len(cl.onsets(n.start[k], None, sr)[0]) / max(1e-9, (span[1] - span[0]) / sr)
 
 
+def part_tiers(part_maps: dict[str, core.Notes], instrument: str) -> dict[str, core.Notes]:
+    """Our maps of one instrument (no drum piece), tier -> Notes."""
+    return {
+        n.tier: n
+        for n in part_maps.values()
+        if n.instrument == instrument and not n.piece and n.tier in core.TIERS
+    }
+
+
 def pairings(tiers: dict[str, core.Notes], humans: list[core.Notes], sr: int) -> list[tuple]:
     """(human, pairing, tier) for every human chart: by name and by density. Density pairs on
     our tiers' onsets per second over the human charts' spans, averaged over the song's charts
     (as m2m.human.score.score_song)."""
+    if not humans or not tiers:
+        return []
     spans = [(int(h.start.min()) - sr, int(h.start.max()) + sr) for h in humans]
     nps = {t: float(np.mean([_onset_nps(n, s, sr) for s in spans])) for t, n in tiers.items()}
     out = []
@@ -178,16 +189,23 @@ def score_item(
                 for m in _metrics("chart"):
                     _call(m, (n, song), n, song, row)
                 rows.append(row)
-        for h, how, tier in pairings(whole, humans, sr):
-            row = {**vb, "kind": "pair", "pairing": how, "tier": tier, "human": h.id}
-            row.update(human_tier=h.tier, values={})
+        whole_humans = [h for h in humans if not h.instrument]
+        paired = [("whole", None, whole, x) for x in pairings(whole, whole_humans, sr)]
+        for inst in sorted({h.instrument for h in humans if h.instrument}):
+            ours_inst = part_tiers(part_maps, inst)
+            hs = [h for h in humans if h.instrument == inst]
+            paired += [("part", inst, ours_inst, x) for x in pairings(ours_inst, hs, sr)]
+        for group, inst, by_tier, (h, how, tier) in paired:
+            row = {**vb, "kind": "pair", "group": group, "instrument": inst, "pairing": how}
+            row.update(tier=tier, human=h.id, human_tier=h.tier, values={})
             for m in _metrics("pair"):
-                _call(m, (whole[tier], h, song), whole[tier], song, row)
+                _call(m, (by_tier[tier], h, song), by_tier[tier], song, row)
             rows.append(row)
-        row = {**vb, "kind": "ladder", "values": {}}
-        for m in _metrics("ladder"):
-            _call(m, (whole, humans, song), None, song, row)
-        rows.append(row)
+        if whole_humans:
+            row = {**vb, "kind": "ladder", "values": {}}
+            for m in _metrics("ladder"):
+                _call(m, (whole, whole_humans, song), None, song, row)
+            rows.append(row)
         log(f"  {variant}: replay {replay_s:.1f} s, {len(whole)} tiers, {len(part_maps)} parts")
     return rows
 
