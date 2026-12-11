@@ -565,6 +565,58 @@ def test_off_grid_per_instrument(tmp_path):
     assert validate(split_doc(charts, inp), strict=True) == []
 
 
+def _late_bass(events: list[dict], late_ms: float) -> list[dict]:
+    """The fixture with its bass played `late_ms` behind the beat (off the grid), except every
+    fourth note, which is 45 ms late, and every seventh, 20 ms early."""
+    out, k = [], 0
+    for e in events:
+        if e["stem"] == "bass":
+            ms = -20.0 if k % 7 == 3 else 45.0 if k % 4 == 1 else late_ms
+            d = round(ms * SR / 1000)
+            e = {**e, "sample": e["sample"] + d, "raw_sample": e["raw_sample"] + d}
+            e["residual_samples"] = e["residual_samples"] + d
+            e["on_grid"] = abs(e["residual_samples"]) <= round(12 * SR / 1000)
+            k += 1
+        out.append(e)
+    return sorted(out, key=lambda e: (e["sample"], e["id"]))
+
+
+def test_late_window_adds_a_late_part_only(tmp_path):
+    """`late_window` (track B): a bass that sits 20 ms behind the beat is charted at its
+    measured times within its lag plus tau; notes later than that, or early, stay out; a
+    bass on the beat gets the charts it gets without the window."""
+    base = {"time_basis": "measured", "mix_charts": False}
+    late = _late_bass(events_with_guitar(), 20.0)
+    by_id = {e["id"]: e for e in late}
+    assert sum(1 for e in late if e["stem"] == "bass") >= 16
+
+    def bass(charts):
+        return {c["id"]: c["notes"] for c in charts if split.chart_instrument(c) == "bass"}
+
+    plain, _inp, _r = run_split(tmp_path / "plain", events=late, params=base)
+    win, inp, report = run_split(
+        tmp_path / "win", events=late, params={**base, "late_window": ["bass"]}
+    )
+    row = report["late_window"]["bass"]
+    assert row["lag_ms"] == pytest.approx(20.0, abs=0.1)
+    assert row["limit_ms"] == pytest.approx(32.0, abs=0.1)
+    assert row["added"] > 0
+    assert not bass(plain)  # no bass event is on the grid: too few positions to chart
+    expert = next(c for c in win if c["id"] == "bass.expert")
+    res = [by_id[n["event"]]["residual_samples"] * 1000 / SR for n in expert["notes"]]
+    assert res and all(19.0 < r < 21.0 for r in res)  # neither the 45 ms nor the early ones
+    assert validate(split_doc(win, inp), strict=True) == []
+    # Other instruments are untouched.
+    others = {c["id"]: c["notes"] for c in plain if split.chart_instrument(c) != "bass"}
+    assert others == {c["id"]: c["notes"] for c in win if split.chart_instrument(c) != "bass"}
+    # On the beat: the lag is not positive, so the charts are those without the window.
+    on = events_with_guitar()
+    a = run_split(tmp_path / "on_plain", events=on, params=base)
+    b = run_split(tmp_path / "on_win", events=on, params={**base, "late_window": ["bass"]})
+    assert [c["notes"] for c in a[0]] == [c["notes"] for c in b[0]]
+    assert b[2]["late_window"]["bass"]["limit_ms"] is None
+
+
 # ------------------------------------------------------------------------------------ #
 # Metrics and their corruption checks
 # ------------------------------------------------------------------------------------ #

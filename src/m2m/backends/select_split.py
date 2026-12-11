@@ -67,6 +67,13 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    that sits behind the beat (a renderer's latency, a laid-back bass) keeps its own time.
    `off_grid` may also list instruments: only their events are eligible off the grid (an
    event's instrument is the one whose stems hold it), e.g. every pitched part but the drums.
+   `late_window` (0.9.1; track B, docs/tracks/B.md section 8) lists instruments that may sit
+   behind the beat by a measured amount: per song, the instrument's lag is the median
+   `residual_samples` of its events that pass the confidence floors (at least
+   `late_window_min_events` of them). When the lag is positive, an event of that instrument
+   late by up to the lag plus `late_window_tau_ms` (the lattice's tau) is eligible too. Only
+   late events are added, and only when the instrument as a whole is late: on a song whose
+   part sits on the beat (Tier A) the charts are those without it. No time moves.
 7. Optional charts: `mix_charts` adds the whole-song charts (plain tier ids): heuristic_v1
    with `heuristic` (the default profile's selector settings) on the lattice's `events`
    alone, never on split-only events (m2m.lattice, step 4). On the default's lattice they
@@ -103,6 +110,7 @@ the tiers nest by event (0.8.0).
 from __future__ import annotations
 
 import copy
+import statistics
 from collections import defaultdict
 from dataclasses import replace
 from fractions import Fraction
@@ -170,7 +178,9 @@ class SplitSelector(SelectorBackend):
         #        `stats.pieces`; derived notes name their source (`from`), as the contract
         #        allows since 2e37ac3; `mix_rule: pulse_lead` (version 4); the same notes
         #        otherwise, and the default's charts;
-        version="0.9.0",
+        # 0.9.1: `late_window` (track B: late events of a part that sits behind the beat,
+        #        up to its own measured lag plus tau); the same charts without it;
+        version="0.9.1",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -192,6 +202,10 @@ class SplitSelector(SelectorBackend):
         "lane_window_bars": 4,
         "time_basis": "grid",
         "off_grid": False,
+        # rule 6 (0.9.1): instruments eligible up to their own measured lag (plus tau) late
+        "late_window": [],
+        "late_window_tau_ms": 12.0,  # the lattice's tau
+        "late_window_min_events": 16,  # fewer candidates: no lag measured, no window
         "mix_charts": True,
         "lead_chart": False,
         "lead_instruments": ["vocals", "guitar", "piano", "other"],
@@ -242,6 +256,35 @@ class SplitSelector(SelectorBackend):
             params["time_basis"] = self.params["time_basis"]
         return params
 
+    def _late_windows(self, events: list[dict], inst_of: dict, hp: dict, sr: int) -> dict:
+        """Rule 6, `late_window`: per listed instrument, its lag (median residual of its
+        events that pass the confidence floors) and, when the lag is positive, the latest
+        residual (in samples) that is still eligible."""
+        p = self.params
+        out: dict = {}
+        for inst in p["late_window"]:
+            ip = {**hp, **(p["instrument_holds"].get(inst) or {})}
+            cand = [
+                e
+                for e in events
+                if inst_of.get(e["stem"], e["stem"]) == inst
+                and e["timing_confidence"] >= ip["min_timing_confidence"]
+                and e["confidence"] >= ip["min_confidence"]
+            ]
+            row: dict = {"events": len(cand), "lag_ms": None, "limit_ms": None, "added": 0}
+            if len(cand) >= p["late_window_min_events"]:
+                lag = float(statistics.median(e["residual_samples"] for e in cand))
+                row["lag_ms"] = round(lag * 1000.0 / sr, 3)
+                if lag > 0:
+                    limit = lag + p["late_window_tau_ms"] * sr / 1000.0
+                    row["limit_samples"] = limit
+                    row["limit_ms"] = round(limit * 1000.0 / sr, 3)
+                    row["added"] = sum(
+                        1 for e in cand if not e["on_grid"] and 0 < e["residual_samples"] <= limit
+                    )
+            out[inst] = row
+        return out
+
     def _stems(self, inst: str) -> set[str]:
         return set(self.params["stems_of"].get(inst, [inst]))
 
@@ -257,12 +300,17 @@ class SplitSelector(SelectorBackend):
         hp = probe.params
         inst_of = {s: i for i in (*split.INSTRUMENTS, *p["instruments"]) for s in self._stems(i)}
 
+        late = self._late_windows(events, inst_of, hp, sr)
+
         def off(e: dict) -> bool:
-            """Whether this event may be charted off the grid (`off_grid`, rule 6)."""
+            """Whether this event may be charted off the grid (`off_grid`, `late_window`,
+            rule 6)."""
             og = p["off_grid"]
-            if isinstance(og, bool):
-                return og
-            return inst_of.get(e["stem"], e["stem"]) in og
+            inst = inst_of.get(e["stem"], e["stem"])
+            if og is True or (not isinstance(og, bool) and inst in og):
+                return True
+            hi = late.get(inst, {}).get("limit_samples")
+            return hi is not None and 0 < e["residual_samples"] <= hi
 
         def eligible(e: dict) -> bool:
             return (
@@ -284,6 +332,10 @@ class SplitSelector(SelectorBackend):
             "split_only_events": len(inp.split_events or []),
             "instruments": {},
         }
+        if late:
+            report["late_window"] = {
+                i: {k: v for k, v in w.items() if k != "limit_samples"} for i, w in late.items()
+            }
 
         if p["mix_charts"] and not p["mix_rule"]:  # rule 7: heuristic_v1's own, inp.events alone
             d = out_dir / "mix"

@@ -1,0 +1,15 @@
+# Track B (docs/tracks/B.md section 8): `split` with the bass eligible late by up to its own
+# measured lag plus the lattice's tau, when the song's bass sits behind the beat (split_v1
+# `late_window`). split_bass_offgrid (every bass event off the grid) fails Tier A's bass gate:
+# on Tier A the bass sits on the beat and its off-grid events are timing errors. Here a bass on
+# the beat gets split's charts; a laid-back bass keeps its late notes at their measured times.
+name: split_bass_late
+extends: split
+description: split, with the bass eligible late by up to its measured lag plus tau.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
