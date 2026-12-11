@@ -9,7 +9,8 @@ Invariant 4 puts the only quantisation here: each note's time is the canonical s
 consumer judges it against (the chart's time basis), converted once to integer milliseconds
 by round half to even. The exact sample index and the exact beat travel beside it.
 Invariant 2: the exporter never moves a time or invents a note; a drum-piece map is a filter
-of its kit map.
+of its kit map, unless the
+canonical chart has drum-piece charts of its own.
 
 Modules: `export` (chart -> package), `checks` (playability warnings and map statistics),
 `loader` (the standalone reference reader, stdlib only), `schema` (the JSON Schemas);
@@ -17,7 +18,9 @@ tools to check a package: `audition` (a map as a click overlay), `preview` (prev
 """
 
 FORMAT = "m2m-beatmap"
-FORMAT_VERSION = "1.0.0"
+FORMAT_VERSION = "1.1.0"
 EXPORTER = "m2m.beatmap"
 # 1.0.0: first version (format 1.0.0).
-EXPORTER_VERSION = "1.0.0"
+# 1.1.0: format 1.1.0: pitch lines and phrases for a microphone, band slots, derived-from
+#        links, release windows; drum-piece charts exported as maps.
+EXPORTER_VERSION = "1.1.0"

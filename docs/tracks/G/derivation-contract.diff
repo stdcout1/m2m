@@ -1,0 +1,154 @@
+--- a/spec/canonical-chart.schema.json
++++ b/spec/canonical-chart.schema.json
+@@ -176,6 +176,7 @@
+       "properties": {
+         "id": { "type": "string", "minLength": 1 },
+         "instrument": { "description": "The part the chart plays: a stem name or 'lead'. Absent: the whole song.", "enum": ["drums", "bass", "vocals", "other", "guitar", "piano", "lead"] },
++        "piece": { "description": "Drum-piece charts (instrument drums): the kit piece the chart plays, selected for that piece alone. Absent: every piece.", "enum": ["kick", "snare", "hihat", "tom", "cymbal"] },
+         "lanes": {
+           "description": "How notes[].lane is assigned.",
+           "type": "object",
+@@ -200,7 +201,14 @@
+               "type": { "enum": ["tap", "hold"] },
+               "end_beat": { "description": "Required for holds.", "$ref": "#/$defs/beat" },
+               "lane": { "description": "null until a game defines lanes.", "type": ["integer", "null"], "minimum": 0 },
+-              "merged_events": { "description": "Other event ids at the same grid position that this note also represents.", "type": "array", "items": { "type": "string" } }
++              "merged_events": { "description": "Other event ids at the same grid position that this note also represents.", "type": "array", "items": { "type": "string" } },
++              "from": {
++                "description": "The note this one was derived from: the note of `event` in chart `chart` (one way).",
++                "type": "object",
++                "additionalProperties": false,
++                "required": ["chart", "event"],
++                "properties": { "chart": { "type": "string" }, "event": { "type": "string" } }
++              }
+             }
+           }
+         },
+--- a/spec/FORMAT.md
++++ b/spec/FORMAT.md
+@@ -154,6 +154,7 @@
+ |---|---|
+ | `instrument` | Optional. The part the chart plays: a stem name (`drums`, `bass`, `vocals`, `other`, `guitar`, `piano`) or `lead` (the most salient pitched line, from any pitched stem). Absent: the whole song. Notes of a stem's chart follow events of that stem. |
+ | `tier`, `level` | Name and numeric difficulty. The scale belongs to the selector. Tiers are ordered by `level` within one instrument. |
++| `piece` | Optional, with `instrument` `drums` only: the chart plays one kit piece (`kick`, `snare`, `hihat`, `tom`, `cymbal`), chosen for that piece by its own selection. Its notes follow drum events of that class. Absent: the whole kit. |
+ | `lanes` | Optional. How `notes[].lane` is assigned: `{"count": n, "scheme": name}`. Schemes: `drum_kit` (kick 0, snare 1, hihat 2, tom 3, cymbal 4), `pitch_rank` (lane order follows pitch within a window of bars; the same pitch keeps its lane in the window). |
+ | `time_basis` | `grid`: judge against the event's `beat`. `measured`: judge against its `sample`. |
+ | `selector` | Key into `provenance.models`. |
+@@ -161,9 +162,14 @@
+ | `notes[].type` | `tap` or `hold`. Holds need `end_beat`. |
+ | `notes[].lane` | `null` until a game defines lanes. |
+ | `notes[].merged_events` | Optional: other events at the same grid position this note stands for. |
++| `notes[].from` | Optional: the note this one was derived from, `{"chart": id, "event": id}`: the note of that event in another chart of the file. A whole-song note names its instrument note; a whole-kit note names its piece note. Links are one way: a source names nothing back, and no chart reaches itself through them. |
+ 
+-Notes are in time order. `(event, lane)` is unique within a chart. `(instrument, tier)`
+-is unique within a file.
++Notes are in time order. `(event, lane)` is unique within a chart. `(instrument, piece,
++tier)` is unique within a file. Tiers are ordered by `level` within one instrument and piece.
++
++A derived note never moves and never outlasts its source: `from.event` is the note's own
++`event` or one of its `merged_events`, and a derived hold comes from a hold and ends no later
++than it. Derivation chooses among the source's notes; it creates no time (invariant 2).
+ 
+ Reserved for a later version: notes with no supporting event (human charts contain
+ some), scroll and visual effects, lane geometry, curved paths.
+@@ -191,7 +197,7 @@
+ | I6 | `beat` is a multiple of `1/snap_divisor`. |
+ | I7 | `residual_samples` equals `sample - grid_sample(beat)` exactly. |
+ | I8 | `beat` is the nearest grid position at that divisor; `on_grid` agrees with the tolerance when one is given; `end_beat` is after `beat`. |
+-| I9 | Chart ids are unique; `(instrument, tier)` is unique; notes reference existing events and are in time order; holds have a later `end_beat`; `(event, lane)` is unique; `selector` exists in provenance; the events of a stem's chart (`instrument` other than `lead`), merged ones included, are on that stem; lanes are below `lanes.count`. |
++| I9 | Chart ids are unique; `(instrument, piece, tier)` is unique; notes reference existing events and are in time order; holds have a later `end_beat`; `(event, lane)` is unique; `selector` exists in provenance; the events of a stem's chart (`instrument` other than `lead`), merged ones included, are on that stem; a `piece` chart is a drums chart and its events, merged ones included, are of that class; lanes are below `lanes.count`; `from` names another chart of the file with exactly one note of `from.event`, which is the note's `event` or one of its `merged_events`; a derived hold comes from a hold and its `end_beat` is not after the source's; links between charts form no cycle. |
+ 
+ ## Changing the format
+ 
+--- a/spec/validate_chart.py
++++ b/spec/validate_chart.py
+@@ -292,16 +292,19 @@
+     # I9: charts reference real events; holds have an end; (event, lane) is unique;
+     #     notes are in time order.
+     seen_charts: set[str] = set()
+-    seen_tiers: set[tuple[str | None, str]] = set()
++    seen_tiers: set[tuple[str | None, str | None, str]] = set()
+     for ci, c in enumerate(doc["charts"]):
+         path = f"charts/{ci}"
+         if c["id"] in seen_charts:
+             err(f"I9 {path}: duplicate id {c['id']!r}")
+         seen_charts.add(c["id"])
+         inst = c.get("instrument")
+-        if (inst, c["tier"]) in seen_tiers:
+-            err(f"I9 {path}: duplicate (instrument, tier) {(inst, c['tier'])}")
+-        seen_tiers.add((inst, c["tier"]))
++        piece = c.get("piece")
++        if (inst, piece, c["tier"]) in seen_tiers:
++            err(f"I9 {path}: duplicate (instrument, piece, tier) {(inst, piece, c['tier'])}")
++        seen_tiers.add((inst, piece, c["tier"]))
++        if piece is not None and inst != "drums":
++            err(f"I9 {path}: piece {piece!r} on a chart whose instrument is not drums")
+         n_lanes = c.get("lanes", {}).get("count")
+         if c["selector"] not in models:
+             err(f"I9 {path}: selector {c['selector']!r} missing from provenance.models")
+@@ -321,6 +324,11 @@
+                     stem = events_by_id[eid]["stem"] if eid in events_by_id else inst
+                     if stem != inst:
+                         err(f"I9 {npath}: event {eid!r} is on stem {stem!r}, not {inst!r}")
++            if piece is not None:
++                for eid in [n["event"], *n.get("merged_events", [])]:
++                    cls = events_by_id[eid]["class"] if eid in events_by_id else piece
++                    if cls != piece:
++                        err(f"I9 {npath}: event {eid!r} is a {cls!r}, not {piece!r}")
+             if n_lanes is not None and n["lane"] is not None and n["lane"] >= n_lanes:
+                 err(f"I9 {npath}: lane {n['lane']} not below lanes.count {n_lanes}")
+             pair = (n["event"], n["lane"])
+@@ -335,6 +343,53 @@
+                     err(f"I9 {npath}: hold without end_beat")
+                 elif beat_to_fraction(n["end_beat"]) <= beat_to_fraction(event["beat"]):
+                     err(f"I9 {npath}: hold end_beat must be after the event's beat")
++
++    # I9: derived-from links resolve to one note of the same event in another chart; a derived
++    #     hold ends no later than its source; links between charts form no cycle.
++    notes_of: dict[str, dict[str, list[dict]]] = {}
++    for c in doc["charts"]:
++        by_event = notes_of.setdefault(c["id"], {})
++        for n in c["notes"]:
++            by_event.setdefault(n["event"], []).append(n)
++    links: dict[str, set[str]] = {}
++    for ci, c in enumerate(doc["charts"]):
++        for ni, n in enumerate(c["notes"]):
++            link = n.get("from")
++            if link is None:
++                continue
++            npath = f"charts/{ci}/notes/{ni}"
++            if link["chart"] == c["id"] or link["chart"] not in notes_of:
++                err(f"I9 {npath}: from names chart {link['chart']!r}, not another chart of the file")
++                continue
++            if link["event"] not in [n["event"], *n.get("merged_events", [])]:
++                err(f"I9 {npath}: from event {link['event']!r} is not this note's event")
++            found = notes_of[link["chart"]].get(link["event"], [])
++            if len(found) != 1:
++                err(f"I9 {npath}: chart {link['chart']!r} has {len(found)} notes of {link['event']!r}")
++                continue
++            links.setdefault(c["id"], set()).add(link["chart"])
++            src = found[0]
++            if n["type"] == "hold" and "end_beat" in n:
++                if src["type"] != "hold" or "end_beat" not in src:
++                    err(f"I9 {npath}: a hold derived from a tap")
++                elif beat_to_fraction(n["end_beat"]) > beat_to_fraction(src["end_beat"]):
++                    err(f"I9 {npath}: end_beat after the end_beat of the note it comes from")
++    state: dict[str, int] = {}
++
++    def visit(chart_id: str) -> bool:
++        if state.get(chart_id) == 1:
++            return True
++        if state.get(chart_id) == 2:
++            return False
++        state[chart_id] = 1
++        cyclic = any(visit(nxt) for nxt in sorted(links.get(chart_id, ())))
++        state[chart_id] = 2
++        return cyclic
++
++    for chart_id in sorted(links):
++        if visit(chart_id):
++            err(f"I9 charts: derived-from links form a cycle through {chart_id!r}")
++            break
+     return errors
+ 
+ 

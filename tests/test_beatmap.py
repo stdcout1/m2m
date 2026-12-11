@@ -63,6 +63,11 @@ def test_round_trip_within_the_stated_rounding(name):
             if n.is_hold:
                 errors.append(abs(Fraction(n.end_time_ms) - Fraction(end * 1000, sr)))
             assert n.detail["sample"] == start
+    lines = pkg.load_pitch("vocals")  # 1.1: pitch-line frames and phrase bounds are times too
+    for ph in lines.phrases if lines else []:
+        pairs = [(ph.start_ms, ph.doc["start_sample"]), (ph.end_ms, ph.doc["end_sample"])]
+        for t, s in [*pairs, *zip(ph.frames.time_ms, ph.frames.sample, strict=True)]:
+            errors.append(abs(Fraction(t) - Fraction(s * 1000, sr)))
     assert errors
     assert max(errors) <= Fraction(1, 2)
     for tol in TOLERANCES:
@@ -145,6 +150,10 @@ REASONS = {
     "integer": r"is not an integer",
     "note_type": r"is not tap or hold",
     "path": r"leaves the package",
+    "band": r"band slot .* names no map",
+    "pitch": r"pitch frame",
+    "link": r"link to",
+    "sync": r"sync point of part",
 }
 
 
@@ -170,13 +179,31 @@ def test_conformance_cases_with_the_reference_loader():
                 assert core_sha256(raw) == want["core_sha256"], (case["id"], mid)
                 assert bm.lane_count == want["lane_count"]
             assert pkg.song()["format"] == "m2m-beatmap"
+            if "links" in case:  # format 1.1
+                assert pkg.check_links() == case["links"], case["id"]
+                for part, want in case["pitch"].items():
+                    lines = pkg.load_pitch(part)
+                    assert len(lines.phrases) == want["phrases"]
+                    assert sum(len(ph.frames.sample) for ph in lines.phrases) == want["frames"]
+                for part, want in case["sync"].items():
+                    got = pkg.sync_point(part)
+                    assert (got["reference"], got["bias_ms"]) == (
+                        want["reference"],
+                        want["bias_ms"],
+                    ), (case["id"], part)
         elif case["stage"] == "manifest":
             with pytest.raises(BeatmapError, match=REASONS[case["reason"]]):
                 load_package(root)
         else:
-            pkg = load_package(root)  # the manifest is fine; the map is not
+            pkg = load_package(root)  # the manifest is fine; the rest is not
             with pytest.raises(BeatmapError, match=REASONS[case["reason"]]):
-                pkg.load_map(case["map"])
+                if case["stage"] == "map":
+                    pkg.load_map(case["map"])
+                elif case["stage"] == "pitch":
+                    pkg.load_pitch(case["part"])
+                else:
+                    assert case["stage"] == "links"
+                    pkg.check_links()
     reasons = {c["reason"] for c in doc["cases"] if c["expect"] == "reject"}
     assert reasons == set(REASONS)
 
@@ -356,6 +383,17 @@ def test_stems_of_charted_parts_with_the_canonical_length(chart_with_audio, tmp_
     drums = next(p for p in res.manifest["parts"] if p["id"] == "drums")
     assert drums["stem"] == "stems/drums.flac" and drums["pieces"] == ["kick"]
     assert {m["id"] for m in res.manifest["maps"]} >= {"drums.easy", "drums.kick.easy"}
+    slot = next(x for x in res.manifest["band"]["slots"] if x["part"] == "drums")
+    assert slot["stem"] == "stems/drums.flac" and slot["maps"] == ["drums.easy", "drums.kick.easy"]
+
+    # `m2m run --export` finds the run's stems (for the vocal stem) but copies them only with
+    # --export-stems: copy_stems=False leaves no stems in the package.
+    opts = ExportOptions(
+        stems_dir=chart_with_audio.parent / "stems", copy_stems=False, min_piece_notes=1
+    )
+    res = export_package(chart_with_audio, tmp_path / "bare", opts)
+    assert res.manifest["stems"] == [] and not (tmp_path / "bare" / "stems").exists()
+    assert all(x["stem"] is None for x in res.manifest["band"]["slots"])
 
 
 def test_export_refuses_a_foreign_directory_and_replaces_its_own(chart_with_audio, tmp_path):

@@ -12,6 +12,11 @@
  *     for (const n of map.notes) n.time_ms, n.lane, n.type, n.end_time_ms;  // the core
  *     pkg.audioFile;  // play this file (relative to the manifest); time 0 is its first frame
  *
+ * Format 1.1 adds, all optional to use: `pkg.bandSlots` (the parts several players can take at
+ * once), `await pkg.loadPitch("vocals")` (pitch lines for a microphone, or null),
+ * `await pkg.checkLinks()` (every derived-from link resolves) and `pkg.syncPoint(part)` (what
+ * point of a sound a part's times mark: vocals may mark the vowel onset).
+ *
  * Compatibility (the format's policy): a reader of major version 1 reads every 1.y document
  * and ignores fields it does not know; it refuses another major version.
  *
@@ -69,6 +74,12 @@ export interface NoteDetail {
   timing_confidence?: number;
   on_grid?: boolean;
   merged?: string[];
+  /** 1.1: the note this one was derived from (one way): that map's note of that event. */
+  from?: { map: string; event: string };
+  /** 1.1, holds: suggested [early, late] release window in ms around end_time_ms. */
+  release_window_ms?: [number, number];
+  /** 1.1, holds: kick, 808, bass_note, cymbal (a measured length) or selector; absent: unmeasured. */
+  end_kind?: string;
   ext?: Extensions;
   [field: string]: unknown;
 }
@@ -175,6 +186,31 @@ export interface TimingConvention {
   measured?: { times: number; max_error_ms: number; within_ms: Record<string, number> };
   sync_reference?: string | null;
   sync_bias_ms?: number;
+  /** 1.1: parts whose times mark another point than sync_reference (e.g. vocals). */
+  sync_per_part?: Record<string, SyncPoint>;
+}
+
+/** What point of a sound a time marks (m2m-chart sync_convention). */
+export interface SyncPoint {
+  reference: string | null;
+  bias_ms: number;
+  note?: string;
+}
+
+/** 1.1: the measured accuracy of one kind of hold end (track E). */
+export interface EndAccuracy {
+  kind: string;
+  holds: number;
+  lengths?: string;
+  /** Added to the release window; null where the error exceeds 100 ms for 5 % of ends or more. */
+  margin_ms: number | null;
+  measured: {
+    set: string;
+    pairs: number;
+    end_within_ms: Record<string, number>;
+    end_err_signed_median_ms: number;
+    end_err_p95_ms?: number;
+  }[];
 }
 
 export interface PartEntry {
@@ -185,6 +221,18 @@ export interface PartEntry {
   timing_measured?: boolean;
   /** Advisory +- windows per judgement: perfect, great, good, miss. */
   hit_windows_ms?: Record<string, number>;
+  /** 1.1: the suggested release window of this part's holds. */
+  release?: {
+    base_ms: number;
+    beat_fraction: [number, number];
+    holds?: number;
+    end_accuracy?: EndAccuracy[];
+    holds_ended_by_selector?: number;
+    holds_unmeasured?: number;
+    end_accuracy_source?: string | null;
+  };
+  /** 1.1: what point of a sound this part's times mark. */
+  sync?: SyncPoint;
   stem?: string | null;
 }
 
@@ -208,8 +256,32 @@ export interface MapEntry {
   subset_of?: string | null;
   /** The next harder map, when it plays exactly the same notes: show one of the two. */
   same_as?: string | null;
+  /** 1.1: the maps this map's notes come from (their `from` links). */
+  derived_from?: string[];
   /** Count per playability check that fired. */
   checks?: Record<string, number>;
+}
+
+/** 1.1: a part several players can take at once; a player plays any one of its maps. */
+export interface BandSlot {
+  part: string;
+  maps: string[];
+  /** buttons, microphone, ...: an open enumeration. */
+  inputs?: string[];
+  /** The pitch-line document a microphone player is judged against. */
+  microphone?: string | null;
+  /** The part's stem in the package, to mute it on a miss. */
+  stem?: string | null;
+}
+
+/** 1.1: a pitch-line document's summary. */
+export interface PitchEntry {
+  part: string;
+  file: string;
+  sha256?: string;
+  tracker?: string;
+  phrases?: number;
+  voiced_ms?: number;
 }
 
 export interface StemEntry {
@@ -243,6 +315,8 @@ export interface ManifestDocument extends Header {
   song_file?: string;
   parts?: PartEntry[];
   maps: MapEntry[];
+  band?: { slots: BandSlot[]; not_in_band?: string[] };
+  pitch?: PitchEntry[];
   stems?: StemEntry[];
   files?: FileEntry[];
   provenance?: Record<string, unknown>;
@@ -316,6 +390,41 @@ export interface SongDocument extends Header {
   energy?: { hop_ms: number; floor_db?: number; reference?: string; values: number[] };
 }
 
+/** 1.1: one phrase of pitch lines: equal-length columns, one entry per frame. */
+export interface PitchFrames {
+  sample: number[];
+  time_ms: number[];
+  /** Fractional MIDI note number (69 = A4 = 440 Hz); null where unvoiced. */
+  pitch: (number | null)[];
+  voiced: (0 | 1)[];
+  confidence?: number[];
+}
+
+export interface PitchPhrase {
+  start_ms: number;
+  end_ms: number;
+  start_sample: number;
+  end_sample: number;
+  voiced_ms?: number;
+  pitch_min?: number;
+  pitch_max?: number;
+  frames: PitchFrames;
+}
+
+export interface PitchDocument extends Header {
+  document: "pitch";
+  part: string;
+  unit: "midi";
+  time_basis?: "measured";
+  sample_rate: number;
+  hop_samples: number;
+  tracker?: Record<string, unknown>;
+  accuracy?: Record<string, unknown> | null;
+  judging?: Record<string, unknown> | null;
+  stats?: Record<string, unknown>;
+  phrases: PitchPhrase[];
+}
+
 // --------------------------------------------------------------------------------------- //
 // Pure functions: parsed JSON in, checked and typed objects out.
 // --------------------------------------------------------------------------------------- //
@@ -356,6 +465,14 @@ const CORE = new Set(["time_ms", "lane", "type", "end_time_ms"]);
 /** One note: its core fields checked, every other field kept in `detail`. */
 export function parseNote(raw: unknown, where = "note"): Note {
   need(isObject(raw), where, "a note must be an object");
+  if ("from" in raw) {
+    const link = raw.from;
+    need(
+      isObject(link) && typeof link.map === "string" && typeof link.event === "string",
+      where,
+      `link ${JSON.stringify(link)} is not {map, event}`,
+    );
+  }
   need("type" in raw, where, "note without 'type'");
   const kind = raw.type;
   need(kind === "tap" || kind === "hold", where, `note type ${JSON.stringify(kind)} is not tap or hold`);
@@ -417,6 +534,46 @@ export function parseManifest(doc: unknown, where = "manifest.json"): ManifestDo
       `maps[${i}] needs a string 'id' and 'file'`,
     );
   });
+  const ids = new Set((doc.maps as Obj[]).map((e) => e.id as string));
+  const band = doc.band ?? null;
+  if (band !== null) {
+    need(isObject(band) && Array.isArray(band.slots), where, "'band.slots' must be an array");
+    for (const slot of band.slots as unknown[]) {
+      need(isObject(slot) && Array.isArray(slot.maps), where, "a band slot needs 'maps'");
+      for (const id of slot.maps as unknown[]) {
+        need(
+          ids.has(id as string),
+          where,
+          `band slot ${JSON.stringify(slot.part)} names no map ${JSON.stringify(id)}`,
+        );
+      }
+      if (slot.microphone != null) checkRelativePath(String(slot.microphone), where);
+    }
+  }
+  const pitch = doc.pitch ?? [];
+  need(Array.isArray(pitch), where, "'pitch' must be an array");
+  pitch.forEach((e: unknown, i) => {
+    need(
+      isObject(e) && typeof e.part === "string" && typeof e.file === "string",
+      where,
+      `pitch[${i}] needs a string 'part' and 'file'`,
+    );
+    checkRelativePath((e as Obj).file as string, where);
+  });
+  const parts = doc.parts ?? [];
+  need(Array.isArray(parts), where, "'parts' must be an array");
+  const timing = isObject(doc.timing) ? doc.timing : {};
+  for (const row of parts as unknown[]) {
+    need(isObject(row) && typeof row.id === "string", where, "a part needs a string 'id'");
+    if (row.sync == null) continue;
+    const given = pointKey(row.sync as Obj);
+    const want = pointKey(timingSync(timing, row.id as string));
+    need(
+      given === want,
+      where,
+      `sync point of part ${JSON.stringify(row.id)} ${given} differs from the timing block's ${want}`,
+    );
+  }
   const files = doc.files ?? [];
   need(Array.isArray(files), where, "'files' must be an array");
   files.forEach((f: unknown, i) => {
@@ -427,6 +584,17 @@ export function parseManifest(doc: unknown, where = "manifest.json"): ManifestDo
     );
   });
   return doc as unknown as ManifestDocument;
+}
+
+function timingSync(timing: Obj, part: string): Obj {
+  const per = isObject(timing.sync_per_part) ? timing.sync_per_part[part] : undefined;
+  if (isObject(per)) return per;
+  return { reference: timing.sync_reference ?? null, bias_ms: timing.sync_bias_ms ?? 0 };
+}
+
+/** A sync point's identity: its reference and bias (its note is prose). */
+function pointKey(p: Obj): string {
+  return JSON.stringify([p.reference ?? null, Number(p.bias_ms ?? 0)]);
 }
 
 /** The song document: header, and the arrays a game walks (tempo, timing points, beats). */
@@ -443,6 +611,49 @@ export function parseSong(doc: unknown, where = "song.json"): SongDocument {
   need(Array.isArray(doc.timing_points), where, "'timing_points' must be an array");
   need(Array.isArray(doc.beats), where, "'beats' must be an array");
   return doc as unknown as SongDocument;
+}
+
+/**
+ * 1.1: a pitch-line document. Frame columns of equal length, integer samples hop_samples
+ * apart, integer times, voiced 0 or 1, and a pitch exactly where voiced.
+ */
+export function parsePitch(doc: unknown, where = "pitch"): PitchDocument {
+  checkHeader(doc, "pitch", where);
+  need(doc.unit === "midi", where, `pitch unit ${JSON.stringify(doc.unit)} is not midi`);
+  const hop = doc.hop_samples;
+  need(isInt(hop) && hop >= 1, where, `hop_samples ${JSON.stringify(hop)} is not an integer >= 1`);
+  need(isInt(doc.sample_rate), where, "sample_rate is not an integer");
+  need(Array.isArray(doc.phrases), where, "'phrases' must be an array");
+  doc.phrases.forEach((ph: unknown, k) => {
+    const at = `${where} phrase ${k}`;
+    need(isObject(ph) && isObject(ph.frames), at, "a phrase needs 'frames'");
+    need(isInt(ph.start_ms) && isInt(ph.end_ms), at, "start_ms and end_ms are not integers");
+    const f = ph.frames as Obj;
+    const cols = [f.sample, f.time_ms, f.pitch, f.voiced, ...(f.confidence == null ? [] : [f.confidence])];
+    need(
+      cols.every(Array.isArray) && new Set(cols.map((c) => (c as unknown[]).length)).size === 1,
+      at,
+      "pitch frame columns differ in length",
+    );
+    const samples = f.sample as unknown[];
+    for (const v of [...samples, ...(f.time_ms as unknown[])]) {
+      need(isInt(v), at, `pitch frame time ${JSON.stringify(v)} is not an integer`);
+    }
+    for (let i = 1; i < samples.length; i++) {
+      need((samples[i] as number) - (samples[i - 1] as number) === hop, at, `pitch frames are not ${hop} samples apart`);
+    }
+    const pitch = f.pitch as unknown[];
+    (f.voiced as unknown[]).forEach((v, i) => {
+      need(v === 0 || v === 1, at, `pitch frame voiced ${JSON.stringify(v)} is not 0 or 1`);
+      const p = pitch[i];
+      need(
+        (p === null) === (v === 0) && (p === null || typeof p === "number"),
+        at,
+        `pitch frame ${JSON.stringify(p)} with voiced ${v}`,
+      );
+    });
+  });
+  return doc as unknown as PitchDocument;
 }
 
 /**
@@ -606,6 +817,72 @@ export class Package {
   async loadMap(mapId: string): Promise<Beatmap> {
     const e = this.entry(mapId);
     return parseMap(await this.readJson(e.file, e.sha256), e.file);
+  }
+
+  /** 1.1: the parts several players can take at once (empty before 1.1). */
+  get bandSlots(): BandSlot[] {
+    return [...(this.manifest.band?.slots ?? [])];
+  }
+
+  /**
+   * 1.1: what point of a sound a part's times mark (a part listed in timing.sync_per_part marks
+   * its own, e.g. vocals at the vowel onset; every other part timing.sync_reference). For a
+   * whole-song or lead note, ask for the note's own part (`note.part`).
+   */
+  syncPoint(part: string): SyncPoint {
+    const row = (this.manifest.parts ?? []).find((p) => p.id === part);
+    if (row?.sync) return { ...row.sync };
+    return timingSync((this.manifest.timing ?? {}) as unknown as Obj, part) as unknown as SyncPoint;
+  }
+
+  /** 1.1: a part's pitch lines, or null when the package has none. */
+  async loadPitch(part = "vocals"): Promise<PitchDocument | null> {
+    const e = (this.manifest.pitch ?? []).find((p) => p.part === part);
+    if (!e) return null;
+    return parsePitch(await this.readJson(e.file, e.sha256), e.file);
+  }
+
+  /**
+   * 1.1: load every map and check every derived-from link: it names another map of the
+   * package holding exactly one note of that event, at the same time where both maps share a
+   * time basis. Returns the number of links.
+   */
+  async checkLinks(): Promise<number> {
+    const maps = new Map<string, Beatmap>();
+    for (const id of this.mapIds()) maps.set(id, await this.loadMap(id));
+    const byEvent = new Map<string, Map<unknown, Note[]>>();
+    for (const [id, bm] of maps) {
+      const m = new Map<unknown, Note[]>();
+      for (const n of bm.notes) m.set(n.detail.event, [...(m.get(n.detail.event) ?? []), n]);
+      byEvent.set(id, m);
+    }
+    let count = 0;
+    for (const [id, bm] of maps) {
+      for (const n of bm.notes) {
+        const link = n.detail.from;
+        if (!link) continue;
+        const target = maps.get(link.map);
+        need(
+          target !== undefined && link.map !== id,
+          id,
+          `link to map ${JSON.stringify(link.map)}, not another map of the package`,
+        );
+        const found = byEvent.get(link.map)!.get(link.event) ?? [];
+        need(
+          found.length === 1,
+          id,
+          `link to event ${JSON.stringify(link.event)} of ${link.map}, which has ${found.length} notes of it`,
+        );
+        const same = (bm.doc.time_basis ?? null) === (target.doc.time_basis ?? null);
+        need(
+          !same || found[0]!.time_ms === n.time_ms,
+          id,
+          `link from ${n.time_ms} ms to a note at ${found[0]!.time_ms} ms`,
+        );
+        count++;
+      }
+    }
+    return count;
   }
 
   async song(): Promise<SongDocument> {

@@ -1,6 +1,6 @@
 {
-  "about": "m2m-beatmap reader conformance (src/m2m/beatmap/conformance.py). A reader loads each package's manifest, then each listed map; 'reject' cases must fail at 'stage' (manifest or map), for 'reason' (version, format, checksum, hold_end, lane, integer, note_type, path). core_sha256: SHA-256 of one line per note, '<time_ms> <lane> <type> <end_time_ms or ->\\n'.",
-  "format_version": "1.0.0",
+  "about": "m2m-beatmap reader conformance (src/m2m/beatmap/conformance.py). A reader loads each package's manifest, then each listed map; a 1.1 reader also loads each pitch-line document ('pitch': phrases and frames per part) and checks every derived-from link ('links': how many). 'reject' cases must fail at 'stage' (manifest, map, pitch or links), for 'reason' (version, format, checksum, hold_end, lane, integer, note_type, path, band, pitch, link, sync). 'sync': each part's sync point (reference, bias_ms), which a 1.1 reader returns for the part. core_sha256: SHA-256 of one line per note, '<time_ms> <lane> <type> <end_time_ms or ->\\n'.",
+  "format_version": "1.1.0",
   "cases": [
     {
       "id": "example",
@@ -19,6 +19,14 @@
           "holds": 1,
           "lane_count": 1,
           "core_sha256": "4fada4d0c08eabf5281581801b26e403e71b723fe757d453f5dbb04a8cde7cd2"
+        }
+      },
+      "links": 0,
+      "pitch": {},
+      "sync": {
+        "full": {
+          "reference": "onset_strength_peak",
+          "bias_ms": 0
         }
       }
     },
@@ -172,6 +180,22 @@
           "lane_count": 5,
           "core_sha256": "7fb4365df3930f1daeb962c341c54c2e87a1d308641927fa0e1d9b05accbc5db"
         }
+      },
+      "links": 0,
+      "pitch": {},
+      "sync": {
+        "bass": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "drums": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "full": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        }
       }
     },
     {
@@ -324,6 +348,413 @@
           "lane_count": 5,
           "core_sha256": "141fddc982ea705d0b6f1b94664e9e189ea0d6401773da742d6128af25a3c5cf"
         }
+      },
+      "links": 0,
+      "pitch": {},
+      "sync": {
+        "bass": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "drums": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "full": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        }
+      }
+    },
+    {
+      "id": "derived",
+      "package": "derived/package",
+      "expect": "ok",
+      "why": "golden export of tests/fixtures/beatmap/derived/chart.json",
+      "maps": {
+        "full.easy": {
+          "notes": 8,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "d1339861c2764b87213e1daa190c63d375d47a82fbf5468d909806ec10863c56"
+        },
+        "full.normal": {
+          "notes": 14,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "f60d610212dedb8abd05ee5f99d3b556fa3392fcd13170b4aa738dd2aea5f3ff"
+        },
+        "full.hard": {
+          "notes": 19,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "1f2401f9c6b50cc4ac916e10217463106ec5f82f06d0caa2c484a43a43bcde4e"
+        },
+        "full.expert": {
+          "notes": 19,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "1f2401f9c6b50cc4ac916e10217463106ec5f82f06d0caa2c484a43a43bcde4e"
+        },
+        "drums.easy": {
+          "notes": 8,
+          "holds": 0,
+          "lane_count": 5,
+          "core_sha256": "dbff2d22d59554d4a54315ee4f71bab9c3b7bc7972b529735914fc7b41c62664"
+        },
+        "drums.normal": {
+          "notes": 19,
+          "holds": 0,
+          "lane_count": 5,
+          "core_sha256": "9cb9d53c877353a05a9d6b1a7fc4383b2d2d42c65f5b1f329f0767c6b0aa449c"
+        },
+        "drums.hard": {
+          "notes": 24,
+          "holds": 1,
+          "lane_count": 5,
+          "core_sha256": "71b095f8b618d42174f0f9440ea5e97a7f68d3a245c20617bac97a3f5a17a7de"
+        },
+        "drums.expert": {
+          "notes": 28,
+          "holds": 0,
+          "lane_count": 5,
+          "core_sha256": "ba647bad7a02de4cce38f07604789f6bd4d39adb0f751a299b76409abee2bc2b"
+        },
+        "drums.kick.easy": {
+          "notes": 5,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "483e3dddefaddb3289279e6eab644f464340cf4de9d02c4f381c9955d9a6458d"
+        },
+        "drums.kick.normal": {
+          "notes": 5,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "483e3dddefaddb3289279e6eab644f464340cf4de9d02c4f381c9955d9a6458d"
+        },
+        "drums.kick.hard": {
+          "notes": 5,
+          "holds": 1,
+          "lane_count": 1,
+          "core_sha256": "b21a4a31899b2428db7c30abb95110d3b9fbd67554ddb52b8e83d5490cc784e0"
+        },
+        "drums.kick.expert": {
+          "notes": 5,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "483e3dddefaddb3289279e6eab644f464340cf4de9d02c4f381c9955d9a6458d"
+        },
+        "drums.snare.easy": {
+          "notes": 3,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "62bd20063e9600eaf727418a2ab84535086ff0bc9d03bd6f12d87688cbd2299e"
+        },
+        "drums.snare.normal": {
+          "notes": 4,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "f3ee79d78af3cc44b79c54a8726ceaa3f097e1b1d4c349c8f41e568e34e51fcc"
+        },
+        "drums.snare.hard": {
+          "notes": 4,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "f3ee79d78af3cc44b79c54a8726ceaa3f097e1b1d4c349c8f41e568e34e51fcc"
+        },
+        "drums.snare.expert": {
+          "notes": 4,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "f3ee79d78af3cc44b79c54a8726ceaa3f097e1b1d4c349c8f41e568e34e51fcc"
+        },
+        "drums.hihat.normal": {
+          "notes": 10,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "1e6a1b1e5ed2c667aa4833ae7b88013da6fddfccd5dc65644b417ba07ffec94c"
+        },
+        "drums.hihat.hard": {
+          "notes": 15,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "d1b565c01f4b5bbf513383881986358abf878b20e42640a3aa83020761b12c1c"
+        },
+        "drums.hihat.expert": {
+          "notes": 19,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "9f3bf385feba1dd41b93a067d3c5391a0b04a8ada9ea77fb9ee090122dce41ca"
+        },
+        "bass.easy": {
+          "notes": 2,
+          "holds": 0,
+          "lane_count": 3,
+          "core_sha256": "2539729a8a90836a2fcf2eab3334b96f14e910edbfaf4fbe01a0d2fc4642a9ea"
+        },
+        "bass.normal": {
+          "notes": 3,
+          "holds": 0,
+          "lane_count": 4,
+          "core_sha256": "22a5bd178afeb901ad6e82b2e43caa577e8776d16d8dcb73219a331d1b5083c7"
+        },
+        "bass.hard": {
+          "notes": 6,
+          "holds": 5,
+          "lane_count": 5,
+          "core_sha256": "197500f94425357501178765bf1b47da6142609d37a22def007df1f0df6ddf7a"
+        },
+        "bass.expert": {
+          "notes": 10,
+          "holds": 5,
+          "lane_count": 5,
+          "core_sha256": "27b9cc5dbbefdae629212570dbd7f0618368dcf7dbe2ff5d050a748328e5f9ea"
+        },
+        "vocals.easy": {
+          "notes": 3,
+          "holds": 2,
+          "lane_count": 1,
+          "core_sha256": "630a52dd51595101c5c44dc978ac87b06840d98a9e1ed2c62f825588818897d4"
+        },
+        "vocals.normal": {
+          "notes": 5,
+          "holds": 2,
+          "lane_count": 1,
+          "core_sha256": "2cdc09b8d0d4ca2d02c3a2c42cabfd7b0bafd99f19e1b522099976a34408bb11"
+        },
+        "vocals.hard": {
+          "notes": 8,
+          "holds": 5,
+          "lane_count": 1,
+          "core_sha256": "e9bb5bf58d8759ad82da98189cea91e3f559ccec90d5c015760de7fd1e731dc4"
+        },
+        "vocals.expert": {
+          "notes": 10,
+          "holds": 5,
+          "lane_count": 1,
+          "core_sha256": "59719d1d630f92e8680043cec4a6a77ee58b9b1ab1bdb43d5c358905bfe72d9e"
+        }
+      },
+      "links": 139,
+      "pitch": {
+        "vocals": {
+          "phrases": 1,
+          "frames": 261
+        }
+      },
+      "sync": {
+        "bass": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "drums": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "full": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "vocals": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        }
+      }
+    },
+    {
+      "id": "split_v1",
+      "package": "split_v1/package",
+      "expect": "ok",
+      "why": "golden export of tests/fixtures/beatmap/split_v1/chart.json",
+      "maps": {
+        "full.easy": {
+          "notes": 8,
+          "holds": 2,
+          "lane_count": 1,
+          "core_sha256": "0addef4311f6a972cab2f8388a61096180de63a10f4277dfa2b48215957bebc7"
+        },
+        "full.normal": {
+          "notes": 10,
+          "holds": 2,
+          "lane_count": 1,
+          "core_sha256": "3cdd5648ec1c61e9c2b38351929e6757308bd6a2fe5716ab145dcb67f5851cfb"
+        },
+        "full.hard": {
+          "notes": 15,
+          "holds": 3,
+          "lane_count": 1,
+          "core_sha256": "7be8d7cd4ecf696936e33dca6e66b8fca9ad84e17fe82fc1ca51363001974077"
+        },
+        "full.expert": {
+          "notes": 19,
+          "holds": 1,
+          "lane_count": 1,
+          "core_sha256": "a1d15d91d07811d7ad916e37803ab9377715180f96694e5fac3e763d7951e19c"
+        },
+        "drums.easy": {
+          "notes": 8,
+          "holds": 0,
+          "lane_count": 5,
+          "core_sha256": "dbff2d22d59554d4a54315ee4f71bab9c3b7bc7972b529735914fc7b41c62664"
+        },
+        "drums.normal": {
+          "notes": 19,
+          "holds": 0,
+          "lane_count": 5,
+          "core_sha256": "9cb9d53c877353a05a9d6b1a7fc4383b2d2d42c65f5b1f329f0767c6b0aa449c"
+        },
+        "drums.hard": {
+          "notes": 24,
+          "holds": 1,
+          "lane_count": 5,
+          "core_sha256": "71b095f8b618d42174f0f9440ea5e97a7f68d3a245c20617bac97a3f5a17a7de"
+        },
+        "drums.expert": {
+          "notes": 28,
+          "holds": 0,
+          "lane_count": 5,
+          "core_sha256": "ba647bad7a02de4cce38f07604789f6bd4d39adb0f751a299b76409abee2bc2b"
+        },
+        "drums.kick.easy": {
+          "notes": 5,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "483e3dddefaddb3289279e6eab644f464340cf4de9d02c4f381c9955d9a6458d"
+        },
+        "drums.kick.normal": {
+          "notes": 5,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "483e3dddefaddb3289279e6eab644f464340cf4de9d02c4f381c9955d9a6458d"
+        },
+        "drums.kick.hard": {
+          "notes": 5,
+          "holds": 1,
+          "lane_count": 1,
+          "core_sha256": "b21a4a31899b2428db7c30abb95110d3b9fbd67554ddb52b8e83d5490cc784e0"
+        },
+        "drums.kick.expert": {
+          "notes": 5,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "483e3dddefaddb3289279e6eab644f464340cf4de9d02c4f381c9955d9a6458d"
+        },
+        "drums.snare.easy": {
+          "notes": 3,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "62bd20063e9600eaf727418a2ab84535086ff0bc9d03bd6f12d87688cbd2299e"
+        },
+        "drums.snare.normal": {
+          "notes": 4,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "f3ee79d78af3cc44b79c54a8726ceaa3f097e1b1d4c349c8f41e568e34e51fcc"
+        },
+        "drums.snare.hard": {
+          "notes": 4,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "f3ee79d78af3cc44b79c54a8726ceaa3f097e1b1d4c349c8f41e568e34e51fcc"
+        },
+        "drums.snare.expert": {
+          "notes": 4,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "f3ee79d78af3cc44b79c54a8726ceaa3f097e1b1d4c349c8f41e568e34e51fcc"
+        },
+        "drums.hihat.easy": {
+          "notes": 0,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "drums.hihat.normal": {
+          "notes": 10,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "1e6a1b1e5ed2c667aa4833ae7b88013da6fddfccd5dc65644b417ba07ffec94c"
+        },
+        "drums.hihat.hard": {
+          "notes": 15,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "d1b565c01f4b5bbf513383881986358abf878b20e42640a3aa83020761b12c1c"
+        },
+        "drums.hihat.expert": {
+          "notes": 19,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "9f3bf385feba1dd41b93a067d3c5391a0b04a8ada9ea77fb9ee090122dce41ca"
+        },
+        "bass.easy": {
+          "notes": 2,
+          "holds": 0,
+          "lane_count": 3,
+          "core_sha256": "2539729a8a90836a2fcf2eab3334b96f14e910edbfaf4fbe01a0d2fc4642a9ea"
+        },
+        "bass.normal": {
+          "notes": 3,
+          "holds": 0,
+          "lane_count": 4,
+          "core_sha256": "22a5bd178afeb901ad6e82b2e43caa577e8776d16d8dcb73219a331d1b5083c7"
+        },
+        "bass.hard": {
+          "notes": 6,
+          "holds": 5,
+          "lane_count": 5,
+          "core_sha256": "197500f94425357501178765bf1b47da6142609d37a22def007df1f0df6ddf7a"
+        },
+        "bass.expert": {
+          "notes": 10,
+          "holds": 5,
+          "lane_count": 5,
+          "core_sha256": "27b9cc5dbbefdae629212570dbd7f0618368dcf7dbe2ff5d050a748328e5f9ea"
+        },
+        "vocals.easy": {
+          "notes": 3,
+          "holds": 2,
+          "lane_count": 1,
+          "core_sha256": "630a52dd51595101c5c44dc978ac87b06840d98a9e1ed2c62f825588818897d4"
+        },
+        "vocals.normal": {
+          "notes": 5,
+          "holds": 2,
+          "lane_count": 1,
+          "core_sha256": "2cdc09b8d0d4ca2d02c3a2c42cabfd7b0bafd99f19e1b522099976a34408bb11"
+        },
+        "vocals.hard": {
+          "notes": 8,
+          "holds": 5,
+          "lane_count": 1,
+          "core_sha256": "e9bb5bf58d8759ad82da98189cea91e3f559ccec90d5c015760de7fd1e731dc4"
+        },
+        "vocals.expert": {
+          "notes": 10,
+          "holds": 5,
+          "lane_count": 1,
+          "core_sha256": "59719d1d630f92e8680043cec4a6a77ee58b9b1ab1bdb43d5c358905bfe72d9e"
+        }
+      },
+      "links": 131,
+      "pitch": {},
+      "sync": {
+        "bass": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "drums": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "full": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "vocals": {
+          "reference": "perceptual_attack",
+          "bias_ms": 0
+        }
       }
     },
     {
@@ -373,6 +804,10 @@
     },
     {"id": "fractional_time", "package": "cases/fractional_time", "expect": "reject", "reason": "integer", "stage": "map", "map": "full.hard", "why": "times are integers: a reader refuses 1000.5 rather than round it"},
     {"id": "unknown_note_type", "package": "cases/unknown_note_type", "expect": "reject", "reason": "note_type", "stage": "map", "map": "full.hard", "why": "note types are closed in 1.x (tap, hold): a new type needs a major version"},
-    {"id": "path_escape", "package": "cases/path_escape", "expect": "reject", "reason": "path", "stage": "map", "map": "full.hard", "why": "manifest paths are relative, with '/', and never contain '..'"}
+    {"id": "path_escape", "package": "cases/path_escape", "expect": "reject", "reason": "path", "stage": "map", "map": "full.hard", "why": "manifest paths are relative, with '/', and never contain '..'"},
+    {"id": "dangling_link", "package": "cases/dangling_link", "expect": "reject", "reason": "link", "stage": "links", "why": "a derived-from link must name a note of another map (a reader that follows links)"},
+    {"id": "band_unknown_map", "package": "cases/band_unknown_map", "expect": "reject", "reason": "band", "stage": "manifest", "why": "a band slot names only maps of the package"},
+    {"id": "pitch_unvoiced_with_pitch", "package": "cases/pitch_unvoiced_with_pitch", "expect": "reject", "reason": "pitch", "stage": "pitch", "part": "vocals", "why": "a pitch frame has a pitch exactly when it is voiced"},
+    {"id": "sync_mismatch", "package": "cases/sync_mismatch", "expect": "reject", "reason": "sync", "stage": "manifest", "why": "a part's sync point must be the timing block's for that part"}
   ]
 }

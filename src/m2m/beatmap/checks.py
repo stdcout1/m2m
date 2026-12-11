@@ -127,6 +127,83 @@ def check_map(
     ]
 
 
+class LinkError(ValueError):
+    """A derived-from link that does not resolve, points at its own map, or closes a cycle."""
+
+
+def check_links(maps: list[dict]) -> tuple[dict[str, list[str]], dict[str, dict]]:
+    """Derived-from links of one package's maps (notes with `from`: {map, event}).
+
+    Returns (per map id, the sorted ids of the maps its notes come from; per map id, a
+    `link_end` check entry where a derived hold ends after its source, or a source tap became a
+    hold). Raises LinkError where a link names no exported map, its own map, no note of that
+    event (or more than one), a note at another sample while both maps share a time basis
+    (a moved time), or where the links between maps form a cycle (they are one way)."""
+    by_id = {m["id"]: m for m in maps}
+    index: dict[str, dict[str, list[dict]]] = {}
+    for m in maps:
+        idx: dict[str, list[dict]] = defaultdict(list)
+        for n in m["notes"]:
+            idx[n.get("event")].append(n)
+        index[m["id"]] = idx
+    derived: dict[str, list[str]] = {}
+    ends: dict[str, dict] = {}
+    for m in maps:
+        sources: set[str] = set()
+        long = []
+        for n in m["notes"]:
+            link = n.get("from")
+            if not link:
+                continue
+            t = by_id.get(link.get("map"))
+            if t is None or t["id"] == m["id"]:
+                raise LinkError(
+                    f"{m['id']}: a note at {n['time_ms']} ms names map {link.get('map')!r}"
+                )
+            found = index[t["id"]].get(link.get("event"), [])
+            if len(found) != 1:
+                raise LinkError(
+                    f"{m['id']}: a note at {n['time_ms']} ms names event {link.get('event')!r} of "
+                    f"{t['id']}, which has {len(found)} notes of it"
+                )
+            src = found[0]
+            if t["time_basis"] == m["time_basis"] and src["sample"] != n["sample"]:
+                raise LinkError(
+                    f"{m['id']}: a note at sample {n['sample']} comes from {t['id']}'s note at "
+                    f"sample {src['sample']}: a derived note never moves"
+                )
+            if n["type"] == "hold" and (
+                src["type"] != "hold" or n["end_sample"] > src["end_sample"]
+            ):
+                long.append({"time_ms": n["time_ms"], "lane": n["lane"], "from": t["id"]})
+            sources.add(t["id"])
+        derived[m["id"]] = sorted(sources)
+        if long:
+            ends[m["id"]] = {
+                "check": "link_end",
+                "severity": "warning",
+                "count": len(long),
+                "detail": "a derived hold ends after the note it comes from (or that note is a tap)",
+                "examples": long[:EXAMPLES],
+            }
+    # One way: no map may reach itself through links.
+    state: dict[str, int] = {}
+
+    def visit(mid: str, path: list[str]) -> None:
+        if state.get(mid) == 2:
+            return
+        if state.get(mid) == 1:
+            raise LinkError("derived-from links form a cycle: " + " -> ".join([*path, mid]))
+        state[mid] = 1
+        for nxt in derived.get(mid, []):
+            visit(nxt, [*path, mid])
+        state[mid] = 2
+
+    for mid in derived:
+        visit(mid, [])
+    return derived, ends
+
+
 def map_stats(notes: list[dict], sr: int, num_samples: int) -> dict:
     """Statistics of one map's notes (sorted by sample): counts, density, gaps, holds.
 

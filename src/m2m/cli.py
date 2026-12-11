@@ -118,10 +118,11 @@ def cmd_run(a) -> int:
     for e in res.errors:
         print(f"  error: {e}", file=sys.stderr)
     if res.valid and a.export:
-        stems = _run_stems_dir(res) if a.export_stems else None
+        # The run's stems give the vocal stem for pitch lines; they are copied only on request.
+        stems = _run_stems_dir(res)
         if a.export_stems and stems is None:
             print("  warning: no separated stems in this run; exporting without them")
-        return _export(res.out_dir / "chart.json", Path(a.export), a, stems)
+        return _export(res.out_dir / "chart.json", Path(a.export), a, stems, a.export_stems)
     return 0 if res.valid else 1
 
 
@@ -135,12 +136,16 @@ def _run_stems_dir(res) -> Path | None:
     return None
 
 
-def _export(chart: Path, out: Path, a, stems_dir: Path | None) -> int:
+def _export(chart: Path, out: Path, a, stems_dir: Path | None, copy_stems: bool = True) -> int:
     from m2m.beatmap.export import ExportError, ExportOptions, export_package
 
+    vocal = getattr(a, "vocal_stem", None)
     opts = ExportOptions(
         audio=getattr(a, "audio", "copy"),
         stems_dir=stems_dir,
+        copy_stems=copy_stems,
+        pitch=getattr(a, "pitch", "auto"),
+        vocal_stem=Path(vocal) if vocal else None,
         title=getattr(a, "title", None),
         artist=getattr(a, "artist", None),
         pieces=not getattr(a, "no_pieces", False),
@@ -167,6 +172,10 @@ def _export(chart: Path, out: Path, a, stems_dir: Path | None) -> int:
         print(
             f"  {e['id']:<20} {e['notes']:>5} notes {e['holds']:>4} holds "
             f"{e['nps']:5.2f}/s" + (f"  [{checks}]" if checks else "")
+        )
+    for p in m["pitch"]:
+        print(
+            f"  pitch lines {p['file']}: {p['phrases']} phrases, {p['voiced_ms'] / 1000:.1f} s voiced ({p['tracker']})"
         )
     for w in m["warnings"]:
         print(f"  warning: {w}")
@@ -517,6 +526,22 @@ def cmd_audition(a) -> int:
                 file=sys.stderr,
             )
             return 2
+        if getattr(a, "pitch", None):
+            from m2m.beatmap.audition import render_pitch
+
+            try:
+                out = render_pitch(
+                    root,
+                    a.pitch,
+                    Path(a.out) if a.out else None,
+                    a.mode,
+                    audio=Path(a.audio) if a.audio else None,
+                )
+            except (PackageAuditionError, BeatmapError) as e:
+                print(f"audition: {e}", file=sys.stderr)
+                return 1
+            print(out)
+            return 0
         if not a.map:
             ids = load_package(root).map_ids()
             print(f"audition: give --map, one of: {', '.join(ids)}", file=sys.stderr)
@@ -554,6 +579,7 @@ def cmd_audition(a) -> int:
 
 def cmd_backends(a) -> int:
     from m2m import lattice, ring, sustain
+    from m2m import vocal_pitch as vp
     from m2m.stages import REGISTRY, load_backends, load_bias
 
     load_backends()
@@ -561,10 +587,13 @@ def cmd_backends(a) -> int:
     timed = [(mid, info) for mid, info in sorted(lattice.REFINE_RULES.values())]
     # Timing models of the lattice that are no stage backend, listed and checked as the
     # registered ones: (model id, info, how to calibrate). Track E's bass-stem 808 notes and
-    # ring-out ends of drums that ring.
+    # ring-out ends of drums that ring; track G's pitch trackers (the beatmap's pitch lines).
     lattice_models = [
         (sustain.BASS_MODEL_ID, sustain.BASS_INFO, sustain.BASS_CALIBRATE),
         (ring.MODEL_ID, ring.INFO, ring.CALIBRATE),
+    ]
+    lattice_models += [
+        (vp.model_id(k), info, f"{vp.CALIBRATE} --trackers {k}") for k, info in vp.TRACKERS.items()
     ]
     hints = {mid: hint for mid, _i, hint in lattice_models}
     rows = [
@@ -731,6 +760,12 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument(
         "--export-stems", action="store_true", help="with --export: include the separated stems"
     )
+    r.add_argument(
+        "--pitch",
+        default="auto",
+        help="with --export: vocal pitch lines from the run's vocal stem: auto (default "
+        "tracker), off, or a tracker (pyin, crepe)",
+    )
     r.set_defaults(func=cmd_run)
 
     ex = sub.add_parser(
@@ -745,6 +780,15 @@ def main(argv: list[str] | None = None) -> int:
         help="copy the canonical FLAC (default), write the same PCM as WAV, or leave it out",
     )
     ex.add_argument("--stems", help="a stems directory (<stem>.flac, stems.json) to include")
+    ex.add_argument(
+        "--pitch",
+        default="auto",
+        help="vocal pitch lines for a microphone: auto (the default tracker, when the package "
+        "has vocals and a vocal stem is given), off, or a tracker (pyin, crepe)",
+    )
+    ex.add_argument(
+        "--vocal-stem", help="the vocal stem for pitch lines (default: --stems' vocals)"
+    )
     ex.add_argument("--title", help="song title (default: the source file's name)")
     ex.add_argument("--artist")
     ex.add_argument("--no-pieces", action="store_true", help="no per-piece drum maps")
@@ -862,6 +906,11 @@ def main(argv: list[str] | None = None) -> int:
     au.add_argument("chart", help="a chart.json, or a beatmap package directory (with --map)")
     au.add_argument("--tier", help="chart: tier id (default: the hardest)")
     au.add_argument("--map", help="package: map id (e.g. drums.kick.easy)")
+    au.add_argument(
+        "--pitch",
+        metavar="PART",
+        help="package: sing a part's pitch lines back as a tone over the song (e.g. vocals)",
+    )
     au.add_argument(
         "--audio",
         help="package: audio to use instead of its audio.file (must match audio.pcm_sha256)",

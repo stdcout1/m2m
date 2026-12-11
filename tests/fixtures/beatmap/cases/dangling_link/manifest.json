@@ -1,0 +1,904 @@
+{
+  "format": "m2m-beatmap",
+  "format_version": "1.1.0",
+  "document": "manifest",
+  "song": {
+    "title": "Tier A song_34, derived (format 1.1: links, pieces, vocals, pitch lines)",
+    "artist": null,
+    "duration_ms": 28187,
+    "source_file": "mix.flac",
+    "source_sha256": "8780954547ef6b113eac31105bd10b5e8fdc0dafb0a6ac83b353f716bae82200"
+  },
+  "audio": {
+    "file": null,
+    "encoding": null,
+    "sample_rate": 44100,
+    "channels": 2,
+    "num_samples": 1243045,
+    "duration_ms": 28187,
+    "pcm_sha256": "410349f7074d917ce76317fb8e64403c4a9d83ffacc2f3ea3aa5daa89cd64f9c",
+    "sha256": null
+  },
+  "timing": {
+    "unit": "ms",
+    "origin": "time 0 is the first PCM frame of the audio file; no lead-in, no offset",
+    "rounding": "round half to even of sample * 1000 / sample_rate",
+    "max_rounding_error_ms": 0.5,
+    "measured": {
+      "times": 554,
+      "max_error_ms": 0.498866,
+      "within_ms": {
+        "5": 1.0,
+        "10": 1.0,
+        "20": 1.0,
+        "50": 1.0
+      }
+    },
+    "sync_reference": "attack_start",
+    "sync_bias_ms": 0,
+    "sync_per_part": {}
+  },
+  "song_file": "song.json",
+  "parts": [
+    {
+      "id": "full",
+      "tiers": ["easy", "normal", "hard", "expert"],
+      "pieces": [],
+      "timing_p95_ms": 14.29,
+      "timing_measured": true,
+      "hit_windows_ms": {
+        "perfect": 35,
+        "great": 65,
+        "good": 105,
+        "miss": 150
+      },
+      "release": {
+        "base_ms": 100,
+        "beat_fraction": [1, 4],
+        "holds": 0,
+        "end_accuracy": [],
+        "holds_ended_by_selector": 0,
+        "holds_unmeasured": 0,
+        "end_accuracy_source": null
+      },
+      "sync": {
+        "reference": "attack_start",
+        "bias_ms": 0,
+        "note": "Each sample marks the first sample of a sound: detector biases are measured against synthetic events whose ground truth is the sound's first sample (m2m calibrate)."
+      },
+      "stem": null
+    },
+    {
+      "id": "drums",
+      "tiers": ["easy", "normal", "hard", "expert"],
+      "pieces": ["kick", "snare", "hihat"],
+      "timing_p95_ms": 7.7,
+      "timing_measured": true,
+      "hit_windows_ms": {
+        "perfect": 28,
+        "great": 58,
+        "good": 98,
+        "miss": 143
+      },
+      "release": {
+        "base_ms": 100,
+        "beat_fraction": [1, 4],
+        "holds": 2,
+        "end_accuracy": [
+          {
+            "kind": "kick",
+            "holds": 2,
+            "lengths": "a kick's length from the 808 it is one sound with (m2m.sustain 0.4.0)",
+            "margin_ms": 4.7,
+            "measured": [
+              {
+                "set": "808 set",
+                "pairs": 225,
+                "end_within_ms": {
+                  "5": 0.96,
+                  "10": 0.978,
+                  "20": 0.982,
+                  "50": 0.982,
+                  "100": 0.987
+                },
+                "end_err_signed_median_ms": -1.3,
+                "end_err_p95_ms": 4.7
+              }
+            ]
+          }
+        ],
+        "holds_ended_by_selector": 0,
+        "holds_unmeasured": 0,
+        "end_accuracy_source": "docs/tracks/E.md, \"Ends at a loose tolerance\" (shared/results/E/ends/*__df41a8c.json, shared/results/E/ring/*__ba914ab.json)"
+      },
+      "sync": {
+        "reference": "attack_start",
+        "bias_ms": 0,
+        "note": "Each sample marks the first sample of a sound: detector biases are measured against synthetic events whose ground truth is the sound's first sample (m2m calibrate)."
+      },
+      "stem": null
+    },
+    {
+      "id": "bass",
+      "tiers": ["easy", "normal", "hard", "expert"],
+      "pieces": [],
+      "timing_p95_ms": 25.7,
+      "timing_measured": true,
+      "hit_windows_ms": {
+        "perfect": 46,
+        "great": 76,
+        "good": 116,
+        "miss": 161
+      },
+      "release": {
+        "base_ms": 100,
+        "beat_fraction": [1, 4],
+        "holds": 10,
+        "end_accuracy": [
+          {
+            "kind": "808",
+            "holds": 6,
+            "lengths": "an 808 note on the bass stem (lattice.bass808)",
+            "margin_ms": 5,
+            "measured": [
+              {
+                "set": "808 set",
+                "pairs": 207,
+                "end_within_ms": {
+                  "5": 0.966,
+                  "10": 0.981,
+                  "20": 0.986,
+                  "50": 0.986,
+                  "100": 0.986
+                },
+                "end_err_signed_median_ms": -1.4
+              }
+            ]
+          },
+          {
+            "kind": "bass_note",
+            "holds": 4,
+            "lengths": "a Basic Pitch bass note (events.bp_attack)",
+            "margin_ms": null,
+            "measured": [
+              {
+                "set": "Slakh test split",
+                "pairs": 3099,
+                "end_within_ms": {
+                  "5": 0.053,
+                  "10": 0.105,
+                  "20": 0.191,
+                  "50": 0.46,
+                  "100": 0.726
+                },
+                "end_err_signed_median_ms": 47.6
+              },
+              {
+                "set": "BabySlakh",
+                "pairs": 1703,
+                "end_within_ms": {
+                  "5": 0.097,
+                  "10": 0.173,
+                  "20": 0.289,
+                  "50": 0.544,
+                  "100": 0.763
+                },
+                "end_err_signed_median_ms": 35.2
+              }
+            ]
+          }
+        ],
+        "holds_ended_by_selector": 0,
+        "holds_unmeasured": 0,
+        "end_accuracy_source": "docs/tracks/E.md, \"Ends at a loose tolerance\" (shared/results/E/ends/*__df41a8c.json, shared/results/E/ring/*__ba914ab.json)"
+      },
+      "sync": {
+        "reference": "attack_start",
+        "bias_ms": 0,
+        "note": "Each sample marks the first sample of a sound: detector biases are measured against synthetic events whose ground truth is the sound's first sample (m2m calibrate)."
+      },
+      "stem": null
+    },
+    {
+      "id": "vocals",
+      "tiers": ["easy", "normal", "hard", "expert"],
+      "pieces": [],
+      "timing_p95_ms": 29.5,
+      "timing_measured": false,
+      "hit_windows_ms": {
+        "perfect": 50,
+        "great": 80,
+        "good": 120,
+        "miss": 165
+      },
+      "release": {
+        "base_ms": 100,
+        "beat_fraction": [1, 4],
+        "holds": 14,
+        "end_accuracy": [],
+        "holds_ended_by_selector": 0,
+        "holds_unmeasured": 14,
+        "end_accuracy_source": null
+      },
+      "sync": {
+        "reference": "attack_start",
+        "bias_ms": 0,
+        "note": "Each sample marks the first sample of a sound: detector biases are measured against synthetic events whose ground truth is the sound's first sample (m2m calibrate)."
+      },
+      "stem": null
+    }
+  ],
+  "maps": [
+    {
+      "id": "full.easy",
+      "file": "maps/full.easy.json",
+      "sha256": "b1d5fd10901fce892657e6cbce8df91e7bda02fa28688bea61a6b639194e43f5",
+      "part": "full",
+      "piece": null,
+      "tier": "easy",
+      "level": 2,
+      "difficulty_index": 0,
+      "lane_count": 1,
+      "time_basis": "grid",
+      "notes": 8,
+      "holds": 0,
+      "nps": 1.5333,
+      "peak_nps": 3.0,
+      "subset_of": "full.normal",
+      "same_as": null,
+      "derived_from": ["drums.easy"],
+      "checks": {}
+    },
+    {
+      "id": "full.normal",
+      "file": "maps/full.normal.json",
+      "sha256": "7f954933182cdefbc9447682c0e3b4b1bd908275f399d5bf66ba44417551d774",
+      "part": "full",
+      "piece": null,
+      "tier": "normal",
+      "level": 4,
+      "difficulty_index": 1,
+      "lane_count": 1,
+      "time_basis": "grid",
+      "notes": 14,
+      "holds": 0,
+      "nps": 2.6833,
+      "peak_nps": 5.0,
+      "subset_of": "full.hard",
+      "same_as": null,
+      "derived_from": ["drums.expert", "drums.normal"],
+      "checks": {}
+    },
+    {
+      "id": "full.hard",
+      "file": "maps/full.hard.json",
+      "sha256": "1e5345bf0d219e65b236406052e927af43996273bd06523adea3c6b40ff7c406",
+      "part": "full",
+      "piece": null,
+      "tier": "hard",
+      "level": 7,
+      "difficulty_index": 2,
+      "lane_count": 1,
+      "time_basis": "grid",
+      "notes": 19,
+      "holds": 0,
+      "nps": 3.6417,
+      "peak_nps": 5.0,
+      "subset_of": "full.expert",
+      "same_as": "full.expert",
+      "derived_from": ["drums.expert", "drums.hard"],
+      "checks": {}
+    },
+    {
+      "id": "full.expert",
+      "file": "maps/full.expert.json",
+      "sha256": "568bd4b76798d07cb46bbd34a9202f193fbc4d3a614f7b0180fadfe7e28e9c26",
+      "part": "full",
+      "piece": null,
+      "tier": "expert",
+      "level": 9,
+      "difficulty_index": 3,
+      "lane_count": 1,
+      "time_basis": "grid",
+      "notes": 19,
+      "holds": 0,
+      "nps": 3.6417,
+      "peak_nps": 5.0,
+      "subset_of": null,
+      "same_as": null,
+      "derived_from": ["drums.expert"],
+      "checks": {}
+    },
+    {
+      "id": "drums.easy",
+      "file": "maps/drums.easy.json",
+      "sha256": "5bdd442db4aed42788e26837dd43b9e0a74dd16332dc5b7a4cd3df00d08fd1b6",
+      "part": "drums",
+      "piece": null,
+      "tier": "easy",
+      "level": 2,
+      "difficulty_index": 0,
+      "lane_count": 5,
+      "time_basis": "measured",
+      "notes": 8,
+      "holds": 0,
+      "nps": 1.5329,
+      "peak_nps": 3.0,
+      "subset_of": "drums.normal",
+      "same_as": null,
+      "derived_from": ["drums.kick.easy", "drums.snare.easy"],
+      "checks": {}
+    },
+    {
+      "id": "drums.normal",
+      "file": "maps/drums.normal.json",
+      "sha256": "1fef12ba356bd6feafd36fd75950a3927353e4e9ff8aa457e2433f45b7da8e54",
+      "part": "drums",
+      "piece": null,
+      "tier": "normal",
+      "level": 4,
+      "difficulty_index": 1,
+      "lane_count": 5,
+      "time_basis": "measured",
+      "notes": 19,
+      "holds": 0,
+      "nps": 3.6405,
+      "peak_nps": 6.0,
+      "subset_of": "drums.hard",
+      "same_as": null,
+      "derived_from": ["drums.hihat.normal", "drums.kick.normal", "drums.snare.normal"],
+      "checks": {}
+    },
+    {
+      "id": "drums.hard",
+      "file": "maps/drums.hard.json",
+      "sha256": "7a5fd5b8a0eb2094e048b7855abb14b660b78f31d6396fac50d8814a3dc6583a",
+      "part": "drums",
+      "piece": null,
+      "tier": "hard",
+      "level": 7,
+      "difficulty_index": 2,
+      "lane_count": 5,
+      "time_basis": "measured",
+      "notes": 24,
+      "holds": 1,
+      "nps": 4.5985,
+      "peak_nps": 8.0,
+      "subset_of": "drums.expert",
+      "same_as": null,
+      "derived_from": ["drums.hihat.hard", "drums.kick.hard", "drums.snare.hard"],
+      "checks": {}
+    },
+    {
+      "id": "drums.expert",
+      "file": "maps/drums.expert.json",
+      "sha256": "9ebfa722627ec7fd8891e86d6218aeb71aa4b40698a7794b8443bd0e97c77067",
+      "part": "drums",
+      "piece": null,
+      "tier": "expert",
+      "level": 9,
+      "difficulty_index": 3,
+      "lane_count": 5,
+      "time_basis": "measured",
+      "notes": 28,
+      "holds": 0,
+      "nps": 5.3649,
+      "peak_nps": 8.0,
+      "subset_of": null,
+      "same_as": null,
+      "derived_from": ["drums.hihat.expert", "drums.kick.expert", "drums.snare.expert"],
+      "checks": {}
+    },
+    {
+      "id": "drums.kick.easy",
+      "file": "maps/drums.kick.easy.json",
+      "sha256": "472f58156eacec1926faba3383df66be13b4f3da01f01ca40c534c412f4e7b10",
+      "part": "drums",
+      "piece": "kick",
+      "tier": "easy",
+      "level": 2,
+      "difficulty_index": 0,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 5,
+      "holds": 0,
+      "nps": 0.958,
+      "peak_nps": 1.0,
+      "subset_of": "drums.kick.normal",
+      "same_as": "drums.kick.normal",
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "drums.kick.normal",
+      "file": "maps/drums.kick.normal.json",
+      "sha256": "7a7adeecefd5b310bfa9b2511bc2cd8679b52c2b62dcddb3e184c220815e0960",
+      "part": "drums",
+      "piece": "kick",
+      "tier": "normal",
+      "level": 4,
+      "difficulty_index": 1,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 5,
+      "holds": 0,
+      "nps": 0.958,
+      "peak_nps": 1.0,
+      "subset_of": "drums.kick.hard",
+      "same_as": null,
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "drums.kick.hard",
+      "file": "maps/drums.kick.hard.json",
+      "sha256": "7b996dff0696b87fd152bdefba56075d127b2ca8545fd51e29ceaa03a41dde8b",
+      "part": "drums",
+      "piece": "kick",
+      "tier": "hard",
+      "level": 7,
+      "difficulty_index": 2,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 5,
+      "holds": 1,
+      "nps": 0.958,
+      "peak_nps": 1.0,
+      "subset_of": "drums.kick.expert",
+      "same_as": null,
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "drums.kick.expert",
+      "file": "maps/drums.kick.expert.json",
+      "sha256": "436c98bb814135698830ddb9425a73193d2585831dd0e2da3b83b071a25f9567",
+      "part": "drums",
+      "piece": "kick",
+      "tier": "expert",
+      "level": 9,
+      "difficulty_index": 3,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 5,
+      "holds": 0,
+      "nps": 0.958,
+      "peak_nps": 1.0,
+      "subset_of": null,
+      "same_as": null,
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "drums.snare.easy",
+      "file": "maps/drums.snare.easy.json",
+      "sha256": "27a6fb420c206885ef4442f8e1ff8cd6a4a0bb9621f147d9047c27e7f6c38df6",
+      "part": "drums",
+      "piece": "snare",
+      "tier": "easy",
+      "level": 2,
+      "difficulty_index": 0,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 3,
+      "holds": 0,
+      "nps": 1.725,
+      "peak_nps": 2.0,
+      "subset_of": "drums.snare.normal",
+      "same_as": null,
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "drums.snare.normal",
+      "file": "maps/drums.snare.normal.json",
+      "sha256": "be54295b1b0d866ed6ae40781701a12d7a9d3751b0559adc9e70af2ddf240c7a",
+      "part": "drums",
+      "piece": "snare",
+      "tier": "normal",
+      "level": 4,
+      "difficulty_index": 1,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 4,
+      "holds": 0,
+      "nps": 2.3,
+      "peak_nps": 2.0,
+      "subset_of": "drums.snare.hard",
+      "same_as": "drums.snare.hard",
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "drums.snare.hard",
+      "file": "maps/drums.snare.hard.json",
+      "sha256": "19aea3f5ac644f7dd92266a4746ce24781d29891407fe1197354735c6d2b43e7",
+      "part": "drums",
+      "piece": "snare",
+      "tier": "hard",
+      "level": 7,
+      "difficulty_index": 2,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 4,
+      "holds": 0,
+      "nps": 2.3,
+      "peak_nps": 2.0,
+      "subset_of": "drums.snare.expert",
+      "same_as": "drums.snare.expert",
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "drums.snare.expert",
+      "file": "maps/drums.snare.expert.json",
+      "sha256": "3442ced2cbecec4e4e2071c5771ba57e37d4aad59ccbb879e5b9057b735ea5f7",
+      "part": "drums",
+      "piece": "snare",
+      "tier": "expert",
+      "level": 9,
+      "difficulty_index": 3,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 4,
+      "holds": 0,
+      "nps": 2.3,
+      "peak_nps": 2.0,
+      "subset_of": null,
+      "same_as": null,
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "drums.hihat.normal",
+      "file": "maps/drums.hihat.normal.json",
+      "sha256": "05a3b5096cd962064dc457822c16ab2560183168d32d245ba74c096f2b9888d4",
+      "part": "drums",
+      "piece": "hihat",
+      "tier": "normal",
+      "level": 4,
+      "difficulty_index": 0,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 10,
+      "holds": 0,
+      "nps": 1.9166,
+      "peak_nps": 3.0,
+      "subset_of": "drums.hihat.hard",
+      "same_as": null,
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "drums.hihat.hard",
+      "file": "maps/drums.hihat.hard.json",
+      "sha256": "eb68981c8912614ff9b78b2860dbca9198ca3a1152ddc67240206160d7b7d01f",
+      "part": "drums",
+      "piece": "hihat",
+      "tier": "hard",
+      "level": 7,
+      "difficulty_index": 1,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 15,
+      "holds": 0,
+      "nps": 2.8749,
+      "peak_nps": 5.0,
+      "subset_of": "drums.hihat.expert",
+      "same_as": null,
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "drums.hihat.expert",
+      "file": "maps/drums.hihat.expert.json",
+      "sha256": "f4ef42c8d99e9612f3184230bdddf2d49f4a0d6a6b9ab4b40da9877623abe12c",
+      "part": "drums",
+      "piece": "hihat",
+      "tier": "expert",
+      "level": 9,
+      "difficulty_index": 2,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 19,
+      "holds": 0,
+      "nps": 3.6416,
+      "peak_nps": 5.0,
+      "subset_of": null,
+      "same_as": null,
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "bass.easy",
+      "file": "maps/bass.easy.json",
+      "sha256": "4a93395a21de2494dece2a976a16fe0c11c4fc12c374ea6ad852e466538879f2",
+      "part": "bass",
+      "piece": null,
+      "tier": "easy",
+      "level": 2,
+      "difficulty_index": 0,
+      "lane_count": 3,
+      "time_basis": "measured",
+      "notes": 2,
+      "holds": 0,
+      "nps": 0.7666,
+      "peak_nps": 1.0,
+      "subset_of": "bass.normal",
+      "same_as": null,
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "bass.normal",
+      "file": "maps/bass.normal.json",
+      "sha256": "fb6b031b81bedd95e2964832f70fe090c722e8d8ab3a4baeffee2bbdaf8c6bdd",
+      "part": "bass",
+      "piece": null,
+      "tier": "normal",
+      "level": 4,
+      "difficulty_index": 1,
+      "lane_count": 4,
+      "time_basis": "measured",
+      "notes": 3,
+      "holds": 0,
+      "nps": 1.1499,
+      "peak_nps": 1.0,
+      "subset_of": "bass.hard",
+      "same_as": null,
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "bass.hard",
+      "file": "maps/bass.hard.json",
+      "sha256": "9389122f766288b5a52cb6aabd7745902201aa7c0d05fc1e3453765a9093dc76",
+      "part": "bass",
+      "piece": null,
+      "tier": "hard",
+      "level": 7,
+      "difficulty_index": 2,
+      "lane_count": 5,
+      "time_basis": "measured",
+      "notes": 6,
+      "holds": 5,
+      "nps": 2.2999,
+      "peak_nps": 3.0,
+      "subset_of": "bass.expert",
+      "same_as": null,
+      "derived_from": [],
+      "checks": {
+        "hold_release": 2
+      }
+    },
+    {
+      "id": "bass.expert",
+      "file": "maps/bass.expert.json",
+      "sha256": "80111418bd7f8658023cb9c90206f20bf8c890cf36bc4b0db8c390b3e8245f7c",
+      "part": "bass",
+      "piece": null,
+      "tier": "expert",
+      "level": 9,
+      "difficulty_index": 3,
+      "lane_count": 5,
+      "time_basis": "measured",
+      "notes": 10,
+      "holds": 5,
+      "nps": 3.8331,
+      "peak_nps": 5.0,
+      "subset_of": null,
+      "same_as": null,
+      "derived_from": [],
+      "checks": {
+        "hold_release": 4
+      }
+    },
+    {
+      "id": "vocals.easy",
+      "file": "maps/vocals.easy.json",
+      "sha256": "c655df829da2c8da862960aac338d7cde07923477752e21bf574a70206c49ec5",
+      "part": "vocals",
+      "piece": null,
+      "tier": "easy",
+      "level": 2,
+      "difficulty_index": 0,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 3,
+      "holds": 2,
+      "nps": 1.3805,
+      "peak_nps": 2.0,
+      "subset_of": "vocals.normal",
+      "same_as": null,
+      "derived_from": [],
+      "checks": {}
+    },
+    {
+      "id": "vocals.normal",
+      "file": "maps/vocals.normal.json",
+      "sha256": "e59bd48582f696a132c906859edf328a3a6aad8e5118ed27174b7e2f5f2dc6ae",
+      "part": "vocals",
+      "piece": null,
+      "tier": "normal",
+      "level": 4,
+      "difficulty_index": 1,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 5,
+      "holds": 2,
+      "nps": 2.3009,
+      "peak_nps": 3.0,
+      "subset_of": "vocals.hard",
+      "same_as": null,
+      "derived_from": [],
+      "checks": {
+        "hold_release": 1
+      }
+    },
+    {
+      "id": "vocals.hard",
+      "file": "maps/vocals.hard.json",
+      "sha256": "d35101c23511669f014342cf1792cb19d9cd8dfe800c06e352d0c4ad6ec971e6",
+      "part": "vocals",
+      "piece": null,
+      "tier": "hard",
+      "level": 7,
+      "difficulty_index": 2,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 8,
+      "holds": 5,
+      "nps": 3.0665,
+      "peak_nps": 4.0,
+      "subset_of": "vocals.expert",
+      "same_as": null,
+      "derived_from": [],
+      "checks": {
+        "lane_overlap": 1,
+        "hold_release": 4
+      }
+    },
+    {
+      "id": "vocals.expert",
+      "file": "maps/vocals.expert.json",
+      "sha256": "dd33aa975afc797803d5fac1e0daf8e6b91c7a6b7b59fd6dd25ede1d2eafcd56",
+      "part": "vocals",
+      "piece": null,
+      "tier": "expert",
+      "level": 9,
+      "difficulty_index": 3,
+      "lane_count": 1,
+      "time_basis": "measured",
+      "notes": 10,
+      "holds": 5,
+      "nps": 3.8331,
+      "peak_nps": 5.0,
+      "subset_of": null,
+      "same_as": null,
+      "derived_from": [],
+      "checks": {
+        "lane_overlap": 3,
+        "hold_release": 4
+      }
+    }
+  ],
+  "band": {
+    "slots": [
+      {"part": "drums", "maps": ["drums.easy", "drums.normal", "drums.hard", "drums.expert", "drums.kick.easy", "drums.kick.normal", "drums.kick.hard", "drums.kick.expert", "drums.snare.easy", "drums.snare.normal", "drums.snare.hard", "drums.snare.expert", "drums.hihat.normal", "drums.hihat.hard", "drums.hihat.expert"], "inputs": ["buttons"], "microphone": null, "stem": null},
+      {"part": "bass", "maps": ["bass.easy", "bass.normal", "bass.hard", "bass.expert"], "inputs": ["buttons"], "microphone": null, "stem": null},
+      {"part": "vocals", "maps": ["vocals.easy", "vocals.normal", "vocals.hard", "vocals.expert"], "inputs": ["buttons", "microphone"], "microphone": "pitch/vocals.json", "stem": null}
+    ],
+    "not_in_band": ["full"]
+  },
+  "pitch": [
+    {"part": "vocals", "file": "pitch/vocals.json", "sha256": "0ab2c7e15ac907e9c4df9d4156719fc794cc9cd3ba6f858c5027f54b68043e3b", "tracker": "synthetic", "phrases": 1, "voiced_ms": 2681.9}
+  ],
+  "stems": [],
+  "files": [
+    {"file": "song.json", "sha256": "84edbda7bab20ecd47eab06b44e39d0c514bce880de6b0e3c9c9869ee4a5a13e", "bytes": 7529},
+    {"file": "maps/full.easy.json", "sha256": "b1d5fd10901fce892657e6cbce8df91e7bda02fa28688bea61a6b639194e43f5", "bytes": 4064},
+    {"file": "maps/full.normal.json", "sha256": "7f954933182cdefbc9447682c0e3b4b1bd908275f399d5bf66ba44417551d774", "bytes": 6416},
+    {"file": "maps/full.hard.json", "sha256": "1e5345bf0d219e65b236406052e927af43996273bd06523adea3c6b40ff7c406", "bytes": 8302},
+    {"file": "maps/full.expert.json", "sha256": "568bd4b76798d07cb46bbd34a9202f193fbc4d3a614f7b0180fadfe7e28e9c26", "bytes": 8338},
+    {"file": "maps/drums.easy.json", "sha256": "5bdd442db4aed42788e26837dd43b9e0a74dd16332dc5b7a4cd3df00d08fd1b6", "bytes": 3968},
+    {"file": "maps/drums.normal.json", "sha256": "1fef12ba356bd6feafd36fd75950a3927353e4e9ff8aa457e2433f45b7da8e54", "bytes": 7802},
+    {"file": "maps/drums.hard.json", "sha256": "7a5fd5b8a0eb2094e048b7855abb14b660b78f31d6396fac50d8814a3dc6583a", "bytes": 9739},
+    {"file": "maps/drums.expert.json", "sha256": "9ebfa722627ec7fd8891e86d6218aeb71aa4b40698a7794b8443bd0e97c77067", "bytes": 11105},
+    {"file": "maps/drums.kick.easy.json", "sha256": "472f58156eacec1926faba3383df66be13b4f3da01f01ca40c534c412f4e7b10", "bytes": 1838},
+    {"file": "maps/drums.kick.normal.json", "sha256": "7a7adeecefd5b310bfa9b2511bc2cd8679b52c2b62dcddb3e184c220815e0960", "bytes": 1844},
+    {"file": "maps/drums.kick.hard.json", "sha256": "7b996dff0696b87fd152bdefba56075d127b2ca8545fd51e29ceaa03a41dde8b", "bytes": 1964},
+    {"file": "maps/drums.kick.expert.json", "sha256": "436c98bb814135698830ddb9425a73193d2585831dd0e2da3b83b071a25f9567", "bytes": 1844},
+    {"file": "maps/drums.snare.easy.json", "sha256": "27a6fb420c206885ef4442f8e1ff8cd6a4a0bb9621f147d9047c27e7f6c38df6", "bytes": 1441},
+    {"file": "maps/drums.snare.normal.json", "sha256": "be54295b1b0d866ed6ae40781701a12d7a9d3751b0559adc9e70af2ddf240c7a", "bytes": 1651},
+    {"file": "maps/drums.snare.hard.json", "sha256": "19aea3f5ac644f7dd92266a4746ce24781d29891407fe1197354735c6d2b43e7", "bytes": 1645},
+    {"file": "maps/drums.snare.expert.json", "sha256": "3442ced2cbecec4e4e2071c5771ba57e37d4aad59ccbb879e5b9057b735ea5f7", "bytes": 1651},
+    {"file": "maps/drums.hihat.normal.json", "sha256": "05a3b5096cd962064dc457822c16ab2560183168d32d245ba74c096f2b9888d4", "bytes": 2895},
+    {"file": "maps/drums.hihat.hard.json", "sha256": "eb68981c8912614ff9b78b2860dbca9198ca3a1152ddc67240206160d7b7d01f", "bytes": 3924},
+    {"file": "maps/drums.hihat.expert.json", "sha256": "f4ef42c8d99e9612f3184230bdddf2d49f4a0d6a6b9ab4b40da9877623abe12c", "bytes": 4758},
+    {"file": "maps/bass.easy.json", "sha256": "4a93395a21de2494dece2a976a16fe0c11c4fc12c374ea6ad852e466538879f2", "bytes": 1180},
+    {"file": "maps/bass.normal.json", "sha256": "fb6b031b81bedd95e2964832f70fe090c722e8d8ab3a4baeffee2bbdaf8c6bdd", "bytes": 1391},
+    {"file": "maps/bass.hard.json", "sha256": "9389122f766288b5a52cb6aabd7745902201aa7c0d05fc1e3453765a9093dc76", "bytes": 3018},
+    {"file": "maps/bass.expert.json", "sha256": "80111418bd7f8658023cb9c90206f20bf8c890cf36bc4b0db8c390b3e8245f7c", "bytes": 3982},
+    {"file": "maps/vocals.easy.json", "sha256": "c655df829da2c8da862960aac338d7cde07923477752e21bf574a70206c49ec5", "bytes": 1619},
+    {"file": "maps/vocals.normal.json", "sha256": "e59bd48582f696a132c906859edf328a3a6aad8e5118ed27174b7e2f5f2dc6ae", "bytes": 2364},
+    {"file": "maps/vocals.hard.json", "sha256": "d35101c23511669f014342cf1792cb19d9cd8dfe800c06e352d0c4ad6ec971e6", "bytes": 3709},
+    {"file": "maps/vocals.expert.json", "sha256": "dd33aa975afc797803d5fac1e0daf8e6b91c7a6b7b59fd6dd25ede1d2eafcd56", "bytes": 4194},
+    {"file": "pitch/vocals.json", "sha256": "0ab2c7e15ac907e9c4df9d4156719fc794cc9cd3ba6f858c5027f54b68043e3b", "bytes": 8848}
+  ],
+  "provenance": {
+    "canonical_chart": {
+      "file": "chart.json",
+      "format": "m2m-chart/0.1",
+      "sha256": "59e9aafe00015c3ab7e9e9e728db4e915fbab21ea951dc71a9e330163bc8fdbc"
+    },
+    "pipeline": {
+      "name": "m2m",
+      "version": "0.1.0",
+      "git_sha": "b9ecd59",
+      "profile": "split",
+      "config_sha256": "6afda42c78a7d21f5d6d2bb37c719921337d5ff7dfb95aca5dfca5e40c7f0fed"
+    },
+    "models": {
+      "audio.ffmpeg": {
+        "name": "FFmpeg",
+        "version": "9.0.2",
+        "license": "GPL-3.0-or-later"
+      },
+      "events.adtof_mix": {
+        "name": "ADTOF Frame_RNN (PyTorch port, xavriley/ADTOF-pytorch 85c192e)",
+        "version": "0.1.0",
+        "license": "CC-BY-NC-SA-4.0 (ADTOF weights); port code unverified (no licence file)"
+      },
+      "events.bp_attack": {
+        "name": "Basic Pitch 0.4.0 notes, timed at the attack start of the stem near the paired onset",
+        "version": "0.1.0",
+        "license": "Apache-2.0"
+      },
+      "events.bp_attack+lattice.bass808": {
+        "name": "merged duplicate events",
+        "version": "0.1.0",
+        "license": "Apache-2.0 AND MIT"
+      },
+      "lattice.bass808": {
+        "name": "808 notes on the bass stem (m2m.sustain)",
+        "version": "0.3.0",
+        "license": "MIT"
+      },
+      "lattice.refine": {
+        "name": "onset-envelope peak refinement",
+        "version": "0.1.0",
+        "license": "MIT"
+      },
+      "select.heuristic_v1": {
+        "name": "heuristic selector v1",
+        "version": "1.2.0",
+        "license": "MIT"
+      },
+      "select.split_v1": {
+        "name": "split selector v1 (heuristic_v1 per instrument)",
+        "version": "0.6.1",
+        "license": "MIT"
+      },
+      "stems.bs_roformer_sw": {
+        "name": "BS-RoFormer SW (6 stems, by jarredou) via audio-separator 0.49.1",
+        "version": "0.1.0",
+        "license": "unverified"
+      },
+      "structure.bars_selfsim": {
+        "name": "bar-level self-similarity (track R)",
+        "version": "0.4.1",
+        "license": "MIT"
+      },
+      "tempo.beat_this": {
+        "name": "Beat This! + piecewise LSQ + onset-envelope comb refinement",
+        "version": "0.4.0",
+        "license": "unverified"
+      }
+    },
+    "exporter": {
+      "name": "m2m.beatmap",
+      "version": "1.1.0"
+    }
+  },
+  "warnings": []
+}

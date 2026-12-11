@@ -1,0 +1,2497 @@
+{
+  "format": "m2m-chart/0.1",
+  "audio": {
+    "canonical_file": "audio.flac",
+    "pcm_sha256": "410349f7074d917ce76317fb8e64403c4a9d83ffacc2f3ea3aa5daa89cd64f9c",
+    "sample_rate": 44100,
+    "channels": 2,
+    "num_samples": 1243045,
+    "source": {
+      "filename": "mix.flac",
+      "sha256": "8780954547ef6b113eac31105bd10b5e8fdc0dafb0a6ac83b353f716bae82200",
+      "codec": "flac",
+      "decoder": "ffmpeg 9.0.2",
+      "decode_command": "ffmpeg -nostdin -hide_banner -loglevel error -i mix.flac -map 0:a:0 -map_metadata -1 -c:a flac -sample_fmt s16 -fflags +bitexact -flags:a +bitexact audio.flac"
+    }
+  },
+  "sync_convention": {
+    "reference": "attack_start",
+    "bias_ms": 0,
+    "note": "Each sample marks the first sample of a sound: detector biases are measured against synthetic events whose ground truth is the sound's first sample (m2m calibrate)."
+  },
+  "tempo_map": {
+    "kind": "piecewise_constant",
+    "anchors": [
+      {"beat": [0, 0, 1], "sample": 26488, "display_bpm": "138.000"},
+      {"beat": [46, 0, 1], "sample": 908488}
+    ],
+    "time_signatures": [
+      {"beat": [0, 0, 1], "numerator": 3, "denominator": 4}
+    ],
+    "confidence": 0.682418,
+    "warnings": []
+  },
+  "sections": [
+    {"id": "s0", "start_beat": [0, 0, 1], "end_beat": [6, 0, 1], "label": "intro", "label_source": "heuristic", "repeat_cluster": null, "intensity": 0.2538, "confidence": 0.75, "raw_start_sample": 26488},
+    {"id": "s1", "start_beat": [6, 0, 1], "end_beat": [18, 0, 1], "label": "verse", "label_source": "heuristic", "repeat_cluster": "A", "intensity": 0.82, "confidence": 0.9946, "raw_start_sample": 141531},
+    {"id": "s2", "start_beat": [18, 0, 1], "end_beat": [30, 0, 1], "label": "chorus", "label_source": "heuristic", "repeat_cluster": "B", "intensity": 1.0, "confidence": 0.7589, "raw_start_sample": 371618},
+    {"id": "s3", "start_beat": [30, 0, 1], "end_beat": [42, 0, 1], "label": "verse", "label_source": "heuristic", "repeat_cluster": "A", "intensity": 0.8279, "confidence": 0.9163, "raw_start_sample": 601705},
+    {"id": "s4", "start_beat": [42, 0, 1], "end_beat": [54, 0, 1], "label": "chorus", "label_source": "heuristic", "repeat_cluster": "B", "intensity": 0.9492, "confidence": 0.7666, "raw_start_sample": 831792},
+    {"id": "s5", "start_beat": [54, 0, 1], "end_beat": [60, 0, 1], "label": "outro", "label_source": "heuristic", "repeat_cluster": null, "intensity": 0.4623, "confidence": 0.75, "raw_start_sample": 1061879},
+    {"id": "s6", "start_beat": [60, 0, 1], "end_beat": [66, 0, 1], "label": "silence", "label_source": "heuristic", "repeat_cluster": null, "intensity": 0.0, "confidence": 0.75, "raw_start_sample": 1176923}
+  ],
+  "events": [
+    {"id": "e00000", "sample": 26456, "raw_sample": 26432, "beat": [0, 0, 1], "snap_divisor": 1, "residual_samples": -32, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.71744, "confidence": 0.71744, "timing_confidence": 1.0, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00001", "sample": 26458, "raw_sample": 26420, "beat": [0, 0, 1], "snap_divisor": 1, "residual_samples": -30, "on_grid": true, "stem": "drums", "class": "kick", "strength": 0.75226, "confidence": 0.75226, "timing_confidence": 1.0, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00002", "sample": 45622, "raw_sample": 45658, "beat": [1, 0, 1], "snap_divisor": 1, "residual_samples": -40, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.70523, "confidence": 0.70523, "timing_confidence": 1.0, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00004", "sample": 64799, "raw_sample": 64763, "beat": [2, 0, 1], "snap_divisor": 1, "residual_samples": -37, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.747453, "confidence": 0.747453, "timing_confidence": 0.99984, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00005", "sample": 83978, "raw_sample": 83959, "beat": [3, 0, 1], "snap_divisor": 1, "residual_samples": -32, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.817502, "confidence": 0.817502, "timing_confidence": 0.999688, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00006", "sample": 83991, "raw_sample": 83977, "beat": [3, 0, 1], "snap_divisor": 1, "residual_samples": -19, "on_grid": true, "stem": "drums", "class": "kick", "strength": 0.784023, "confidence": 0.784023, "timing_confidence": 1.0, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00007", "sample": 103152, "raw_sample": 103207, "beat": [4, 0, 1], "snap_divisor": 1, "residual_samples": -32, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.703655, "confidence": 0.703655, "timing_confidence": 1.0, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00009", "sample": 122331, "raw_sample": 122354, "beat": [5, 0, 1], "snap_divisor": 1, "residual_samples": -27, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.798597, "confidence": 0.798597, "timing_confidence": 0.99991, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00177", "sample": 141468, "raw_sample": 141522, "beat": [6, 0, 1], "snap_divisor": 1, "residual_samples": -63, "on_grid": true, "duration_samples": 19815, "end_beat": [7, 0, 1], "stem": "bass", "class": "note", "pitch_midi": 45, "strength": 0.788256, "confidence": 0.940072, "timing_confidence": 0.3, "timing_source": "stem", "source": "events.bp_attack+lattice.bass808"},
+    {"id": "v00177", "sample": 141468, "raw_sample": 141522, "beat": [6, 0, 1], "snap_divisor": 1, "residual_samples": -63, "on_grid": true, "duration_samples": 19815, "end_beat": [7, 0, 1], "stem": "vocals", "class": "vocal_note", "pitch_midi": 69, "strength": 0.788256, "confidence": 0.940072, "timing_confidence": 0.3, "timing_source": "stem", "source": "events.bp_attack+lattice.bass808"},
+    {"id": "e00011", "sample": 141498, "raw_sample": 141534, "beat": [6, 0, 1], "snap_divisor": 1, "residual_samples": -33, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.817376, "confidence": 0.817376, "timing_confidence": 0.99973, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00012", "sample": 141561, "raw_sample": 141470, "beat": [6, 0, 1], "snap_divisor": 1, "residual_samples": 30, "on_grid": true, "duration_samples": 19722, "end_beat": [7, 0, 1], "stem": "drums", "class": "kick", "strength": 0.712492, "confidence": 0.712492, "timing_confidence": 1.0, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00013", "sample": 151093, "raw_sample": 151046, "beat": [6, 1, 2], "snap_divisor": 2, "residual_samples": -25, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.740153, "confidence": 0.740153, "timing_confidence": 0.997483, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00181", "sample": 160598, "raw_sample": 160598, "beat": [7, 0, 1], "snap_divisor": 1, "residual_samples": -107, "on_grid": true, "duration_samples": 19286, "end_beat": [8, 0, 1], "stem": "bass", "class": "note", "pitch_midi": 45, "strength": 0.798746, "confidence": 0.908759, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "v00181", "sample": 160598, "raw_sample": 160598, "beat": [7, 0, 1], "snap_divisor": 1, "residual_samples": -107, "on_grid": true, "duration_samples": 19286, "end_beat": [8, 0, 1], "stem": "vocals", "class": "vocal_note", "pitch_midi": 69, "strength": 0.798746, "confidence": 0.908759, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "e00014", "sample": 160665, "raw_sample": 160768, "beat": [7, 0, 1], "snap_divisor": 1, "residual_samples": -40, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.811564, "confidence": 0.811564, "timing_confidence": 1.0, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00015", "sample": 160689, "raw_sample": 160780, "beat": [7, 0, 1], "snap_divisor": 1, "residual_samples": -16, "on_grid": true, "stem": "drums", "class": "snare", "strength": 0.905665, "confidence": 0.905665, "timing_confidence": 1.0, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00016", "sample": 170275, "raw_sample": 170429, "beat": [7, 1, 2], "snap_divisor": 2, "residual_samples": -17, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.772072, "confidence": 0.772072, "timing_confidence": 0.990653, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00182", "sample": 179775, "raw_sample": 179775, "beat": [8, 0, 1], "snap_divisor": 1, "residual_samples": -104, "on_grid": true, "duration_samples": 24173, "end_beat": [9, 1, 4], "stem": "bass", "class": "note", "pitch_midi": 45, "strength": 0.726937, "confidence": 0.915732, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "e00183", "sample": 179775, "raw_sample": 179775, "beat": [8, 0, 1], "snap_divisor": 1, "residual_samples": -104, "on_grid": true, "duration_samples": 3693, "end_beat": [8, 1, 4], "stem": "bass", "class": "note", "pitch_midi": 57, "strength": 0.324621, "confidence": 0.670268, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "v00182", "sample": 179775, "raw_sample": 179775, "beat": [8, 0, 1], "snap_divisor": 1, "residual_samples": -104, "on_grid": true, "duration_samples": 24173, "end_beat": [9, 1, 4], "stem": "vocals", "class": "vocal_note", "pitch_midi": 69, "strength": 0.726937, "confidence": 0.915732, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "v00183", "sample": 179775, "raw_sample": 179775, "beat": [8, 0, 1], "snap_divisor": 1, "residual_samples": -104, "on_grid": true, "duration_samples": 3693, "end_beat": [8, 1, 4], "stem": "vocals", "class": "vocal_note", "pitch_midi": 81, "strength": 0.324621, "confidence": 0.670268, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "e00017", "sample": 179842, "raw_sample": 180008, "beat": [8, 0, 1], "snap_divisor": 1, "residual_samples": -37, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.758427, "confidence": 0.758427, "timing_confidence": 0.998389, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00018", "sample": 179867, "raw_sample": 179997, "beat": [8, 0, 1], "snap_divisor": 1, "residual_samples": -12, "on_grid": true, "stem": "drums", "class": "snare", "strength": 0.850415, "confidence": 0.850415, "timing_confidence": 0.998403, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00019", "sample": 189449, "raw_sample": 189630, "beat": [8, 1, 2], "snap_divisor": 2, "residual_samples": -17, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.757619, "confidence": 0.757619, "timing_confidence": 0.9925, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00186", "sample": 198988, "raw_sample": 199042, "beat": [9, 0, 1], "snap_divisor": 1, "residual_samples": -65, "on_grid": true, "duration_samples": 19973, "end_beat": [10, 0, 1], "stem": "bass", "class": "note", "pitch_midi": 41, "strength": 0.75609, "confidence": 0.87141, "timing_confidence": 0.3, "timing_source": "stem", "source": "events.bp_attack+lattice.bass808"},
+    {"id": "v00186", "sample": 198988, "raw_sample": 199042, "beat": [9, 0, 1], "snap_divisor": 1, "residual_samples": -65, "on_grid": true, "duration_samples": 19973, "end_beat": [10, 0, 1], "stem": "vocals", "class": "vocal_note", "pitch_midi": 65, "strength": 0.75609, "confidence": 0.87141, "timing_confidence": 0.3, "timing_source": "stem", "source": "events.bp_attack+lattice.bass808"},
+    {"id": "e00020", "sample": 199024, "raw_sample": 199125, "beat": [9, 0, 1], "snap_divisor": 1, "residual_samples": -29, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.896377, "confidence": 0.896377, "timing_confidence": 0.997819, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00021", "sample": 199097, "raw_sample": 199130, "beat": [9, 0, 1], "snap_divisor": 1, "residual_samples": 44, "on_grid": true, "duration_samples": 19864, "end_beat": [10, 0, 1], "stem": "drums", "class": "kick", "strength": 0.862007, "confidence": 0.862007, "timing_confidence": 1.0, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00022", "sample": 208610, "raw_sample": 208580, "beat": [9, 1, 2], "snap_divisor": 2, "residual_samples": -30, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.807513, "confidence": 0.807513, "timing_confidence": 0.997284, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00188", "sample": 218124, "raw_sample": 218124, "beat": [10, 0, 1], "snap_divisor": 1, "residual_samples": -103, "on_grid": true, "duration_samples": 19752, "end_beat": [11, 0, 1], "stem": "bass", "class": "note", "pitch_midi": 41, "strength": 0.740528, "confidence": 0.750924, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "e00189", "sample": 218124, "raw_sample": 218124, "beat": [10, 0, 1], "snap_divisor": 1, "residual_samples": -103, "on_grid": true, "duration_samples": 6952, "end_beat": [10, 1, 4], "stem": "bass", "class": "note", "pitch_midi": 53, "strength": 0.350705, "confidence": 0.719092, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "v00188", "sample": 218124, "raw_sample": 218124, "beat": [10, 0, 1], "snap_divisor": 1, "residual_samples": -103, "on_grid": true, "duration_samples": 19752, "end_beat": [11, 0, 1], "stem": "vocals", "class": "vocal_note", "pitch_midi": 65, "strength": 0.740528, "confidence": 0.750924, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "v00189", "sample": 218124, "raw_sample": 218124, "beat": [10, 0, 1], "snap_divisor": 1, "residual_samples": -103, "on_grid": true, "duration_samples": 6952, "end_beat": [10, 1, 4], "stem": "vocals", "class": "vocal_note", "pitch_midi": 77, "strength": 0.350705, "confidence": 0.719092, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "e00023", "sample": 218190, "raw_sample": 218351, "beat": [10, 0, 1], "snap_divisor": 1, "residual_samples": -37, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.817671, "confidence": 0.817671, "timing_confidence": 0.999768, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00024", "sample": 218206, "raw_sample": 218307, "beat": [10, 0, 1], "snap_divisor": 1, "residual_samples": -21, "on_grid": true, "stem": "drums", "class": "snare", "strength": 0.824793, "confidence": 0.824793, "timing_confidence": 1.0, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00025", "sample": 227802, "raw_sample": 227980, "beat": [10, 1, 2], "snap_divisor": 2, "residual_samples": -12, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.761701, "confidence": 0.761701, "timing_confidence": 0.989775, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00192", "sample": 237301, "raw_sample": 237301, "beat": [11, 0, 1], "snap_divisor": 1, "residual_samples": -100, "on_grid": true, "duration_samples": 22079, "end_beat": [12, 1, 4], "stem": "bass", "class": "note", "pitch_midi": 41, "strength": 0.707868, "confidence": 0.823739, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "e00193", "sample": 237301, "raw_sample": 237301, "beat": [11, 0, 1], "snap_divisor": 1, "residual_samples": -100, "on_grid": true, "duration_samples": 6207, "end_beat": [11, 1, 4], "stem": "bass", "class": "note", "pitch_midi": 53, "strength": 0.363159, "confidence": 0.721657, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "v00192", "sample": 237301, "raw_sample": 237301, "beat": [11, 0, 1], "snap_divisor": 1, "residual_samples": -100, "on_grid": true, "duration_samples": 22079, "end_beat": [12, 1, 4], "stem": "vocals", "class": "vocal_note", "pitch_midi": 65, "strength": 0.707868, "confidence": 0.823739, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "v00193", "sample": 237301, "raw_sample": 237301, "beat": [11, 0, 1], "snap_divisor": 1, "residual_samples": -100, "on_grid": true, "duration_samples": 6207, "end_beat": [11, 1, 4], "stem": "vocals", "class": "vocal_note", "pitch_midi": 77, "strength": 0.363159, "confidence": 0.721657, "timing_confidence": 0.3, "timing_source": "detector", "source": "events.bp_attack"},
+    {"id": "e00026", "sample": 237361, "raw_sample": 237454, "beat": [11, 0, 1], "snap_divisor": 1, "residual_samples": -40, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.864017, "confidence": 0.864017, "timing_confidence": 0.998343, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00027", "sample": 237385, "raw_sample": 237472, "beat": [11, 0, 1], "snap_divisor": 1, "residual_samples": -16, "on_grid": true, "stem": "drums", "class": "snare", "strength": 0.902824, "confidence": 0.902824, "timing_confidence": 0.996464, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00028", "sample": 246971, "raw_sample": 247121, "beat": [11, 1, 2], "snap_divisor": 2, "residual_samples": -17, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.792922, "confidence": 0.792922, "timing_confidence": 0.995585, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00196", "sample": 256517, "raw_sample": 256571, "beat": [12, 0, 1], "snap_divisor": 1, "residual_samples": -58, "on_grid": true, "duration_samples": 19261, "end_beat": [13, 0, 1], "stem": "bass", "class": "note", "pitch_midi": 48, "strength": 0.796373, "confidence": 0.960024, "timing_confidence": 0.3, "timing_source": "stem", "source": "events.bp_attack+lattice.bass808"},
+    {"id": "v00196", "sample": 256517, "raw_sample": 256571, "beat": [12, 0, 1], "snap_divisor": 1, "residual_samples": -58, "on_grid": true, "duration_samples": 19261, "end_beat": [13, 0, 1], "stem": "vocals", "class": "vocal_note", "pitch_midi": 72, "strength": 0.796373, "confidence": 0.960024, "timing_confidence": 0.3, "timing_source": "stem", "source": "events.bp_attack+lattice.bass808"},
+    {"id": "e00029", "sample": 256547, "raw_sample": 256636, "beat": [12, 0, 1], "snap_divisor": 1, "residual_samples": -28, "on_grid": true, "stem": "drums", "class": "hihat", "strength": 0.872427, "confidence": 0.872427, "timing_confidence": 0.997924, "timing_source": "stem", "source": "events.adtof_mix"},
+    {"id": "e00030", "sample": 256617, "raw_sample": 256618, "beat": [12, 0, 1], "snap_divisor": 1, "residual_samples": 42, "on_grid": true, "duration_samples": 19161, "end_beat": [13, 0, 1], "stem": "drums", "class": "kick", "strength": 0.805121, "confidence": 0.805121, "timing_confidence": 1.0, "timing_source": "stem", "source": "events.adtof_mix"}
+  ],
+  "charts": [
+    {
+      "id": "easy",
+      "tier": "easy",
+      "level": 2,
+      "time_basis": "grid",
+      "selector": "select.heuristic_v1",
+      "notes": [
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00000"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00005"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00011"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00014"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00020"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00023"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00026"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00029"],
+          "from": {
+            "chart": "drums.easy",
+            "event": "e00030"
+          }
+        }
+      ],
+      "stats": {
+        "notes": 38,
+        "holds": 0,
+        "target_nps": 1.5,
+        "nps": 1.533333,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5
+      }
+    },
+    {
+      "id": "normal",
+      "tier": "normal",
+      "level": 4,
+      "time_basis": "grid",
+      "selector": "select.heuristic_v1",
+      "notes": [
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00000"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00002",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00002"
+          }
+        },
+        {
+          "event": "e00004",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00004"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00005"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00011"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00014"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00018",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00017"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00018"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00020"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00022",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00022"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00023"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00025",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00025"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00026"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00029"],
+          "from": {
+            "chart": "drums.normal",
+            "event": "e00030"
+          }
+        }
+      ],
+      "stats": {
+        "notes": 75,
+        "holds": 0,
+        "target_nps": 3.0,
+        "nps": 3.026316,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5
+      }
+    },
+    {
+      "id": "hard",
+      "tier": "hard",
+      "level": 7,
+      "time_basis": "grid",
+      "selector": "select.heuristic_v1",
+      "notes": [
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00000"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00002",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00002"
+          }
+        },
+        {
+          "event": "e00004",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00004"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00005"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00007",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00007"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00011"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00013",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00013"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00014"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00016",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00016"
+          }
+        },
+        {
+          "event": "e00018",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00017"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00018"
+          }
+        },
+        {
+          "event": "e00019",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00019"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00020"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00022",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00022"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00023"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00025",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00025"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00026"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00028",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00028"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00029"],
+          "from": {
+            "chart": "drums.hard",
+            "event": "e00030"
+          }
+        }
+      ],
+      "stats": {
+        "notes": 104,
+        "holds": 0,
+        "target_nps": 5.0,
+        "nps": 4.196491,
+        "span_s": 24.782608,
+        "max_divisor": 4,
+        "support_threshold": 0.5
+      }
+    },
+    {
+      "id": "expert",
+      "tier": "expert",
+      "level": 9,
+      "time_basis": "grid",
+      "selector": "select.heuristic_v1",
+      "notes": [
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00000"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00002",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00002"
+          }
+        },
+        {
+          "event": "e00004",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00004"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00005"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00007",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00007"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00011"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00013",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00013"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00014"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00016",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00016"
+          }
+        },
+        {
+          "event": "e00018",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00017"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00018"
+          }
+        },
+        {
+          "event": "e00019",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00019"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00020"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00022",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00022"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00023"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00025",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00025"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00026"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00028",
+          "type": "tap",
+          "lane": null,
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00028"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": null,
+          "merged_events": ["e00029"],
+          "from": {
+            "chart": "drums.expert",
+            "event": "e00030"
+          }
+        }
+      ],
+      "stats": {
+        "notes": 104,
+        "holds": 0,
+        "target_nps": 7.5,
+        "nps": 4.196491,
+        "span_s": 24.782608,
+        "max_divisor": null,
+        "support_threshold": 0.5
+      }
+    },
+    {
+      "id": "drums.easy",
+      "tier": "easy",
+      "level": 2,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "notes": [
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": 0,
+          "merged_events": ["e00000"],
+          "from": {
+            "chart": "drums.kick.easy",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": 0,
+          "merged_events": ["e00005"],
+          "from": {
+            "chart": "drums.kick.easy",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "tap",
+          "lane": 0,
+          "merged_events": ["e00011"],
+          "from": {
+            "chart": "drums.kick.easy",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": 1,
+          "merged_events": ["e00014"],
+          "from": {
+            "chart": "drums.snare.easy",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": 0,
+          "merged_events": ["e00020"],
+          "from": {
+            "chart": "drums.kick.easy",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": 1,
+          "merged_events": ["e00023"],
+          "from": {
+            "chart": "drums.snare.easy",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": 1,
+          "merged_events": ["e00026"],
+          "from": {
+            "chart": "drums.snare.easy",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": 0,
+          "merged_events": ["e00029"],
+          "from": {
+            "chart": "drums.kick.easy",
+            "event": "e00030"
+          }
+        }
+      ],
+      "stats": {
+        "notes": 38,
+        "holds": 0,
+        "target_nps": 1.5,
+        "nps": 1.533333,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 0
+      },
+      "instrument": "drums",
+      "lanes": {
+        "count": 5,
+        "scheme": "drum_kit"
+      }
+    },
+    {
+      "id": "drums.normal",
+      "tier": "normal",
+      "level": 4,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "notes": [
+        {
+          "event": "e00000",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00000"
+          }
+        },
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.normal",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00005",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00005"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.normal",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "e00011",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00011"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.normal",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00014",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00014"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.normal",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00017",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00017"
+          }
+        },
+        {
+          "event": "e00018",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.normal",
+            "event": "e00018"
+          }
+        },
+        {
+          "event": "e00020",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00020"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.normal",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00023",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00023"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.normal",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00026",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00026"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.normal",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00029",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.normal",
+            "event": "e00029"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.normal",
+            "event": "e00030"
+          }
+        }
+      ],
+      "stats": {
+        "notes": 55,
+        "holds": 0,
+        "target_nps": 2.219,
+        "nps": 2.219298,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 52
+      },
+      "instrument": "drums",
+      "lanes": {
+        "count": 5,
+        "scheme": "drum_kit"
+      }
+    },
+    {
+      "id": "drums.hard",
+      "tier": "hard",
+      "level": 7,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "notes": [
+        {
+          "event": "e00000",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00000"
+          }
+        },
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.hard",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00002",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00002"
+          }
+        },
+        {
+          "event": "e00004",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00004"
+          }
+        },
+        {
+          "event": "e00005",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00005"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.hard",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "e00011",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00011"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "hold",
+          "lane": 0,
+          "end_beat": [7, 0, 1],
+          "from": {
+            "chart": "drums.kick.hard",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00014",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00014"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.hard",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00017",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00017"
+          }
+        },
+        {
+          "event": "e00018",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.hard",
+            "event": "e00018"
+          }
+        },
+        {
+          "event": "e00020",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00020"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.hard",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00022",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00022"
+          }
+        },
+        {
+          "event": "e00023",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00023"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.hard",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00025",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00025"
+          }
+        },
+        {
+          "event": "e00026",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00026"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.hard",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00028",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00028"
+          }
+        },
+        {
+          "event": "e00029",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.hard",
+            "event": "e00029"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.hard",
+            "event": "e00030"
+          }
+        }
+      ],
+      "stats": {
+        "notes": 78,
+        "holds": 2,
+        "target_nps": 3.1178,
+        "nps": 3.147369,
+        "span_s": 24.782608,
+        "max_divisor": 4,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "lanes": {
+        "count": 5,
+        "scheme": "drum_kit"
+      }
+    },
+    {
+      "id": "drums.expert",
+      "tier": "expert",
+      "level": 9,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "notes": [
+        {
+          "event": "e00000",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00000"
+          }
+        },
+        {
+          "event": "e00001",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.expert",
+            "event": "e00001"
+          }
+        },
+        {
+          "event": "e00002",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00002"
+          }
+        },
+        {
+          "event": "e00004",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00004"
+          }
+        },
+        {
+          "event": "e00005",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00005"
+          }
+        },
+        {
+          "event": "e00006",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.expert",
+            "event": "e00006"
+          }
+        },
+        {
+          "event": "e00007",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00007"
+          }
+        },
+        {
+          "event": "e00009",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00009"
+          }
+        },
+        {
+          "event": "e00011",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00011"
+          }
+        },
+        {
+          "event": "e00012",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.expert",
+            "event": "e00012"
+          }
+        },
+        {
+          "event": "e00013",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00013"
+          }
+        },
+        {
+          "event": "e00014",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00014"
+          }
+        },
+        {
+          "event": "e00015",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.expert",
+            "event": "e00015"
+          }
+        },
+        {
+          "event": "e00016",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00016"
+          }
+        },
+        {
+          "event": "e00017",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00017"
+          }
+        },
+        {
+          "event": "e00018",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.expert",
+            "event": "e00018"
+          }
+        },
+        {
+          "event": "e00019",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00019"
+          }
+        },
+        {
+          "event": "e00020",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00020"
+          }
+        },
+        {
+          "event": "e00021",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.expert",
+            "event": "e00021"
+          }
+        },
+        {
+          "event": "e00022",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00022"
+          }
+        },
+        {
+          "event": "e00023",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00023"
+          }
+        },
+        {
+          "event": "e00024",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.expert",
+            "event": "e00024"
+          }
+        },
+        {
+          "event": "e00025",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00025"
+          }
+        },
+        {
+          "event": "e00026",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00026"
+          }
+        },
+        {
+          "event": "e00027",
+          "type": "tap",
+          "lane": 1,
+          "from": {
+            "chart": "drums.snare.expert",
+            "event": "e00027"
+          }
+        },
+        {
+          "event": "e00028",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00028"
+          }
+        },
+        {
+          "event": "e00029",
+          "type": "tap",
+          "lane": 2,
+          "from": {
+            "chart": "drums.hihat.expert",
+            "event": "e00029"
+          }
+        },
+        {
+          "event": "e00030",
+          "type": "tap",
+          "lane": 0,
+          "from": {
+            "chart": "drums.kick.expert",
+            "event": "e00030"
+          }
+        }
+      ],
+      "stats": {
+        "notes": 104,
+        "holds": 0,
+        "target_nps": 4.1963,
+        "nps": 4.196491,
+        "span_s": 24.782608,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "lanes": {
+        "count": 5,
+        "scheme": "drum_kit"
+      }
+    },
+    {
+      "id": "bass.easy",
+      "tier": "easy",
+      "level": 2,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "notes": [
+        {"event": "e00177", "type": "tap", "lane": 1},
+        {"event": "e00196", "type": "tap", "lane": 2}
+      ],
+      "stats": {
+        "notes": 12,
+        "holds": 0,
+        "target_nps": 0.6153,
+        "nps": 0.581053,
+        "span_s": 20.652177,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "bass",
+        "lanes": {
+          "scheme": "pitch_rank",
+          "count": 3,
+          "window_bars": 4
+        },
+        "chord_notes": 0
+      },
+      "instrument": "bass",
+      "lanes": {
+        "count": 3,
+        "scheme": "pitch_rank"
+      }
+    },
+    {
+      "id": "bass.normal",
+      "tier": "normal",
+      "level": 4,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "notes": [
+        {"event": "e00177", "type": "tap", "lane": 2},
+        {"event": "e00186", "type": "tap", "lane": 1},
+        {"event": "e00196", "type": "tap", "lane": 2}
+      ],
+      "stats": {
+        "notes": 22,
+        "holds": 0,
+        "target_nps": 1.1076,
+        "nps": 1.065263,
+        "span_s": 20.652177,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "bass",
+        "lanes": {
+          "scheme": "pitch_rank",
+          "count": 4,
+          "window_bars": 4
+        },
+        "chord_notes": 2
+      },
+      "instrument": "bass",
+      "lanes": {
+        "count": 4,
+        "scheme": "pitch_rank"
+      }
+    },
+    {
+      "id": "bass.hard",
+      "tier": "hard",
+      "level": 7,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "notes": [
+        {"event": "e00177", "type": "hold", "lane": 2, "end_beat": [7, 0, 1]},
+        {"event": "e00181", "type": "hold", "lane": 2, "end_beat": [8, 0, 1]},
+        {"event": "e00186", "type": "hold", "lane": 1, "end_beat": [10, 0, 1]},
+        {"event": "e00188", "type": "hold", "lane": 1, "end_beat": [11, 0, 1]},
+        {"event": "e00189", "type": "tap", "lane": 3},
+        {"event": "e00196", "type": "hold", "lane": 1, "end_beat": [13, 0, 1]}
+      ],
+      "stats": {
+        "notes": 35,
+        "holds": 17,
+        "target_nps": 1.7229,
+        "nps": 1.694737,
+        "span_s": 20.652177,
+        "max_divisor": 4,
+        "support_threshold": 0.5,
+        "instrument": "bass",
+        "lanes": {
+          "scheme": "pitch_rank",
+          "count": 5,
+          "window_bars": 4
+        },
+        "chord_notes": 9
+      },
+      "instrument": "bass",
+      "lanes": {
+        "count": 5,
+        "scheme": "pitch_rank"
+      }
+    },
+    {
+      "id": "bass.expert",
+      "tier": "expert",
+      "level": 9,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "notes": [
+        {"event": "e00177", "type": "hold", "lane": 1, "end_beat": [7, 0, 1]},
+        {"event": "e00181", "type": "hold", "lane": 1, "end_beat": [8, 0, 1]},
+        {"event": "e00182", "type": "tap", "lane": 1},
+        {"event": "e00183", "type": "tap", "lane": 3},
+        {"event": "e00186", "type": "hold", "lane": 0, "end_beat": [10, 0, 1]},
+        {"event": "e00188", "type": "hold", "lane": 0, "end_beat": [11, 0, 1]},
+        {"event": "e00189", "type": "tap", "lane": 2},
+        {"event": "e00192", "type": "tap", "lane": 0},
+        {"event": "e00193", "type": "tap", "lane": 2},
+        {"event": "e00196", "type": "hold", "lane": 1, "end_beat": [13, 0, 1]}
+      ],
+      "stats": {
+        "notes": 51,
+        "holds": 20,
+        "target_nps": 2.4613,
+        "nps": 2.469473,
+        "span_s": 20.652177,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "bass",
+        "lanes": {
+          "scheme": "pitch_rank",
+          "count": 5,
+          "window_bars": 4
+        },
+        "chord_notes": 20
+      },
+      "instrument": "bass",
+      "lanes": {
+        "count": 5,
+        "scheme": "pitch_rank"
+      }
+    },
+    {
+      "tier": "easy",
+      "level": 2,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 38,
+        "holds": 0,
+        "target_nps": 1.5,
+        "nps": 1.533333,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 0
+      },
+      "instrument": "drums",
+      "id": "drums.kick.easy",
+      "piece": "kick",
+      "notes": [
+        {"event": "e00001", "type": "tap", "lane": null},
+        {"event": "e00006", "type": "tap", "lane": null},
+        {"event": "e00012", "type": "tap", "lane": null},
+        {"event": "e00021", "type": "tap", "lane": null},
+        {"event": "e00030", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "easy",
+      "level": 2,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 38,
+        "holds": 0,
+        "target_nps": 1.5,
+        "nps": 1.533333,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 0
+      },
+      "instrument": "drums",
+      "id": "drums.snare.easy",
+      "piece": "snare",
+      "notes": [
+        {"event": "e00015", "type": "tap", "lane": null},
+        {"event": "e00024", "type": "tap", "lane": null},
+        {"event": "e00027", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "normal",
+      "level": 4,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 55,
+        "holds": 0,
+        "target_nps": 2.219,
+        "nps": 2.219298,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 52
+      },
+      "instrument": "drums",
+      "id": "drums.kick.normal",
+      "piece": "kick",
+      "notes": [
+        {"event": "e00001", "type": "tap", "lane": null},
+        {"event": "e00006", "type": "tap", "lane": null},
+        {"event": "e00012", "type": "tap", "lane": null},
+        {"event": "e00021", "type": "tap", "lane": null},
+        {"event": "e00030", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "normal",
+      "level": 4,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 55,
+        "holds": 0,
+        "target_nps": 2.219,
+        "nps": 2.219298,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 52
+      },
+      "instrument": "drums",
+      "id": "drums.snare.normal",
+      "piece": "snare",
+      "notes": [
+        {"event": "e00015", "type": "tap", "lane": null},
+        {"event": "e00018", "type": "tap", "lane": null},
+        {"event": "e00024", "type": "tap", "lane": null},
+        {"event": "e00027", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "normal",
+      "level": 4,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 55,
+        "holds": 0,
+        "target_nps": 2.219,
+        "nps": 2.219298,
+        "span_s": 24.782608,
+        "max_divisor": 2,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 52
+      },
+      "instrument": "drums",
+      "id": "drums.hihat.normal",
+      "piece": "hihat",
+      "notes": [
+        {"event": "e00000", "type": "tap", "lane": null},
+        {"event": "e00005", "type": "tap", "lane": null},
+        {"event": "e00009", "type": "tap", "lane": null},
+        {"event": "e00011", "type": "tap", "lane": null},
+        {"event": "e00014", "type": "tap", "lane": null},
+        {"event": "e00017", "type": "tap", "lane": null},
+        {"event": "e00020", "type": "tap", "lane": null},
+        {"event": "e00023", "type": "tap", "lane": null},
+        {"event": "e00026", "type": "tap", "lane": null},
+        {"event": "e00029", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "hard",
+      "level": 7,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 78,
+        "holds": 2,
+        "target_nps": 3.1178,
+        "nps": 3.147369,
+        "span_s": 24.782608,
+        "max_divisor": 4,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.kick.hard",
+      "piece": "kick",
+      "notes": [
+        {"event": "e00001", "type": "tap", "lane": null},
+        {"event": "e00006", "type": "tap", "lane": null},
+        {"event": "e00012", "type": "hold", "lane": null, "end_beat": [7, 0, 1]},
+        {"event": "e00021", "type": "tap", "lane": null},
+        {"event": "e00030", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "hard",
+      "level": 7,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 78,
+        "holds": 2,
+        "target_nps": 3.1178,
+        "nps": 3.147369,
+        "span_s": 24.782608,
+        "max_divisor": 4,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.snare.hard",
+      "piece": "snare",
+      "notes": [
+        {"event": "e00015", "type": "tap", "lane": null},
+        {"event": "e00018", "type": "tap", "lane": null},
+        {"event": "e00024", "type": "tap", "lane": null},
+        {"event": "e00027", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "hard",
+      "level": 7,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 78,
+        "holds": 2,
+        "target_nps": 3.1178,
+        "nps": 3.147369,
+        "span_s": 24.782608,
+        "max_divisor": 4,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.hihat.hard",
+      "piece": "hihat",
+      "notes": [
+        {"event": "e00000", "type": "tap", "lane": null},
+        {"event": "e00002", "type": "tap", "lane": null},
+        {"event": "e00004", "type": "tap", "lane": null},
+        {"event": "e00005", "type": "tap", "lane": null},
+        {"event": "e00009", "type": "tap", "lane": null},
+        {"event": "e00011", "type": "tap", "lane": null},
+        {"event": "e00014", "type": "tap", "lane": null},
+        {"event": "e00017", "type": "tap", "lane": null},
+        {"event": "e00020", "type": "tap", "lane": null},
+        {"event": "e00022", "type": "tap", "lane": null},
+        {"event": "e00023", "type": "tap", "lane": null},
+        {"event": "e00025", "type": "tap", "lane": null},
+        {"event": "e00026", "type": "tap", "lane": null},
+        {"event": "e00028", "type": "tap", "lane": null},
+        {"event": "e00029", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "expert",
+      "level": 9,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 104,
+        "holds": 0,
+        "target_nps": 4.1963,
+        "nps": 4.196491,
+        "span_s": 24.782608,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.kick.expert",
+      "piece": "kick",
+      "notes": [
+        {"event": "e00001", "type": "tap", "lane": null},
+        {"event": "e00006", "type": "tap", "lane": null},
+        {"event": "e00012", "type": "tap", "lane": null},
+        {"event": "e00021", "type": "tap", "lane": null},
+        {"event": "e00030", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "expert",
+      "level": 9,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 104,
+        "holds": 0,
+        "target_nps": 4.1963,
+        "nps": 4.196491,
+        "span_s": 24.782608,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.snare.expert",
+      "piece": "snare",
+      "notes": [
+        {"event": "e00015", "type": "tap", "lane": null},
+        {"event": "e00018", "type": "tap", "lane": null},
+        {"event": "e00024", "type": "tap", "lane": null},
+        {"event": "e00027", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "tier": "expert",
+      "level": 9,
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 104,
+        "holds": 0,
+        "target_nps": 4.1963,
+        "nps": 4.196491,
+        "span_s": 24.782608,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "drums",
+        "lanes": {
+          "scheme": "drum_kit",
+          "map": {
+            "kick": 0,
+            "snare": 1,
+            "hihat": 2,
+            "tom": 3,
+            "cymbal": 4
+          }
+        },
+        "chord_notes": 60
+      },
+      "instrument": "drums",
+      "id": "drums.hihat.expert",
+      "piece": "hihat",
+      "notes": [
+        {"event": "e00000", "type": "tap", "lane": null},
+        {"event": "e00002", "type": "tap", "lane": null},
+        {"event": "e00004", "type": "tap", "lane": null},
+        {"event": "e00005", "type": "tap", "lane": null},
+        {"event": "e00007", "type": "tap", "lane": null},
+        {"event": "e00009", "type": "tap", "lane": null},
+        {"event": "e00011", "type": "tap", "lane": null},
+        {"event": "e00013", "type": "tap", "lane": null},
+        {"event": "e00014", "type": "tap", "lane": null},
+        {"event": "e00016", "type": "tap", "lane": null},
+        {"event": "e00017", "type": "tap", "lane": null},
+        {"event": "e00019", "type": "tap", "lane": null},
+        {"event": "e00020", "type": "tap", "lane": null},
+        {"event": "e00022", "type": "tap", "lane": null},
+        {"event": "e00023", "type": "tap", "lane": null},
+        {"event": "e00025", "type": "tap", "lane": null},
+        {"event": "e00026", "type": "tap", "lane": null},
+        {"event": "e00028", "type": "tap", "lane": null},
+        {"event": "e00029", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 51,
+        "holds": 20,
+        "target_nps": 2.4613,
+        "nps": 2.469473,
+        "span_s": 20.652177,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "bass",
+        "lanes": {
+          "scheme": "pitch_rank",
+          "count": 5,
+          "window_bars": 4
+        },
+        "chord_notes": 20
+      },
+      "instrument": "vocals",
+      "id": "vocals.easy",
+      "tier": "easy",
+      "level": 2,
+      "notes": [
+        {"event": "v00177", "type": "hold", "lane": null, "end_beat": [7, 0, 1]},
+        {"event": "v00186", "type": "hold", "lane": null, "end_beat": [10, 0, 1]},
+        {"event": "v00193", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 51,
+        "holds": 20,
+        "target_nps": 2.4613,
+        "nps": 2.469473,
+        "span_s": 20.652177,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "bass",
+        "lanes": {
+          "scheme": "pitch_rank",
+          "count": 5,
+          "window_bars": 4
+        },
+        "chord_notes": 20
+      },
+      "instrument": "vocals",
+      "id": "vocals.normal",
+      "tier": "normal",
+      "level": 4,
+      "notes": [
+        {"event": "v00177", "type": "hold", "lane": null, "end_beat": [7, 0, 1]},
+        {"event": "v00182", "type": "tap", "lane": null},
+        {"event": "v00186", "type": "hold", "lane": null, "end_beat": [10, 0, 1]},
+        {"event": "v00189", "type": "tap", "lane": null},
+        {"event": "v00193", "type": "tap", "lane": null}
+      ]
+    },
+    {
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 51,
+        "holds": 20,
+        "target_nps": 2.4613,
+        "nps": 2.469473,
+        "span_s": 20.652177,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "bass",
+        "lanes": {
+          "scheme": "pitch_rank",
+          "count": 5,
+          "window_bars": 4
+        },
+        "chord_notes": 20
+      },
+      "instrument": "vocals",
+      "id": "vocals.hard",
+      "tier": "hard",
+      "level": 7,
+      "notes": [
+        {"event": "v00177", "type": "hold", "lane": null, "end_beat": [7, 0, 1]},
+        {"event": "v00181", "type": "hold", "lane": null, "end_beat": [8, 0, 1]},
+        {"event": "v00182", "type": "tap", "lane": null},
+        {"event": "v00186", "type": "hold", "lane": null, "end_beat": [10, 0, 1]},
+        {"event": "v00188", "type": "hold", "lane": null, "end_beat": [11, 0, 1]},
+        {"event": "v00189", "type": "tap", "lane": null},
+        {"event": "v00193", "type": "tap", "lane": null},
+        {"event": "v00196", "type": "hold", "lane": null, "end_beat": [13, 0, 1]}
+      ]
+    },
+    {
+      "time_basis": "measured",
+      "selector": "select.split_v1",
+      "stats": {
+        "notes": 51,
+        "holds": 20,
+        "target_nps": 2.4613,
+        "nps": 2.469473,
+        "span_s": 20.652177,
+        "max_divisor": null,
+        "support_threshold": 0.5,
+        "instrument": "bass",
+        "lanes": {
+          "scheme": "pitch_rank",
+          "count": 5,
+          "window_bars": 4
+        },
+        "chord_notes": 20
+      },
+      "instrument": "vocals",
+      "id": "vocals.expert",
+      "tier": "expert",
+      "level": 9,
+      "notes": [
+        {"event": "v00177", "type": "hold", "lane": null, "end_beat": [7, 0, 1]},
+        {"event": "v00181", "type": "hold", "lane": null, "end_beat": [8, 0, 1]},
+        {"event": "v00182", "type": "tap", "lane": null},
+        {"event": "v00183", "type": "tap", "lane": null},
+        {"event": "v00186", "type": "hold", "lane": null, "end_beat": [10, 0, 1]},
+        {"event": "v00188", "type": "hold", "lane": null, "end_beat": [11, 0, 1]},
+        {"event": "v00189", "type": "tap", "lane": null},
+        {"event": "v00192", "type": "tap", "lane": null},
+        {"event": "v00193", "type": "tap", "lane": null},
+        {"event": "v00196", "type": "hold", "lane": null, "end_beat": [13, 0, 1]}
+      ]
+    }
+  ],
+  "provenance": {
+    "pipeline": {
+      "name": "m2m",
+      "version": "0.1.0",
+      "git_sha": "b9ecd59",
+      "profile": "split",
+      "config_sha256": "6afda42c78a7d21f5d6d2bb37c719921337d5ff7dfb95aca5dfca5e40c7f0fed"
+    },
+    "models": {
+      "audio.ffmpeg": {
+        "name": "FFmpeg",
+        "version": "9.0.2",
+        "role": "decoder (stage 0)",
+        "license": "GPL-3.0-or-later"
+      },
+      "events.adtof_mix": {
+        "name": "ADTOF Frame_RNN (PyTorch port, xavriley/ADTOF-pytorch 85c192e)",
+        "version": "0.1.0",
+        "role": "drum transcription (kick, snare, tom, hihat, cymbal)",
+        "license": "CC-BY-NC-SA-4.0 (ADTOF weights); port code unverified (no licence file)",
+        "weights_sha256": "1bc986e596ec47ba0b44916f87cd4a39f0b2bec23596df3fb5d0e87749217320",
+        "bias_samples": -233
+      },
+      "events.bp_attack": {
+        "name": "Basic Pitch 0.4.0 notes, timed at the attack start of the stem near the paired onset",
+        "version": "0.1.0",
+        "role": "pitched notes with durations, per stem; start where the stem's power rises",
+        "license": "Apache-2.0",
+        "bias_samples": 100
+      },
+      "events.bp_attack+lattice.bass808": {
+        "name": "merged duplicate events",
+        "version": "0.1.0",
+        "role": "event reported by events.bp_attack and lattice.bass808; time and length from lattice.bass808, pitch and strength from the other",
+        "license": "Apache-2.0 AND MIT"
+      },
+      "lattice.bass808": {
+        "name": "808 notes on the bass stem (m2m.sustain)",
+        "version": "0.3.0",
+        "role": "a bass-stem note for each kick that starts an 808, for split charts only: the stem's attack, the 808's measured length and pitch. bias_samples is the flux-peak path's; the attack-start path's bias is removed separately (calibration/lattice.bass808.json)",
+        "license": "MIT",
+        "bias_samples": -392
+      },
+      "lattice.refine": {
+        "name": "onset-envelope peak refinement",
+        "version": "0.1.0",
+        "role": "event time refinement (high-rate spectral-flux peak)",
+        "license": "MIT",
+        "bias_samples": -185
+      },
+      "select.heuristic_v1": {
+        "name": "heuristic selector v1",
+        "version": "1.2.0",
+        "role": "note selection: layer per phrase, intensity pacing, subset tiers, repeats",
+        "license": "MIT"
+      },
+      "select.split_v1": {
+        "name": "split selector v1 (heuristic_v1 per instrument)",
+        "version": "0.6.1",
+        "role": "note selection: one chart set per instrument, relative density, lanes",
+        "license": "MIT"
+      },
+      "stems.bs_roformer_sw": {
+        "name": "BS-RoFormer SW (6 stems, by jarredou) via audio-separator 0.49.1",
+        "version": "0.1.0",
+        "role": "stems (vocals, drums, bass, guitar, piano, other)",
+        "license": "unverified",
+        "weights_sha256": "24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e",
+        "bias_samples": 0
+      },
+      "structure.bars_selfsim": {
+        "name": "bar-level self-similarity (track R)",
+        "version": "0.4.1",
+        "role": "sections, repeats, intensity",
+        "license": "MIT"
+      },
+      "tempo.beat_this": {
+        "name": "Beat This! + piecewise LSQ + onset-envelope comb refinement",
+        "version": "0.4.0",
+        "role": "tempo map",
+        "license": "unverified",
+        "weights_sha256": "8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331",
+        "bias_samples": -174
+      }
+    },
+    "created_utc": "2026-12-10T06:44:29Z"
+  },
+  "validation": {
+    "global_offset_ms": -0.156727,
+    "residual_ms": {
+      "median_abs": 2.358277,
+      "p95_abs": 12.802721,
+      "p99_abs": 20.878005
+    },
+    "warnings": ["events.adtof_mix: timing bias is unstable across calibration cases", "events.bp_attack: timing bias is unstable across calibration cases", "stem guitar has no usable energy (rms -200 dBFS <= -60; -200.0 dB under the mixture in its best band (floor -24); active in 0.0% of frames (floor 5%)); skipped", "stem piano has no usable energy (rms -88 dBFS <= -60; -58.1 dB under the mixture in its best band (floor -24); active in 0.0% of frames (floor 5%)); skipped", "stem vocals has no usable energy (rms -117 dBFS <= -60; -87.3 dB under the mixture in its best band (floor -24); active in 0.0% of frames (floor 5%)); skipped", "46 of 437 events are off-grid"],
+    "valid": true,
+    "charts": {
+      "easy": {
+        "notes": 38,
+        "offset_ms": -0.031535,
+        "density_err": 0.022222,
+        "supported_notes": 1.0,
+        "repeat_consistency": 1.0,
+        "subset_of_next": 1.0
+      },
+      "drums.easy": {
+        "notes": 38,
+        "offset_ms": -0.18314,
+        "density_err": 0.022222,
+        "supported_notes": 1.0,
+        "repeat_consistency": 1.0,
+        "subset_of_next": 1.0
+      },
+      "bass.easy": {
+        "notes": 12,
+        "offset_ms": -1.954248,
+        "density_err": 0.05566,
+        "supported_notes": 1.0,
+        "repeat_consistency": 1.0,
+        "subset_of_next": 1.0
+      },
+      "normal": {
+        "notes": 75,
+        "offset_ms": -0.087339,
+        "density_err": 0.008772,
+        "supported_notes": 1.0,
+        "repeat_consistency": 1.0,
+        "subset_of_next": 1.0
+      },
+      "drums.normal": {
+        "notes": 107,
+        "offset_ms": -0.581247,
+        "density_err": 0.945716,
+        "supported_notes": 1.0,
+        "repeat_consistency": 1.0,
+        "subset_of_next": 1.0
+      },
+      "bass.normal": {
+        "notes": 24,
+        "offset_ms": -2.303026,
+        "density_err": 0.04921,
+        "supported_notes": 1.0,
+        "repeat_consistency": 0.75,
+        "subset_of_next": 1.0
+      },
+      "hard": {
+        "notes": 104,
+        "offset_ms": -0.156727,
+        "density_err": 0.160702,
+        "supported_notes": 1.0,
+        "repeat_consistency": 1.0,
+        "subset_of_next": 1.0
+      },
+      "drums.hard": {
+        "notes": 138,
+        "offset_ms": -0.638597,
+        "density_err": 0.78601,
+        "supported_notes": 1.0,
+        "repeat_consistency": 0.973684,
+        "subset_of_next": 1.0
+      },
+      "bass.hard": {
+        "notes": 44,
+        "offset_ms": -2.270868,
+        "density_err": 0.236593,
+        "supported_notes": 1.0,
+        "repeat_consistency": 0.791667,
+        "subset_of_next": 1.0
+      },
+      "expert": {
+        "notes": 104,
+        "offset_ms": -0.156727,
+        "density_err": 0.440468,
+        "supported_notes": 1.0,
+        "repeat_consistency": 1.0
+      },
+      "drums.expert": {
+        "notes": 164,
+        "offset_ms": -0.659299,
+        "density_err": 0.576995,
+        "supported_notes": 1.0,
+        "repeat_consistency": 1.0
+      },
+      "bass.expert": {
+        "notes": 71,
+        "offset_ms": -2.279672,
+        "density_err": 0.39678,
+        "supported_notes": 1.0,
+        "repeat_consistency": 0.84375
+      }
+    },
+    "fixture": "m2m.beatmap.conformance.derived_chart: Tier A song_34 with drum-piece charts, derived-from links and a synthetic vocals part. Not a selector's output."
+  }
+}

@@ -170,10 +170,37 @@
             "string",
             "null"
           ],
-          "description": "What point of a sound a time marks (m2m-chart sync_convention): attack_start, onset_strength_peak, perceptual_attack."
+          "description": "What point of a sound a time marks (m2m-chart sync_convention): attack_start, onset_strength_peak, perceptual_attack. 1.1: the chart's own value; a part listed in sync_per_part marks its own (parts[].sync)."
         },
         "sync_bias_ms": {
           "type": "number"
+        },
+        "sync_per_part": {
+          "type": "object",
+          "description": "1.1: parts whose times mark another point than sync_reference (the canonical chart's sync_convention.per_instrument), e.g. vocals at the vowel onset. A whole-song or lead note marks the point of its own part (notes[].part).",
+          "additionalProperties": {
+            "type": "object",
+            "description": "1.1: what point of a sound this part's times mark: the canonical chart's sync_convention.per_instrument entry for the part, else its top-level value.",
+            "required": [
+              "reference",
+              "bias_ms"
+            ],
+            "properties": {
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "attack_start, onset_strength_peak or perceptual_attack (m2m-chart sync_convention)."
+              },
+              "bias_ms": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
         }
       }
     },
@@ -225,6 +252,146 @@
               "null"
             ],
             "description": "The part's separated stem in the package, if included."
+          },
+          "release": {
+            "type": "object",
+            "description": "1.1: the release rule of this part's holds (advisory) and the measured accuracy of their ends. A hold's window is the larger of base_ms and beat_fraction of the beat at its end, plus its kind's margin_ms; each hold carries the result as release_window_ms.",
+            "required": [
+              "base_ms",
+              "beat_fraction"
+            ],
+            "properties": {
+              "base_ms": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "beat_fraction": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[numerator, denominator] of a beat."
+              },
+              "holds": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Holds in this part's maps (every tier and piece)."
+              },
+              "end_accuracy": {
+                "type": "array",
+                "description": "Per kind of measured end among this part's holds (notes[].end_kind).",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "holds",
+                    "margin_ms",
+                    "measured"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "description": "kick, 808, bass_note, cymbal: an open enumeration."
+                    },
+                    "holds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "lengths": {
+                      "type": "string"
+                    },
+                    "margin_ms": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "description": "Added to the window for the chart's own end error: the measured 95th percentile, or the smallest tolerance holding at least 95 % of the ends; null where none up to 100 ms does (no margin added: the window does not cover the chart's error)."
+                    },
+                    "measured": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "set",
+                          "pairs",
+                          "end_within_ms",
+                          "end_err_signed_median_ms"
+                        ],
+                        "properties": {
+                          "set": {
+                            "type": "string"
+                          },
+                          "pairs": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "end_within_ms": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 1
+                            },
+                            "description": "Share of ends within 5, 10, 20, 50 and 100 ms of the true end."
+                          },
+                          "end_err_signed_median_ms": {
+                            "type": "number",
+                            "description": "Estimate minus true end."
+                          },
+                          "end_err_p95_ms": {
+                            "type": "number",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "holds_ended_by_selector": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Holds whose end the selector set (a whole-song long note stopping at the next note), not their sound's end."
+              },
+              "holds_unmeasured": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Holds whose kind of end has no measurement."
+              },
+              "end_accuracy_source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "sync": {
+            "type": "object",
+            "description": "1.1: what point of a sound this part's times mark: the canonical chart's sync_convention.per_instrument entry for the part, else its top-level value.",
+            "required": [
+              "reference",
+              "bias_ms"
+            ],
+            "properties": {
+              "reference": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "attack_start, onset_strength_peak or perceptual_attack (m2m-chart sync_convention)."
+              },
+              "bias_ms": {
+                "type": "number"
+              },
+              "note": {
+                "type": "string"
+              }
+            }
           }
         }
       }
@@ -316,6 +483,102 @@
               "type": "integer"
             },
             "description": "Count per playability check that fired."
+          },
+          "derived_from": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "1.1: the maps this map's notes come from (their `from` links), sorted; empty when none. Links are one way: a whole-song map names instrument maps, a drum kit map its piece maps."
+          }
+        }
+      }
+    },
+    "band": {
+      "type": "object",
+      "description": "1.1: the parts several players can take at once (band play). Each player takes one slot, at most one player per slot, and plays any one of the slot's maps (any tier); slots play together on the one audio clock. Single players may take any map, `full` included.",
+      "properties": {
+        "slots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "part",
+              "maps"
+            ],
+            "properties": {
+              "part": {
+                "type": "string"
+              },
+              "maps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Every map of the part: kit and piece maps, all tiers."
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "How the part can be played: buttons (lane notes); microphone (pitch lines). Readers accept other values."
+              },
+              "microphone": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The pitch-line document a microphone player is judged against."
+              },
+              "stem": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The part's stem in the package, to mute the part on a miss."
+              }
+            }
+          }
+        },
+        "not_in_band": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Parts for single players only: full (it plays every stem) and lead."
+        }
+      }
+    },
+    "pitch": {
+      "type": "array",
+      "description": "1.1: pitch-line documents (pitch/<part>.json), for a microphone.",
+      "items": {
+        "type": "object",
+        "required": [
+          "part",
+          "file"
+        ],
+        "properties": {
+          "part": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "tracker": {
+            "type": "string"
+          },
+          "phrases": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "voiced_ms": {
+            "type": "number",
+            "minimum": 0
           }
         }
       }
