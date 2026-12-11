@@ -1,0 +1,15 @@
+# Track V (detect): `split` with the vocal stem's events from events.vocal_voicing
+# (docs/tracks/V/detect.md). Notes from the stem's voicing, no transcription model.
+# Every other instrument keeps split's events: bp_attack runs on the other pitched stems only.
+# The events list is repeated whole because `extends` replaces a key; lattice and select are split's.
+name: split_vocal_voicing
+extends: split
+description: "split, its vocal notes from the stem's own voicing (periodicity track), onsets at the rise of periodic power."
+events:
+  - backend: adtof_mix
+  - backend: bp_attack
+    params:
+      stems: [bass, other, guitar, piano]
+    split_only: true
+  - backend: vocal_voicing
+    split_only: true

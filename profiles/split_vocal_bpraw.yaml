@@ -1,0 +1,17 @@
+# Track V (detect): `split` with the vocal stem's events from events.basic_pitch_stems
+# (docs/tracks/V/detect.md). Basic Pitch's vocal notes at its own frame times: the raw detector's times.
+# Every other instrument keeps split's events: bp_attack runs on the other pitched stems only.
+# The events list is repeated whole because `extends` replaces a key; lattice and select are split's.
+name: split_vocal_bpraw
+extends: split
+description: "split, its vocal notes at Basic Pitch's own frame times (the raw detector)."
+events:
+  - backend: adtof_mix
+  - backend: bp_attack
+    params:
+      stems: [bass, other, guitar, piano]
+    split_only: true
+  - backend: basic_pitch_stems
+    params:
+      stems: [vocals]
+    split_only: true

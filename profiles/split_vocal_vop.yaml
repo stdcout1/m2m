@@ -1,0 +1,15 @@
+# Track V (detect): `split` with the vocal stem's events from events.vocal_bp_vop
+# (docs/tracks/V/detect.md). Basic Pitch's vocal notes at the steepest rise of VOP evidence.
+# Every other instrument keeps split's events: bp_attack runs on the other pitched stems only.
+# The events list is repeated whole because `extends` replaces a key; lattice and select are split's.
+name: split_vocal_vop
+extends: split
+description: "split, its vocal notes timed by vowel onset point evidence (after Prasanna et al. 2009)."
+events:
+  - backend: adtof_mix
+  - backend: bp_attack
+    params:
+      stems: [bass, other, guitar, piano]
+    split_only: true
+  - backend: vocal_bp_vop
+    split_only: true
