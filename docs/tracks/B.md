@@ -22,10 +22,13 @@ result file under `shared/results/B/` (or SPLIT's, named) and the commands in
     rises on every set: rock 0.694 → 0.935, pop 0.713 → 0.863, Slakh test 0.836 → 0.907.
     Precision is unchanged. It is proposed as `split`'s setting (SPLIT and the coordinator
     decide).
+  - **Fixed here: distorted-guitar false onsets.** A guitar onset-confidence floor of 0.65
+    (`split_guitar_floor65`) raises guitar precision at 50 ms on rock from 0.694 to 0.869.
+    Expert guitar F1 at 50 ms: rock 0.745 → 0.848, Slakh test 0.712 → 0.812, pop flat
+    (0.793 → 0.791).
   - **Handed over with numbers:**
     - the whole-song chart's grid time basis on live playing (track C);
     - soft drum hits in the expert tier (track C);
-    - distorted-guitar false onsets (SPLIT);
     - picked-bass attack timing (SPLIT).
 - **Cannot be had:**
   - tight vocal truth in any genre set (rendering voices would need a generative model);
@@ -100,7 +103,150 @@ How the GigaMIDI sets are built (`m2m.tier_b_gigamidi build`):
 
 ## 2. Parity table
 
-<!-- PARITY -->
+How to read the tables:
+
+- Each cell is F1 at a tolerance, pooled over the set's songs, with the 95 % percentile
+  interval of 1,000 bootstrap draws of that set's own songs in brackets.
+- The tier is expert. The profile is `split`, the pipeline as it stands.
+- `f1_tight_*` count only truth whose timing is known to 3 ms ("-" where a set has none).
+- `songs` counts the songs where the part plays.
+- Columns:
+  - `truth`: the part's truth onsets;
+  - `notes`: the chart's onsets.
+- The whole-song chart is scored by note precision against every truth onset.
+- `other` is not charted by `split` (strings, pads, the vocal-line patches).
+- The Slakh test split has no vocals. Separation gives 5 of its songs a vocal chart (327
+  notes, all false); that row is left out.
+- Built by `scripts/track_b/parity_tables.sh split`.
+
+#### `split`, true stems
+
+
+**drums**
+
+| set | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | f1_tight_5ms | f1_tight_10ms |
+|---|---|---|---|---|---|---|---|---|---|
+| rock | 24 | 5514 | 5412 | 0.932 [0.898, 0.962] | 0.936 [0.904, 0.964] | 0.936 [0.904, 0.965] | 0.936 [0.904, 0.965] | 0.932 [0.898, 0.962] | 0.936 [0.904, 0.964] |
+| rock_live | 25 | 5661 | 4459 | 0.804 [0.745, 0.861] | 0.833 [0.775, 0.886] | 0.842 [0.784, 0.894] | 0.842 [0.785, 0.894] | 0.804 [0.745, 0.861] | 0.833 [0.775, 0.886] |
+| pop | 25 | 5575 | 4580 | 0.873 [0.828, 0.911] | 0.883 [0.839, 0.920] | 0.885 [0.843, 0.921] | 0.886 [0.845, 0.921] | 0.873 [0.827, 0.911] | 0.883 [0.839, 0.920] |
+| electronic | 25 | 7202 | 6454 | 0.866 [0.816, 0.909] | 0.878 [0.829, 0.920] | 0.879 [0.830, 0.921] | 0.880 [0.831, 0.922] | 0.866 [0.816, 0.909] | 0.878 [0.829, 0.920] |
+| rap | 25 | 4985 | 4568 | 0.821 [0.732, 0.890] | 0.825 [0.737, 0.892] | 0.828 [0.745, 0.893] | 0.829 [0.746, 0.893] | 0.821 [0.732, 0.890] | 0.825 [0.737, 0.892] |
+| slakh_test | 31 | 6531 | 5065 | 0.763 [0.705, 0.819] | 0.793 [0.744, 0.840] | 0.804 [0.755, 0.849] | 0.805 [0.756, 0.849] | 0.765 [0.705, 0.824] | 0.795 [0.747, 0.843] |
+
+**bass**
+
+| set | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | f1_tight_5ms | f1_tight_10ms |
+|---|---|---|---|---|---|---|---|---|---|
+| rock | 24 | 4261 | 2682 | 0.453 [0.312, 0.588] | 0.559 [0.431, 0.680] | 0.613 [0.494, 0.717] | 0.694 [0.592, 0.776] | 0.453 [0.312, 0.588] | 0.559 [0.431, 0.680] |
+| rock_live | 25 | 3666 | 3030 | 0.635 [0.546, 0.716] | 0.682 [0.586, 0.766] | 0.734 [0.657, 0.802] | 0.793 [0.739, 0.839] | 0.635 [0.546, 0.716] | 0.682 [0.586, 0.766] |
+| pop | 24 | 3079 | 2171 | 0.507 [0.362, 0.654] | 0.579 [0.436, 0.724] | 0.635 [0.519, 0.756] | 0.713 [0.619, 0.813] | 0.506 [0.361, 0.654] | 0.578 [0.435, 0.724] |
+| electronic | 24 | 5417 | 4324 | 0.664 [0.540, 0.764] | 0.730 [0.634, 0.809] | 0.756 [0.683, 0.823] | 0.816 [0.764, 0.865] | 0.664 [0.540, 0.764] | 0.730 [0.634, 0.809] |
+| rap | 24 | 2763 | 2089 | 0.635 [0.510, 0.734] | 0.669 [0.549, 0.767] | 0.697 [0.593, 0.781] | 0.757 [0.687, 0.821] | 0.635 [0.510, 0.734] | 0.669 [0.549, 0.767] |
+| slakh_test | 31 | 4151 | 3395 | 0.590 [0.460, 0.709] | 0.661 [0.540, 0.775] | 0.746 [0.662, 0.820] | 0.822 [0.770, 0.875] | 0.750 [0.647, 0.833] | 0.801 [0.716, 0.876] |
+
+**guitar**
+
+| set | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | f1_tight_5ms | f1_tight_10ms |
+|---|---|---|---|---|---|---|---|---|---|
+| rock | 25 | 6119 | 7892 | 0.338 [0.244, 0.441] | 0.555 [0.432, 0.675] | 0.676 [0.560, 0.782] | 0.782 [0.727, 0.833] | 0.359 [0.260, 0.466] | 0.588 [0.456, 0.701] |
+| rock_live | 25 | 5550 | 5806 | 0.263 [0.184, 0.352] | 0.503 [0.380, 0.633] | 0.628 [0.525, 0.732] | 0.813 [0.774, 0.857] | 0.297 [0.201, 0.386] | 0.564 [0.427, 0.694] |
+| pop | 17 | 3736 | 3203 | 0.251 [0.138, 0.421] | 0.512 [0.320, 0.745] | 0.679 [0.494, 0.843] | 0.806 [0.743, 0.866] | 0.318 [0.199, 0.459] | 0.649 [0.488, 0.801] |
+| electronic | 21 | 3575 | 3294 | 0.411 [0.175, 0.634] | 0.559 [0.306, 0.786] | 0.681 [0.505, 0.841] | 0.850 [0.761, 0.915] | 0.418 [0.162, 0.639] | 0.565 [0.294, 0.791] |
+| rap | 15 | 3013 | 2596 | 0.413 [0.285, 0.568] | 0.767 [0.634, 0.887] | 0.828 [0.709, 0.910] | 0.876 [0.834, 0.925] | 0.413 [0.285, 0.568] | 0.767 [0.634, 0.887] |
+| slakh_test | 32 | 7351 | 6697 | 0.322 [0.246, 0.403] | 0.530 [0.447, 0.622] | 0.650 [0.580, 0.723] | 0.771 [0.726, 0.822] | 0.430 [0.282, 0.559] | 0.633 [0.479, 0.746] |
+
+**piano**
+
+| set | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | f1_tight_5ms | f1_tight_10ms |
+|---|---|---|---|---|---|---|---|---|---|
+| rock | 7 | 1211 | 1116 | 0.505 [0.084, 0.829] | 0.865 [0.687, 0.957] | 0.931 [0.896, 0.957] | 0.932 [0.897, 0.958] | 0.505 [0.084, 0.829] | 0.865 [0.687, 0.957] |
+| rock_live | 10 | 1668 | 1371 | 0.788 [0.597, 0.936] | 0.834 [0.654, 0.952] | 0.860 [0.728, 0.955] | 0.865 [0.732, 0.959] | 0.788 [0.597, 0.936] | 0.834 [0.654, 0.952] |
+| pop | 13 | 1290 | 1334 | 0.525 [0.324, 0.701] | 0.832 [0.715, 0.905] | 0.872 [0.782, 0.927] | 0.872 [0.782, 0.927] | 0.525 [0.324, 0.701] | 0.832 [0.715, 0.905] |
+| electronic | 15 | 2700 | 2341 | 0.542 [0.350, 0.745] | 0.832 [0.768, 0.887] | 0.866 [0.812, 0.910] | 0.884 [0.823, 0.923] | 0.542 [0.350, 0.745] | 0.832 [0.768, 0.887] |
+| rap | 18 | 2569 | 2333 | 0.557 [0.412, 0.696] | 0.913 [0.874, 0.945] | 0.925 [0.888, 0.955] | 0.927 [0.891, 0.956] | 0.557 [0.412, 0.696] | 0.913 [0.874, 0.945] |
+| slakh_test | 32 | 4358 | 4067 | 0.502 [0.390, 0.604] | 0.819 [0.758, 0.873] | 0.873 [0.820, 0.915] | 0.876 [0.824, 0.918] | 0.501 [0.387, 0.604] | 0.820 [0.759, 0.875] |
+
+**whole-song chart (expert)**: note precision against every truth onset (and against the tight ones, where at least half the truth is tight)
+
+| set | songs | notes | P5 | P10 | P20 | P50 | tight P5 | tight P10 | tight P20 | tight P50 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| rock | 25 | 5550 | 0.962 [0.933, 0.985] | 0.986 [0.979, 0.993] | 0.992 [0.987, 0.996] | 0.993 [0.987, 0.997] | 0.961 [0.934, 0.984] | 0.986 [0.980, 0.993] | 0.992 [0.988, 0.996] | 0.993 [0.988, 0.997] |
+| rock_live | 25 | 4651 | 0.890 [0.836, 0.937] | 0.959 [0.939, 0.977] | 0.982 [0.969, 0.994] | 0.984 [0.971, 0.996] | 0.886 [0.832, 0.931] | 0.957 [0.937, 0.976] | 0.980 [0.964, 0.993] | 0.984 [0.970, 0.995] |
+| pop | 25 | 4893 | 0.954 [0.909, 0.988] | 0.986 [0.968, 0.996] | 0.996 [0.992, 0.998] | 0.998 [0.996, 0.999] | 0.953 [0.906, 0.987] | 0.985 [0.966, 0.997] | 0.996 [0.991, 0.998] | 0.998 [0.996, 0.999] |
+| electronic | 25 | 6631 | 0.964 [0.929, 0.986] | 0.968 [0.935, 0.989] | 0.972 [0.946, 0.990] | 0.978 [0.952, 0.994] | 0.963 [0.928, 0.986] | 0.968 [0.934, 0.989] | 0.972 [0.944, 0.990] | 0.976 [0.948, 0.993] |
+| rap | 25 | 4749 | 0.933 [0.884, 0.971] | 0.950 [0.912, 0.979] | 0.957 [0.922, 0.984] | 0.968 [0.943, 0.988] | 0.928 [0.880, 0.971] | 0.947 [0.912, 0.979] | 0.954 [0.917, 0.984] | 0.961 [0.930, 0.986] |
+| slakh_test | 32 | 5270 | 0.951 [0.916, 0.979] | 0.970 [0.934, 0.994] | 0.979 [0.948, 0.997] | 0.986 [0.965, 0.998] | 0.914 [0.865, 0.957] | 0.954 [0.913, 0.986] | 0.967 [0.929, 0.993] | 0.974 [0.947, 0.994] |
+
+#### `split`, separated stems
+
+
+**drums**
+
+| set | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | f1_tight_5ms | f1_tight_10ms |
+|---|---|---|---|---|---|---|---|---|---|
+| slakh_test | 31 | 6531 | 5053 | 0.750 [0.687, 0.807] | 0.789 [0.739, 0.833] | 0.803 [0.756, 0.846] | 0.803 [0.756, 0.846] | 0.752 [0.688, 0.812] | 0.790 [0.739, 0.836] |
+| rwc_p | 28 | 5546 | 4526 | 0.182 [0.092, 0.298] | 0.277 [0.165, 0.407] | 0.565 [0.424, 0.692] | 0.838 [0.789, 0.877] | - | - |
+
+**bass**
+
+| set | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | f1_tight_5ms | f1_tight_10ms |
+|---|---|---|---|---|---|---|---|---|---|
+| slakh_test | 31 | 4151 | 3527 | 0.429 [0.332, 0.521] | 0.589 [0.473, 0.698] | 0.692 [0.594, 0.786] | 0.799 [0.743, 0.844] | 0.545 [0.456, 0.623] | 0.728 [0.645, 0.791] |
+| rwc_p | 28 | 4161 | 2936 | 0.072 [0.042, 0.113] | 0.143 [0.084, 0.219] | 0.278 [0.203, 0.357] | 0.589 [0.523, 0.648] | - | - |
+
+**guitar**
+
+| set | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | f1_tight_5ms | f1_tight_10ms |
+|---|---|---|---|---|---|---|---|---|---|
+| slakh_test | 30 | 7138 | 5911 | 0.264 [0.198, 0.334] | 0.451 [0.375, 0.531] | 0.580 [0.512, 0.649] | 0.700 [0.647, 0.750] | 0.328 [0.208, 0.438] | 0.538 [0.404, 0.646] |
+| rwc_p | 27 | 5371 | 6462 | 0.088 [0.070, 0.105] | 0.169 [0.134, 0.202] | 0.306 [0.257, 0.350] | 0.570 [0.530, 0.605] | - | - |
+
+**piano**
+
+| set | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | f1_tight_5ms | f1_tight_10ms |
+|---|---|---|---|---|---|---|---|---|---|
+| slakh_test | 28 | 3791 | 3444 | 0.373 [0.268, 0.483] | 0.709 [0.616, 0.796] | 0.805 [0.731, 0.865] | 0.814 [0.738, 0.875] | 0.371 [0.268, 0.482] | 0.709 [0.615, 0.798] |
+| rwc_p | 20 | 1805 | 1919 | 0.086 [0.041, 0.134] | 0.229 [0.127, 0.336] | 0.473 [0.345, 0.582] | 0.767 [0.698, 0.830] | - | - |
+
+**vocals**
+
+| set | songs | truth | notes | f1_5ms | f1_10ms | f1_20ms | f1_50ms | f1_tight_5ms | f1_tight_10ms |
+|---|---|---|---|---|---|---|---|---|---|
+| rwc_p | 30 | 3141 | 4688 | 0.108 [0.094, 0.122] | 0.197 [0.176, 0.216] | 0.341 [0.307, 0.369] | 0.587 [0.548, 0.619] | 0.110 [0.091, 0.130] | 0.195 [0.161, 0.228] |
+
+**whole-song chart (expert)**: note precision against every truth onset (and against the tight ones, where at least half the truth is tight)
+
+| set | songs | notes | P5 | P10 | P20 | P50 | tight P5 | tight P10 | tight P20 | tight P50 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| slakh_test | 32 | 5276 | 0.949 [0.910, 0.977] | 0.968 [0.931, 0.991] | 0.978 [0.947, 0.996] | 0.986 [0.966, 0.998] | 0.911 [0.857, 0.953] | 0.952 [0.907, 0.984] | 0.966 [0.927, 0.991] | 0.974 [0.946, 0.994] |
+| rwc_p | 30 | 4727 | 0.290 [0.166, 0.433] | 0.475 [0.331, 0.620] | 0.737 [0.604, 0.850] | 0.970 [0.956, 0.983] | - | - | - | - |
+
+**What the table says.**
+
+- **Drums:**
+  - Every genre is at or above the band reference. Rock is the best: F1@10 0.936 against Slakh
+    test's 0.793.
+  - Live rock (0.833) and rap's TR-808 kit (0.825) are the lowest of the genre sets.
+  - The intervals of rock and Slakh test do not overlap.
+- **Bass:** rock is the lowest at every tolerance: F1@50 0.694, against 0.713 to 0.822
+  elsewhere. Section 3.2 finds why and fixes it.
+- **Guitar:**
+  - At 50 ms rock (0.782) is level with Slakh test (0.771) and pop (0.806). At 10 ms all sets
+    are low, 0.50 to 0.77.
+  - Rock's loss is precision on distorted guitars (section 3.5).
+- **Piano:** level across genres (F1@10 0.83 to 0.91). Rock has piano in 7 songs, hence its
+  wide interval.
+- **Whole-song chart:**
+  - On grid-written material every genre is within 0.93 to 0.96 at 5 ms and 0.97 to 0.99 at
+    50 ms.
+  - Live rock loses at 5 ms only (0.890), to the grid time basis (section 3.3).
+- **Separated stems:**
+  - On band audio (Slakh test) separation costs the pitched parts 0.07 to 0.11 at 10 ms and
+    the drums almost nothing.
+  - RWC-P's real recordings are scored on DTW-aligned MIDI and say little below 20 ms.
+  - Separated rock and pop are in section 3.7.
+
+<!-- PARITY_PROPOSAL -->
 
 ## 3. Rock's losses and fixes
 
@@ -142,7 +288,31 @@ stems, to separate our losses from the separator's.
   `split`'s.
 - **Result** (true stems, expert, bass; F1 against tight truth; P and R at 50 ms):
 
-<!-- OFFGRID -->
+| set | stems | profile | notes | P50 | R50 | F1 5 | F1 10 | F1 20 | F1 50 | lane contour | lane reversals |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| rock | true | `split` | 2682 | 0.898 | 0.565 | 0.453 | 0.559 | 0.613 | 0.694 | 0.885 | 0.019 |
+| rock | true | `split_bass_offgrid` | 4834 | 0.901 | 0.973 | 0.567 | 0.684 | 0.817 | 0.935 | 0.798 | 0.026 |
+| rock_live | true | `split` | 3030 | 0.876 | 0.724 | 0.635 | 0.682 | 0.734 | 0.793 | 0.736 | 0.044 |
+| rock_live | true | `split_bass_offgrid` | 3799 | 0.867 | 0.898 | 0.693 | 0.746 | 0.821 | 0.882 | 0.725 | 0.049 |
+| pop | true | `split` | 2171 | 0.862 | 0.608 | 0.506 | 0.578 | 0.634 | 0.713 | 0.582 | 0.158 |
+| pop | true | `split_bass_offgrid` | 3154 | 0.859 | 0.867 | 0.596 | 0.667 | 0.755 | 0.863 | 0.543 | 0.142 |
+| electronic | true | `split` | 4324 | 0.919 | 0.734 | 0.664 | 0.730 | 0.756 | 0.816 | 0.668 | 0.050 |
+| electronic | true | `split_bass_offgrid` | 5394 | 0.910 | 0.899 | 0.682 | 0.760 | 0.818 | 0.905 | 0.659 | 0.045 |
+| rap | true | `split` | 2089 | 0.879 | 0.664 | 0.635 | 0.669 | 0.697 | 0.757 | 0.878 | 0.060 |
+| rap | true | `split_bass_offgrid` | 2736 | 0.874 | 0.855 | 0.688 | 0.738 | 0.803 | 0.864 | 0.832 | 0.033 |
+| Slakh test | true | `split` | 3395 | 0.913 | 0.747 | 0.750 | 0.801 | 0.828 | 0.836 | 0.754 | 0.090 |
+| Slakh test | true | `split_bass_offgrid` | 4484 | 0.905 | 0.960 | 0.782 | 0.832 | 0.894 | 0.907 | 0.751 | 0.053 |
+| Slakh test | separated | `split` | 3527 | 0.869 | 0.739 | 0.545 | 0.728 | 0.803 | 0.813 | 0.766 | 0.055 |
+| Slakh test | separated | `split_bass_offgrid` | 4552 | 0.864 | 0.931 | 0.579 | 0.766 | 0.847 | 0.865 | 0.762 | 0.046 |
+| RWC-P | separated | `split` | 2936 | 0.712 | 0.502 | - | - | - | - | 0.550 | 0.194 |
+| RWC-P | separated | `split_bass_offgrid` | 4293 | 0.715 | 0.737 | - | - | - | - | 0.555 | 0.169 |
+
+  - Recall rises on every set, true and separated; precision moves by at most 0.009; F1 rises at
+    every tolerance.
+  - On RWC-P's real recordings (DTW-aligned truth, so P and R at 50 ms only), recall goes from
+    0.50 to 0.74 at the same precision.
+  - The cost: lane contour agreement falls on rock (0.885 → 0.798), with more and faster notes
+    in each lane window. Elsewhere it moves by 0.05 or less.
 
 - **Also tried: cutting repeated notes.**
   - The idea: Basic Pitch merges some runs of one pitch. `events.bp_attack_split`
@@ -188,10 +358,10 @@ stems, to separate our losses from the separator's.
   C). If they should not, the metric should not count them; if they should, the selector
   drops them.
 
-### 3.5 Handed over: distorted-guitar false onsets (SPLIT)
+### 3.5 Fixed here: distorted-guitar false onsets (precision)
 
 - **The loss.** Rock's guitar precision at 50 ms is 0.694, against 0.808 on Slakh test and
-  0.873 on pop. Recall is 0.895.
+  0.873 on pop. Recall is 0.894.
   - The worst songs play overdriven and distortion guitar patches (GM 30 and 31). One song
     has 488 chart onsets against 135 truth onsets.
   - Of rock's 7,892 expert guitar onsets:
@@ -201,21 +371,51 @@ stems, to separate our losses from the separator's.
 - **What separates them.**
   - The stem's power rise at the onset does not: false onsets median 5.9 dB, true 9.7 dB,
     heavy overlap.
-  - Basic Pitch's own onset confidence partly does. This is an offline replay on the kept
-    charts, dropping onsets below a floor; the selector was not rerun:
+  - Basic Pitch's own onset confidence does. True onsets have quartiles 0.78 / 0.85 / 0.90 on
+    rock; false ones 0.55 / 0.61 / 0.70.
+- **The fix.** The `split_guitar_floor65` profile sets a guitar onset-confidence floor. It is
+  `split_bass_offgrid` with heuristic_v1's `min_confidence` at 0.65 for the guitar charts
+  only (split_v1's per-instrument `instrument_holds`). Every other part keeps 0.5.
+- **Results.** Expert guitar, true stems: F1 against tight truth, and P and R at 50 ms. These
+  are real selector runs; the selector refills density with other notes, so they beat the
+  offline replay.
 
-    | guitar onset floor | rock F1@50 | pop F1@50 | Slakh test F1@50 |
-    |---|---|---|---|
-    | none (0.5, Basic Pitch's own) | 0.782 | 0.806 | 0.770 |
-    | 0.55 | 0.807 | 0.801 | 0.777 |
-    | 0.60 | 0.828 | 0.792 | 0.770 |
-    | 0.65 | 0.838 | 0.778 | 0.755 |
+| set | stems | profile | notes | P50 | R50 | F1 5 | F1 10 | F1 20 | F1 50 | lane contour | lane reversals |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| rock | true | `split` | 7892 | 0.694 | 0.895 | 0.359 | 0.588 | 0.689 | 0.745 | 0.691 | 0.052 |
+| rock | true | `split_guitar_floor55` | 7271 | 0.748 | 0.889 | 0.377 | 0.616 | 0.722 | 0.782 | 0.673 | 0.053 |
+| rock | true | `split_guitar_floor60` | 6615 | 0.810 | 0.876 | 0.394 | 0.643 | 0.752 | 0.819 | 0.688 | 0.048 |
+| rock | true | `split_guitar_floor65` | 5989 | 0.869 | 0.851 | 0.407 | 0.667 | 0.776 | 0.848 | 0.723 | 0.037 |
+| rock | true | `split_guitar_floor70` | 5480 | 0.912 | 0.816 | 0.412 | 0.677 | 0.787 | 0.858 | 0.768 | 0.032 |
+| pop | true | `split` | 3203 | 0.873 | 0.748 | 0.318 | 0.649 | 0.775 | 0.793 | 0.696 | 0.030 |
+| pop | true | `split_guitar_floor55` | 3049 | 0.901 | 0.735 | 0.322 | 0.658 | 0.779 | 0.796 | 0.694 | 0.026 |
+| pop | true | `split_guitar_floor60` | 2902 | 0.924 | 0.718 | 0.327 | 0.671 | 0.781 | 0.795 | 0.728 | 0.014 |
+| pop | true | `split_guitar_floor65` | 2777 | 0.942 | 0.700 | 0.330 | 0.678 | 0.777 | 0.791 | 0.700 | 0.016 |
+| pop | true | `split_guitar_floor70` | 2590 | 0.958 | 0.664 | 0.333 | 0.682 | 0.773 | 0.786 | 0.708 | 0.009 |
+| Slakh test | true | `split` | 6697 | 0.808 | 0.736 | 0.430 | 0.633 | 0.687 | 0.712 | 0.730 | 0.046 |
+| Slakh test | true | `split_guitar_floor55` | 6178 | 0.858 | 0.721 | 0.460 | 0.676 | 0.734 | 0.761 | 0.762 | 0.030 |
+| Slakh test | true | `split_guitar_floor60` | 5705 | 0.894 | 0.694 | 0.478 | 0.702 | 0.762 | 0.791 | 0.802 | 0.020 |
+| Slakh test | true | `split_guitar_floor65` | 5274 | 0.921 | 0.661 | 0.491 | 0.723 | 0.783 | 0.812 | 0.806 | 0.018 |
+| Slakh test | true | `split_guitar_floor70` | 4827 | 0.940 | 0.617 | 0.493 | 0.728 | 0.789 | 0.818 | 0.822 | 0.017 |
+| rock_live | true | `split` | 5806 | 0.795 | 0.832 | 0.297 | 0.564 | 0.697 | 0.792 | 0.641 | 0.053 |
+| rock_live | true | `split_guitar_floor65` | 4736 | 0.921 | 0.786 | 0.324 | 0.615 | 0.753 | 0.851 | 0.734 | 0.053 |
+| electronic | true | `split` | 3294 | 0.886 | 0.816 | 0.418 | 0.565 | 0.690 | 0.844 | 0.906 | 0.015 |
+| electronic | true | `split_guitar_floor65` | 2943 | 0.940 | 0.774 | 0.428 | 0.576 | 0.702 | 0.855 | 0.887 | 0.013 |
+| rap | true | `split` | 2596 | 0.947 | 0.816 | 0.413 | 0.767 | 0.828 | 0.876 | 0.793 | 0.009 |
+| rap | true | `split_guitar_floor65` | 2433 | 0.972 | 0.785 | 0.411 | 0.759 | 0.820 | 0.868 | 0.802 | 0.005 |
 
-- **Proposal.**
-  - A floor of 0.55 is about genre-neutral and gains on rock. Higher floors trade pop's
-    recall for rock's precision.
-  - A distortion-aware rule (higher floor where the stem is saturated) is the better fix.
-  - The decision belongs to SPLIT, which owns the selector's guitar rules.
+  - The floor trades recall for precision. Guitar charts of `split` and
+    `split_bass_offgrid` are the same, so the `split` rows are the floor's baseline.
+  - Rock and Slakh test gain at every tolerance, about +0.1 at 50 ms and +0.08 to +0.09 at
+    10 ms.
+  - Rock played live gains +0.06 at 50 ms and +0.05 at 10 ms.
+  - Electronic gains +0.01.
+  - Pop is flat at 20 and 50 ms (its guitars are clean) and gains 0.03 at 10 ms.
+  - Rap loses 0.008 at 10 and 50 ms. Its guitars are few and clean.
+  - Up to 0.70 the gain continues on rock and Slakh, while pop and recall fall. 0.65 is the
+    proposal; SPLIT and the coordinator decide.
+  - A floor that rises with the stem's saturation might keep pop's and rap's recall. It is
+    untested.
 
 ### 3.6 Handed over: picked-bass attack timing (SPLIT)
 
@@ -242,6 +442,19 @@ stems, to separate our losses from the separator's.
   the click or the tone. Then one rule serves both the truth and the detector.
 
 ### 3.7 Separated stems
+
+- **Band audio** (SPLIT's runs at de07f9c, the same chart code, expert F1 within 10 ms; true →
+  separated):
+  - Slakh test drums: 0.793 → 0.789.
+  - Bass: 0.661 → 0.589.
+  - Guitar: 0.530 → 0.451.
+  - Piano: 0.819 → 0.709.
+  - So the separator costs the pitched parts 0.07 to 0.11 on band audio and the drums almost
+    nothing.
+- **Whole-song chart:** separation does not move it (P5 0.951 → 0.949).
+- **RWC-P's real recordings** are far lower at 5 and 10 ms (drums 0.18 / 0.28, bass 0.07 /
+  0.14), but their truth there is DTW-aligned MIDI. Only 20 and 50 ms say anything: drums
+  0.57 / 0.84, bass 0.28 / 0.59, guitar 0.31 / 0.57, vocals 0.34 / 0.59.
 
 <!-- SEPARATED -->
 
@@ -333,7 +546,7 @@ human's shortlist recordings into a Tier B set when they arrive in
 | RWC MIDI vs its recording | 10 | 0.543 – 0.988 (8 of 10 ≥ 0.86) | 0.64 – 0.90 | 0.000 – 0.003 |
 | render vs another song's render | 8 | 0.227 – 0.776 | 0.79 – 1.01 | 0.006 – 0.076 |
 | RWC MIDI vs another song's recording | 10 | 0.173 – 0.646 | 0.85 – 1.03 | 0.005 – 0.087 |
-| render vs its render with 20 s cut out | 3 | 0.651 – 0.828 | 0.71 – 0.76 | 0.037 – 0.083 |
+| render vs its warped render with 20 s cut out | 8 | 0.505 – 0.828 | 0.66 – 0.83 | 0.026 – 0.113 |
 
 - The two RWC songs it rejects (P074, P075) are the two whose beats it aligned worst.
 - Neither the path's cost nor the steadiness of the tempo ratio separates the cases on real
@@ -345,7 +558,15 @@ human's shortlist recordings into a Tier B set when they arrive in
 - A recording with a section the MIDI lacks (or the reverse) is refused whole. Accepting the
   matching sections alone is the next step if the human's recordings need it.
 
-<!-- CUT -->
+**A missing section.** With 20 s cut out of the middle of X (8 songs; `render --cut 20`):
+
+- The map fails over most of the song: within 50 ms 0.18 of notes, p50 error 3.5 s.
+- DTW cannot jump. On a repetitive song it spreads the missing 20 s as a slip of a bar or more
+  over long stretches.
+- The check refuses all 8.
+- Only 20 s cuts were tested. A shorter difference (one repeated bar) may pass the check and
+  misplace the bars around it. Within 20 and 50 ms that would show as a local run of misses,
+  not as a shift of the whole song.
 
 **When the recordings arrive.**
 
@@ -393,12 +614,13 @@ python -I -m m2m.tier_b_gigamidi stats shared/datasets/tier_b_{rock,rock_live,po
 python -I scripts/split_bench.py run --profile split --dataset shared/datasets/tier_b_rock \
   --work <own work dir> --oracle stems --variant split+rock+oracle_stems --results-track B
 #   ... the same for rock_live, pop, electronic, rap; without --oracle for separated stems
-#   (variant split+<set>+sep); split_bass_repeats on rock, pop and tier_b_slakh_test_split.
+#   (variant split+<set>+sep). The profiles of section 3 (split_bass_offgrid,
+#   split_guitar_floor55/60/65/70, split_bass_repeats) rerun selection only on a hard-linked
+#   copy (cp -al) of the same work dir: variant <profile>+<set>+oracle_stems.
 
-# Parity tables (section 2)
-python -I scripts/split_bench.py parity --boot 1000 \
-  rock=shared/results/B/split+rock+oracle_stems/<file>.split.json@shared/datasets/tier_b_rock \
-  ... slakh_test=shared/results/SPLIT/split+slakhtest+oracle_stems/20261210T151827Z_de07f9c.split.json@shared/datasets/tier_b_slakh_test_split
+# Parity tables (section 2): every set that has a result for the profile
+scripts/track_b/parity_tables.sh split
+scripts/track_b/parity_tables.sh split_bass_offgrid
 
 # Aligner (renders cached in shared/cache/track_b_align)
 python -I -m m2m.align_eval render --cache shared/cache/track_b_align --out ...            # jitter 8 ms
@@ -412,9 +634,21 @@ python -I -m m2m.align_eval mismatch --rwc --cache shared/cache/track_b_align --
 python -I -m m2m.tier_b_user_rock build
 ```
 
-The analyses in section 3 are offline replays on the kept charts
-(`shared/cache/split/charts/<variant>/`) with `m2m.splitmetrics`. Their scripts are in
-`scripts/track_b/`.
+The analyses in section 3 read the kept charts (`shared/cache/split/charts/<variant>/`), the
+work dirs' candidates and the truth with `m2m.splitmetrics`. Their scripts are in
+`scripts/track_b/`:
+
+| script | what it measures | section |
+|---|---|---|
+| `bass_cand.py` | candidates against the chart | 3.2 |
+| `bass_grid.py` | grid residuals | 3.2 |
+| `rock_loss.py` | repeats and guitar unmatched | 3.2, 3.5 |
+| `whole_measured.py` | the whole-song chart, grid against measured times | 3.3 |
+| `drum_recall.py` | drum recall by strength and class | 3.4 |
+| `guitar_fp.py`, `guitar_rise.py`, `guitar_conf.py` | the guitar's false onsets | 3.5 |
+| `bass_err.py` | bass timing by patch | 3.6 |
+
+Each runs with `python -I` from the checkout.
 
 ## Appendix: five whole songs for track C (early deliverable, 2026-12-10)
 
