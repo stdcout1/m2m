@@ -80,7 +80,7 @@
         },
         "scheme": {
           "type": "string",
-          "description": "drum_kit (kick 0, snare 1, hihat 2, tom 3, cymbal 4), pitch_rank (lanes ascend with pitch within a window of bars), single (one lane), unspecified; readers must accept others."
+          "description": "drum_kit (kick 0, snare 1, hihat 2, tom 3, cymbal 4), pitch_rank (lanes ascend with pitch within a window of bars), single (one lane), keys (keyboard keys left to right, no fixed meaning per lane), unspecified; readers must accept others."
         },
         "names": {
           "type": "array",

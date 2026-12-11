@@ -111,6 +111,12 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    is in its merged_events). With `piece_charts` the ride has its own piece chart,
    `drums.ride.<tier>`; `drums.cymbal.<tier>` is the crash. A cymbal hit E20 has not named
    stays on the cymbal lane, as without it.
+12. Keys (0.11.0, `keys`; m2m.keys): the whole-song charts on `count` (4) keys, as an
+   osu!mania 4K or StepMania chart is played (the human, docs/DECISIONS.md: "the whole-song chart
+   gets 4 keys"). Lanes only: no note moves, no event is added or dropped. A position with sounds
+   of several voices may become a chord of up to `max_keys` (2 in easy and normal) keys, its
+   extra keys following the position's own event. A rule picks the lanes: `contour`,
+   `piece_melody` or `pattern`. Scheme `keys`; off (None) by default.
 A chord tone that a harder tier merged into another note on its lane (pitch-rank lanes put two
 pitches on one lane when its window holds more pitches) is merged in the easier tiers too, so
 the tiers nest by event (0.8.0).
@@ -125,7 +131,7 @@ from dataclasses import replace
 from fractions import Fraction
 from pathlib import Path
 
-from m2m import ladder, split
+from m2m import keys, ladder, split
 from m2m.backends import derive, select_heuristic
 from m2m.backends.derive import Deriver, Source
 from m2m.backends.select_heuristic import DEFAULT_TIERS, HeuristicSelector
@@ -196,7 +202,8 @@ class SplitSelector(SelectorBackend):
         #        class (heuristic_v1 1.4.2): easy changes only lanes;
         # 0.10.2: `ladder.curve` (m2m.ladder: denser or sparser middle tiers, for track H's
         #        search); the same charts without it;
-        version="0.10.2",
+        # 0.11.0: `keys` (rule 12: the whole-song charts on 4 keys); the same charts without it;
+        version="0.11.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -245,6 +252,9 @@ class SplitSelector(SelectorBackend):
         # rule 11 (0.10.0): the ride on the hi-hat's lane, a crash on the cymbal's (track E's
         # crash/ride per cymbal hit, m2m.split.cymbal_kind); False: every cymbal on the cymbal's
         "ride_lane": False,
+        # rule 12 (0.11.0): the whole-song charts on keys (m2m.keys settings: {"rule": "contour"
+        # | "piece_melody" | "pattern", "count": 4, ...}), or None (one lane)
+        "keys": None,
     }
 
     # ---------------------------------------------------------------------------------- #
@@ -252,7 +262,7 @@ class SplitSelector(SelectorBackend):
     def code_files(self) -> list[Path]:
         """heuristic_v1, m2m.split and the derivation decide these charts too: the cache key."""
         files = {*super().code_files(), Path(select_heuristic.__file__), Path(split.__file__)}
-        return sorted({*files, Path(derive.__file__), Path(ladder.__file__)})
+        return sorted({*files, Path(derive.__file__), Path(ladder.__file__), Path(keys.__file__)})
 
     def inner_backends(self) -> list:
         """The whole-song charts' selector (rule 7), for provenance.models; derived whole-song
@@ -426,6 +436,15 @@ class SplitSelector(SelectorBackend):
             d = out_dir / "mix"
             d.mkdir(parents=True, exist_ok=True)
             charts = self._derived_mix(inp, charts, events, span, d, report) + charts
+        if p["mix_charts"] and p["keys"] is not None:  # rule 12: the whole-song charts on keys
+            whole = {c["id"] for c in charts if c.get("instrument") is None}
+            charts = [
+                keys.assign(c, events, inp.tempo_map, sr, p["keys"], charts)
+                if c["id"] in whole
+                else c
+                for c in charts
+            ]
+            report["keys"] = {c["tier"]: c["stats"]["keys"] for c in charts if c["id"] in whole}
         write_json(out_dir / "split.json", report)
         return charts
 
