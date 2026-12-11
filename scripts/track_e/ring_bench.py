@@ -31,7 +31,9 @@ crash_precision pair estimated cymbal lengths with them; ends as above on those 
 ride_holds_per_min counts estimated lengths paired with a ride hit, hihat_holds_per_min those
 at a truth hi-hat hit (an estimate of the class cymbal within 50 ms of one, unpaired among the
 cymbals), other_holds_per_min every estimated length that is no crash hold, over the minutes
-of audio scored.
+of audio scored. crash_recall_accent and crash_recall_run split the recall: a crash with at
+most two other truth cymbal hits within 1 s either side is an accent; one with more is in a
+run (a crash ridden like a ride, or struck among ride taps).
 
 Estimates (variants):
 - `clean_class`: the true hits on the clean stem with the classes only (what the lattice
@@ -73,6 +75,9 @@ from m2m.paths import shared_dir  # noqa: E402
 TOLS = (5, 10, 20, 50, 100)
 CRASH = {"crash", "crash1", "crash2", "splash", "china"}
 PIECE_SETS = ("tier_b_rock", "tier_b_rock_live", "tier_b_rwc_p_split")
+# a truth crash with more than RUN_MAX other truth cymbal hits within RUN_S either side is in a
+# run (a crash ridden like a ride, or struck among ride taps); otherwise it is an accent
+RUN_S, RUN_MAX = 1.0, 2
 PAIR_MS = 50.0
 CLASSES = ("cymbal", "hihat")
 # MIDI note -> piece (the next-hit rule's unit). E-GMD: Roland TD-17 (bow/edge of a pad).
@@ -245,10 +250,22 @@ def crash_score(rows: list[dict], minutes: float, has_ends: bool) -> dict:
     holds = [r for r in cy if is_hold(r)]
     est = [r for r in cy if r.get("e_end") is not None]
     both = [r for r in holds if r.get("e_end") is not None]
+    accent = [r for r in holds if r.get("t_run", 0) <= RUN_MAX]
+    run = [r for r in holds if r.get("t_run", 0) > RUN_MAX]
     out = {
         "n_crash_holds": len(holds),
         "n_est_lengths": len(est),
         "crash_recall": round(len(both) / len(holds), 4) if holds else None,
+        "n_accent_crashes": len(accent),
+        "crash_recall_accent": (
+            round(sum(r.get("e_end") is not None for r in accent) / len(accent), 4)
+            if accent
+            else None
+        ),
+        "n_run_crashes": len(run),
+        "crash_recall_run": (
+            round(sum(r.get("e_end") is not None for r in run) / len(run), 4) if run else None
+        ),
         "crash_precision": round(len(both) / len(est), 4) if est else None,
         "minutes": round(minutes, 2),
         "ride_holds_per_min": round(sum(r.get("t_piece") == "ride" for r in est) / minutes, 3),
@@ -316,13 +333,22 @@ def pair(truth: dict, est: dict, sr: int) -> list[dict]:
                     "e_end": ee,
                     "e_rule": er,
                     "e_start": ek[j][0],
+                    "t_start": tk[i][0],
                 }
             )
         for i, k in enumerate(tk):
             if i not in used_t:
                 te, tr, tp = truth[k]
                 rows.append(
-                    {"class": c, "sr": sr, "t_end": te, "t_rule": tr, "t_piece": tp, "e_end": None}
+                    {
+                        "class": c,
+                        "sr": sr,
+                        "t_end": te,
+                        "t_rule": tr,
+                        "t_piece": tp,
+                        "e_end": None,
+                        "t_start": k[0],
+                    }
                 )
         other = np.array(sorted(k[0] for k in truth if k[1] != c), dtype=float)
         for j, k in enumerate(ek):
@@ -498,11 +524,15 @@ def main() -> None:
             "n_truth_rings": sum(1 for v in truth.values() if v[0] is not None),
             "minutes": round(case_min, 3),
         }
+        tcy = np.array(sorted(k[0] for k in truth if k[1] == "cymbal"), dtype=float)
         for var, e in ests.items():
             full = {
                 k: (e[k][0], e[k][1], None) if k in e else (None, None, None) for k in est_all[var]
             }
             r = pair(truth, {k: v for k, v in full.items()}, sr)
+            for x in r:
+                if x["class"] == "cymbal" and x.get("t_start") is not None:
+                    x["t_run"] = int(np.sum(np.abs(tcy - x["t_start"]) <= RUN_S * sr)) - 1
             rows[var] += [{**x, "case": case} for x in r]
             per_case[case][var] = score(r)
             per_case[case][var]["crash"] = crash_score(r, case_min, clean is not None)
