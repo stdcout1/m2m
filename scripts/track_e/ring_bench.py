@@ -46,6 +46,11 @@ E-GMD, the Slakh test split and RWC-P keep fade-based ends (RWC-P has none): the
 rendering to bound them. true_length_ms_median and _max and true_over_{2,3,4}s describe the
 true crash rings (what a cap would cut). `--dump FILE` writes every scored row.
 
+Names (m2m.ring 0.4.0, the human's "Long notes, ride stays"): `crash.names` scores the name
+m2m.ring gives each cymbal hit (crash or ride) against the truth's piece, on every true crash
+or ride hit paired with a named estimate, whether it rings or not: crash and ride recall and
+precision, and a true crash's recall as an accent or in a run apart (as above).
+
 Estimates (variants):
 - `clean_class`: the true hits on the clean stem with the classes only (what the lattice
   knows): the error of naming classes, not pieces. Truth on tier_a_ring only is exact: there
@@ -220,15 +225,18 @@ def rings_of(
     biases=None,
     kicks=None,
 ) -> dict:
-    """{(sample, class): (end, rule)} of the hits with a ring (the longest per hit)."""
-    got = ring.lengths(hits, x, sr, len(x), cfg, biases, pieces, kicks)
+    """({(sample, class): (end, rule)} of the hits with a ring (the longest per hit),
+    {(sample, class): crash or ride} of the cymbal hits m2m.ring names)."""
+    info: dict = {}
+    got = ring.lengths(hits, x, sr, len(x), cfg, biases, pieces, kicks, info)
     out: dict = {}
     for (s, c), (length, rule) in zip(hits, got, strict=True):
         if length is None:
             continue
         if (s, c) not in out or s + length > out[(s, c)][0]:
             out[(s, c)] = (s + length, rule)
-    return out
+    kinds = {hits[i]: cue["kind"] for i, cue in info.get("crash", {}).items() if cue is not None}
+    return out, kinds
 
 
 def score(pairs_all: list[dict]) -> dict:
@@ -311,6 +319,45 @@ def crash_score(rows: list[dict], minutes: float, has_ends: bool) -> dict:
         out["est_length_ms_max"] = round(float(ln.max()), 1) if len(ln) else None
         out["long_holds_per_min"] = round(float(np.sum(ln >= LONG_MS)) / minutes, 3)
         out["false_length_ms_median"] = round(float(np.median(fl)), 1) if len(fl) else None
+    out["names"] = name_score(cy)
+    return out
+
+
+def name_score(cy: list[dict]) -> dict | None:
+    """m2m.ring's name of each cymbal hit (crash or ride, 0.4.0) against the truth's piece, on
+    the true cymbal hits paired with a named estimate: crash and ride recall and precision, a
+    true crash as an accent or in a run apart (t_run, RUN_MAX). None: no names (crash: null)."""
+    named = [
+        r
+        for r in cy
+        if r.get("e_kind") is not None
+        and r.get("t_start") is not None
+        and (r.get("t_piece") in CRASH or r.get("t_piece") == "ride")
+    ]
+    if not named:
+        return None
+
+    def truth_kind(r):
+        return "crash" if r["t_piece"] in CRASH else "ride"
+
+    out: dict = {"n_named": len(named)}
+    for k in ("crash", "ride"):
+        t = [r for r in named if truth_kind(r) == k]
+        e = [r for r in named if r["e_kind"] == k]
+        both = sum(1 for r in t if r["e_kind"] == k)
+        out[f"n_true_{k}"] = len(t)
+        out[f"{k}_recall"] = round(both / len(t), 4) if t else None
+        out[f"{k}_precision"] = round(both / len(e), 4) if e else None
+    for part, sel in (("accent", lambda r: r.get("t_run", 0) <= RUN_MAX), ("run", None)):
+        t = [
+            r
+            for r in named
+            if truth_kind(r) == "crash" and (sel(r) if sel else r.get("t_run", 0) > RUN_MAX)
+        ]
+        out[f"n_true_crash_{part}"] = len(t)
+        out[f"crash_recall_{part}"] = (
+            round(sum(r["e_kind"] == "crash" for r in t) / len(t), 4) if t else None
+        )
     return out
 
 
@@ -346,7 +393,7 @@ def pair(truth: dict, est: dict, sr: int) -> list[dict]:
             used_t.add(i)
             used_e.add(j)
             te, tr, tp = truth[tk[i]]
-            ee, er, _ = est[ek[j]]
+            ee, er, ekind = est[ek[j]]
             rows.append(
                 {
                     "class": c,
@@ -356,6 +403,7 @@ def pair(truth: dict, est: dict, sr: int) -> list[dict]:
                     "t_piece": tp,
                     "e_end": ee,
                     "e_rule": er,
+                    "e_kind": ekind,
                     "e_start": ek[j][0],
                     "t_start": tk[i][0],
                 }
@@ -377,7 +425,7 @@ def pair(truth: dict, est: dict, sr: int) -> list[dict]:
         other = np.array(sorted(k[0] for k in truth if k[1] != c), dtype=float)
         for j, k in enumerate(ek):
             if j not in used_e:
-                ee, er, _ = est[k]
+                ee, er, ekind = est[k]
                 x_other = (
                     bool(len(other)) and float(np.min(np.abs(other - k[0]))) <= PAIR_MS * sr / 1000
                 )
@@ -388,6 +436,7 @@ def pair(truth: dict, est: dict, sr: int) -> list[dict]:
                         "t_end": None,
                         "e_end": ee,
                         "e_rule": er,
+                        "e_kind": ekind,
                         "e_start": k[0],
                         "x_hihat": x_other and c == "cymbal",
                     }
@@ -563,11 +612,15 @@ def main() -> None:
         true_kicks = sorted(
             {e["sample"] for e in t["events"] if e["stem"] == "drums" and e["class"] == "kick"}
         )
-        ests = {}
+        ests, kinds = {}, {}
         if clean is not None:
-            ests["clean_class"] = rings_of(hits, clean, sr, cfg, None, biases, true_kicks)
-        ests["sep_class"] = rings_of(hits, sep, sr, cfg, None, biases, true_kicks)
-        ests["detected"] = rings_of(det, sep, sr, cfg, None, biases, det_kicks)
+            ests["clean_class"], kinds["clean_class"] = rings_of(
+                hits, clean, sr, cfg, None, biases, true_kicks
+            )
+        ests["sep_class"], kinds["sep_class"] = rings_of(
+            hits, sep, sr, cfg, None, biases, true_kicks
+        )
+        ests["detected"], kinds["detected"] = rings_of(det, sep, sr, cfg, None, biases, det_kicks)
         est_all = {"clean_class": hits, "sep_class": hits, "detected": det}
         case_min = len(sep) / sr / 60.0
         minutes += case_min
@@ -578,8 +631,10 @@ def main() -> None:
         }
         tcy = np.array(sorted(k[0] for k in truth if k[1] == "cymbal"), dtype=float)
         for var, e in ests.items():
+            kd = kinds[var]
             full = {
-                k: (e[k][0], e[k][1], None) if k in e else (None, None, None) for k in est_all[var]
+                k: (e[k][0], e[k][1], kd.get(k)) if k in e else (None, None, kd.get(k))
+                for k in est_all[var]
             }
             r = pair(truth, {k: v for k, v in full.items()}, sr)
             for x in r:

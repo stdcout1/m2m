@@ -19,16 +19,26 @@ crash: it gets a vote for each of
 - `kick`: a kick within `kick_ms` (a crash is struck with the kick);
 - `alone`: at most `run_max` other cymbal hits within `run_s` either side (a ride, or a crash
   ridden as one, repeats on the beat),
-and is a crash with `min_votes` of the four. The others are taps. A crash's ring is then ended
-by the next crash, not by the ride taps over it (`ended_by: crash`; `cymbal`: any cymbal hit,
-as in 0.2), or by a tap that is the crash struck again (`restrike`, 0.3.1: its level falls at
-most `restrike_db` in `decay_ms`, rises `restrike_rise_db` over the level `rise_ms` before
-it, and leaves the band `restrike_above_db` over that level; a ride tap over the crash's ring
-dies away to the ring, or jumps 10 dB or more over it). The cues and thresholds were read off
-E-GMD and the Slakh test split (their
+and is a crash with `min_votes` of the four.
+
+The human's ear, 2026-12-11 (docs/DECISIONS.md, "Ridden crashes"): "Long notes, ride stays".
+Every crash of a ridden crash pattern is a long note to the next crash; the ride taps under it
+stay taps. So since 0.4.0 every cymbal hit is named (its `kind`, the lattice's `cymbal`
+label): a hit short of `min_votes` is still a crash if it `sustains`: its level falls at most
+`sustain_db` in `decay_ms` (or `sustain_kick_db` when struck with a kick), the band stays
+`above_db` over the level `rise_ms` before it (a ride tap over a ringing crash falls back to
+the crash's ring; a crash struck again leaves it higher), and it falls at most `fall_db` in
+`fall_ms` (a ride's ping keeps falling). A crash in a run has no room and is not alone, but it
+sustains. Such a crash holds only with `hold_votes` of the four votes (a sustaining ride is
+named a crash more often than a crash in a run has one vote alone); with fewer it is a crash
+and a tap. The others are rides, and taps. A crash's ring is ended by the next crash, not by
+the ride taps over it (`ended_by: crash`; `cymbal`: any cymbal hit, as in 0.2). 0.3.1 also
+ended it at a ride that sounded like the crash struck again (`restrike`; off since 0.4.0).
+The four votes were read off E-GMD and the Slakh test split (their
 detected cymbal hits on the separated stem, crash and ride from the MIDI); B's rock sets and
-RWC-P show what they do on other kits (docs/tracks/E.md, "Version 3"). `crash: null` gives
-every cymbal hit a ring (0.2).
+RWC-P show what they do on other kits (docs/tracks/E.md, "Version 3"). The sustain cues were
+read off all five sets with crash and ride apart (docs/tracks/E.md, "Version 4"): none is held
+out for them. `crash: null` gives every cymbal hit a ring and no name (0.2).
 
 For each hit, on the band's level (STFT `n_fft`, `hop_ms`, power summed over the band, then
 averaged over `smooth_ms`, in dB):
@@ -96,17 +106,17 @@ from m2m.stages import BackendInfo
 # 0.1.0: fade 20 dB, choke, next hit of the same class; end bias per class.
 # 0.3.0: crashes only (`crash`): other cymbal hits are taps, a crash's ring ends at the next crash.
 # 0.3.1: a ring also ends at a crash struck again, where the band stops falling, or at 4 s.
-VERSION = "0.3.1"
+# 0.4.0: every cymbal hit is named a crash or a ride (a crash in a run too); `cymbal` labels.
+VERSION = "0.4.0"
 MODEL_ID = "lattice.ring"
 CALIBRATION_FILE = "lattice.ring.json"
 INFO = BackendInfo(
     name="ring-out of drums that ring (m2m.ring)",
     version=VERSION,
-    role="the length of each crash (and opt-in open hi-hat) hit's ring-out on the drum stem: "
-    "20 dB under its peak, a choke, the next crash or the crash struck again, where the band "
-    "stops falling, or 4 s; cymbal hits that do not decay, sit and "
-    "repeat like a crash stay taps. bias_samples is the cymbal class's end bias "
-    "(calibration/lattice.ring.json holds each class's)",
+    role="names each cymbal hit a crash or a ride, and gives each crash (and opt-in open "
+    "hi-hat) hit the length of its ring-out on the drum stem: 20 dB under its peak, a choke, "
+    "the next crash, where the band stops falling, or 4 s; rides stay taps. bias_samples is "
+    "the cymbal class's end bias (calibration/lattice.ring.json holds each class's)",
     license="MIT",
     license_class="permissive",
     measures_time=True,
@@ -158,6 +168,10 @@ DEFAULTS = {
     "max_ms": 4000.0,
 }
 CRASH_CLASS = "cymbal"
+# a cymbal hit's name (crash or ride) on the lattice's event dicts and in its stats (ring ->
+# LABEL_KEY -> {event id: name}): the event field `cymbal` once the contract has it, and
+# m2m.split.LABELS_KEY until then
+LABEL_KEY = "cymbal"
 CRASH_DEFAULTS = {
     "decay_db": 5.0,
     "decay_ms": 100.0,
@@ -166,10 +180,23 @@ CRASH_DEFAULTS = {
     "run_s": 1.0,
     "run_max": 2,
     "min_votes": 3,
+    # 0.4.0: a hit short of min_votes is still a crash if it sustains (a crash in a run: struck
+    # with the kick, ride taps around it): its level falls at most sustain_db in decay_ms, or
+    # sustain_kick_db with a kick within kick_ms; the band stays above_db over the level before
+    # it (rise_ms: rise_db - decay_db; a ride tap over a ringing crash falls back to the ring);
+    # and it falls at most fall_db in fall_ms. null sustain_db: the votes alone (0.3)
+    "sustain_db": 4.0,
+    "sustain_kick_db": 7.0,
+    "above_db": 1.5,
+    "fall_db": 10.0,
+    "fall_ms": 200.0,
+    # a crash named by sustain alone holds only with at least this many of the four votes;
+    # with fewer (decay alone: no kick, no room, not alone) it is a crash and a tap
+    "hold_votes": 2,
     "ended_by": "crash",
-    # a cymbal tap whose own level falls at most this much in decay_ms (a crash struck again,
-    # whatever its votes) also ends a crash's ring; null: only the next crash does
-    "restrike_db": 5.0,
+    # 0.3.1's re-strike, off since 0.4.0 (a crash struck again is a crash by sustain): a ride
+    # whose own level falls at most this much in decay_ms also ends a crash's ring
+    "restrike_db": None,
     # and whose attack rises this much over the level just before it (rise_ms): a hit of its
     # own (not the ring found again), but not the jump of a louder, other piece
     "restrike_rise_db": [1.0, 8.0],
@@ -362,7 +389,8 @@ def crash_votes(
     samples: list[int], kicks: list[int], lv: BandLevel, num_samples: int, cfg: dict
 ) -> list[dict | None]:
     """The crash cues (module docstring) of each cymbal hit at the sorted samples, on the cymbal
-    band's level lv: {"decay_db", "room_ms", "kick", "run", "votes"}; None past the audio."""
+    band's level lv: {"decay_db", "rise_db", "fall_db", "room_ms", "kick", "run", "votes",
+    "kind"} (kind: crash or ride); None past the audio."""
     c = cfg["crash"]
     room_cfg = {**cfg, "plateau": None, "max_ms": None}
     hs = np.asarray(samples, dtype=float)
@@ -377,6 +405,7 @@ def crash_votes(
         a = min(n - 1, f + lv.frames(cfg["attack_ms"]))
         kpk = f + int(np.argmax(level[f : a + 1]))
         decay = float(level[kpk] - level[min(n - 1, kpk + lv.frames(c["decay_ms"]))])
+        fall = float(level[kpk] - level[min(n - 1, kpk + lv.frames(c["fall_ms"]))])
         b0 = max(0, f + int(round(c["rise_ms"][0] / 1000.0 * sr / hop)))
         b1 = max(b0 + 1, f + int(round(c["rise_ms"][1] / 1000.0 * sr / hop)) + 1)
         rise = float(level[kpk] - level[b0:b1].min())
@@ -392,22 +421,45 @@ def crash_votes(
             + int(kick)
             + int(run <= c["run_max"])
         )
-        out.append(
-            {
-                "decay_db": round(decay, 2),
-                "rise_db": round(rise, 2),
-                "room_ms": round(room, 1),
-                "kick": kick,
-                "run": run,
-                "votes": votes,
-            }
-        )
+        cue = {
+            "decay_db": round(decay, 2),
+            "rise_db": round(rise, 2),
+            "fall_db": round(fall, 2),
+            "room_ms": round(room, 1),
+            "kick": kick,
+            "run": run,
+            "votes": votes,
+        }
+        cue["kind"] = "crash" if votes >= c["min_votes"] or sustains(cue, c) else "ride"
+        out.append(cue)
     return out
 
 
+def sustains(cue: dict, crash: dict) -> bool:
+    """A cymbal hit short of min_votes that is still a crash (module docstring, 0.4.0): it
+    sustains (sustain_db in decay_ms, or sustain_kick_db with a kick), the band stays above_db
+    over the level before it, and it falls at most fall_db in fall_ms."""
+    if crash.get("sustain_db") is None:
+        return False
+    limit = crash["sustain_kick_db"] if cue["kick"] else crash["sustain_db"]
+    return (
+        cue["decay_db"] <= max(limit, crash["sustain_db"])
+        and cue["rise_db"] - cue["decay_db"] >= crash["above_db"]
+        and cue["fall_db"] <= crash["fall_db"]
+    )
+
+
+def holds(cue: dict, crash: dict) -> bool:
+    """Whether a hit named crash gets a ring: by its votes, or by sustain with hold_votes."""
+    if cue["votes"] >= crash["min_votes"] or crash.get("hold_votes") is None:
+        return True
+    return cue["votes"] >= crash["hold_votes"]
+
+
 def restrike(cue: dict | None, crash: dict) -> bool:
-    """A cymbal tap that is a crash struck again (module docstring): it sustains (decay_db at
-    most restrike_db) and rises restrike_rise_db over the level before it."""
+    """A ride that is a crash struck again (0.3.1; off since 0.4.0): it sustains (decay_db at
+    most restrike_db), rises restrike_rise_db over the level before it and leaves the band
+    restrike_above_db over that level."""
     if cue is None or crash.get("restrike_db") is None:
         return False
     lo, hi = crash["restrike_rise_db"]
@@ -433,8 +485,9 @@ def lengths(
     """(length in samples or None, rule) for each (sample, class) hit, in order. pieces, if
     given, names each hit's piece for the next-hit rule (the truth's crash, ride, ...);
     otherwise its class does, and with cfg["crash"] set, the crash cues name each cymbal hit
-    a crash or a tap (kicks: the kick samples for the `kick` cue). biases: {class: ms} removed
-    from fade and choke ends. info, if given, gets "crash": the cues per cymbal hit, by index."""
+    a crash or a ride, a tap (kicks: the kick samples for the `kick` cue). biases: {class: ms} removed
+    from fade and choke ends. info, if given, gets "crash": the cues per cymbal hit, by index
+    (its "kind" the hit's name)."""
     out: list[tuple[int | None, str | None]] = [(None, None)] * len(hits)
     piece = list(pieces) if pieces is not None else [c for _s, c in hits]
     levels: dict[str, BandLevel] = {}
@@ -449,8 +502,8 @@ def lengths(
                 [int(hits[i][0]) for i in cy], kicks or [], levels[CRASH_CLASS], num_samples, cfg
             )
             for i, cue in zip(cy, cues, strict=True):
-                is_crash = cue is not None and cue["votes"] >= crash["min_votes"]
-                if not is_crash:
+                is_crash = cue is not None and cue["kind"] == "crash"
+                if not is_crash or not holds(cue, crash):
                     taps.add(i)
                 if crash["ended_by"] == "crash":  # a tap does not end a crash's ring ...
                     piece[i] = "crash" if is_crash else "tap"
@@ -493,8 +546,9 @@ def lengths(
 
 def apply(events: list[dict], stems: dict[str, Path], num_samples: int, sr: int, cfg: dict) -> dict:
     """Set duration_samples on events of the listed classes (lattice dicts with sample, class)
-    in place. Returns stats: version, hits, lengths, the end rules, the bias status. An event
-    that already has a duration keeps it."""
+    in place, and with `crash` set, "cymbal" (crash or ride: LABEL_KEY) on each cymbal hit
+    that has cues. Returns stats: version, hits, lengths, the names, the end rules, the bias
+    status. An event that already has a duration keeps it."""
     stats: dict = {"version": VERSION, "stem": cfg["stem"], "n_hits": 0, "n_rings": 0}
     path = stems.get(cfg["stem"])
     if path is None:
@@ -527,10 +581,16 @@ def apply(events: list[dict], stems: dict[str, Path], num_samples: int, sr: int,
         info,
     )
     if cfg.get("crash"):
-        cues = [c for c in info.get("crash", {}).values() if c is not None]
+        by_hit = info.get("crash", {})
+        for i, cue in by_hit.items():
+            if cue is not None:
+                hits[i][LABEL_KEY] = cue["kind"]
+        cues = [c for c in by_hit.values() if c is not None]
         stats["crash"] = {
             "n_cymbal": len(cues),
-            "n_crash": sum(1 for c in cues if c["votes"] >= cfg["crash"]["min_votes"]),
+            "n_crash": sum(1 for c in cues if c["kind"] == "crash"),
+            "n_ride": sum(1 for c in cues if c["kind"] == "ride"),
+            "n_crash_by_votes": sum(1 for c in cues if c["votes"] >= cfg["crash"]["min_votes"]),
             "votes": {str(v): sum(1 for c in cues if c["votes"] == v) for v in range(5)},
         }
     ends: dict[str, dict[str, int]] = {}
