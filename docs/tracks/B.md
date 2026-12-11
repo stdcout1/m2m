@@ -465,8 +465,8 @@ stems, to separate our losses from the separator's.
     proposal; SPLIT and the coordinator decide.
   - A floor that rises with the stem's saturation might keep pop's and rap's recall. It is
     untested.
-- **On separated stems the trade is less clear.** Separation lowers Basic Pitch's onset
-  confidence on true notes too. Expert guitar with the 0.65 floor:
+- **On separated stems the trade is less clear.** The floor removes more true notes there:
+  recall falls further than on true stems. Expert guitar with the 0.65 floor:
 
   | set | P50 | R50 | F1@50, all truth | F1@50, tight truth | F1@10, tight truth |
   |---|---|---|---|---|---|
