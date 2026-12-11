@@ -40,16 +40,26 @@ So the goals are:
 
 ## Data, and the rules for each source
 
-**osu!mania 4K: evaluation only.**
-- Never tune, fit, select a threshold, or train anything on osu! maps. They are held out:
-  scored at the end, after every choice was made on the other sources.
-- Never fetch osu! data yourself and never call the osu! API. Its API terms and its data-dump
-  licence refuse AI agents, mass fetching and model training.
-- The human downloads a modest set themselves into `shared/datasets/osu/` with `osu-collect`
-  (the coordinator reviewed its source and gave the human the steps). You may parse what is
-  there.
-- If you need other osu! songs, write the human a list of search criteria and ask me. Do not
-  fetch.
+**osu!mania 4K: inside our code's feedback loop, never in an agent's training.**
+- The human, 2026-12-11: "the osu maps can be used inside a agent feedback loop, to improve
+  you imporve our algorithms, but it shouldnt help you as an agent in general. But help you get
+  results from our code that will help us implement better. Its imporant it dosent train you,
+  but you can use the results of our code (which use it), to make better decisions. Harness :)"
+  - So our code may score against osu! maps and tune our algorithms on them: rules, parameters,
+    a scorer.
+  - You decide from what our code reports: closeness tables, aggregates, per-song numbers.
+- **Keep the maps' contents out of your own context.**
+  - Do not cat, print or paste `.osu` files, note lists or chart excerpts into the
+    conversation.
+  - Debug a reader with structural summaries: counts, sections present, parse errors and line
+    numbers, timing-point counts. The format itself is public (the osu! wiki).
+- **Keep a held-out part of the osu! songs** for the final report, as with any set you tune on.
+- **Never fetch osu! data yourself and never call the osu! API.** Its API terms and its
+  data-dump licence refuse AI agents, mass fetching and model training.
+  - The human downloads a modest set themselves with `osu-collect` (in the dev shell,
+    `nix/osu-collect.nix`) into `shared/datasets/osu/`. You may parse what is there.
+  - Never run `osu-collect`.
+  - If you need other osu! songs, write the human a list of search criteria and ask me.
 
 **BMS, StepMania / ITG, Clone Hero / Rock Band customs.**
 - Check each source's terms first. Record quotes and URLs in `docs/tracks/H/sources.md`.
@@ -114,8 +124,8 @@ So the goals are:
      convention offset.
    - A builder module creates them, and `m2m bench` (or a script beside it) scores a profile
      against them.
-   - Split the training sets (BMS, SM, CH) into train and held-out songs before looking at
-     any result. osu! is held out whole.
+   - Split every set (osu! included) into train and held-out songs before looking at any
+     result.
 5. **The search.**
    - Variants:
      - C's rules: `layered`, `prominent`, `pulse_changes`, `melody`, and `pulse_lead` with its
@@ -123,7 +133,7 @@ So the goals are:
      - the ladder: easy notes per second, the ratio, the expert cap;
      - the hold rules, and per-part weights;
      - new rules you think of;
-     - a learned scorer, trained on BMS, SM and CH train songs only, never on osu!.
+     - a learned scorer, trained on train songs only.
    - Replay the selection on cached work dirs as C did (ask me if C's replay function is
      missing). Separation is the cost: measure throughput first, and size the sets to it.
    - **The selector chooses among our events and never takes a time from a human chart

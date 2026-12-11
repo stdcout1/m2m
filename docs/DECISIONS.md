@@ -883,3 +883,18 @@ Basic Pitch onset confidence of 0.65 are left out.
   rock and 0.09 on RWC-P. Track E is fixing the end rule before anything else.
 - Merged meanwhile: B 40b4858 (late bass window, guitar floor in `split`) and E's follow-up.
 
+## Version 2: osu! maps inside our code's feedback loop (2026-12-11)
+
+The human clarified "Dont train on it": "the osu maps can be used inside a agent feedback loop,
+to improve you imporve our algorithms, but it shouldnt help you as an agent in general. But help
+you get results from our code that will help us implement better. Its imporant it dosent train
+you, but you can use the results of our code (which use it), to make better decisions. Harness :)"
+
+This replaces "osu!mania 4K: evaluation only" above:
+- **Our code may score against osu! maps and tune our algorithms on them**, with a held-out
+  part for the report. Agents decide from what our code reports.
+- **No agent puts the maps' contents in its own context.** No printing of `.osu` files, note
+  lists or chart excerpts; readers are debugged with structural summaries.
+- **No agent fetches osu! data or calls its API.** The human downloads the maps with
+  `osu-collect`, now in the dev shell (`nix/osu-collect.nix`, d7ce7f8).
+
