@@ -300,9 +300,9 @@ def test_v3_profiles_repeat_splits_settings():
         cand = load_profile(f"v3_{rule}").select.params
         assert cand["mix_rule"] == rule
         for k, v in base.items():
-            if (
-                k != "instrument_holds"
-            ):  # split's cymbal holds (2026-12-11); v3 holds by `heuristic`
+            # split's cymbal holds and guitar floor (instrument_holds) and its bass late window
+            # (2026-12-11, tracks E and B) came after the v3 runs; v3 holds by `heuristic`
+            if k not in ("instrument_holds", "late_window"):
                 assert cand[k] == v, (rule, k)
         assert {k: v for k, v in cand.items() if k != "mix_rule"} == V3
     whole = load_profile("v3_whole_cut").select.params

@@ -1,0 +1,20 @@
+# Track B (docs/tracks/B.md section 8): split's late window for the bass without its guitar
+# floor. The bass is eligible late by up to its own measured lag plus the lattice's tau when the
+# song's bass sits behind the beat (split_v1 `late_window`, since 2026-12-11 in split itself).
+# split_bass_offgrid (every bass event off the grid) failed Tier A's bass gate: on Tier A the bass
+# sits on the beat and its off-grid events are timing errors.
+name: split_bass_late
+extends: split
+description: split without the guitar onset floor (the bass's late window kept).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}

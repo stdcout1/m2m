@@ -1,0 +1,21 @@
+# Track B (docs/tracks/B.md 3.5 and 8): split's guitar onset floor without its bass late window
+# (the bass on the grid only). Guitar notes whose Basic Pitch onset confidence is under 0.65 are
+# left out of the guitar charts (heuristic_v1's min_confidence for that instrument; 0.5
+# elsewhere). Since 2026-12-11 split has both; split_guitar_floor65 is the floor with
+# split_bass_offgrid.
+name: split_guitar_floor65_only
+extends: split
+description: split without the bass's late window (the guitar onset floor of 0.65 kept).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65

@@ -1,0 +1,18 @@
+# `split` with its bass and guitar as shipped until 2026-12-11: the bass on the grid only (no
+# split_v1 `late_window`) and every guitar note with onset confidence 0.5 or more (no guitar
+# floor). Kept selectable (BENCHMARK.md rule 4) after track B's late window and guitar floor
+# came into split (docs/tracks/B.md section 8; docs/DECISIONS.md).
+name: split_late_floor_off
+extends: split
+description: split with the bass on the grid only and no guitar onset floor, as before 2026-12-11.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
