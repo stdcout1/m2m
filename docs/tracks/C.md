@@ -253,8 +253,9 @@ charts = replay.select(inp, "split", {"ride_lane": True})
 ```
 
 - **Parameters:** `params` go over the profile's selector parameters; a key replaces the
-  profile's value, as `extends` does. `whole_song` takes a `derive` key over the derive
-  settings, and uses `v3_layered`'s piece charts and ladder.
+  profile's value, as `extends` does. `whole_song` uses `v3_layered`'s piece charts and ladder,
+  and merges its `derive` and `ladder` keys key by key: `{"ladder": {"easy_nps": 1.2}}` keeps
+  the ratio and the cap.
 - **Nothing is written to the work dir:** the selector's reports go to a temporary folder
   unless `out_dir` says otherwise.
 - **Checked:** on the 50 runs above (25 songs, two lattices), its charts equal the select

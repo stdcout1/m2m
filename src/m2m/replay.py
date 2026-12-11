@@ -104,13 +104,19 @@ def replay(work_dir, profile: str = "split", params: dict | None = None, out_dir
     return select(inputs(work_dir, profile=profile), profile, params, out_dir)
 
 
+MERGED = ("derive", "ladder")  # whole_song: these settings merge key by key
+
+
 def whole_song(work_dir, rule: str, params: dict | None = None, profile: str = "v3_layered"):
     """The whole-song charts (tier -> chart) of one rule (m2m.backends.derive.RULES) on a
     cached song: `profile`'s selector (a version 3 profile: piece charts, the ladder, a
-    derived whole-song chart) with `mix_rule: rule`; `params` go over it, and a `derive`
-    key over its derive settings."""
+    derived whole-song chart) with `mix_rule: rule`. `params` go over it; its `derive` and
+    `ladder` keys go over the profile's own, key by key (`{"ladder": {"easy_nps": 1.2}}`
+    keeps the ratio and the cap; `{"derive": {"lead_share": 0.6}}`, pulse_lead's share)."""
     base = load_profile(profile).select.params
     over = dict(params or {})
-    derive = {**copy.deepcopy(base.get("derive") or {}), **over.pop("derive", {})}
-    charts = replay(work_dir, profile, {**over, "mix_rule": rule, "derive": derive})
+    for key in MERGED:
+        if key in over or base.get(key):
+            over[key] = {**copy.deepcopy(base.get(key) or {}), **(over.get(key) or {})}
+    charts = replay(work_dir, profile, {**over, "mix_rule": rule})
     return {c["id"]: c for c in charts if c["id"] in TIERS}

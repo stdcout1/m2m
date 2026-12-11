@@ -44,3 +44,18 @@ def test_whole_song_gives_one_rules_tiers(tmp_path):
     assert sorted(a) == sorted(b) == sorted(replay.TIERS)
     for c in (*a.values(), *b.values()):
         assert all("from" in n for n in c["notes"])
+
+
+def test_whole_song_merges_the_ladder_key_by_key(tmp_path, monkeypatch):
+    song = cached_song(tmp_path / "song")
+    seen = []
+    real = replay.replay
+    monkeypatch.setattr(
+        replay, "replay", lambda w, prof, params: seen.append(params) or real(w, prof, params)
+    )
+    ladder = replay.load_profile("v3_layered").select.params["ladder"]
+    sparse = replay.whole_song(song, "layered")
+    dense = replay.whole_song(song, "layered", {"ladder": {"easy_nps": 3.0}})
+    assert seen[1]["ladder"] == {**ladder, "easy_nps": 3.0}
+    assert seen[0]["ladder"] == ladder and seen[0]["mix_rule"] == "layered"
+    assert len(dense["easy"]["notes"]) > len(sparse["easy"]["notes"])
