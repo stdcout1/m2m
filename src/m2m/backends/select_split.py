@@ -164,7 +164,7 @@ class SplitSelector(SelectorBackend):
         # 0.8.0: `ladder` (tier targets from each part's activity), `piece_charts` (the drums
         #        chart made from drum-piece charts), `mix_rule` (the whole-song charts made from
         #        the instrument charts; m2m.backends.derive); the same charts without them;
-        version="0.8.1",
+        version="0.8.2",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",

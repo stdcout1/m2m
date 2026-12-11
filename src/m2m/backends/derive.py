@@ -15,8 +15,9 @@ notes; it never creates or moves a time (CLAUDE.md, invariant 2).
    next, and of its own tier's sources.
 2. Scores and pacing are heuristic_v1's: the slot score (instrument, strength, confidence,
    timing confidence, metric weight, novelty) of its best event, phrases with intensity
-   weights, repeats sharing scores, each tier's target and finest subdivision. A tier with
-   `all` takes every slot of its pool (the ladder's expert: every note one can hear).
+   weights, repeats sharing scores (the rule's lift too), each tier's target and finest
+   subdivision. A tier with `all` takes every slot of its pool (the ladder's expert: every
+   note one can hear).
 3. A rule says which notes come first (`rule`): its notes lift their slot's score by
    `rule_lift`, more than any score, so a phrase's budget takes them before any other, best
    score first, and a chosen slot plays the rule's note.
@@ -157,14 +158,27 @@ class Deriver(HeuristicSelector):
         out: dict[str, dict] = {}
         budgets = {}
         chosen_by: dict[str, list[Slot]] = {}
+        member_of = {m: gi for gi, g in enumerate(groups) for m in g}
         pool = slots
         for t in order:
             name = t["tier"]
             mine = at[name]
             pool = [s for s in pool if s.beat in mine]
+            lift = {
+                s.beat: p["rule_lift"] if any(x.event["id"] in first for x in mine[s.beat]) else 0.0
+                for s in pool
+            }
+            # Repeats share the lift as they share scores, so they keep the same positions.
+            pooled: dict[tuple[int, Fraction], list[Slot]] = defaultdict(list)
             for s in pool:
-                lift = any(x.event["id"] in first for x in mine[s.beat])
-                s.score = shared[s.beat] + (p["rule_lift"] if lift else 0.0)
+                if s.section in member_of:
+                    pooled[(member_of[s.section], s.rel)].append(s)
+            for same in pooled.values():
+                mean = math.fsum(lift[s.beat] for s in same) / len(same)
+                for s in same:
+                    lift[s.beat] = mean
+            for s in pool:
+                s.score = shared[s.beat] + lift[s.beat]
             if t.get("all"):
                 limit = t.get("max_divisor")
                 chosen = [s for s in pool if limit is None or s.beat.denominator <= limit]

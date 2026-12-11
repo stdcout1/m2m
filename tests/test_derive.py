@@ -257,7 +257,7 @@ def test_rules_put_different_notes_first(tmp_path):
 
 
 def test_without_the_new_settings_the_charts_are_as_before(tmp_path):
-    """split_v1 0.8.1 and heuristic_v1 1.4.0 change nothing unless asked."""
+    """split_v1 0.8.2 and heuristic_v1 1.4.0 change nothing unless asked."""
     events = kick_808_events()
     charts, _, report = run_split(tmp_path, events)
     assert "mix" not in report and "pieces" not in report["instruments"]["drums"]
@@ -342,6 +342,41 @@ def test_kit_lanes_keep_what_an_easier_tier_played():
     assert {x.event["id"] for x, _n in d._kit_notes("normal", cands)} == {"kick2", "snare3"}
     normal = d._kit_notes("normal", cands, played)
     assert {x.event["id"] for x, _n in normal} == {"cymbal1", "kick2"}
+
+
+def test_repeats_share_the_rules_lift(tmp_path, monkeypatch):
+    """A rule that puts first the off-beats of the first chorus only: the slots a tier ranks
+    still score the same in both choruses, as repeated sections share the lift as they share
+    scores, so a repeat keeps its positions."""
+
+    def first_chorus_offbeats(self, inp, top, slots, bars, tm, diag):
+        return {
+            x.event["id"]
+            for s in slots
+            if 16 <= s.beat < 32 and s.beat.denominator == 2
+            for x in top[s.beat]
+        }
+
+    seen: list[dict] = []
+    choose = Deriver._choose
+
+    def spy(self, tier, pool, *a):
+        scores: dict = {}
+        for s in pool:
+            scores.setdefault(s.rel, {})[s.section] = s.score
+        seen.append(scores)
+        return choose(self, tier, pool, *a)
+
+    monkeypatch.setattr(Deriver, "_firsts", first_chorus_offbeats)
+    monkeypatch.setattr(Deriver, "_choose", spy)
+    run_split(tmp_path, kick_808_events(), v3_params("melody"))
+    lifted = 0
+    for scores in seen:
+        for rel, by_sec in scores.items():
+            if 1 in by_sec and 3 in by_sec:  # the two choruses (one repeat cluster)
+                assert by_sec[1] == pytest.approx(by_sec[3]), rel
+                lifted += rel.denominator == 2
+    assert lifted
 
 
 def test_export_takes_the_selected_piece_charts(tmp_path):
