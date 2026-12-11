@@ -566,7 +566,7 @@ def _whole_song_rows(doc: dict, dataset: Path, tier: str) -> dict[str, dict]:
             dtype=np.float64,
         )
         r = chartmetrics.onset_match(notes, onsets, chart["audio"]["sample_rate"])
-        out[item_id] = {"all": r}
+        out[item_id] = {"all": r, "n_truth": len(onsets), "n_tight": len(tight)}
         if len(tight):
             out[item_id]["tight"] = chartmetrics.onset_match(
                 notes, tight, chart["audio"]["sample_rate"]
@@ -595,8 +595,9 @@ def cmd_parity(a) -> int:
 
     def cell(point, boots, key):
         v = point.get(key)
-        if v is None:
-            return "-"
+        rkey = key.replace("f1_", "recall_").replace("precision_", "recall_")
+        if v is None or ("tight" in key and point.get(rkey, 0) is None):
+            return "-"  # no truth of that kind (a tight key on a loose set: 0 would mislead)
         fmt = "{:.1f}" if key.startswith("timing_") else "{:.3f}"
         b = [x[key] for x in boots if x.get(key) is not None]
         out = fmt.format(v)
@@ -638,7 +639,7 @@ def cmd_parity(a) -> int:
     if whole:
         print(
             f"**whole-song chart ({a.tier})**: note precision against every truth onset "
-            "(and against the tight ones)\n"
+            "(and against the tight ones, where at least half the truth is tight)\n"
         )
         wk = [f"P{t}" for t in sm.TOLERANCES_MS]
         print(
@@ -655,9 +656,12 @@ def cmd_parity(a) -> int:
                 continue
             ids = sorted(rows)
             cells = []
+            tight_share = sum(rows[i]["n_tight"] for i in ids) / max(
+                1, sum(rows[i]["n_truth"] for i in ids)
+            )
             for which in ("all", "tight"):
                 have = [i for i in ids if which in rows[i]]
-                if not have:
+                if not have or (which == "tight" and tight_share < 0.5):  # mostly loose truth
                     cells += ["-"] * len(wk)
                     continue
                 pt = _whole_pooled([rows[i][which] for i in have])
