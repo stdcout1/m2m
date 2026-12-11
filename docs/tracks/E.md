@@ -2861,3 +2861,25 @@ Not done: it changes the default's lengths, so it waits for the coordinator.
 
 Result files: `shared/results/E/ring_v3b/5dac120/<set>__{crash,endcy}.json`, the current
 rule and `ended_by: cymbal`, on B's rock, E-GMD, the Slakh test split and RWC-P.
+
+### B's rock played live, the held-out set
+
+Its separation finished after the version 3 write-up (`m2m bench --profile long_ring` from a
+detached worktree at 72f682f; `shared/results/E/long_ring_rock_live/20261211T125705Z_72f682f.json`).
+The ring bench at 42bb4e9 (scoring unchanged since 6b01d1b) gives, on 25.0 minutes with 184
+crash holds (144 accents, 40 in a run):
+
+| Variant | Rule | Crash recall | Accents / in a run | Crash precision | Ride holds/min | Hi-hat holds/min | Other holds/min | Crash ends within 5/10/20/50/100 ms | Lengths of 4 s or more/min |
+|---|---|---|---|---|---|---|---|---|---|
+| detected | 0.2.1 | 0.89 | 0.97 / 0.62 | 0.19 | 25.8 | 0.9 | 27.6 | 0.43/0.50/0.55/0.69/0.76 | 0.00 |
+| detected | **0.3.0** | 0.78 | 0.91 / 0.30 | 0.88 | 0.2 | 0.1 | 0.8 | 0.48/0.57/0.63/0.77/0.85 | 0.00 |
+| detected | 2 of 4 | 0.88 | 0.97 / 0.57 | 0.74 | 1.1 | 0.6 | 2.3 | 0.45/0.52/0.59/0.72/0.79 | 0.00 |
+| sep_class | 0.2.1 | 0.90 | 1.00 / 0.55 | 0.18 | 31.2 | 0.0 | 31.2 | 0.53/0.58/0.63/0.74/0.83 | 0.00 |
+| sep_class | **0.3.0** | 0.83 | 1.00 / 0.20 | 0.99 | 0.1 | 0.0 | 0.1 | 0.54/0.60/0.64/0.76/0.86 | 0.00 |
+
+The cue values were never looked at on this set, and it agrees with the others: ride holds go
+from 25.8 to 0.2 per minute, crash precision from 0.19 to 0.88, accents keep their length
+(0.91), crashes in a run mostly do not (0.30), and crash ends within 100 ms improve (0.76 to
+0.85). Fewer of its crashes are in a run than on B's rock (40 of 184 against 275 of 423), so
+its recall is higher (0.78 against 0.43). No ring reaches 4 s (the longest 3.8 s). Result files:
+`shared/results/E/ring_v3/tier_b_rock_live__{crash,votes2,v2}__42bb4e9.json`.
