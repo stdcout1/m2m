@@ -35,12 +35,14 @@ minimises a rule's costs under hard limits.
   takes its best lane, and the violation is counted in the stats.
 - **The rules** (`RULES`, weights over `COSTS`):
   - `contour`: lanes follow height across parts (pitch; a drum piece's nominal height), as
-    the split charts' pitch rank. Each key aims at its height's rank among the heights of its
-    `window_bars` window, spread over the lanes, and successive notes move the way the height
-    does.
+    the split charts' pitch rank. Each key aims at its height's place among the keys of its
+    `window_bars` window, ordered by height: a height with a quarter of the keys may take one
+    lane, a height with half of them two. So the lanes keep the order, each takes about a
+    quarter of the keys, and the hands stay even (track H's `hand_balance`). Successive notes
+    move the way the height does.
   - `piece_melody`: drum keys aim at their piece's lanes (`piece_lanes`: kick 0, tom 1,
     snare 2, crash 3, hi-hat and ride 1 or 3, so their streams alternate between the hands);
-    the other parts aim at their contour rank among the other parts.
+    the other parts aim at their contour place among the other parts' keys.
   - `pattern`: no aim. Fast jacks, one hand twice in a row, and anchors cost more; the
     height's direction counts only a little.
 - **Every rule's playability costs:**
@@ -321,17 +323,28 @@ def _targets(pos: list[Position], s: dict, aim: str | None, bars: BarGrid) -> No
             for p, k in items
             if p.voices[k].height is not None and not (aim == "piece" and p.voices[k].piece)
         ]
-        hs = sorted({p.voices[k].height for p, k in ranked})
+        # each height aims at its share of the window's keys, in height order: the lanes whose
+        # centres fall in its span (or the nearest point), so the lanes keep the order and each
+        # takes about 1/count of the keys (a frequent low sound does not crowd one hand)
+        ranked.sort(key=lambda pk: pk[0].voices[pk[1]].height)
+        n = len(ranked)
+        span: dict[float, tuple[int, int]] = {}
+        for i, (p, k) in enumerate(ranked):
+            h = p.voices[k].height
+            span[h] = (span.get(h, (i, i))[0], i + 1)
         for p, k in ranked:
-            r = hs.index(p.voices[k].height)
-            p.targets[k] = ((count - 1) / 2 if len(hs) == 1 else r * (count - 1) / (len(hs) - 1),)
+            lo, hi = span[p.voices[k].height]
+            lanes = tuple(
+                float(ln) for ln in range(count) if lo / n <= (ln + 0.5) / count <= hi / n
+            )
+            p.targets[k] = lanes or ((lo + hi) / 2 / n * count - 0.5,)
         if aim == "piece":
             for p, k in items:
                 piece = p.voices[k].piece
                 if piece is not None:
-                    aim = s["piece_lanes"].get(piece, [(count - 1) / 2])
-                    aim = aim if isinstance(aim, list | tuple) else [aim]
-                    p.targets[k] = tuple(float(min(x, count - 1)) for x in aim)
+                    want = s["piece_lanes"].get(piece, [(count - 1) / 2])
+                    want = want if isinstance(want, list | tuple) else [want]
+                    p.targets[k] = tuple(float(min(x, count - 1)) for x in want)
 
 
 @dataclass

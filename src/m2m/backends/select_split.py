@@ -205,7 +205,9 @@ class SplitSelector(SelectorBackend):
         # 0.11.0: `keys` (rule 12: the whole-song charts on 4 keys); the same charts without it;
         # 0.11.1: `keys`: a chord never takes more keys than its lane-gap window has lanes for;
         #        the lane search merges only states every later cost sees alike
-        version="0.11.1",
+        # 0.11.2: `keys` contour and piece_melody: a height aims at its share of the window's
+        #        keys (even hands); piece_melody keeps the piece lanes in every window
+        version="0.11.2",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",

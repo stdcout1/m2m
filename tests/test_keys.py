@@ -256,6 +256,38 @@ def test_a_held_lane_is_free_only_after_release():
     assert m["lane_gap_violations"] == 0 and m["held_lane_taps"] == 0
 
 
+def drum_groove(bars: int = 16) -> list[dict]:
+    """Kick, hi-hat, snare, hi-hat on every 8th at 120 BPM (250 ms), for `bars` bars."""
+    out = []
+    for e, cls in zip(
+        melody([60] * (8 * bars), Fraction(1, 2), "drums"),
+        ["kick", "hihat", "snare", "hihat"] * (2 * bars),
+        strict=True,
+    ):
+        e = {**e, "class": cls}
+        del e["pitch_midi"]
+        out.append(e)
+    return out
+
+
+def test_piece_melody_keeps_the_pieces_lanes_in_every_window():
+    evs = drum_groove()
+    c = keys.assign(single_chart(evs, "hard"), evs, tempo_map(), SR, {"rule": "piece_melody"})
+    cls = {e["id"]: e["class"] for e in evs}
+    lanes = {x: {n["lane"] for n in c["notes"] if cls[n["event"]] == x} for x in cls.values()}
+    assert lanes["kick"] == {0} and lanes["snare"] == {2}, lanes
+    assert lanes["hihat"] <= {1, 3}, lanes
+
+
+def test_contour_keeps_the_hands_even_when_one_low_sound_dominates():
+    # a bass note on 6 of every 9 keys: by height rank it would crowd the left hand
+    evs = melody(([40] * 6 + [60, 64, 67]) * 8, Fraction(1, 2))
+    c = keys.assign(single_chart(evs, "hard"), evs, tempo_map(), SR, {"rule": "contour"})
+    m = keys.measure(c, evs, tempo_map(), SR, {"rule": "contour"})
+    assert 0.4 <= m["hand_balance"] <= 0.6, m
+    assert m["contour_reversal"] == 0.0 and m["lane_gap_violations"] == 0, m
+
+
 def test_piece_melody_puts_the_kick_on_lane_0(keyed):
     rule, charts, inp, _ = keyed
     if rule != "piece_melody":
