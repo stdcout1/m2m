@@ -8,8 +8,8 @@
 # - Since 2026-12-10 it also writes split charts (the human: "yes"): `split`, per-instrument
 #   charts (drums, bass with its 808s, guitar, piano, vocals) beside the whole-song charts.
 # - Long notes continue through the kicks inside them (the human: "it should continue"; track
-#   C, split_v1 0.7.0): the whole-song charts are byte for byte `holds_kick808_absorb`'s, the
-#   whole-song-only default (`--profile holds_kick808_absorb`), and the drums chart holds its
+#   C, split_v1 0.7.0): the whole-song charts were byte for byte `holds_kick808_absorb`'s, then
+#   the whole-song-only default, and the drums chart holds its
 #   808s on the kick lane from normal up. `holds_kick808_replace_easy1p5` and `split_no_absorb`
 #   give the charts of before.
 # - Since 2026-12-11 the whole-song charts are on 4 keys (track C, split_v1 `keys`, lane rule
@@ -19,6 +19,10 @@
 # - Since 2026-12-12 piano onsets at different grid positions no more than 35 ms apart are one
 #   onset (track C, split_v1 `onset_gap_ms`, the more confident staying; one position stays a
 #   chord). `split_no_onset_gap` gives the part charts of before.
+# - Since 2026-12-12 the whole-song tiers are track H's osu! winner (targets 1.875 / 3.75 / 6.25 /
+#   7.5 notes per second, `pattern`'s chord shares 0.17 / 0.32 / 0.43 / 0.45, balance 2.4, one_hand
+#   1.2; the human: "Yes, make it the default"). `split_keys_v7` gives the 4-key charts of before;
+#   `holds_kick808_absorb_osu` (cli.WHOLE_SONG_PROFILE) the same notes alone, on one lane.
 # Split charts need Basic Pitch in shared/envs/basic_pitch (handoff.md, "Backend environments").
 # It takes minutes per song on CPU (BS-RoFormer); `--profile no_separation` is the fast
 # alternative, `permissive_only` the permissive one.

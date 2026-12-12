@@ -25,6 +25,20 @@ from m2m.timebase import TempoMap, beat_to_fraction, fraction_to_beat
 from m2m.validate import validate
 from test_selection import ORIGIN, SPB, SR, build_events, doc_for, sections, tempo_map
 
+# Since 2026-12-12 split's whole-song tiers are track H's osu! winner (`win_keys_e7.5`; the
+# human: "Yes, make it the default"); split_keys_v7 keeps the 4-key charts of before.
+WINNER_TIERS = [
+    {"tier": "easy", "level": 2, "nps": 1.875, "max_divisor": 2},
+    {"tier": "normal", "level": 4, "nps": 3.75, "max_divisor": 2},
+    {"tier": "hard", "level": 7, "nps": 6.25, "max_divisor": 4},
+    {"tier": "expert", "level": 9, "nps": 7.5, "max_divisor": None},
+]
+WINNER_KEYS = {
+    "rule": "pattern",
+    "chord_share": {"easy": 0.17, "normal": 0.32, "hard": 0.43, "expert": 0.45},
+    "weights": {"balance": 2.4, "one_hand": 1.2},
+}
+
 N_BEATS = 64
 GUITAR_LINE = (60, 62, 64, 65, 67, 69, 71, 72)
 
@@ -566,7 +580,9 @@ def test_split_profile_is_bp_only_with_bass_808s():
     assert params.pop("ride_lane") is True
     # Since 2026-12-11 the whole-song charts on 4 keys, lane rule pattern (track C, split_v1
     # `keys`); split_one_lane keeps the one-lane whole-song charts of before.
-    assert params.pop("keys") == {"rule": "pattern"}
+    assert params.pop("keys") == WINNER_KEYS
+    # Since 2026-12-12 the whole-song tiers at the osu! winner's targets (split_keys_v7: before)
+    assert params.pop("heuristic") == {**DEFAULT_HOLDS, "tiers": WINNER_TIERS}
     # Since 2026-12-12 piano onsets at different grid positions within 35 ms are one (track C,
     # split_v1 rule 13); split_no_onset_gap keeps the parts of before.
     assert params.pop("onset_gap_ms") == {"piano": 35}
@@ -577,7 +593,8 @@ def test_split_profile_is_bp_only_with_bass_808s():
     assert before.select.params == {
         **params,
         "ride_lane": True,
-        "keys": {"rule": "pattern"},
+        "keys": WINNER_KEYS,
+        "heuristic": {**DEFAULT_HOLDS, "tiers": WINNER_TIERS},
         "onset_gap_ms": {"piano": 35},
         "onset_gap_keep": "confidence",
         "onset_gap_same_position": "keep",
@@ -1037,12 +1054,15 @@ def test_split_no_absorb_keeps_the_holds_of_before():
     named = make_backend("select", "split_v1", load_profile("split_absorb").select.params)
     whole = load_profile("holds_kick808_replace_easy1p5").select.params
     assert old.params["heuristic"] == whole and old.params["instrument_holds"] == {}
-    assert new.params["heuristic"] == load_profile("holds_kick808_absorb").select.params
+    # since 2026-12-12 at the osu! winner's tier targets (track H; split_keys_v7: before)
+    holds = {k: v for k, v in new.params["heuristic"].items() if k != "tiers"}
+    assert holds == load_profile("holds_kick808_absorb").select.params
+    assert new.params["heuristic"]["tiers"] == WINNER_TIERS
     # since 2026-12-11 split's drums chart also holds cymbal lengths (crashes only)
     cymbal = {
         "drums": {**DEFAULT_INSTRUMENT_HOLDS["drums"], "hold_drum_classes": ["kick", "cymbal"]}
     }
     # and, since track B's round 2 (2026-12-11), its guitar onset floor
     assert new.params["instrument_holds"] == {**cymbal, "guitar": {"min_confidence": 0.65}}
-    assert named.params["heuristic"] == new.params["heuristic"]
+    assert named.params["heuristic"] == holds
     assert named.params["instrument_holds"] == DEFAULT_INSTRUMENT_HOLDS

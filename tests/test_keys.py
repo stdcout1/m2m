@@ -369,7 +369,19 @@ def test_profiles_the_default_is_pattern():
 
     split_p = load_profile("split")
     params = split_p.select.params
-    assert params["keys"] == {"rule": "pattern"}
+    # since 2026-12-12 with track H's osu! winner's chord shares and weights
+    assert params["keys"] == {
+        "rule": "pattern",
+        "chord_share": {"easy": 0.17, "normal": 0.32, "hard": 0.43, "expert": 0.45},
+        "weights": {"balance": 2.4, "one_hand": 1.2},
+    }
+    # split_keys_v7: the 4-key whole-song charts of before (pattern's own settings, heuristic_v1's
+    # tier targets)
+    v7 = load_profile("split_keys_v7").select.params
+    assert v7 == {
+        **{k: v for k, v in params.items() if k != "heuristic"},
+        "keys": {"rule": "pattern"},
+    }
     one = load_profile("split_one_lane")
     assert one.select.params == {k: v for k, v in params.items() if k != "keys"}
     assert one.lattice == split_p.lattice and one.events == split_p.events
@@ -377,7 +389,7 @@ def test_profiles_the_default_is_pattern():
         p = load_profile(f"split_keys_{rule}")
         assert p.select.params == {**params, "keys": {"rule": rule}}
     for name in ("split_late_floor_off", "split_ridden_taps"):  # kept in step with split
-        assert load_profile(name).select.params["keys"] == {"rule": "pattern"}
+        assert load_profile(name).select.params["keys"] == params["keys"]
 
 
 @pytest.mark.parametrize("base", ["split", "layered"])

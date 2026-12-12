@@ -1,0 +1,23 @@
+# Track C, version 9 (2026-12-12): the default's whole-song charts without its split charts, since
+# track H's osu! winner went into `split` (`win_keys_e7.5`; the human: "Yes, make it the
+# default"): holds_kick808_absorb at the winner's tier targets, 1.875 / 3.75 / 6.25 / 7.5 notes
+# per second (heuristic_v1's x1.25, expert kept at 7.5). The same notes as the default's
+# whole-song charts, on one lane: the 4 keys (`keys`) are split_v1's. cli.WHOLE_SONG_PROFILE
+# since 2026-12-12 (holds_kick808_absorb before). The selector block repeats the holds:
+# `extends` replaces a key.
+name: holds_kick808_absorb_osu
+extends: holds_kick808_absorb
+description: the default's whole-song charts alone (one lane), at the osu! winner's tier targets; no Basic Pitch.
+select:
+  backend: heuristic_v1
+  params:
+    hold_mode: replace
+    hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+    hold_replace_tiers: [easy]
+    hold_drum_classes: [kick]
+    hold_absorb: {easy: true}
+    tiers:
+      - {tier: easy, level: 2, nps: 1.875, max_divisor: 2}
+      - {tier: normal, level: 4, nps: 3.75, max_divisor: 2}
+      - {tier: hard, level: 7, nps: 6.25, max_divisor: 4}
+      - {tier: expert, level: 9, nps: 7.5, max_divisor: null}

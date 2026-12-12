@@ -20,6 +20,17 @@ select:
       guitar:
         min_confidence: 0.65
     ride_lane: true
+    heuristic:
+      hold_mode: replace
+      hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+      hold_replace_tiers: [easy]
+      hold_drum_classes: [kick]
+      hold_absorb: {easy: true}
+      tiers:
+        - {tier: easy, level: 2, nps: 1.875, max_divisor: 2}
+        - {tier: normal, level: 4, nps: 3.75, max_divisor: 2}
+        - {tier: hard, level: 7, nps: 6.25, max_divisor: 4}
+        - {tier: expert, level: 9, nps: 7.5, max_divisor: null}
     keys:
       rule: contour
     onset_gap_ms: {piano: 35}
