@@ -249,6 +249,34 @@ def test_same_position_per_part(tmp_path):
         run("bad", {"guitar": "keep", "vocals": "x"})
 
 
+def test_keep_per_part(tmp_path):
+    """`onset_gap_keep` per part (0.13.2): a dict naming the guitar gives the guitar charts of
+    that order's string; a part it does not name keeps the first; an order other than first,
+    confidence or grid is refused. Half the flams are the more confident (as in
+    test_the_most_confident_onset_of_a_group_stays), so the two orders differ."""
+    events = [
+        {**e, "confidence": 0.95} if e["id"].endswith("f") and int(e["id"][-2]) % 2 == 0 else e
+        for e in flammed()
+    ]
+    gap = {**BASE, "onset_gap_ms": {"guitar": 35}}
+
+    def run(name, keep):
+        charts, _inp, report = run_split(
+            tmp_path / name, events=events, params={**gap, "onset_gap_keep": keep}
+        )
+        return _notes(charts, "guitar"), report["instruments"]["guitar"]["onset_gap"]
+
+    conf, conf_row = run("confidence", "confidence")
+    first, first_row = run("first", "first")
+    assert conf != first
+    named, named_row = run("named", {"guitar": "confidence", "vocals": "first"})
+    assert named == conf and named_row == conf_row and named_row["keep"] == "confidence"
+    other, other_row = run("other", {"piano": "confidence"})
+    assert other == first and other_row == first_row and other_row["keep"] == "first"
+    with pytest.raises(ValueError):
+        run("bad", {"guitar": "confidence", "vocals": "x"})
+
+
 def test_on_the_grid_a_position_is_one_time(tmp_path):
     """Judged on the grid, a position's events share its time: only the next 16th (31 ms
     after) is a flam there."""
@@ -277,6 +305,7 @@ KEPT_IN_STEP = (
     "split_ridden_taps",
     "split_mix_parts",
     "split_mix_parts16",
+    "split_mix_bass_beats",
     "split_mix_floor03",
     "split_keys_v7",
 )
@@ -316,10 +345,12 @@ def test_the_default_gaps_piano_guitar_and_vocals():
     (rule 2 won; docs/DECISIONS.md); guitar and vocals take the same gap, an onset on a kept
     one's position merging into it (track H's Clone Hero search). split_onset_gap_piano gives
     the piano's gap alone, split_no_onset_gap the parts without any gap, and every profile kept
-    in step with split carries the same gaps."""
+    in step with split carries the same gaps. Since C28 the vocals keep the first onset of a
+    close group (track H's train songs); split_onset_gap_v9 keeps version 9's gaps."""
     s = load_profile("split").select.params
     assert s["onset_gap_ms"] == {"piano": 35, "guitar": 35, "vocals": 35}
-    assert s["onset_gap_keep"] == "confidence"
+    assert s["onset_gap_keep"] == {"piano": "confidence", "guitar": "confidence", "vocals": "first"}
+    assert load_profile("split_onset_gap_v9").select.params == {**s, "onset_gap_keep": "confidence"}
     assert s["onset_gap_same_position"] == {"piano": "keep", "guitar": "merge", "vocals": "merge"}
     assert load_profile("default").select.params == s
     assert load_profile("split_no_onset_gap").select.params == _without_gap(s)

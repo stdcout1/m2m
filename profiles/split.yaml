@@ -48,6 +48,11 @@
 #   5.2 -> 0.5 per minute, taken on playability (docs/DECISIONS.md, 2026-12-12).
 #   split_onset_gap_piano keeps the parts with the piano's gap alone, split_no_onset_gap those
 #   without any gap.
+# - the vocal gap's order: since C28 (2026-12-12) the vocals keep the first onset of a close
+#   group, piano and guitar the most confident (split_v1 0.13.2, `onset_gap_keep` per part;
+#   track H's question 2: on train +0.006 at 50 ms and +0.005 by name, 5 and 10 ms unchanged;
+#   held out, `confidence` lost 0.010 at 5 ms on the in-sync songs). split_onset_gap_v9 keeps
+#   version 9's gaps.
 # - the whole-song tiers: since 2026-12-12, track H's osu! winner (`win_keys_e7.5`, the osu!mania
 #   4K search; the human, on four clips: "Yes, make it the default"): tier targets 1.875 / 3.75 /
 #   6.25 / 7.5 notes per second (heuristic_v1's x1.25, expert kept at 7.5), and `pattern` with
@@ -119,7 +124,7 @@ select:
       chord_share: {easy: 0.17, normal: 0.32, hard: 0.43, expert: 0.45}
       weights: {balance: 2.4, one_hand: 1.2}
     onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
-    onset_gap_keep: confidence
+    onset_gap_keep: {piano: confidence, guitar: confidence, vocals: first}
     onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
 sync_convention:
   per_instrument:

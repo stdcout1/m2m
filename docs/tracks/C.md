@@ -122,9 +122,256 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   `onset_gap_same_position` per part); `split_onset_gap_piano` keeps the piano's gap alone.
   Rule 1 holds on Tier A: precision and timing unchanged, the easier tiers' density keys moved
   with their targets. `split_mix_parts16` sets `mix_pool_divisors` once. Section "Version 9".
+- **Version 10 (2026-12-12; not merged, reverted):** the human approved clips 5 to 7 ("make it the default"):
+  `split` sets `mix_pool: parts` (beats and 8ths) at every tier and equals H's `win_mix` chart
+  for chart. `split_lattice_pool` keeps the pool of before and `split_mix_parts` is gone. The
+  whole-song-only profile cannot pool the parts, so its charts are now sparser than the
+  default's. Rule 1 holds on Tier A: no precision, timing, gate or part key moves beyond
+  0.01 ms. Section "Version 10".
+- **Version 11 (C28, 2026-12-12):** version 10 reverted; the pool's stray notes on BMS train
+  songs are bass and vocal 8ths in a few songs (beats 7 of 1535 far), not low confidence or a
+  tier. split_v1 0.13.2 takes `mix_pool_divisors` and `onset_gap_keep` per part; `split`'s
+  vocals keep the first onset of a close group. The candidate for H's held-out second look is
+  `split_mix_bass_beats` (win_mix with the bass on beats only): on every train song, BMS
+  keysound precision +0.002 / +0.000 / +0.000 at 10 / 20 / 50 ms, closeness F1 at 50 ms
+  +0.037 to +0.041, no gate lost; split's pool stays off. Section "Version 11".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 11: where the pool's stray notes are; per-part knobs; a candidate (C28, 2026-12-12)
+
+Track H's held-out ranking found `win_mix` losing the BMS keysound gate: precision at 10 ms
+−0.005 [−0.010, −0.000], −0.004 at 20 and 50 ms. The added notes were false notes, mostly in
+easy and normal. The human chose "Fix first, then merge".
+
+- **Version 10 is reverted** (`c3591f8`). `split` keeps version 9's selection with the pool off,
+  and `split_mix_parts` is `win_mix` again.
+- **The default changes in one place only:** the vocal gap keeps the first onset of a close
+  group (below).
+- **The candidate is a profile**, `split_mix_bass_beats`, for track H's held-out second look.
+
+### Where the stray notes are (train songs only)
+
+Track H's BMS train songs with a cached run: 31 at the time, H's 10 among them, with version 9's
+`split`. The rerun on all 32 at 0.13.2 is below ("The candidate's pool").
+- Each song was replayed with `m2m.replay` from H's work dirs, which nothing wrote to.
+- Each whole-song note is judged where the scorecard judges it: `core.from_ours`, the grid time
+  of its event's beat.
+- A note is **far** when it is more than 50 ms from every keysound attack (`timing._attacks`,
+  the render's exact attacks grouped into onsets).
+- A **pool note** is one whose event is a part's split-only event (rule 7, `mix_pool: parts`).
+
+Counts only; no note was listed.
+
+- **The pool's notes are on time; the far ones are extra onsets.**
+  - Of 3598 pool notes in the four tiers, 146 are far (4.1 %).
+  - 91.5 % are within 10 ms of a keysound, against 82 to 88 % of the lattice's notes.
+- **Between beats, not on them.**
+  - 8ths: 139 of 2063 far (6.7 %).
+  - Beats: 7 of 1535 (0.5 %).
+- **Bass and vocals:**
+
+  | part | far / pool notes | 8ths far | beats far |
+  |---|---|---|---|
+  | bass | 103 / 1075 (9.6 %) | 103 / 867 (11.9 %) | 0 / 208 |
+  | vocals | 26 / 408 (6.4 %) | 26 / 240 (10.8 %) | 0 / 168 |
+  | piano | 13 / 1872 (0.7 %) | 6 / 840 | 7 / 1032 |
+  | guitar | 4 / 243 (1.6 %) | 4 / 116 | 0 / 127 |
+
+- **Not confidence.** The bass's far share rises with confidence: 0.04 at 0.5 to 0.6, 0.09,
+  0.14, then 0.17 at 0.8 to 0.9 (0 of 23 above 0.9). A floor would cut the good notes first.
+- **Not a tier.** Easy 4.5 %, normal 3.9 %, hard 3.8 %, expert 4.3 %.
+  - The lattice's own kept notes are far at 2.1 to 6.1 % per tier.
+  - The lattice notes the pool displaced are far at 2.7 % (easy), 8.6 % (normal), 24.1 %
+    (hard) and 0 % (expert).
+- **A few songs.**
+  - 10 of the 31 songs have any far pool note.
+  - In one song 81 of 84 bass 8ths are far; without it the bass's 8ths are 2.8 % far.
+  - A second song's bass 8ths are 20 of 71 far; a third's vocal 8ths 15 of 22.
+  - The cause is spurious onsets between beats in one part of a song. It is not a re-hit
+    inside a sustained bass note: the bass 8ths that start on their own are far at the same
+    rate (73 of 503).
+- **By source:** Basic Pitch attacks (detector timing) 3.6 % far; the vocal onsets
+  (`vocal_bp_periodic`) 6.4 %.
+
+So the knob is the grid level per part, not a confidence floor or a tier.
+
+### The knobs (split_v1 0.13.2, `492efed`)
+
+- **`mix_pool_divisors` per part.**
+  - A dict, instrument → levels; `default` for the parts it does not name ([1, 2] without one).
+  - An empty list leaves a part out of the pool.
+  - A list is every part's, as before.
+- **`onset_gap_keep` per part** (track H's question 2), as `onset_gap_same_position` in 0.13.1.
+  - A part the dict does not name keeps `first`; a string is every part's, as before.
+- **`split` sets `{piano: confidence, guitar: confidence, vocals: first}`**, the coordinator's
+  decision (DECISIONS, 2026-12-12).
+  - Train: +0.006 at 50 ms and +0.005 by name, flams 0, 5 and 10 ms unchanged.
+  - Held out, `confidence` lost 0.010 at 5 ms on the in-sync songs.
+  - Every profile that carries split's gaps follows. `split_onset_gap_v9` keeps version 9's
+    gaps (rule 4).
+- Tests: `test_mix_pool_divisors_per_part`, `test_keep_per_part`.
+- The selector chooses among events: neither knob creates or moves a time.
+
+### The candidates on train (track H's scorecard)
+
+Spec: `shared/results/C/search_specs/c28_pool.json`. Six variants over `default` (`split` at
+0.13.2: the winner, the gaps, the vocals keeping first), each with `mix_pool: parts`.
+
+Scored with `scripts/track_h/scorecard.py --split train` (replays only), families timing,
+closeness, difficulty, playability and musicality, under `shared/results/C/scorecard/search/c28_pool/`:
+
+| set | songs | result |
+|---|---|---|
+| BMS (H's 10) | 10 | `tier_h_bms/20261212T225324Z_5e2f158.json` |
+| BMS (every train song, `--no-parts`) | 32 | `tier_h_bms/20261212T231215Z_492efed.json` |
+| osu!mania (H's 23) | 23 | `tier_h_osu/20261212T230042Z_5e2f158.json` |
+| osu!mania (every train song, `--no-parts`) | 42 | `tier_h_osu/20261212T232142Z_492efed.json` |
+| StepMania | 22 | `tier_h_sm/20261212T230542Z_5e2f158.json` |
+
+`5e2f158` and `492efed` hold the same code: the rebase between them brought only main's docs.
+
+**The rule**, the coordinator's: the most closeness such that BMS keysound precision at 10, 20
+and 50 ms loses at most 0.001 (point estimate) on train, and no other gate is lost.
+- The rule is read on both BMS lists: H's 10 (named in C28) and every train song (32).
+- No variant loses a gate on any set.
+- Each variant minus the default, paired by song:
+
+| variant | `mix_pool_divisors` | BMS keysound precision 10 / 20 / 50 ms, H's 10 | the same, all 32 | closeness F1 50 ms: osu! 42 / StepMania 22 / BMS 32 | rule |
+|---|---|---|---|---|---|
+| `mix_parts` | [1, 2] (win_mix) | −0.0013 / −0.0003 / −0.0003 | +0.0007 / −0.0002 / −0.0006 | +0.042 / +0.041 / +0.038 | fails on H's 10 |
+| `mix_beats` | [1] | +0.0023 / +0.0015 / +0.0010 | +0.0017 / +0.0000 / +0.0005 | +0.019 / +0.032 / +0.025 | pass |
+| `mix_bv_beats` | bass [1], vocals [1], rest [1, 2] | +0.0025 / +0.0016 / +0.0011 | +0.0028 / +0.0010 / +0.0011 | +0.031 / +0.041 / +0.038 | pass |
+| `mix_b_beats` | bass [1], rest [1, 2] | +0.0018 / +0.0009 / +0.0002 | +0.0020 / +0.0003 / +0.0003 | +0.039 / +0.041 / +0.037 | pass |
+| `mix_no_bass` | bass [], rest [1, 2] | +0.0008 / −0.0001 / −0.0008 | +0.0020 / +0.0004 / −0.0001 | +0.037 / +0.033 / +0.036 | pass |
+| `mix_no_bass_v_beats` | bass [], vocals [1], rest [1, 2] | +0.0015 / +0.0006 / +0.0001 | +0.0028 / +0.0012 / +0.0007 | +0.029 / +0.033 / +0.035 | pass |
+
+- **`mix_parts` (win_mix itself) fails on H's 10** and passes on the 32. In easy and normal it
+  loses 0.002 at 50 ms on the 32, [−0.004, −0.000] in easy: the held-out pattern.
+- **`mix_b_beats` keeps the most closeness of those that pass**, on every set. It is
+  `split_mix_bass_beats`.
+
+**The choice against the default** (95 % paired intervals; bold where the interval excludes
+zero; every train song):
+
+The default's value, then `mix_b_beats` minus it.
+
+| measure | BMS (32 songs) | osu!mania (42) | StepMania (22) |
+|---|---|---|---|
+| closeness F1 5 ms (density) | 0.437: **+0.031 [+0.017, +0.048]** | 0.454: **+0.030 [+0.020, +0.041]** | 0.443: **+0.038 [+0.018, +0.065]** |
+| closeness F1 10 ms (density) | 0.493: **+0.033 [+0.019, +0.050]** | 0.608: **+0.035 [+0.025, +0.047]** | 0.466: **+0.039 [+0.017, +0.068]** |
+| closeness F1 20 ms (density) | 0.579: **+0.037 [+0.023, +0.053]** | 0.674: **+0.038 [+0.028, +0.049]** | 0.523: **+0.043 [+0.021, +0.071]** |
+| closeness F1 50 ms (density) | 0.592: **+0.037 [+0.022, +0.053]** | 0.686: **+0.039 [+0.029, +0.050]** | 0.532: **+0.041 [+0.020, +0.068]** |
+| closeness F1 50 ms (name) | 0.598: **+0.041 [+0.026, +0.059]** | 0.693: **+0.039 [+0.028, +0.051]** | 0.526: **+0.040 [+0.018, +0.067]** |
+| overall (equal weights) | 0.902: **+0.015 [+0.010, +0.022]** | 0.865: **+0.024 [+0.017, +0.031]** | 0.862: **+0.020 [+0.008, +0.035]** |
+| difficulty headline (sr_1lane band) | 0.979: **+0.003 [+0.000, +0.006]** | 0.901: **+0.011 [+0.005, +0.018]** | 0.903: +0.003 [-0.011, +0.017] |
+| keysound precision 5ms | 0.789: -0.003 [-0.009, +0.002] | – | – |
+| keysound precision 10ms (gate) | 0.891: +0.002 [-0.001, +0.006] | – | – |
+| keysound precision 20ms | 0.958: +0.000 [-0.002, +0.002] | – | – |
+| keysound precision 50ms | 0.967: +0.000 [-0.002, +0.002] | – | – |
+| keysound timing p95 ms (gate) | 5.635: -0.295 [-1.104, +0.345] | – | – |
+| flam_rate (whole) (gate) | 0.118: **-0.016 [-0.030, -0.006]** | 0.045: **-0.005 [-0.010, -0.001]** | 0.100: **-0.014 [-0.034, -0.000]** |
+| gap_violations_per_min (whole) (gate) | 0.445: +0.000 [+0.000, +0.000] | 0.208: -0.006 [-0.018, +0.000] | 0.239: +0.000 [+0.000, +0.000] |
+| hard_ok (whole) (gate) | 1.000: +0.000 [+0.000, +0.000] | 1.000: +0.000 [+0.000, +0.000] | 1.000: +0.000 [+0.000, +0.000] |
+| tier_order_ok (gate) | 0.812: +0.031 [+0.000, +0.094] | 0.190: +0.000 [-0.095, +0.095] | 0.773: +0.091 [+0.000, +0.227] |
+
+**Its caveat: easy and normal.** On the 32 BMS songs, per tier:
+- `mix_b_beats` loses 0.002 at 20 ms in easy and normal, and 0.001 at 50 ms. The intervals:
+  [−0.006, +0.001] in easy at 20 ms and [−0.003, +0.000] in normal at 50 ms.
+- Hard and expert gain 0.001 to 0.005.
+- The held-out loss sat in easy and normal. If H's second look fails there, the next
+  candidate is `mix_bv_beats` (the vocals' 8ths out too).
+  - Every tier within 0.001 at every tolerance on both lists.
+  - Keysound +0.003 / +0.001 / +0.001.
+  - It costs 0.008 of osu! closeness at 50 ms (+0.031 against +0.039), and nothing on
+    StepMania or BMS.
+- (Song, tier) pairs losing more than 0.01 at 50 ms: `mix_parts` 10, `mix_b_beats` 7,
+  `mix_bv_beats` 1, `mix_no_bass_v_beats` 0.
+
+**The candidate's pool** (the same count on all 32 BMS train songs, `split` at 0.13.2, so the
+vocals keep their first onset):
+
+| pool | pool notes | far (> 50 ms) | within 10 ms | songs with a far pool note |
+|---|---|---|---|---|
+| `split_mix_parts` (win_mix) | 3772 | 142 (3.8 %) | 92.0 % | 10 of 32 |
+| `split_mix_bass_beats` | 2915 | 39 (1.3 %) | 95.0 % | 7 of 32 |
+
+- The 103 far bass 8ths are gone: the bass's beats (203, none far) stay.
+- The far notes left are vocal 8ths (22 of 245), piano (13 of 2055) and guitar 8ths (4 of 117).
+- Per tier, far pool notes fall from 16 / 34 / 43 / 49 to 6 / 9 / 11 / 13 (easy to expert).
+
+### Rule 1 on Tier A
+
+`split` at `6879bdf` against version 9's `split` at `6d9ea91`, and `split_mix_bass_beats`
+against `split`. Selection only, on hard-linked copies of version 7's work dirs (`v9/bench.sh`,
+task `c28`). Results under `shared/results/C/{split,split_mix_bass_beats}/20261212T23*_6879bdf.json`.
+
+| set | `split` v9 → 0.13.2 | `split` → `split_mix_bass_beats` |
+|---|---|---|
+| tier_a | 0 keys differ; gates pass | gates pass; precision 0.9977 / 1 / 1 / 1 at 5 / 10 / 20 / 50 ms, unchanged; 11 keys move, none a part's or a gate's (anchored offset −0.2478 → −0.2476 ms) |
+| tier_a_struct | 0 keys differ; gates pass | gates pass; precision 0.9986 / 0.9998 / 1 / 1, unchanged; 52 whole-song keys move: notes +0.17 per tier, timing p95 0.9996 → 0.9997 ms, repeat_consistency 0.9489 → 0.9474 |
+| tier_a_808 | 0 keys differ; fails on tempo, as before | 0 keys differ |
+
+- **The vocal gap's order changes no key on Tier A**, on any of the three sets.
+- **Against version 10's `win_mix` on struct**, `split_mix_bass_beats` has 0.17 fewer notes in
+  normal, hard and expert, and repeat_consistency 0.9478 → 0.9474. No gate or precision key
+  moves.
+
+Commits: `c3591f8` (the revert), `492efed` (split_v1 0.13.2, the vocal gap's order,
+`split_onset_gap_v9`), `6879bdf` (`split_mix_bass_beats`), then this section.
+
+## Version 10: the parts' onsets in the whole-song pool by default (2026-12-12)
+
+**Not merged; reverted (C28).** Track H's held-out ranking (H.md, "Deliverable 5, part 2")
+found `win_mix` losing the BMS keysound gate: precision at 10 ms −0.005 [−0.010, −0.000], −0.004
+at 20 and 50 ms. Added notes far from any keysound are false notes, not late ones. The human
+chose "Fix first, then merge", so `split` keeps version 9's selection with the pool off, and
+`split_mix_parts` is `win_mix` again. This section is kept as history; section "Version 11" is
+the fix.
+
+The human, on the re-rendered clips 5 to 7 (`ear_check/2026-12-12/osu_pool/`, the music 15 dB
+down, with clicks-only files): "the two experts are amazing, make them as defaults. the hard is
+still hard, just with some much needed needed new notes at the start. good job this is good
+make it the default" (DECISIONS, 2026-12-12).
+
+- **`split`, and so the default, sets `mix_pool: parts`** (`a8cf058`), at every tier.
+  `mix_pool_divisors` stays at its default `[1, 2]` (beats and 8ths), as in H's `win_mix`.
+- **Replays:** on the seven osu! songs of clips 1 to 7, `split` equals `win_mix` chart for
+  chart. That holds built on `default` as H's spec names it, and built on `split_lattice_pool`
+  with `win_mix`'s overrides. Only the four whole-song charts differ from `split_lattice_pool`;
+  expert keys rise from 343 to 489, 292 to 415 and 268 to 370 on clips 5 to 7's songs, from
+  360 to 508 on clip 3's, and by 4 to 7 % on clips 1, 2 and 4's.
+- **Profiles:**
+  - `split_lattice_pool` (new) keeps the pool of before (rule 4).
+  - `split_mix_parts` is gone: it is `split` now, as `split_keys_pattern` went in version 7.
+  - `split_mix_parts16` and `split_mix_floor03` are `split` with their own option.
+  - The profiles that follow split's block take the pool. `split_keys_v7` keeps version 8's
+    whole-song charts, lattice pool included.
+- **The whole-song-only profile** (`holds_kick808_absorb_osu`, `cli.WHOLE_SONG_PROFILE`) is
+  heuristic_v1 alone, with no parts to pool. `m2m run --profile holds_kick808_absorb_osu` no
+  longer matches the default's whole-song charts. Its notes are `split_lattice_pool`'s
+  whole-song notes in every tier (two osu! songs), sparser where the parts add onsets: expert
+  242 against 322 onsets on one song. Its comment, `cli.py`, CLAUDE.md and handoff.md say so.
+
+**Rule 1 on Tier A** (winner, gaps and pool together; `split` at `a8cf058` against version 9's
+`split` at `6d9ea91`, selection only, on hard-linked copies of version 7's work dirs):
+
+| set | gates | precision 5 / 10 / 20 / 50 ms | timing p95 | notes per tier | keys that move |
+|---|---|---|---|---|---|
+| tier_a | pass → pass | 0.9977 / 1 / 1 / 1, unchanged | 1.289 → 1.292 ms | unchanged | 7: offset, bias and p95 by under 0.01 ms |
+| tier_a_struct | pass → pass | 0.9986 / 0.9998 / 1 / 1 (5 ms +0.000001) | 0.9996 → 0.9997 ms | +0.17 to +0.33 per tier | 55, all whole-song: notes, density, support, purity, repeat_consistency 0.9489 → 0.9478 |
+| tier_a_808 | fail → fail (tempo, as before) | 1 / 1 / 1 / 1 | 0.113 ms | unchanged | 2: anchored offset |
+
+- No part-chart key and no gate key moves on any set.
+- `split_lattice_pool` equals version 9's `split` key for key on all three sets.
+- Tier A barely shows the pool: its synthetic parts' onsets mostly sit where the lattice already
+  has an event. The evidence on real songs is track H's (every gate on osu!, StepMania and BMS,
+  closeness +0.025 to +0.041) and version 8's rock and Slakh replays.
+
+Commits: `a8cf058` (the pool in `split`, `split_lattice_pool`, `split_mix_parts` retired, the
+whole-song-only profile's docs), then this section. The benches ran at `a8cf058` on a clean tree;
+the replays are scratch (`m2m.replay`, nothing written to the work dirs).
 
 ## Version 9: the osu! winner in the default; guitar and vocal onset gaps (2026-12-12)
 

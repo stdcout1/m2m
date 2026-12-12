@@ -182,6 +182,43 @@ def test_mix_pool_divisors_limit_the_grid_levels(runs, tmp_path):
     assert n < sum(runs["parts"][2]["mix_pool"]["events_from_parts"].values())
 
 
+def test_mix_pool_divisors_per_part(runs, tmp_path):
+    """`mix_pool_divisors` per part (0.13.2): a dict gives each named part its levels and the
+    rest `default` ([1, 2] without one); an empty list leaves a part out; naming every part
+    with the list of before gives the charts of before."""
+    drums, parts = layers()
+    by_id = {e["id"]: e for e in parts}
+
+    def joined(charts):
+        return set().union(*(_named(c) for c in _whole(charts).values())) & by_id.keys()
+
+    every = {"bass": [1, 2], "vocals": [1, 2], "guitar": [1, 2]}
+    same, _, _ = _run(tmp_path, "same", mix_pool="parts", mix_pool_divisors=every)
+    assert same == runs["parts"][0]
+    charts, _, report = _run(
+        tmp_path, "bass_beats", mix_pool="parts", mix_pool_divisors={"bass": [1], "guitar": []}
+    )
+    got = joined(charts)
+    stems = {by_id[i]["stem"] for i in got}
+    assert "guitar" not in stems and report["mix_pool"]["events_from_parts"]["guitar"] == 0
+    assert {
+        beat_to_fraction(by_id[i]["beat"]).denominator for i in got if by_id[i]["stem"] == "bass"
+    } == {1}
+    vocals = {
+        beat_to_fraction(by_id[i]["beat"]).denominator for i in got if by_id[i]["stem"] == "vocals"
+    }
+    assert vocals and vocals <= {1, 2}
+    base = {k: v for k, v in report["mix_pool"]["events_from_parts"].items()}
+    _, _, rep2 = _run(
+        tmp_path,
+        "default_key",
+        mix_pool="parts",
+        mix_pool_divisors={"default": [1], "vocals": [1, 2]},
+    )
+    assert rep2["mix_pool"]["events_from_parts"]["vocals"] == base["vocals"]
+    assert rep2["mix_pool"]["events_from_parts"]["guitar"] > 0
+
+
 def test_mix_heuristic_changes_the_whole_song_charts_only(runs, tmp_path):
     """`mix_heuristic` goes over `heuristic` for the whole-song charts alone: a floor above
     every event's confidence empties them; the parts' charts stay; provenance records it."""
@@ -204,6 +241,10 @@ def test_mix_pool_is_lattice_or_parts(tmp_path):
     [
         ("split_mix_parts", {"mix_pool": "parts", "mix_pool_divisors": [1, 2]}),
         ("split_mix_parts16", {"mix_pool": "parts", "mix_pool_divisors": [1, 2, 4]}),
+        (
+            "split_mix_bass_beats",
+            {"mix_pool": "parts", "mix_pool_divisors": {"bass": [1], "default": [1, 2]}},
+        ),
         ("split_mix_floor03", {"mix_heuristic": {"min_confidence": 0.3}}),
     ],
 )
