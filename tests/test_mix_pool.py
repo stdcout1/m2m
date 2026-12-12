@@ -202,12 +202,33 @@ def test_mix_pool_is_lattice_or_parts(tmp_path):
 @pytest.mark.parametrize(
     "name,over",
     [
-        ("split_mix_parts", {"mix_pool": "parts", "mix_pool_divisors": [1, 2]}),
-        ("split_mix_parts16", {"mix_pool": "parts", "mix_pool_divisors": [1, 2, 4]}),
+        ("split_mix_parts16", {"mix_pool_divisors": [1, 2, 4]}),
         ("split_mix_floor03", {"mix_heuristic": {"min_confidence": 0.3}}),
     ],
 )
 def test_the_pool_profiles_are_split_with_their_option(name, over):
     s = load_profile("split").select.params
-    assert "mix_pool" not in s and "mix_heuristic" not in s
+    assert "mix_pool_divisors" not in s and "mix_heuristic" not in s
     assert load_profile(name).select.params == {**s, **over}
+
+
+def test_the_default_pool_takes_the_parts():
+    """Since 2026-12-12 split, and so the default, lets the charted parts' onsets on beats and
+    8ths join the whole-song pool (the human, on clips 5 to 7: "make it the default"; track H's
+    `win_mix`). split_lattice_pool keeps the pool of before; split_mix_parts, which this was, is
+    gone. The whole-song-only profile is heuristic_v1 alone, with no parts to pool."""
+    from m2m import cli
+    from m2m.stages import make_backend
+
+    s = load_profile("split").select.params
+    assert s["mix_pool"] == "parts"
+    b = make_backend("select", "split_v1", s).params
+    assert b["mix_pool_divisors"] == [1, 2] and b["mix_heuristic"] == {}
+    assert load_profile("default").select.params == s
+    lattice = load_profile("split_lattice_pool").select.params
+    assert lattice == {k: v for k, v in s.items() if k != "mix_pool"}
+    assert make_backend("select", "split_v1", lattice).params["mix_pool"] == "lattice"
+    with pytest.raises(FileNotFoundError):
+        load_profile("split_mix_parts")
+    whole = load_profile(cli.WHOLE_SONG_PROFILE).select
+    assert whole.backend == "heuristic_v1" and "mix_pool" not in whole.params
