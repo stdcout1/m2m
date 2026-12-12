@@ -44,7 +44,7 @@ select:
       chord_share: {easy: 0.17, normal: 0.32, hard: 0.43, expert: 0.45}
       weights: {balance: 2.4, one_hand: 1.2}
     onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
-    onset_gap_keep: confidence
+    onset_gap_keep: {piano: confidence, guitar: confidence, vocals: first}
     onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
     mix_pool: parts
     mix_pool_divisors: [1, 2]
