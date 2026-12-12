@@ -2,6 +2,62 @@
 
 Status, 2026-12-12 (later). The track's brief: `tracks/H-human-charts.md`.
 
+## How to score a candidate (for track C)
+
+Every song of every set has a cached run (profile `v3_layered`), listed in
+`shared/cache/track_h/work_<set>/runs.jsonl`. The scorecard replays each variant from those runs
+with `m2m.replay` and writes nothing to the work dirs.
+
+1. **A spec**: JSON `{"name": N, "variants": {V: ["default", PARAMS]}}`.
+   - PARAMS are split_v1 settings over `split`'s. Each key replaces split's whole, except
+     `derive` and `ladder`, which merge.
+   - Since main 96edd97, `default` is the osu! winner plus the onset gaps. So a pool
+     candidate is `["default", {"mix_pool": "parts", "mix_pool_divisors": [1], ...}]`.
+   - Example: `python scripts/track_h/search_specs.py pool` (`POOLS` in
+     `scripts/track_h/search_specs.py`).
+2. **Score the BMS train songs** (32), all variants in one run so that they are paired on the
+   same songs:
+
+   ```sh
+   direnv exec . python scripts/track_h/scorecard.py shared/datasets/tier_h_bms \
+     shared/cache/track_h/work_bms --spec SPEC.json --no-parts \
+     --families timing,closeness,difficulty,playability,musicality
+   ```
+
+   - It takes a few minutes and writes
+     `shared/results/H/scorecard/search/<name>/tier_h_bms/<UTC>_<sha>.json`.
+   - Commit first: the stamp says `-dirty` otherwise.
+   - Never pass `--split heldout`: the held-out songs are the second look, mine.
+   - The same command works on `tier_h_osu`/`work_osu` and `tier_h_sm`/`work_sm`. osu!: the
+     tables and aggregates are fine to read, the maps' contents are not.
+3. **The table**: `python scripts/track_h/search_table.py heldout RESULT.json`.
+   - The candidates against `default` at 5, 10, 20 and 50 ms, with the headlines and the
+     search's gates: keysound p95 and precision at 10 ms on BMS, flams, gaps, hard violations
+     and tier order.
+   - Bold: the paired 95 % interval excludes zero. ✗: a gate lost.
+   - Add `--against V` to compare with another variant.
+4. **Where the stray notes are**: `Results(read_json(F)).per_song("keysound_precision_10ms",
+   variant=V, kind="chart", group="whole", tier=T)` (`m2m.scorecard.table`) gives per song and
+   tier. Held out, the loss sat in three songs and in easy and normal. A note far from any
+   keysound shows at 50 ms as well as at 10.
+5. **Clips**: `python scripts/track_h/clip_windows.py SPEC.json V WORK_DIR... --against default
+   --tiers easy,normal`.
+
+## The queue, 2026-12-12: two runners side by side
+
+My stop of the first reordered queue (07:01) did not take: its guard read `/proc/PID/cmdline`
+with `grep -q`, which fails on that file, so the kill never ran.
+- **What happened:** until 17:40, two queues worked through the same lists: osu! held out, the
+  rest of osu! train and BMS train.
+- **Data:** none lost. Each song was separated once. The second runner waited on the heavy lock,
+  then found all 7 stages cached and reused them (`runs.jsonl`: `reused` 7, nothing computed).
+  No empty or partial cache files apart from the expected empty vocal candidate lists of
+  instrumental songs.
+- **Cost:** wall time, and a second waiter on the heavy lock behind each separation. That waiter
+  held the lock only to check the cache, but tracks C and E may have waited a little longer.
+- **Fixed:** the orphan was stopped and confirmed gone, and the guard is now `tr '\0' ' '` with
+  `kill -0` after.
+
 ## Deliverable 5, part 2: the held-out ranking
 
 The frozen candidates (`shared/results/H/search_specs/final3.json`), each against the old default
@@ -977,10 +1033,14 @@ It ends with four questions for the human:
     kept for its table.
 - **Running,** one song at a time under the heavy lock (`scripts/track_h/run_items.py`, with a
   30 s yield after each separation):
-  - done: every held-out song (StepMania 11, BMS 19, osu! 18, Clone Hero 12); train:
-    StepMania 22, BMS 10, Clone Hero 28, osu! 35 of 42 (the search used the 23 run on main
-    6099cfe);
-  - next: the rest of osu! and BMS train.
+  - done, 2026-12-12: every song of every set, on main 74ab84d's code or earlier:
+    - StepMania 33 (22 train, 11 held out);
+    - BMS 51 (32, 19);
+    - osu! 60 (42, 18);
+    - Clone Hero 40 (28, 12).
+
+    The search used 23 of osu!'s train songs, those run on main 6099cfe.
+  - The queue is finished; no runner is left.
 - **osu!:** `tier_h_osu` (60 songs), built content-blind from `shared/datasets/osu/` (above).
 
 ## Questions from deliverable 4
