@@ -39,8 +39,15 @@
 #   (split_v1 rule 13, `onset_gap_ms`; track C, docs/tracks/C.md "Version 7"). No time moves.
 #   BENCHMARK.md rule 1 passed on Tier A and rule 2 won the Slakh test split, true and separated
 #   stems (expert part_f1_tight_10ms +0.0025 and +0.0034), tied rock, lost nowhere; the piano's
-#   expert flams went to 0 (docs/DECISIONS.md, 2026-12-12). split_no_onset_gap keeps the parts
-#   of before.
+#   expert flams went to 0 (docs/DECISIONS.md, 2026-12-12).
+# - guitar and vocals: since 2026-12-12 (later), the same 35 ms gap, the more confident onset
+#   staying, but an onset on a kept onset's grid position merges into it too (rule 13,
+#   `onset_gap_same_position` per part, split_v1 0.13.1; track H's Clone Hero search,
+#   `gap35_confident`): guitar closeness +0.007 [+0.003, +0.012] at 50 ms by density, flams to
+#   0 and gap violations 5.4 -> 1.0 per minute; vocals tie on closeness, flams to 0, violations
+#   5.2 -> 0.5 per minute, taken on playability (docs/DECISIONS.md, 2026-12-12).
+#   split_onset_gap_piano keeps the parts with the piano's gap alone, split_no_onset_gap those
+#   without any gap.
 # - the whole-song tiers: since 2026-12-12, track H's osu! winner (`win_keys_e7.5`, the osu!mania
 #   4K search; the human, on four clips: "Yes, make it the default"): tier targets 1.875 / 3.75 /
 #   6.25 / 7.5 notes per second (heuristic_v1's x1.25, expert kept at 7.5), and `pattern` with
@@ -111,9 +118,9 @@ select:
       rule: pattern
       chord_share: {easy: 0.17, normal: 0.32, hard: 0.43, expert: 0.45}
       weights: {balance: 2.4, one_hand: 1.2}
-    onset_gap_ms: {piano: 35}
+    onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
     onset_gap_keep: confidence
-    onset_gap_same_position: keep
+    onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
 sync_convention:
   per_instrument:
     vocals:

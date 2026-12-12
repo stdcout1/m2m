@@ -19,9 +19,9 @@ select:
       guitar:
         min_confidence: 0.65
     ride_lane: true
-    onset_gap_ms: {piano: 35}
+    onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
     onset_gap_keep: confidence
-    onset_gap_same_position: keep
+    onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
     heuristic:
       hold_mode: replace
       hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}

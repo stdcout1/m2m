@@ -33,6 +33,6 @@ select:
         - {tier: expert, level: 9, nps: 7.5, max_divisor: null}
     keys:
       rule: piece_melody
-    onset_gap_ms: {piano: 35}
+    onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
     onset_gap_keep: confidence
-    onset_gap_same_position: keep
+    onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}

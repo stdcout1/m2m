@@ -1,0 +1,41 @@
+# `split` with the onset gap on the piano alone: the part charts of 2026-12-12 before guitar and
+# vocals took theirs (BENCHMARK.md rule 4). Piano onsets at different grid positions no more than
+# 35 ms apart are one onset, the more confident staying, one position a chord; guitar and vocal
+# onsets all stay, however close. split_no_onset_gap has no gap at all.
+# The selector block repeats split's: `extends` replaces a key.
+name: split_onset_gap_piano
+extends: split
+description: split with the onset gap on the piano alone (the part charts of before guitar and vocals took theirs, 2026-12-12).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    heuristic:
+      hold_mode: replace
+      hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+      hold_replace_tiers: [easy]
+      hold_drum_classes: [kick]
+      hold_absorb: {easy: true}
+      tiers:
+        - {tier: easy, level: 2, nps: 1.875, max_divisor: 2}
+        - {tier: normal, level: 4, nps: 3.75, max_divisor: 2}
+        - {tier: hard, level: 7, nps: 6.25, max_divisor: 4}
+        - {tier: expert, level: 9, nps: 7.5, max_divisor: null}
+    keys:
+      rule: pattern
+      chord_share: {easy: 0.17, normal: 0.32, hard: 0.43, expert: 0.45}
+      weights: {balance: 2.4, one_hand: 1.2}
+    onset_gap_ms: {piano: 35}
+    onset_gap_keep: confidence
+    onset_gap_same_position: keep

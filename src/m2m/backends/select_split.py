@@ -157,6 +157,9 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    stays too: only an event at another position leaves (a part's notes at one grid position
    are one chord, and `flam_rate` counts only notes at different positions; DECISIONS,
    2026-12-12). So no two onsets that stay at different positions are 1 ms to `gap` apart.
+   Per part (0.13.1): a dict instrument -> `merge` or `keep`, a part it does not name merging;
+   a string is every part's (piano's chord tones are notes of one chord, a guitar or vocal
+   onset 1 to 35 ms after another on its position is the same note detected twice).
 A chord tone that a harder tier merged into another note on its lane (pitch-rank lanes put two
 pitches on one lane when its window holds more pitches) is merged in the easier tiers too, so
 the tiers nest by event (0.8.0).
@@ -259,7 +262,8 @@ class SplitSelector(SelectorBackend):
         #        its tier's part charts play there); without it the charts are 0.12.2's
         # 0.13.0: rule 7's `mix_pool` (the parts' on-grid events as whole-song taps) and
         #        `mix_heuristic`; without them the charts are 0.12.3's
-        version="0.13.0",
+        # 0.13.1: `onset_gap_same_position` per part (a dict); a string gives 0.13.0's charts
+        version="0.13.1",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -290,7 +294,8 @@ class SplitSelector(SelectorBackend):
         # (Basic Pitch's note confidence, then strength) or the nearest its grid position
         "onset_gap_keep": "first",
         # rule 13 (0.12.2): an onset on the grid position of a kept one near it: `merge` (it
-        # leaves and is named in that note) or `keep` (a chord tone; it stays)
+        # leaves and is named in that note) or `keep` (a chord tone; it stays); every part's,
+        # or (0.13.1) a dict instrument -> rule, a part not named merging
         "onset_gap_same_position": "merge",
         "late_window_tau_ms": 12.0,  # the lattice's tau
         "late_window_min_events": 16,  # fewer candidates: no lag measured, no window
@@ -384,6 +389,16 @@ class SplitSelector(SelectorBackend):
             params["time_basis"] = self.params["time_basis"]
         return params
 
+    def _same_position(self, inst: str) -> str:
+        """Rule 13's `onset_gap_same_position` for `inst`: a string is every part's; a dict
+        names a part's (0.13.1), and a part it does not name merges."""
+        same = self.params["onset_gap_same_position"]
+        rules = same if isinstance(same, dict) else {inst: same}
+        for v in rules.values():
+            if v not in ("merge", "keep"):
+                raise ValueError(f"onset_gap_same_position: {v!r} (merge or keep)")
+        return rules.get(inst, "merge")
+
     def _onset_gap(self, inst: str, evs: list[dict], eligible, tm: TempoMap, sr: int) -> dict:
         """Rule 13: the part's eligible events that leave its candidates, each mapped to the
         nearest onset that stays within the gap of it (event id -> event id)."""
@@ -393,9 +408,7 @@ class SplitSelector(SelectorBackend):
         keep = self.params["onset_gap_keep"]
         if keep not in ("first", "confidence", "grid"):
             raise ValueError(f"onset_gap_keep: {keep!r} (first, confidence or grid)")
-        same = self.params["onset_gap_same_position"]
-        if same not in ("merge", "keep"):
-            raise ValueError(f"onset_gap_same_position: {same!r} (merge or keep)")
+        same = self._same_position(inst)
         grid = self.params["time_basis"] == "grid"
 
         def judged(e: dict) -> int:
@@ -587,7 +600,7 @@ class SplitSelector(SelectorBackend):
                 row["onset_gap"] = {
                     "ms": float(p["onset_gap_ms"][inst]),
                     "keep": p["onset_gap_keep"],
-                    "same_position_rule": p["onset_gap_same_position"],
+                    "same_position_rule": self._same_position(inst),
                     "left_out": len(absorbed),
                     "same_position": sum(
                         by_id[a]["beat"] == by_id[k]["beat"] for a, k in absorbed.items()

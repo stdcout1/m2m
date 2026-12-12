@@ -1,9 +1,10 @@
 # `split` without split_v1's onset gap (rule 13): the part charts of before 2026-12-12, where
-# piano onsets 1 to 35 ms apart at different grid positions all stay (BENCHMARK.md rule 4).
+# piano, guitar and vocal onsets 1 to 35 ms apart all stay (BENCHMARK.md rule 4).
+# split_onset_gap_piano gives the piano's gap alone.
 # The selector block repeats split's: `extends` replaces a key.
 name: split_no_onset_gap
 extends: split
-description: split with every piano onset kept, however close (the part charts of before 2026-12-12).
+description: split with every piano, guitar and vocal onset kept, however close (the part charts of before 2026-12-12).
 select:
   backend: split_v1
   params:
