@@ -94,21 +94,133 @@ def test_the_gap_leaves_flams_out_and_keeps_chords(tmp_path):
     row = report["instruments"]["guitar"]["onset_gap"]
     n_flams = sum(1 for e in events if e["id"].endswith("f"))
     n_next = sum(1 for e in events if e["id"].endswith("n"))
-    assert row == {"ms": 35.0, "left_out": n_flams + n_next, "same_position": n_flams}
+    assert row == {
+        "ms": 35.0,
+        "keep": "first",
+        "same_position_rule": "merge",
+        "left_out": n_flams + n_next,
+        "same_position": n_flams,
+    }
     for c in _notes(gap, "guitar").values():
         assert all(not 1 <= g <= 35 for g in _gaps_ms(c, by_id)), c["id"]
         ids = {i for n in c["notes"] for i in (n["event"], *n.get("merged_events", []))}
         assert not any(i.endswith("n") for i in ids)  # another position: dropped
+        named = {m for n in c["notes"] for m in n.get("merged_events", [])}
         for n in c["notes"]:
             assert not n["event"].endswith(("f", "n"))  # no left-out event plays
             if n["event"] + "f" in by_id and not n["event"].endswith("c"):
-                assert n["event"] + "f" in n.get("merged_events", [])  # named, same position
+                assert n["event"] + "f" in named  # named on its position (root or chord tone)
     expert = _notes(gap, "guitar")["guitar.expert"]
     assert any(n["event"].endswith("c") for n in expert["notes"])  # chord tones stay notes
     # Other parts are untouched; the files still validate (tiers nest, links, I9).
     for inst in ("drums", "bass"):
         assert _notes(plain, inst) == _notes(gap, inst)
     assert validate(split_doc(gap, inp), strict=True) == []
+
+
+def test_the_most_confident_onset_of_a_group_stays(tmp_path):
+    """`onset_gap_keep: confidence`: where the second onset is the more confident it stays
+    and the first (with its chord tone) is named in its note; elsewhere the first stays.
+    Either way no two notes are 1 to 35 ms apart."""
+    events = []
+    for e in flammed():
+        if e["id"].endswith("f") and int(e["id"][-2]) % 2 == 0:
+            e = {**e, "confidence": 0.95}
+        events.append(e)
+    by_id = {e["id"]: e for e in events}
+    params = {**BASE, "onset_gap_ms": {"guitar": 35}, "onset_gap_keep": "confidence"}
+    charts, inp, report = run_split(tmp_path, events=events, params=params)
+    assert report["instruments"]["guitar"]["onset_gap"]["keep"] == "confidence"
+    expert = _notes(charts, "guitar")["guitar.expert"]
+    plays = {n["event"] for n in expert["notes"]}
+    named = {m for n in expert["notes"] for m in n.get("merged_events", [])}
+    louder = [e["id"] for e in events if e["id"].endswith("f") and e["confidence"] > 0.9]
+    assert louder and all(f in plays and f[:-1] in named for f in louder)
+    quiet = [e["id"][:-1] for e in events if e["id"].endswith("f") and e["confidence"] <= 0.9]
+    assert quiet and all(g in plays and g + "f" in named for g in quiet if g in plays | named)
+    for c in _notes(charts, "guitar").values():
+        assert all(not 1 <= g <= 35 for g in _gaps_ms(c, by_id)), c["id"]
+    with pytest.raises(ValueError):
+        run_split(tmp_path / "bad", events=events, params={**params, "onset_gap_keep": "x"})
+    assert validate(split_doc(charts, inp), strict=True) == []
+
+
+def _shift(e: dict, d: int, on_grid: bool) -> dict:
+    return {
+        **e,
+        "sample": e["sample"] + d,
+        "raw_sample": e["raw_sample"] + d,
+        "residual_samples": e["residual_samples"] + d,
+        "on_grid": on_grid,
+    }
+
+
+def test_the_onset_nearest_the_grid_stays(tmp_path):
+    """`onset_gap_keep: grid`: where a note comes 25 ms early (off the grid) and its second
+    onset is on the grid, the second stays; elsewhere the note on the grid stays and its flam,
+    25 ms late, goes. `first` keeps the early note."""
+    d = 25 * MS
+    events = []
+    for e in flammed():
+        if e["stem"] == "guitar" and e["id"][-1] == "3":  # each bar's fourth note
+            e = _shift(e, -d, False)
+        elif e["stem"] == "guitar" and e["id"].endswith("3f"):
+            e = _shift(e, -d, True)
+        events.append(e)
+    events.sort(key=lambda e: (e["sample"], e["id"]))
+    by_id = {e["id"]: e for e in events}
+    early = [i for i, e in by_id.items() if e["stem"] == "guitar" and i[-1] == "3"]
+
+    def expert(keep):
+        params = {**BASE, "onset_gap_ms": {"guitar": 35}, "onset_gap_keep": keep}
+        charts, inp, _ = run_split(tmp_path / keep, events=events, params=params)
+        return charts, inp, {n["event"] for n in _notes(charts, "guitar")["guitar.expert"]["notes"]}
+
+    charts, inp, plays = expert("grid")
+    assert not any(g in plays for g in early)
+    assert any(g + "f" in plays for g in early)
+    assert not any(i.endswith("f") and i[:-1] not in early for i in plays)
+    for c in _notes(charts, "guitar").values():
+        assert all(not 1 <= g <= 35 for g in _gaps_ms(c, by_id)), c["id"]
+    assert validate(split_doc(charts, inp), strict=True) == []
+    _c, _i, first = expert("first")
+    assert any(g in first for g in early) and not any(g + "f" in first for g in early)
+
+
+def test_keep_leaves_one_position_as_a_chord(tmp_path):
+    """`onset_gap_same_position: keep`: a second onset on its note's grid position (the
+    fixture's flams, 25 ms late) is a chord tone and stays; the note on the next 16th, within
+    35 ms of both, leaves. No two notes at different positions are 1 to 35 ms apart."""
+    events = flammed()
+    by_id = {e["id"]: e for e in events}
+    params = {**BASE, "onset_gap_ms": {"guitar": 35}, "onset_gap_same_position": "keep"}
+    charts, inp, report = run_split(tmp_path, events=events, params=params)
+    row = report["instruments"]["guitar"]["onset_gap"]
+    assert row["same_position_rule"] == "keep"
+    assert row["same_position"] == 0
+    assert row["left_out"] == sum(1 for e in events if e["id"].endswith("n"))
+    for c in _notes(charts, "guitar").values():
+        ids = {i for n in c["notes"] for i in (n["event"], *n.get("merged_events", []))}
+        assert not any(i.endswith("n") for i in ids), c["id"]
+        on = sorted((by_id[n["event"]]["sample"], by_id[n["event"]]["beat"]) for n in c["notes"])
+        for (sa, ba), (sb, bb) in zip(on, on[1:], strict=False):
+            assert not (1 <= (sb - sa) / MS <= 35 and ba != bb), c["id"]
+    # the flams stay candidates: expert plays as many as without the gap (its chord cap and
+    # tier choice leave a few out either way)
+    plain, _inp, _r = run_split(tmp_path / "plain", events=events, params=BASE)
+    flams = [e["id"] for e in events if e["id"].endswith("f")]
+
+    def played(cs):
+        ex = _notes(cs, "guitar")["guitar.expert"]
+        plays = {i for n in ex["notes"] for i in (n["event"], *n.get("merged_events", []))}
+        return sum(f in plays for f in flams)
+
+    assert played(charts) >= played(plain) > 0.9 * len(flams)
+    with pytest.raises(ValueError):
+        run_split(
+            tmp_path / "bad", events=events, params={**params, "onset_gap_same_position": "x"}
+        )
+    assert validate(split_doc(charts, inp), strict=True) == []
 
 
 def test_on_the_grid_a_position_is_one_time(tmp_path):
@@ -130,13 +242,27 @@ def test_without_the_option_nothing_changes(tmp_path):
     assert "onset_gap" not in a[2]["instruments"]["guitar"]
 
 
-@pytest.mark.parametrize("gap", [20, 35])
-def test_the_profiles_set_the_gap_on_the_pitched_parts_only(gap):
-    """split_onset_gap20/35 are split with the gap on bass, guitar, piano and vocals; split
+@pytest.mark.parametrize(
+    "name,gap,keep,same",
+    [
+        ("split_onset_gap20", 20, None, None),
+        ("split_onset_gap35", 35, None, None),
+        ("split_onset_gap35_confident", 35, "confidence", None),
+        ("split_onset_gap35_grid", 35, "grid", None),
+        ("split_onset_gap35_confident_chords", 35, "confidence", "keep"),
+        ("split_onset_gap35_grid_chords", 35, "grid", "keep"),
+    ],
+)
+def test_the_profiles_set_the_gap_on_the_pitched_parts_only(name, gap, keep, same):
+    """The gap profiles are split with the gap on bass, guitar, piano and vocals; split
     itself keeps every onset (the default goes in on rule 2's result)."""
     assert SplitSelector.defaults["onset_gap_ms"] == {}
+    assert SplitSelector.defaults["onset_gap_keep"] == "first"
+    assert SplitSelector.defaults["onset_gap_same_position"] == "merge"
     s = load_profile("split").select.params
     assert "onset_gap_ms" not in s
-    p = load_profile(f"split_onset_gap{gap}").select.params
+    p = load_profile(name).select.params
     assert p.pop("onset_gap_ms") == dict.fromkeys(("bass", "guitar", "piano", "vocals"), gap)
+    assert p.pop("onset_gap_keep", None) == keep
+    assert p.pop("onset_gap_same_position", None) == same
     assert p == s

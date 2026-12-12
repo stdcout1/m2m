@@ -758,6 +758,202 @@
       }
     },
     {
+      "id": "keys",
+      "package": "keys/package",
+      "expect": "ok",
+      "why": "golden export of tests/fixtures/beatmap/keys/chart.json",
+      "maps": {
+        "full.easy": {
+          "notes": 9,
+          "holds": 2,
+          "lane_count": 4,
+          "core_sha256": "3cc294f8d4e31806f01580e3e9de07cc8f2a8c81276f7871185daab17c04ba71"
+        },
+        "full.normal": {
+          "notes": 12,
+          "holds": 2,
+          "lane_count": 4,
+          "core_sha256": "c387c3f6d41743c0db0fb3cd7d0386d44f743be5181630f015cbedd0026cb9c6"
+        },
+        "full.hard": {
+          "notes": 21,
+          "holds": 3,
+          "lane_count": 4,
+          "core_sha256": "f2ddd92a802662f727e31727611bf9490339ebbebaf1997d0dbb3ec4a12afe52"
+        },
+        "full.expert": {
+          "notes": 29,
+          "holds": 1,
+          "lane_count": 4,
+          "core_sha256": "9940bdd6f91a8b664a148c2d5f2c2729c48529378de82e6ed79c5ba21da63616"
+        },
+        "drums.easy": {
+          "notes": 8,
+          "holds": 0,
+          "lane_count": 5,
+          "core_sha256": "dbff2d22d59554d4a54315ee4f71bab9c3b7bc7972b529735914fc7b41c62664"
+        },
+        "drums.normal": {
+          "notes": 19,
+          "holds": 0,
+          "lane_count": 5,
+          "core_sha256": "9cb9d53c877353a05a9d6b1a7fc4383b2d2d42c65f5b1f329f0767c6b0aa449c"
+        },
+        "drums.hard": {
+          "notes": 24,
+          "holds": 1,
+          "lane_count": 5,
+          "core_sha256": "71b095f8b618d42174f0f9440ea5e97a7f68d3a245c20617bac97a3f5a17a7de"
+        },
+        "drums.expert": {
+          "notes": 28,
+          "holds": 0,
+          "lane_count": 5,
+          "core_sha256": "ba647bad7a02de4cce38f07604789f6bd4d39adb0f751a299b76409abee2bc2b"
+        },
+        "drums.kick.easy": {
+          "notes": 5,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "483e3dddefaddb3289279e6eab644f464340cf4de9d02c4f381c9955d9a6458d"
+        },
+        "drums.kick.normal": {
+          "notes": 5,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "483e3dddefaddb3289279e6eab644f464340cf4de9d02c4f381c9955d9a6458d"
+        },
+        "drums.kick.hard": {
+          "notes": 5,
+          "holds": 1,
+          "lane_count": 1,
+          "core_sha256": "b21a4a31899b2428db7c30abb95110d3b9fbd67554ddb52b8e83d5490cc784e0"
+        },
+        "drums.kick.expert": {
+          "notes": 5,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "483e3dddefaddb3289279e6eab644f464340cf4de9d02c4f381c9955d9a6458d"
+        },
+        "drums.snare.easy": {
+          "notes": 3,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "62bd20063e9600eaf727418a2ab84535086ff0bc9d03bd6f12d87688cbd2299e"
+        },
+        "drums.snare.normal": {
+          "notes": 4,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "f3ee79d78af3cc44b79c54a8726ceaa3f097e1b1d4c349c8f41e568e34e51fcc"
+        },
+        "drums.snare.hard": {
+          "notes": 4,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "f3ee79d78af3cc44b79c54a8726ceaa3f097e1b1d4c349c8f41e568e34e51fcc"
+        },
+        "drums.snare.expert": {
+          "notes": 4,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "f3ee79d78af3cc44b79c54a8726ceaa3f097e1b1d4c349c8f41e568e34e51fcc"
+        },
+        "drums.hihat.easy": {
+          "notes": 0,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "drums.hihat.normal": {
+          "notes": 10,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "1e6a1b1e5ed2c667aa4833ae7b88013da6fddfccd5dc65644b417ba07ffec94c"
+        },
+        "drums.hihat.hard": {
+          "notes": 15,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "d1b565c01f4b5bbf513383881986358abf878b20e42640a3aa83020761b12c1c"
+        },
+        "drums.hihat.expert": {
+          "notes": 19,
+          "holds": 0,
+          "lane_count": 1,
+          "core_sha256": "9f3bf385feba1dd41b93a067d3c5391a0b04a8ada9ea77fb9ee090122dce41ca"
+        },
+        "bass.easy": {
+          "notes": 2,
+          "holds": 0,
+          "lane_count": 3,
+          "core_sha256": "2539729a8a90836a2fcf2eab3334b96f14e910edbfaf4fbe01a0d2fc4642a9ea"
+        },
+        "bass.normal": {
+          "notes": 3,
+          "holds": 0,
+          "lane_count": 4,
+          "core_sha256": "22a5bd178afeb901ad6e82b2e43caa577e8776d16d8dcb73219a331d1b5083c7"
+        },
+        "bass.hard": {
+          "notes": 6,
+          "holds": 5,
+          "lane_count": 5,
+          "core_sha256": "197500f94425357501178765bf1b47da6142609d37a22def007df1f0df6ddf7a"
+        },
+        "bass.expert": {
+          "notes": 10,
+          "holds": 5,
+          "lane_count": 5,
+          "core_sha256": "27b9cc5dbbefdae629212570dbd7f0618368dcf7dbe2ff5d050a748328e5f9ea"
+        },
+        "vocals.easy": {
+          "notes": 3,
+          "holds": 2,
+          "lane_count": 1,
+          "core_sha256": "630a52dd51595101c5c44dc978ac87b06840d98a9e1ed2c62f825588818897d4"
+        },
+        "vocals.normal": {
+          "notes": 5,
+          "holds": 2,
+          "lane_count": 1,
+          "core_sha256": "2cdc09b8d0d4ca2d02c3a2c42cabfd7b0bafd99f19e1b522099976a34408bb11"
+        },
+        "vocals.hard": {
+          "notes": 8,
+          "holds": 5,
+          "lane_count": 1,
+          "core_sha256": "e9bb5bf58d8759ad82da98189cea91e3f559ccec90d5c015760de7fd1e731dc4"
+        },
+        "vocals.expert": {
+          "notes": 10,
+          "holds": 5,
+          "lane_count": 1,
+          "core_sha256": "59719d1d630f92e8680043cec4a6a77ee58b9b1ab1bdb43d5c358905bfe72d9e"
+        }
+      },
+      "links": 131,
+      "pitch": {},
+      "sync": {
+        "bass": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "drums": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "full": {
+          "reference": "attack_start",
+          "bias_ms": 0
+        },
+        "vocals": {
+          "reference": "perceptual_attack",
+          "bias_ms": 0
+        }
+      }
+    },
+    {
       "id": "future_minor",
       "package": "cases/future_minor",
       "expect": "ok",
