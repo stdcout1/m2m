@@ -47,6 +47,7 @@ def main() -> None:
     )
     ap.add_argument("--families", help="score only these families (a search's objective, gates)")
     ap.add_argument("--modes", help="the human charts' modes, over the set's (run.SET_MODES)")
+    ap.add_argument("--ids", type=Path, help="only these item ids (one per line)")
     a = ap.parse_args()
     families = run.load_families()
     spec = read_json(a.spec) if a.spec else None
@@ -65,6 +66,9 @@ def main() -> None:
     items = [
         i for i in index["items"] if i["id"] in runs and (a.split == "all" or i["split"] == a.split)
     ]
+    if a.ids:
+        keep = set(a.ids.read_text().split())
+        items = [i for i in items if i["id"] in keep]
     if a.items:
         items = items[: a.items]
     variants = a.variants.split(",")
