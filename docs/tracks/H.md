@@ -1,6 +1,174 @@
 # Track H: human-made charts as a closeness target
 
-Status, 2026-12-11. The track's brief: `tracks/H-human-charts.md`.
+Status, 2026-12-12. The track's brief: `tracks/H-human-charts.md`.
+
+## Deliverable 4: the ladder and 4-key searches (train songs), and the next table
+
+On main 6099cfe: C's version 7 default (4 keys, `pattern`) and E's version 5. Every run was
+refreshed on this code; the stems are cached, so nothing was separated again.
+
+**The search.**
+- **Songs:** train only.
+  - osu!mania 4K: 23 songs, the target (the human: "feel like osu!mania 4K");
+  - StepMania: 22 songs, reported beside;
+  - BMS: 10 songs, for the timing gate on exact keysound truth.
+- **Variants:** each is the default profile with selector settings over it, replayed on the
+  cached runs (`m2m.replay`), so no time moves and no event is made.
+  - Specs: `scripts/track_h/search_specs.py` writes `shared/results/H/search_specs/*.json`.
+  - Scoring: `scripts/track_h/scorecard.py --spec`.
+  - Tables: `scripts/track_h/search_table.py` (objective and gates against the default, paired
+    by song).
+- **Gates,** as in the plan: the variant may not be worse than the default with the paired
+  interval excluding zero on any of these:
+  - keysound timing p95 and precision at 10 ms (BMS);
+  - `flam_rate`;
+  - gap violations;
+  - hard violations;
+  - `tier_order_ok`.
+- **Results:** `shared/results/H/scorecard/search/<search>/<set>/`. The final table is under
+  `final2/`.
+
+### The winner (both searches; every gate passed on all three sets)
+
+| setting | default | winner |
+|---|---|---|
+| whole-song tier targets (heuristic_v1 `tiers`, notes per second; easy / normal / hard / expert) | 1.5 / 3 / 5 / 7.5 | 1.875 / 3.75 / 6.25 / 7.5 |
+| `keys.chord_share` (easy / normal / hard / expert) | 0.15 / 0.2 / 0.25 / 0.3 | 0.17 / 0.32 / 0.43 / 0.45 (the osu! band's middle) |
+| `keys.max_keys` | 2 / 2 / 3 / 3 | unchanged |
+| `keys.weights` (over `pattern`'s) | balance 0.6, one_hand 0.6 | balance 2.4, one_hand 1.2 |
+
+The spec is `shared/results/H/search_specs/final2.json`, variant `win_keys_e7.5`. The part maps
+are unchanged: replays compared chart by chart.
+
+**The winner minus the default, paired by song** (bold: the interval excludes zero):
+
+| key | osu!mania 4K (23) | StepMania (22, beside) | BMS (10) |
+|---|---|---|---|
+| closeness F1 50 ms, by density (headline) | +0.002 [−0.002, +0.006] | **−0.010** [−0.017, −0.004] | +0.001 |
+| closeness F1 50 ms, by name | **+0.021** [+0.014, +0.029] | **−0.009** | +0.000 |
+| `ladder_log_err` | **−0.078** [−0.104, −0.054] | **+0.049** | −0.001 |
+| difficulty headline | **+0.007** | **−0.062** | **−0.003** |
+| musicality headline | **+0.025** [+0.011, +0.041] | 0.000 | +0.001 |
+| `chord_share` band score | **+0.027** [+0.019, +0.034] | **−0.043** | (7 keys: not comparable) |
+| `hand_balance` band score | +0.017 [−0.041, +0.078] | −0.013 | (not comparable) |
+| `anchor_rate`, `jack_rate` band scores | **+0.002**, 0 (inside the band before and after) | 0, 0 | |
+| lane contour agreement / reversal rate | +0.006 / −0.010 | −0.010 / +0.016 | **+0.061** / −0.046 |
+| lane repeat agreement | **−0.092** [−0.212, −0.011] | −0.018 | **+0.071** |
+| overall (equal weights) | **+0.007** (0.864 → 0.870) | **−0.015** (0.909 → 0.895) | −0.001 |
+| gates: timing p95, flams, gaps, hard, tier order | equal or better | equal, except `tier_order_ok` −0.136 [−0.273, 0.000] (not clear: 3 more songs of 22) | p95 4.98 against 5.25 ms; the rest equal |
+
+**The winner's 4-key charts on osu!** (default → winner; easy / normal / hard / expert):
+
+| key | values | osu! train band |
+|---|---|---|
+| `chord_share` | 0.14 → 0.15 / 0.19 → 0.27 / 0.23 → 0.36 / 0.27 → 0.36 | 0.02–0.26 / 0.14–0.34 / 0.29–0.50 / 0.26–0.58 |
+| `anchor_rate` | 0 / 0 / 0.7 → 1.1 / 2.9 → 3.3 | 0 / 0–2.5 / 0–17.8 / 3.6–29.4 |
+| `jack_rate` | 0 / 0 / 0 / 0.03 → 0.07 | 0 / 0 / 0–2.5 / 0–11.2 |
+| `hand_balance` | 0.92 → 0.94 / 0.95 → 0.96 / 0.96 → 0.96 / 0.96 → 0.96 | 0.91–0.96 / 0.94–0.97 / 0.95–0.98 / 0.95–0.98 |
+
+**The costs:**
+- **Lane repeats on osu!:** where the human chart repeats a lane, ours stays less often (0.12
+  → 0.03). More chords give a repeated sound another lane.
+- **StepMania:** its charts are sparser at easy, use fewer chords (under 16 %) and less even
+  hands. The two games disagree; StepMania is reported, not targeted.
+
+### The ladder search
+
+1. **C's ladder** (heuristic_v1 `ladder`: easy at `easy_nps`, expert every eligible position,
+   the middle bent by `curve`). Grids: `easy_nps` 0.75 to 1.5 and `curve` 0.25 to 1.25.
+   It loses on osu! and on BMS at every setting, clearly. On osu! with easy 1, curve 0.6:
+   - ladder error +0.22;
+   - closeness by name −0.07;
+   - difficulty −0.13;
+   - musicality −0.04.
+
+   On StepMania it fixes easy (1.62 → 1.06× the human) and the spread (band score 0.82 →
+   1.00), but its middle tiers fall to 0.70 to 0.76× the human, and no curve lowers the
+   ladder error clearly. Curve 0.25 loses the tier-order gate. Its sparse easy is
+   StepMania's, not osu!'s.
+2. **osu!'s charts are denser than ours at every tier:** 0.55 / 0.61 / 0.66 / 0.62 of their
+   onsets. Their spread is narrower (band 0.70 to 1.33 against StepMania's 1.10 to 2.02).
+   - So the default's fixed targets were scaled (×1.25, ×1.5, ×2, expert at its target or at
+     every eligible position).
+   - ×1.25 is the largest scale that keeps osu!'s spread inside its band. It also loses no
+     gate on StepMania: ×1.5 and ×2 lose `tier_order_ok` there.
+   - Expert scaled took onsets under 35 ms apart on three songs (gap violations, all in
+     expert). Kept at 7.5, it gives the same gains with no gap violation (`final2`).
+3. **Expert cannot reach the human density.** Expert is 0.63× osu!'s, 0.71× StepMania's and
+   0.49× BMS's, under any setting. It already takes nearly every eligible position.
+   - The whole-song pool is the lattice's own events (heuristic_v1 on the grid, confidence ≥
+     0.5), without the split-only events of the parts.
+   - The event ceiling (recall at 50 ms 0.97) says the onsets are there.
+   - This is the largest closeness gap left, and it is upstream of every setting searched here
+     (for track C: a denser eligible pool for the whole-song charts).
+
+### The 4-key search (`pattern`, toward osu!mania 4K)
+
+- **The default `pattern` was already inside osu!'s band** for jacks, anchors and flams. Its
+  chords were at or under the band's bottom at hard and expert.
+- **Stage 1** (`keys1`): the chord caps (C's, the band's middle, its top, free) by `max_keys`
+  (2/2/3/3, 2/3/3/4).
+  - The middle caps bring chord share into the band: band score 0.94 → 0.97, clear.
+  - The top caps and free chords overshoot at easy.
+  - `max_keys` changes nothing: chords are limited by the sounds a note merges, not by the
+    cap.
+  - Hand balance dropped (−0.06, clear).
+- **Stage 2** (`keys2`, over the ladder winner): `balance` 0.6 / 1.2 / 2.4 by `one_hand` 0.6 /
+  1.2 by `direction` 0.3 / 1.0.
+  - Balance 2.4 with one_hand 1.2 restores the hand balance (+0.03 over the ladder winner)
+    and keeps the contour.
+  - A higher `direction` weight lowers the hand balance and the contour.
+
+### Clips for the human (osu! train songs; the coordinator or C cuts them)
+
+Default against the winner (`final2.json`, `win_keys_e7.5`). Windows from
+`scripts/track_h/clip_windows.py`. The work dirs are under `shared/cache/track_h/work_osu/`.
+
+| # | work dir | tier | window | what changes | listen for |
+|---|---|---|---|---|---|
+| 1 | `9d5781cddb5fe084` | normal | 14.6–29.6 s | 45 → 60 positions, 57 → 76 notes | Is normal still normal with a quarter more notes and some chords? |
+| 2 | `357d2df746e44d49` | hard | 19.1–34.1 s | 87 → 110 positions, 112 → 172 notes | Do the added chords land on accents, as osu! hard does? |
+| 3 | `f9c2b2ab5d947cee` | expert | 27.4–42.4 s | the same 91 positions, 128 → 147 notes | The chords and lanes alone: chords where several sounds hit. |
+| 4 | `41f60d42a8516530` | expert | 33.3–48.3 s | the same 175 notes, lanes moved | The lanes alone: the hands even. |
+
+### The instrument headline (Clone Hero, 10 train songs, the default)
+
+Results: `shared/results/H/scorecard/tier_h_ch/20261212T055629Z_25699df.json`. Groups:
+`scripts/track_h/ch_groups.py`. Of the 10 songs, 3 have their sync more than 5 ms off and 2 are
+Harmonix-credited.
+
+| | all (10) | in sync (7), 5 and 10 ms only | Harmonix (2) | others (8) |
+|---|---|---|---|---|
+| instrument headline | 0.66 [0.61, 0.72] | 0.66 | 0.67 | 0.66 |
+| drums F1 5 / 10 / 50 ms | 0.46 / 0.63 / 0.81 | 0.59 / 0.75 | 0.37 / 0.63 / 0.78 | 0.48 / 0.63 / 0.81 |
+| bass F1 50 ms | 0.46 | | 0.40 | 0.48 |
+| guitar F1 50 ms | 0.44 | | 0.52 | 0.42 |
+| vocals F1 50 ms | 0.51 | | 0.37 | 0.54 |
+| drum pad agreement / recall | 0.85 / 0.85 | 0.87 / 0.86 | 0.84 / 0.93 | 0.85 / 0.84 |
+| vocal pitch: voicing F1 / cents | 0.67 / 42 | 0.69 / 46 | 0.67 / 91 | 0.67 / 30 |
+
+- The drums are the parts closest to the human charts.
+- At 5 ms the off-sync songs pull the drums' F1 from 0.59 to 0.46, as the decision expected.
+- The Harmonix group is 2 songs: too few to read.
+
+### Done from the coordinator's decisions
+
+- **`flam_rate`:** notes at one grid position (equal exact beats) on a chart with lanes are
+  one chord, whatever their measured spread. On one lane, or with a beat unknown (osu!), the
+  times decide. Its corruptions now move a note's beat when they mean a flam, and keep it when
+  they mean a chord. The tests pass (b0df5bd).
+- **BMS** pairs single play (5 and 7 keys) only. `--modes` scores the 14-key and 9-button
+  charts apart (ee99cb7).
+- **Clone Hero:** with and without the off-sync songs at 5 and 10 ms; the Harmonix group
+  apart; the vocal chart paired by density (`ch_groups.py`).
+
+### Not done yet
+
+- **C's `onset_gap_ms` against `flam_rate`:** the third search, next.
+- **Held out:** once these settings are accepted.
+- **The queue:** 30 of 42 osu! train songs are separated. The 7 separated during the rebase ran
+  on the old code and get a cheap refresh (no separation) before they are scored. Then come the
+  osu! held-out songs and the rest of BMS and Clone Hero, one song per lock hold.
 
 ## Deliverable 3: the first scorecard table (all families; 22 StepMania songs, BMS timing)
 
@@ -486,43 +654,20 @@ It ends with four questions for the human:
     kept for its table.
 - **Running,** one song at a time under the heavy lock (`scripts/track_h/run_items.py`, with a
   30 s yield after each separation):
-  - done: the StepMania train songs (22, on main 78c221c's default);
-  - running: the BMS train songs (8 of 10);
-  - next: 10 Clone Hero train songs, then the 42 osu! songs, then the rest of BMS and Clone
-    Hero.
+  - done: StepMania train (22), BMS train (10), Clone Hero train (10), osu! train (30 of 42);
+    all refreshed on main 6099cfe except 7 osu! songs;
+  - next: the rest of osu! train, then osu! held out, then the rest of BMS and Clone Hero.
 - **osu!:** `tier_h_osu` (60 songs), built content-blind from `shared/datasets/osu/` (above).
 
-## Questions from the scorecard (deliverable 3)
+## Questions from deliverable 4, for the coordinator
 
-1. **Which game should the 4-key chart feel like?** StepMania's chord share stays under 16 %
-   and falls with the tier; osu!mania 4K's rises to 24 to 65 % at expert. `pattern`'s tuning
-   needs one band as its target (the other reported beside it), or a choice per tier.
-2. **Drum flams:** each drum piece is timed on its own band, so one beat's chord lands a few
-   ms apart. Should the exporter or the lattice merge them?
-3. **Equal weights tie every variant (0.86 on StepMania).** Keep them and decide by the
-   headlines and gates, as the plan says, or weight timing and playability as gates?
+1. **The winner** (osu!'s gains; StepMania's losses reported beside): take it to the human with
+   the four clips above? If the human accepts it, it goes to track C as default settings, and
+   I score the held-out songs before it lands.
+2. **The expert pool** (for track C): the whole-song expert reaches only 0.49 to 0.71 of the
+   human expert densities, because the pool is the lattice's own on-grid events. A denser pool
+   (the parts' events, as the derived charts use) is the largest closeness gap left, and it
+   is not a setting this search can reach.
 
-## Questions from the sets, for the coordinator
-
-From [H/bms.md](H/bms.md):
-1. Timing truth: the note's sample or its keysound's attack? My suggestion is the sub-agent's:
-   samples for closeness, attacks for timing keys.
-2. Should the 7 charts left out for tempo tricks get renders of their own?
-3. Which BMS modes count for density and tier matching (14-key and 9-button)?
-
-From [H/ch.md](H/ch.md):
-
-4. Keep the 6 Harmonix-credited songs (official Rock Band charts shared on Chorus Encore)?
-   I would keep them, as the most careful charts, and report them as their own group.
-5. Drop the 5 and 10 ms keys for the 10 items whose own sync is more than 5 ms off, or report
-   with and without?
-6. One vocal chart per song: pair it with each of our vocal tiers by density?
-
-Contract diffs, for main: **final**, in [H/contract.diff](H/contract.diff). It applies cleanly
-to main's `bench/result.schema.json` and `bench/BENCHMARK.md` (`git apply --check`):
-- track and tier `H` in the result schema;
-- a "Tier H" dataset section after Tier C;
-- the `ref_f1_25ms` row replaced by the `close_*` keys;
-- a "Closeness to human charts (Tier H)" section with the key table.
-
-When it lands, `src/m2m/bench.py:224`, which writes `ref_f1_25ms: None`, should drop that key.
+The questions from deliverable 3 and from the sets are answered (docs/DECISIONS.md,
+2026-12-12) and applied above. The contract diff is on main (1b8f3dc).
