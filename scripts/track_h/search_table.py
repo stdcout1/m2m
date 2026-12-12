@@ -2,7 +2,7 @@
 
 Usage: python scripts/track_h/search_table.py SEARCH RESULTS.json [RESULTS.json ...] [--out F]
 
-SEARCH is `ladder`, `keys`, `gap_guitar` or `gap_vocals`; each results file is one set's scorecard of the search
+SEARCH is `heldout`, `ladder`, `keys`, `gap_guitar` or `gap_vocals`; each results file is one set's scorecard of the search
 (scripts/track_h/scorecard.py --spec). Every measure is per song (a mean over the song's tiers
 or pairs), with a 95 % bootstrap interval over songs; differences from the default are paired
 by song. A gate fails where the variant is worse than the default and the paired interval
@@ -202,7 +202,50 @@ def gap_measures(inst: str) -> list:
     ]
 
 
+# The held-out ranking: the frozen candidates against the default, every tolerance, the
+# headlines, the 4-key band scores and every gate.
+HELDOUT = [
+    *[
+        (
+            f"closeness F1 {ms} ms (density)",
+            key(f"close_f1_{ms}ms", pairing="density", **WHOLE_PAIR),
+            "up",
+            ms == 50,
+        )
+        for ms in (5, 10, 20, 50)
+    ],
+    ("closeness F1 50 ms (name)", key("close_f1_50ms", pairing="name", **WHOLE_PAIR), "up", False),
+    (
+        "precision 50 ms (density)",
+        key("close_precision_50ms", pairing="density", **WHOLE_PAIR),
+        "info",
+        False,
+    ),
+    (
+        "recall 50 ms (density)",
+        key("close_recall_50ms", pairing="density", **WHOLE_PAIR),
+        "info",
+        False,
+    ),
+    ("ladder_log_err", key("ladder_log_err", kind="ladder"), "down", False),
+    *[(f"ladder_ratio_{t}", key(f"ladder_ratio_{t}", kind="ladder"), "one", False) for t in TIERS],
+    ("difficulty headline (sr_1lane band)", headline("difficulty"), "up", False),
+    ("musicality headline", headline("musicality"), "up", False),
+    ("overall (equal weights)", overall, "up", False),
+    *[(f"{k}, band score", band_of(k), "up", False) for k in LANE_KEYS],
+    ("tier_order_ok", key("tier_order_ok", kind="ladder"), "up", True),
+    ("flam_rate (whole)", key("flam_rate", **WHOLE_CHART), "down", True),
+    ("gap_violations_per_min (whole)", key("gap_violations_per_min", **WHOLE_CHART), "down", True),
+    ("hard_ok (whole)", hard_ok, "up", True),
+    ("keysound_timing_p95_ms", key("keysound_timing_p95_ms", **WHOLE_CHART), "down", True),
+    *[
+        (f"keysound_precision_{ms}ms", key(f"keysound_precision_{ms}ms", **WHOLE_CHART), "up", True)
+        for ms in (5, 10, 20, 50)
+    ],
+]
+
 SEARCHES = {
+    "heldout": HELDOUT,
     "ladder": LADDER,
     "keys": KEYS,
     "gap_guitar": gap_measures("guitar"),
