@@ -250,6 +250,25 @@ def test_flam_definition():
         "f", "human", SR, np.array([0, ms // 2]), np.full(2, -1), np.array([0, 1]), n_lanes=4
     )
     assert P.flams(chord, song_for(chord))["flam_rate"] == 0
+    # Two lanes at one grid position 10 ms apart are a chord; at two positions, a flam.
+    spread = core.Notes(
+        "f",
+        "ours",
+        SR,
+        np.array([0, 10 * ms]),
+        np.full(2, -1),
+        np.array([0, 1]),
+        n_lanes=4,
+        beat=[Fraction(4), Fraction(4)],
+    )
+    assert P.flams(spread, song_for(spread))["flam_rate"] == 0
+    spread.beat = [Fraction(4), Fraction(4) + Fraction(1, 48)]
+    assert P.flams(spread, song_for(spread))["flam_rate"] == pytest.approx(50.0)
+    spread.beat = [Fraction(4), None]  # unknown beat: the times decide
+    assert P.flams(spread, song_for(spread))["flam_rate"] == pytest.approx(50.0)
+    one = laneless(spread)  # on one lane every pair counts, beats or not
+    one.beat = [Fraction(4), Fraction(4)]
+    assert P.flams(one, song_for(one))["flam_rate"] == pytest.approx(50.0)
     # Without lanes any two onsets 1 to 35 ms apart flam; 35 ms is in, 36 ms out.
     free = laneless(
         core.Notes(
@@ -421,9 +440,12 @@ def test_flam_corruptions_synthetic():
     base = P.flams(n, song)
     assert base["flam_rate"] == 0
     assert P.flams(corrupt.shift(n, 30), song) == base
-    assert P.flams(P.jitter(n, 20), song)["flam_rate"] > base["flam_rate"]
-    split = P.flams(P.split_chords(n, 10), song)
+    assert P.flams(P.jitter(n, 20, keep_beats=False), song)["flam_rate"] > base["flam_rate"]
+    split = P.flams(P.split_chords(n, 10, keep_beats=False), song)
     assert split["flam_rate"] > 0 and split["flam_rate"] == split["flam_rate_10_20ms"]
+    # One grid position is one chord, whatever the measured spread (coordinator, 2026-12-12).
+    assert P.flams(P.split_chords(n, 10), song) == base
+    assert P.flams(P.jitter(n, 20), song)["flam_rate"] == base["flam_rate"]
     free = laneless(n)
     for gap, key in (
         (3, "flam_rate_1_5ms"),
@@ -515,8 +537,9 @@ def test_hard_limits_corruptions_real(sm_charts, bms_chart, ours_doc):
 def test_flam_corruptions_real(sm_charts, ours_doc):
     for n, song in sm_charts[:3]:
         base = P.flams(n, song)["flam_rate"]
-        assert P.flams(P.split_chords(n, 10), song)["flam_rate"] > base
-        assert P.flams(P.jitter(n, 20), song)["flam_rate"] > base
+        assert P.flams(P.split_chords(n, 10, keep_beats=False), song)["flam_rate"] > base
+        assert P.flams(P.split_chords(n, 10), song)["flam_rate"] == base
+        assert P.flams(P.jitter(n, 20, keep_beats=False), song)["flam_rate"] > base
         assert P.flams(corrupt.shift(n, 15), song)["flam_rate"] == base
     n, song = _ours(ours_doc, "expert")  # whole-song, no lanes
     assert not P.has_lanes(n)
@@ -530,7 +553,9 @@ def test_flam_corruptions_real(sm_charts, ours_doc):
         assert P.flams(corrupt.double(n, gap_ms=gap), song)[key] > base[key]
     d, dsong = _ours(ours_doc, "drums.expert")
     assert P.flams(corrupt.shift(d, 60), dsong) == P.flams(d, dsong)
-    assert P.flams(P.split_chords(d, 10), dsong)["flam_rate"] > P.flams(d, dsong)["flam_rate"]
+    d_base = P.flams(d, dsong)["flam_rate"]
+    assert P.flams(P.split_chords(d, 10, keep_beats=False), dsong)["flam_rate"] > d_base
+    assert P.flams(P.split_chords(d, 10), dsong)["flam_rate"] <= d_base
 
 
 def test_gap_corruptions_real(sm_charts, ours_doc):
