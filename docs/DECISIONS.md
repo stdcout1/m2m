@@ -1138,3 +1138,23 @@ lower confidence floor add flams or keysound misses, and are not proposed. Track
 clips 5 to 7, and the human decides.
 
 **`keys.voices: position`** is not proposed: over `win_mix` it adds nothing clear.
+
+## Version 2: the denser whole-song pool in the default (2026-12-12)
+
+The human heard clips 5 to 7 (`ear_check/2026-12-12/osu_pool/`). The first cut buried the clicks
+under the loud osu! masters, so they were re-rendered with the music 15 dB down, plus clicks-only
+files. The human answered: **"the two experts are amazing, make them as defaults. the hard is
+still hard, just with some much needed needed new notes at the start. good job this is good make
+it the default"**.
+
+So `split` sets `mix_pool: parts` (split_v1 0.13.0). Each charted part's split-only onsets on
+beats and 8ths join the whole-song pool:
+- as taps;
+- over the part's own floors and onset gap;
+- judged on the grid, so a note sounds at its grid position, never at Basic Pitch's time.
+
+The change applies at every tier. On the train songs (track H's `win_mix` against the default of
+before), every gate passes on osu!, StepMania and BMS, and closeness gains at 5 to 50 ms on all
+three. 16ths and a lower floor stay out: they add flams or keysound misses. A profile keeps the
+whole-song pool of before (rule 4). Track H's held-out ranking of the old default, `win` and
+`win_mix` runs independently. A clear held-out loss would reopen this.
