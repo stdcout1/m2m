@@ -1,6 +1,6 @@
 # Split beatmaps, the profile to use (docs/DECISIONS.md, "Version 2: split beatmaps";
 # docs/tracks/SPLIT.md; docs/tracks/E.md, "Bass-stem 808 events"). One chart set per instrument,
-# `<instrument>.<tier>`, beside the default's whole-song charts (byte for byte the default's):
+# `<instrument>.<tier>`, beside the default's whole-song charts (since 2026-12-11 on 4 keys):
 # - drums: the default's ADTOF hits and 808 holds, kit lanes; easy at the default's easy target,
 #   so it holds the 808s the default's easy tier holds;
 # - bass: Basic Pitch notes at the bass stem's attack starts, on the grid, plus a bass-stem note
@@ -27,6 +27,13 @@
 #   as taps under it (split_v1 `ride_lane`, track C). The human, on Dream On's clip 3: "Yes, make
 #   it the default" ("Long notes, ride stays"). split_ridden_taps keeps the cymbals of before
 #   (names by votes only, every cymbal on the cymbal lane).
+# - the whole-song charts on 4 keys: since 2026-12-11, lane rule `pattern` (split_v1 `keys`,
+#   m2m.keys; track C, docs/tracks/C.md "Version 6"): even hands, the fewest fast jacks, no
+#   anchors; chords of the sounds a note already merged. Lanes only: no time moves, no note is
+#   added (a chord counts as one onset in every metric). The human, on the three rules' clips:
+#   "i want them to feel the notes so the playing should match what the human expect"
+#   (docs/DECISIONS.md); track H's search tunes its settings. split_one_lane keeps the one-lane
+#   whole-song charts of before.
 # History: split_bp_only (split_v1 0.6.1, Basic Pitch bass) until 2026-12-09; then split_bass808,
 # whose vocals (bp_attack's SuperFlux pairing) stay selectable as split_vocal_fluxpair.
 # 2026-12-11: the bass's late window (track B; split_bass_offgrid, every bass event off the grid,
@@ -76,6 +83,8 @@ select:
       guitar:
         min_confidence: 0.65
     ride_lane: true
+    keys:
+      rule: pattern
 sync_convention:
   per_instrument:
     vocals:

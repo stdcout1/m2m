@@ -117,6 +117,18 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    of several voices may become a chord of up to `max_keys` (2 in easy and normal) keys, its
    extra keys following the position's own event. A rule picks the lanes: `contour`,
    `piece_melody` or `pattern`. Scheme `keys`; off (None) by default.
+13. Onset gap (0.12.0, `onset_gap_ms`: instrument -> ms; empty by default): two onsets of one
+   part no further apart than the gap are one onset. Within the part's eligible events in time
+   order (each at its judged time: its sample on `measured`, its beat's on `grid`), an event
+   1 ms to `gap` (inclusive) after the last kept onset leaves the candidates before the tiers
+   are chosen; an event within 1 ms of it is a chord tone and stays; one more than `gap` after
+   it is the next kept onset. A left-out event on the kept onset's grid position is named in
+   its note's `merged_events` (after lanes and chords, so it never becomes a chord tone of its
+   own); one on another position is dropped. Every tier chooses from the same candidates, so
+   the tiers still nest. No time moves. A Basic Pitch onset detected twice 14 to 33 ms apart,
+   or a chord tone with its own onset a few ms late, is a flam a player cannot play (track H's
+   `flam_rate`: a note 1 to 35 ms after a note on another lane). Not meant for drums: a kit
+   chord's later piece would leave the piece charts too.
 A chord tone that a harder tier merged into another note on its lane (pitch-rank lanes put two
 pitches on one lane when its window holds more pitches) is merged in the easier tiers too, so
 the tiers nest by event (0.8.0).
@@ -205,7 +217,11 @@ class SplitSelector(SelectorBackend):
         # 0.11.0: `keys` (rule 12: the whole-song charts on 4 keys); the same charts without it;
         # 0.11.1: `keys`: a chord never takes more keys than its lane-gap window has lanes for;
         #        the lane search merges only states every later cost sees alike
-        version="0.11.1",
+        # 0.11.2: `keys` contour and piece_melody: a height aims at its share of the window's
+        #        keys (even hands); piece_melody keeps the piece lanes in every window
+        # 0.12.0: `onset_gap_ms` (rule 13: two onsets of one part closer than the gap are
+        #        one); without it the charts are 0.11.2's
+        version="0.12.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -229,6 +245,9 @@ class SplitSelector(SelectorBackend):
         "off_grid": False,
         # rule 6 (0.9.1): instruments eligible up to their own measured lag (plus tau) late
         "late_window": [],
+        # rule 13 (0.12.0): instrument -> ms; an onset closer than that to the last kept one
+        # leaves the part's candidates (empty: none)
+        "onset_gap_ms": {},
         "late_window_tau_ms": 12.0,  # the lattice's tau
         "late_window_min_events": 16,  # fewer candidates: no lag measured, no window
         "mix_charts": True,
@@ -288,6 +307,40 @@ class SplitSelector(SelectorBackend):
             params["tiers"] = tiers
             params["time_basis"] = self.params["time_basis"]
         return params
+
+    def _onset_gap(self, inst: str, evs: list[dict], eligible, tm: TempoMap, sr: int) -> dict:
+        """Rule 13: the part's eligible events that leave its candidates, each mapped to the
+        kept onset it falls behind (event id -> kept event id)."""
+        gap = (self.params["onset_gap_ms"] or {}).get(inst)
+        if not gap:
+            return {}
+        grid = self.params["time_basis"] == "grid"
+
+        def judged(e: dict) -> int:
+            return int(tm.grid_sample(beat_to_fraction(e["beat"]))) if grid else int(e["sample"])
+
+        lo, hi = sr / 1000.0, float(gap) * sr / 1000.0
+        out: dict[str, str] = {}
+        kept: tuple[int, str] | None = None
+        for t, e in sorted((judged(e), e["id"]) for e in evs if eligible(e)):
+            if kept is not None and lo <= t - kept[0] <= hi:
+                out[e] = kept[1]
+            elif kept is None or t - kept[0] > hi:
+                kept = (t, e)
+        return out
+
+    @staticmethod
+    def _merge_left_out(chart: dict, absorbed: dict, by_id: dict) -> None:
+        """Rule 13: a left-out event on its kept onset's grid position joins the merged
+        events of the note that plays the kept onset."""
+        note_of = {}
+        for n in chart["notes"]:
+            for eid in (n["event"], *n.get("merged_events", [])):
+                note_of.setdefault(eid, n)
+        for a, k in sorted(absorbed.items()):
+            n = note_of.get(k)
+            if n is not None and by_id[a]["beat"] == by_id[k]["beat"]:
+                n.setdefault("merged_events", []).append(a)
 
     def _late_windows(self, events: list[dict], inst_of: dict, hp: dict, sr: int) -> dict:
         """Rule 6, `late_window`: per listed instrument, its lag (median residual of its
@@ -412,6 +465,16 @@ class SplitSelector(SelectorBackend):
             d.mkdir(parents=True, exist_ok=True)
             pool = [{**e, "on_grid": True} if off(e) else e for e in evs]
             by_id = {e["id"]: e for e in evs}
+            absorbed = self._onset_gap(inst, evs, eligible, tm, sr)  # rule 13
+            if absorbed:
+                pool = [e for e in pool if e["id"] not in absorbed]
+                row["onset_gap"] = {
+                    "ms": float(p["onset_gap_ms"][inst]),
+                    "left_out": len(absorbed),
+                    "same_position": sum(
+                        by_id[a]["beat"] == by_id[k]["beat"] for a, k in absorbed.items()
+                    ),
+                }
             kit = inst == "drums" and p["piece_charts"]
             piece_charts: list[dict] = []
             if kit:  # rule 9
@@ -433,6 +496,9 @@ class SplitSelector(SelectorBackend):
                 mine.append(c)
             if p["lanes"] and not kit:
                 row["chord_tones_nested"] = self._nest_chords(mine, by_id)
+            if absorbed:
+                for c in mine:
+                    self._merge_left_out(c, absorbed, by_id)
             charts += mine + piece_charts
         if p["mix_charts"] and p["mix_rule"]:  # rule 10: from the instrument charts
             d = out_dir / "mix"

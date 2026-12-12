@@ -49,17 +49,18 @@ def run(
     per_chart = {}
     for c in charts:
         stats = c.get("stats", {})
-        samples = metrics.note_samples(c, by_id, chart["tempo_map"]) if c["notes"] else np.array([])
+        o = metrics.one_per_event(c)  # a keys chord is one onset
+        samples = metrics.note_samples(o, by_id, chart["tempo_map"]) if o["notes"] else np.array([])
         per_chart[c["id"]] = {
             "notes": len(c["notes"]),
             "offset_ms": metrics.anchored_offset_ms(samples, env, sr),
             "density_err": metrics.density_err(
-                len(c["notes"]), stats.get("span_s", 0.0), stats.get("target_nps", 0.0)
+                len(o["notes"]), stats.get("span_s", 0.0), stats.get("target_nps", 0.0)
             ),
             "supported_notes": metrics.supported_notes(
-                c, by_id, stats.get("support_threshold", 0.5)
+                o, by_id, stats.get("support_threshold", 0.5)
             ),
-            "repeat_consistency": metrics.repeat_consistency(c, by_id, chart["sections"]),
+            "repeat_consistency": metrics.repeat_consistency(o, by_id, chart["sections"]),
         }
     # Tiers are consecutive within one instrument (m2m.split: "bass.easy" < "bass.normal").
     for easier, harder in split.consecutive_tiers(charts):

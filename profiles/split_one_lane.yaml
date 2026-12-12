@@ -1,0 +1,21 @@
+# `split` with the one-lane whole-song charts of before 2026-12-11 (no split_v1 `keys`): the
+# whole-song tiers on one lane (`lanes.scheme: single`), as heuristic_v1 writes them. Kept
+# selectable (BENCHMARK.md rule 4). The selector block repeats split's: `extends` replaces a key.
+name: split_one_lane
+extends: split
+description: split with the whole-song charts on one lane, as before 2026-12-11's 4-key rule.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true

@@ -1,0 +1,26 @@
+# `split` with split_v1's `onset_gap_ms` (rule 13) at 35 ms on every pitched part: two onsets
+# of a part no more than 35 ms apart are one onset, the later one left out (no time moves).
+# Track C's candidate against the flams of the part charts (Basic Pitch onsets 14 to 33 ms
+# apart); BENCHMARK.md rule 2 decides (docs/tracks/C.md, "Version 7"). The selector block
+# repeats split's: `extends` replaces a key.
+name: split_onset_gap35
+extends: split
+description: split with every pitched part's onsets more than 35 ms apart (closer ones left out).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    keys:
+      rule: pattern
+    onset_gap_ms: {bass: 35, guitar: 35, piano: 35, vocals: 35}

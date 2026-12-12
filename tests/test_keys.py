@@ -256,6 +256,38 @@ def test_a_held_lane_is_free_only_after_release():
     assert m["lane_gap_violations"] == 0 and m["held_lane_taps"] == 0
 
 
+def drum_groove(bars: int = 16) -> list[dict]:
+    """Kick, hi-hat, snare, hi-hat on every 8th at 120 BPM (250 ms), for `bars` bars."""
+    out = []
+    for e, cls in zip(
+        melody([60] * (8 * bars), Fraction(1, 2), "drums"),
+        ["kick", "hihat", "snare", "hihat"] * (2 * bars),
+        strict=True,
+    ):
+        e = {**e, "class": cls}
+        del e["pitch_midi"]
+        out.append(e)
+    return out
+
+
+def test_piece_melody_keeps_the_pieces_lanes_in_every_window():
+    evs = drum_groove()
+    c = keys.assign(single_chart(evs, "hard"), evs, tempo_map(), SR, {"rule": "piece_melody"})
+    cls = {e["id"]: e["class"] for e in evs}
+    lanes = {x: {n["lane"] for n in c["notes"] if cls[n["event"]] == x} for x in cls.values()}
+    assert lanes["kick"] == {0} and lanes["snare"] == {2}, lanes
+    assert lanes["hihat"] <= {1, 3}, lanes
+
+
+def test_contour_keeps_the_hands_even_when_one_low_sound_dominates():
+    # a bass note on 6 of every 9 keys: by height rank it would crowd the left hand
+    evs = melody(([40] * 6 + [60, 64, 67]) * 8, Fraction(1, 2))
+    c = keys.assign(single_chart(evs, "hard"), evs, tempo_map(), SR, {"rule": "contour"})
+    m = keys.measure(c, evs, tempo_map(), SR, {"rule": "contour"})
+    assert 0.4 <= m["hand_balance"] <= 0.6, m
+    assert m["contour_reversal"] == 0.0 and m["lane_gap_violations"] == 0, m
+
+
 def test_piece_melody_puts_the_kick_on_lane_0(keyed):
     rule, charts, inp, _ = keyed
     if rule != "piece_melody":
@@ -284,12 +316,45 @@ def test_settings():
     assert keys.settings(None) == keys.settings({}) == keys.settings(copy.deepcopy({}))
 
 
-@pytest.mark.parametrize("rule", RULES)
-def test_profiles_are_the_default_with_keys(rule):
+def test_profiles_the_default_is_pattern():
     from m2m.pipeline import load_profile
 
     split_p = load_profile("split")
-    p = load_profile(f"split_keys_{rule}")
-    assert p.select.params == {**split_p.select.params, "keys": {"rule": rule}}
-    assert p.lattice == split_p.lattice and p.events == split_p.events
-    assert "keys" not in split_p.select.params
+    params = split_p.select.params
+    assert params["keys"] == {"rule": "pattern"}
+    one = load_profile("split_one_lane")
+    assert one.select.params == {k: v for k, v in params.items() if k != "keys"}
+    assert one.lattice == split_p.lattice and one.events == split_p.events
+    for rule in ("contour", "piece_melody"):
+        p = load_profile(f"split_keys_{rule}")
+        assert p.select.params == {**params, "keys": {"rule": rule}}
+    for name in ("split_late_floor_off", "split_ridden_taps"):  # kept in step with split
+        assert load_profile(name).select.params["keys"] == {"rule": "pattern"}
+
+
+@pytest.mark.parametrize("base", ["split", "layered"])
+def test_metrics_count_a_chord_once(tmp_path, base):
+    """One onset is one onset: with keys, every chart metric of a whole-song tier is the
+    one-lane chart's, but `hold_lane_overlap` (a tap under a hold may move off its lane)."""
+    from m2m import chartmetrics, metrics
+
+    params = v3_params("layered") if base == "layered" else {}
+    one, inp, _ = run_split(tmp_path / "one", events_with_guitar(), params)
+    four, _, _ = run_split(
+        tmp_path / "four", events_with_guitar(), {**params, "keys": {"rule": "pattern"}}
+    )
+    chords = sum(len(c["notes"]) for c in whole(four).values())
+    assert chords > sum(len(c["notes"]) for c in whole(one).values())
+    for t in TIERS:
+        a, b = whole(one)[t], metrics.one_per_event(whole(four)[t])
+        assert [n["event"] for n in a["notes"]] == [n["event"] for n in b["notes"]]
+    truth = [{"sample": e["sample"]} for e in inp.events[::3]]
+    rows = [
+        chartmetrics.chart_song(split_doc(c, inp), None, truth)
+        for c in ([x for x in one if x.get("instrument") is None], whole(four).values())
+    ]
+    for t in TIERS:
+        x, y = (dict(r[t]) for r in rows)
+        for r in (x, y):
+            r.pop("hold_lane_overlap", None)
+        assert x == y, t

@@ -511,11 +511,15 @@ def test_split_profile_is_bp_only_with_bass_808s():
     # Since 2026-12-11 (clip 3) the ride on the hi-hat's lane (track C); split_ridden_taps keeps
     # the cymbals of before.
     assert params.pop("ride_lane") is True
+    # Since 2026-12-11 the whole-song charts on 4 keys, lane rule pattern (track C, split_v1
+    # `keys`); split_one_lane keeps the one-lane whole-song charts of before.
+    assert params.pop("keys") == {"rule": "pattern"}
     assert params == b808.select.params and split.select.backend == b808.select.backend
     before = load_profile("split_late_floor_off")
     assert before.select.params == {
         **params,
         "ride_lane": True,
+        "keys": {"rule": "pattern"},
         "instrument_holds": {"drums": drums},
     }
     taps = load_profile("split_ridden_taps")
@@ -538,6 +542,10 @@ def test_split_profile_is_bp_only_with_bass_808s():
         "guitar": {"min_confidence": 0.65},
     }
     assert ring_params == {**params, "late_window": ["bass"]}
+    one_lane = load_profile("split_one_lane")
+    assert one_lane.select.params == {k: v for k, v in split.select.params.items() if k != "keys"}
+    for k in ("stems", "tempo", "events", "lattice", "structure", "sync_convention"):
+        assert getattr(one_lane, k) == getattr(split, k), k
     assert split.events == periodic.events
     assert [e.backend for e in split.events] == ["adtof_mix", "bp_attack", "vocal_bp_periodic"]
     assert "vocals" not in split.events[1].params["stems"]
@@ -943,8 +951,9 @@ def test_split_hold_candidates_keep_splits_settings(name):
     base = load_profile("split").resolved()["select"]
     cand = load_profile(name).resolved()["select"]
     assert cand["backend"] == base["backend"]
-    # `ride_lane` (2026-12-11, the ride on the hi-hat's lane) came after these candidates.
-    holds = ("heuristic", "instrument_holds", "ride_lane")
+    # `ride_lane` (2026-12-11, the ride on the hi-hat's lane) and `keys` (2026-12-11, the
+    # whole-song charts on 4 keys) came after these candidates.
+    holds = ("heuristic", "instrument_holds", "ride_lane", "keys")
     rest = {k: v for k, v in cand["params"].items() if k not in holds}
     assert rest == {k: v for k, v in base["params"].items() if k not in holds}
 
