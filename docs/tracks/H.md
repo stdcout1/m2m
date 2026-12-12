@@ -1,6 +1,143 @@
 # Track H: human-made charts as a closeness target
 
-Status, 2026-12-12 (later). The track's brief: `tracks/H-human-charts.md`.
+Status, 2026-12-12 (evening). The track's brief: `tracks/H-human-charts.md`.
+
+## H11: the second look on the held-out songs
+
+**This is the second look at these songs.** The first was deliverable 5, part 2. The coordinator
+fixed the decision rule before any result:
+- `mix_b_beats` if it loses no gate;
+- else `mix_bv_beats` if it loses none;
+- else neither, and the question goes back to the human.
+
+Closeness is reported, not gated.
+
+How it was run:
+- replays only, on main 773b475;
+- `default` is `split` 0.13.2; the candidates are from C's spec
+  `shared/results/C/search_specs/c28_pool.json`;
+- the same songs and gates as part 2 (osu!mania 4K 18, StepMania 11, BMS 19).
+
+Results under `shared/results/H/scorecard/search/c28_pool/tier_h_{osu,sm,bms}/`:
+`20261212T234052Z_773b475.json`, `20261212T234159Z_773b475.json` and
+`20261212T234403Z_773b475.json`. Clone Hero:
+`shared/results/H/scorecard/tier_h_ch/20261212T234441Z_773b475.json`. Full tables:
+`scripts/track_h/search_table.py heldout FILE`.
+
+### The rule's answer: `mix_b_beats`
+
+Neither candidate loses a gate on any set, so by the rule the choice is `mix_b_beats`.
+
+Closeness and overall, each candidate minus `default` (bold: the 95 % interval excludes zero):
+
+| set (songs) | variant | F1 5 ms | F1 10 ms | F1 20 ms | F1 50 ms | overall |
+|---|---|---|---|---|---|---|
+| osu! (18) | `default` | 0.357 | 0.532 | 0.624 | 0.654 | 0.764 |
+| | `mix_b_beats` | **+0.018** | **+0.032** | **+0.040** | **+0.044** | **+0.026** |
+| | `mix_bv_beats` | **+0.013** | **+0.026** | **+0.033** | **+0.036** | **+0.022** |
+| StepMania (11) | `default` | 0.561 | 0.595 | 0.596 | 0.603 | 0.910 |
+| | `mix_b_beats` | +0.002 | +0.004 | +0.004 | +0.002 | **+0.009** |
+| | `mix_bv_beats` | +0.000 | +0.003 | +0.003 | +0.001 | **+0.009** |
+| BMS (19) | `default` | 0.428 | 0.536 | 0.580 | 0.588 | 0.915 |
+| | `mix_b_beats` | **+0.016** | **+0.038** | **+0.038** | **+0.038** | **+0.019** |
+| | `mix_bv_beats` | **+0.016** | **+0.037** | **+0.038** | **+0.038** | **+0.018** |
+
+The gates, `mix_b_beats` minus `default`. `mix_bv_beats` is within 0.002 of it except osu!'s
+tier order (+0.111), StepMania's flam rate (**−0.016**) and its gap violations (0):
+
+| gate | osu! | StepMania | BMS |
+|---|---|---|---|
+| tier order | +0.056 | 0 | −0.053 [−0.158, +0.000]: one song |
+| flam rate | −0.003 | **−0.020** (better) | 0 |
+| gap violations | 0 | −0.023 | 0 |
+| hard violations | 0 | 0 | 0 |
+| keysound timing p95 | | | −0.05 ms [−0.15, +0.03] |
+| keysound precision 10 ms | | | −0.0036 [−0.0081, +0.0002] |
+
+Outside the gates:
+- The ladder moves toward the human tiers on every set.
+- StepMania: the hand-balance band falls by 0.055 (clear, both candidates), and precision at
+  50 ms by 0.012 (clear for `mix_bv_beats` only).
+
+### It passes narrowly
+
+1. **The keysound gate passes by 0.0002.** That is the interval's upper bound at seed 0, the seed
+   of every table. Its upper bound stays at or above zero for all of seeds 0 to 199.
+   - The trim shrank the first look's loss by about a third: `win_mix`, against the old default,
+     lost 0.005. It did not remove it.
+   - At 20 and 50 ms: −0.0028 and −0.0021, not clear.
+2. **Per tier, easy and normal still lose clearly** at 10 ms, and normal at 20 and 50 ms. The gate
+   averages the tiers of a song. Below: BMS keysound precision per tier, each candidate minus
+   `default`.
+
+| tier | ms | default | mix_b_beats | mix_bv_beats |
+|---|---|---|---|---|
+| easy | 10 | 0.951 (n 19) | **-0.005 [-0.011, -0.001]** | **-0.005 [-0.011, -0.001]** |
+| easy | 20 | 0.999 (n 19) | -0.003 [-0.008, +0.000] | -0.003 [-0.008, +0.000] |
+| easy | 50 | 1.000 (n 19) | -0.002 [-0.006, +0.000] | -0.002 [-0.006, +0.000] |
+| normal | 10 | 0.955 (n 19) | **-0.006 [-0.012, -0.001]** | **-0.005 [-0.012, -0.000]** |
+| normal | 20 | 0.998 (n 19) | **-0.004 [-0.010, -0.001]** | **-0.004 [-0.009, -0.000]** |
+| normal | 50 | 0.999 (n 19) | **-0.003 [-0.008, -0.000]** | -0.003 [-0.007, +0.000] |
+| hard | 10 | 0.944 (n 19) | -0.003 [-0.007, +0.001] | -0.003 [-0.007, +0.001] |
+| hard | 20 | 0.992 (n 19) | -0.003 [-0.006, +0.000] | -0.002 [-0.006, +0.000] |
+| hard | 50 | 0.995 (n 19) | **-0.002 [-0.005, -0.000]** | -0.002 [-0.005, +0.000] |
+| expert | 10 | 0.928 (n 19) | -0.000 [-0.005, +0.005] | -0.000 [-0.005, +0.005] |
+| expert | 20 | 0.978 (n 19) | -0.001 [-0.005, +0.004] | -0.001 [-0.005, +0.004] |
+| expert | 50 | 0.986 (n 19) | -0.001 [-0.005, +0.003] | -0.001 [-0.005, +0.003] |
+
+3. **Two songs carry it.** Six (song, tier) pairs lose more than 0.01 at 50 ms, the same six in
+   both candidates:
+   - `0f4818be` in every tier: easy 1.000 → 0.965, normal → 0.959, hard → 0.976, expert → 0.976.
+     - It is also the one song whose tiers fall out of order.
+     - The pool lifts its easy tier from 0.69 to 1.18 times the human density, and normal from
+       1.02 to 1.29.
+     - The first look had it at −0.037 (against the old default); the tiers' mean here is
+       about −0.031. The bass on
+       beats barely moved it, and the vocals on beats not at all.
+   - `e5fa7f2d` in hard (1.000 → 0.989) and expert (0.981 → 0.968).
+   - `326806b4`, the first look's third song, no longer loses.
+
+   The cut that matches both findings is the pool's admission in easy and normal: where the loss
+   is, and where `0f4818be` gains the most notes. It would be chosen on train.
+4. **More songs would likely fail this gate.**
+   - The per-song spread of the difference is 0.0098, so the same −0.0036 would exclude zero at
+     about 29 songs.
+   - A gate of "loses nothing that excludes zero" gets stricter as the set grows.
+   - For the next decision, a margin fixed in advance (for example, keysound precision at 10 ms
+     may fall by at most 0.005) would make the gate a statement about size, not about the
+     number of songs.
+
+### Vocals' keep rule on Clone Hero (also a second look)
+
+`split` 0.13.2 (vocals keep `first`) against `split_onset_gap_v9` (`confidence`), both with
+`merge`. Guitar is identical in the two: every guitar cell is +0.000.
+
+| songs | F1 5 ms | F1 10 ms | F1 20 ms | F1 50 ms | by name | flams | gap violations per min |
+|---|---|---|---|---|---|---|---|
+| all 12 | +0.001 | −0.004 | −0.003 | +0.002 | +0.001 | 0 → 0 | 0.69 → 0.56 |
+| in sync, 9 | +0.002 | −0.003 | +0.001 | +0.004 | +0.003 | 0 → 0 | 0.67 → 0.61 |
+
+- Nothing is clear, and flams are 0 in every tier of both, so the keep rule is neutral held out.
+- The first look's 5 ms loss on the in-sync songs (−0.010, gap against no gap) comes from the
+  merge, not from which onset is kept.
+
+### Fresh held-out songs for the next decision
+
+**After this look, every held-out song has been looked at twice.**
+- They are tuning data now, and could join train once a fresh held-out set exists.
+- Sizes: n = ((1.96 + 0.84) × SD / d)², 80 % power at a two-sided 5 %, where SD is the spread of
+  the per-song paired difference on these songs.
+
+| set | held out now | SD of the per-song difference | songs to see 0.02 | songs to see 0.01 | suggested |
+|---|---|---|---|---|---|
+| osu! | 18 | pool 0.040–0.043; `win` 0.004–0.005 | 31–37 | 124–146 | 40 |
+| BMS | 19 | pool 0.052–0.057; `win` 0.010; keysound precision 0.010–0.012 | 53–65; keysound, to see 0.005: 31–45 | 209–259 | 60 |
+| StepMania | 11 | 0.011–0.021 | 3–9 | 9–34 | 30 |
+| Clone Hero | 12 | part gaps 0.009–0.023 | 2–11 | 6–42 | 30 |
+
+The pool's effects are 0.02 to 0.05, so 0.02 sizes the osu! and BMS sets. StepMania and Clone
+Hero's effects are 0.005 to 0.01, so their sets are sized near the 0.01 column. osu! needs the
+human's download; the others come from the sources already in use.
 
 ## How to score a candidate (for track C)
 
@@ -1041,6 +1178,7 @@ It ends with four questions for the human:
 
     The search used 23 of osu!'s train songs, those run on main 6099cfe.
   - The queue is finished; no runner is left.
+  - Held-out songs: looked at twice (deliverable 5 part 2, H11); a fresh split is sized in H11.
 - **osu!:** `tier_h_osu` (60 songs), built content-blind from `shared/datasets/osu/` (above).
 
 ## Questions from deliverable 4
