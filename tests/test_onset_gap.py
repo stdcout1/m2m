@@ -97,6 +97,7 @@ def test_the_gap_leaves_flams_out_and_keeps_chords(tmp_path):
     assert row == {
         "ms": 35.0,
         "keep": "first",
+        "same_position_rule": "merge",
         "left_out": n_flams + n_next,
         "same_position": n_flams,
     }
@@ -186,6 +187,42 @@ def test_the_onset_nearest_the_grid_stays(tmp_path):
     assert any(g in first for g in early) and not any(g + "f" in first for g in early)
 
 
+def test_keep_leaves_one_position_as_a_chord(tmp_path):
+    """`onset_gap_same_position: keep`: a second onset on its note's grid position (the
+    fixture's flams, 25 ms late) is a chord tone and stays; the note on the next 16th, within
+    35 ms of both, leaves. No two notes at different positions are 1 to 35 ms apart."""
+    events = flammed()
+    by_id = {e["id"]: e for e in events}
+    params = {**BASE, "onset_gap_ms": {"guitar": 35}, "onset_gap_same_position": "keep"}
+    charts, inp, report = run_split(tmp_path, events=events, params=params)
+    row = report["instruments"]["guitar"]["onset_gap"]
+    assert row["same_position_rule"] == "keep"
+    assert row["same_position"] == 0
+    assert row["left_out"] == sum(1 for e in events if e["id"].endswith("n"))
+    for c in _notes(charts, "guitar").values():
+        ids = {i for n in c["notes"] for i in (n["event"], *n.get("merged_events", []))}
+        assert not any(i.endswith("n") for i in ids), c["id"]
+        on = sorted((by_id[n["event"]]["sample"], by_id[n["event"]]["beat"]) for n in c["notes"])
+        for (sa, ba), (sb, bb) in zip(on, on[1:], strict=False):
+            assert not (1 <= (sb - sa) / MS <= 35 and ba != bb), c["id"]
+    # the flams stay candidates: expert plays as many as without the gap (its chord cap and
+    # tier choice leave a few out either way)
+    plain, _inp, _r = run_split(tmp_path / "plain", events=events, params=BASE)
+    flams = [e["id"] for e in events if e["id"].endswith("f")]
+
+    def played(cs):
+        ex = _notes(cs, "guitar")["guitar.expert"]
+        plays = {i for n in ex["notes"] for i in (n["event"], *n.get("merged_events", []))}
+        return sum(f in plays for f in flams)
+
+    assert played(charts) >= played(plain) > 0.9 * len(flams)
+    with pytest.raises(ValueError):
+        run_split(
+            tmp_path / "bad", events=events, params={**params, "onset_gap_same_position": "x"}
+        )
+    assert validate(split_doc(charts, inp), strict=True) == []
+
+
 def test_on_the_grid_a_position_is_one_time(tmp_path):
     """Judged on the grid, a position's events share its time: only the next 16th (31 ms
     after) is a flam there."""
@@ -206,22 +243,26 @@ def test_without_the_option_nothing_changes(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "name,gap,keep",
+    "name,gap,keep,same",
     [
-        ("split_onset_gap20", 20, None),
-        ("split_onset_gap35", 35, None),
-        ("split_onset_gap35_confident", 35, "confidence"),
-        ("split_onset_gap35_grid", 35, "grid"),
+        ("split_onset_gap20", 20, None, None),
+        ("split_onset_gap35", 35, None, None),
+        ("split_onset_gap35_confident", 35, "confidence", None),
+        ("split_onset_gap35_grid", 35, "grid", None),
+        ("split_onset_gap35_confident_chords", 35, "confidence", "keep"),
+        ("split_onset_gap35_grid_chords", 35, "grid", "keep"),
     ],
 )
-def test_the_profiles_set_the_gap_on_the_pitched_parts_only(name, gap, keep):
+def test_the_profiles_set_the_gap_on_the_pitched_parts_only(name, gap, keep, same):
     """The gap profiles are split with the gap on bass, guitar, piano and vocals; split
     itself keeps every onset (the default goes in on rule 2's result)."""
     assert SplitSelector.defaults["onset_gap_ms"] == {}
     assert SplitSelector.defaults["onset_gap_keep"] == "first"
+    assert SplitSelector.defaults["onset_gap_same_position"] == "merge"
     s = load_profile("split").select.params
     assert "onset_gap_ms" not in s
     p = load_profile(name).select.params
     assert p.pop("onset_gap_ms") == dict.fromkeys(("bass", "guitar", "piano", "vocals"), gap)
     assert p.pop("onset_gap_keep", None) == keep
+    assert p.pop("onset_gap_same_position", None) == same
     assert p == s

@@ -1,0 +1,32 @@
+# `split_onset_gap35_grid` with `onset_gap_same_position: keep` (split_v1 0.12.2): an onset on
+# the grid position of a kept one near it is a chord tone and stays; only an onset at another
+# position within 35 ms of a kept one leaves (no time moves). The coordinator's rule
+# (docs/DECISIONS.md, 2026-12-12): a part's notes at one grid position are one chord, and
+# `flam_rate` counts only notes at different positions. 42 to 53% of what the 35 ms gap left
+# out on the Tier B sets sat on its kept onset's position; on the Slakh test split many are
+# strummed chords that its truth times as separate notes.
+# Track C's candidate against the part charts' flams; BENCHMARK.md rule 2 decides
+# (docs/tracks/C.md, "Version 7"). The selector block repeats split's: `extends` replaces a key.
+name: split_onset_gap35_grid_chords
+extends: split
+description: split with every pitched part's onsets at different grid positions closer than 35 ms made one (the nearest the grid stays); onsets at one position stay as chords.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    keys:
+      rule: pattern
+    onset_gap_ms: {bass: 35, guitar: 35, piano: 35, vocals: 35}
+    onset_gap_keep: grid
+    onset_gap_same_position: keep

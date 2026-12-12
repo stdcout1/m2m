@@ -133,6 +133,11 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    to 33 ms apart, or a chord tone with its own onset a few ms late, is a flam a player
    cannot play (track H's `flam_rate`: a note 1 to 35 ms after a note on another lane). Not
    meant for drums: a kit chord's later piece would leave the piece charts too.
+   `onset_gap_same_position` (0.12.2): `merge` (the default, as above) or `keep`. With
+   `keep`, an event on the grid position of an onset that stays near it is a chord tone and
+   stays too: only an event at another position leaves (a part's notes at one grid position
+   are one chord, and `flam_rate` counts only notes at different positions; DECISIONS,
+   2026-12-12). So no two onsets that stay at different positions are 1 ms to `gap` apart.
 A chord tone that a harder tier merged into another note on its lane (pitch-rank lanes put two
 pitches on one lane when its window holds more pitches) is merged in the easier tiers too, so
 the tiers nest by event (0.8.0).
@@ -229,7 +234,9 @@ class SplitSelector(SelectorBackend):
         # 0.12.1: `onset_gap_keep` (the most confident onset of a close group, or the one
         #        nearest the grid, may stay instead of the first);
         #        every onset that stays, chord tones included, holds the gap
-        version="0.12.1",
+        # 0.12.2: `onset_gap_same_position: keep` (an onset on a kept onset's grid position
+        #        is a chord tone and stays); without it the charts are 0.12.1's
+        version="0.12.2",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -259,6 +266,9 @@ class SplitSelector(SelectorBackend):
         # rule 13 (0.12.1): which onset of a close group stays: the first, the most confident
         # (Basic Pitch's note confidence, then strength) or the nearest its grid position
         "onset_gap_keep": "first",
+        # rule 13 (0.12.2): an onset on the grid position of a kept one near it: `merge` (it
+        # leaves and is named in that note) or `keep` (a chord tone; it stays)
+        "onset_gap_same_position": "merge",
         "late_window_tau_ms": 12.0,  # the lattice's tau
         "late_window_min_events": 16,  # fewer candidates: no lag measured, no window
         "mix_charts": True,
@@ -328,6 +338,9 @@ class SplitSelector(SelectorBackend):
         keep = self.params["onset_gap_keep"]
         if keep not in ("first", "confidence", "grid"):
             raise ValueError(f"onset_gap_keep: {keep!r} (first, confidence or grid)")
+        same = self.params["onset_gap_same_position"]
+        if same not in ("merge", "keep"):
+            raise ValueError(f"onset_gap_same_position: {same!r} (merge or keep)")
         grid = self.params["time_basis"] == "grid"
 
         def judged(e: dict) -> int:
@@ -350,13 +363,16 @@ class SplitSelector(SelectorBackend):
             cand.sort(key=lambda te: (te[0], te[1]["id"]))
         times: list[int] = []  # judged times of the events that stay, ascending
         ids: list[str] = []
+        beats: list[Fraction] = []
         out: dict[str, str] = {}
         for t, e in cand:
+            b = beat_to_fraction(e["beat"])
             near = None
             j = bisect.bisect_left(times, t - hi)
             while j < len(times) and times[j] <= t + hi:
                 d = abs(times[j] - t)
-                if d >= lo and (near is None or d < abs(times[near] - t)):
+                chord = same == "keep" and beats[j] == b
+                if d >= lo and not chord and (near is None or d < abs(times[near] - t)):
                     near = j
                 j += 1
             if near is not None:
@@ -365,6 +381,7 @@ class SplitSelector(SelectorBackend):
                 k = bisect.bisect_left(times, t)
                 times.insert(k, t)
                 ids.insert(k, e["id"])
+                beats.insert(k, b)
         return out
 
     @staticmethod
@@ -509,6 +526,7 @@ class SplitSelector(SelectorBackend):
                 row["onset_gap"] = {
                     "ms": float(p["onset_gap_ms"][inst]),
                     "keep": p["onset_gap_keep"],
+                    "same_position_rule": p["onset_gap_same_position"],
                     "left_out": len(absorbed),
                     "same_position": sum(
                         by_id[a]["beat"] == by_id[k]["beat"] for a, k in absorbed.items()
