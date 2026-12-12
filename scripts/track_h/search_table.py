@@ -2,7 +2,7 @@
 
 Usage: python scripts/track_h/search_table.py SEARCH RESULTS.json [RESULTS.json ...] [--out F]
 
-SEARCH is `ladder` or `keys`; each results file is one set's scorecard of the search
+SEARCH is `heldout`, `ladder`, `keys`, `gap_guitar` or `gap_vocals`; each results file is one set's scorecard of the search
 (scripts/track_h/scorecard.py --spec). Every measure is per song (a mean over the song's tiers
 or pairs), with a 95 % bootstrap interval over songs; differences from the default are paired
 by song. A gate fails where the variant is worse than the default and the paired interval
@@ -149,7 +149,114 @@ KEYS = [
         True,
     ),
 ]
-SEARCHES = {"ladder": LADDER, "keys": KEYS}
+PART_PAIR = {"kind": "pair", "group": "part"}
+
+
+def part_chart(name: str, inst: str, tier: str | None = None):
+    """Per song, the mean of a key over our part charts of one instrument (ids `inst.<tier>`)."""
+
+    def f(res: Results, v: str) -> dict[str, float]:
+        by: dict[str, list] = defaultdict(list)
+        for r in res.select(kind="chart", group="part", variant=v):
+            if not str(r.get("chart", "")).startswith(inst + ".") or r["chart"].count(".") != 1:
+                continue
+            if tier and r.get("tier") != tier:
+                continue
+            x = r["values"].get(name)
+            if x is not None and np.isfinite(x):
+                by[r["item"]].append(float(x))
+        return {i: float(np.mean(x)) for i, x in by.items()}
+
+    return f
+
+
+def gap_measures(inst: str) -> list:
+    """The onset-gap search on one part (Clone Hero): closeness to the human part charts, the
+    objective at 50 ms by density; `flam_rate` of our part charts, the gate. Tier B's
+    tight-truth timing gate is scripts/track_h/tight_gate.py, on track C's results."""
+
+    def pair(k: str, pairing: str = "density"):
+        return key(k, pairing=pairing, instrument=inst, **PART_PAIR)
+
+    return [
+        (f"{inst} closeness F1 50 ms (density)", pair("close_f1_50ms"), "up", False),
+        *[
+            (f"{inst} F1 {ms} ms (density)", pair(f"close_f1_{ms}ms"), "up", False)
+            for ms in (5, 10, 20)
+        ],
+        (f"{inst} closeness F1 50 ms (name)", pair("close_f1_50ms", "name"), "up", False),
+        (f"{inst} precision 50 ms (density)", pair("close_precision_50ms"), "info", False),
+        (f"{inst} recall 50 ms (density)", pair("close_recall_50ms"), "info", False),
+        (f"{inst} density ratio, ours/human (density)", pair("close_density_ratio"), "one", False),
+        (f"{inst} flam_rate (part charts)", part_chart("flam_rate", inst), "down", True),
+        *[
+            (f"{inst} flam_rate {t}", part_chart("flam_rate", inst, t), "info", False)
+            for t in TIERS
+        ],
+        (
+            f"{inst} gap_violations_per_min",
+            part_chart("gap_violations_per_min", inst),
+            "down",
+            True,
+        ),
+    ]
+
+
+# The held-out ranking: the frozen candidates against the default, every tolerance, the
+# headlines and the 4-key band scores, with the search's gates (closeness is the objective, not a
+# gate; keysound precision gates at 10 ms).
+HELDOUT = [
+    *[
+        (
+            f"closeness F1 {ms} ms (density)",
+            key(f"close_f1_{ms}ms", pairing="density", **WHOLE_PAIR),
+            "up",
+            False,
+        )
+        for ms in (5, 10, 20, 50)
+    ],
+    ("closeness F1 50 ms (name)", key("close_f1_50ms", pairing="name", **WHOLE_PAIR), "up", False),
+    (
+        "precision 50 ms (density)",
+        key("close_precision_50ms", pairing="density", **WHOLE_PAIR),
+        "info",
+        False,
+    ),
+    (
+        "recall 50 ms (density)",
+        key("close_recall_50ms", pairing="density", **WHOLE_PAIR),
+        "info",
+        False,
+    ),
+    ("ladder_log_err", key("ladder_log_err", kind="ladder"), "down", False),
+    *[(f"ladder_ratio_{t}", key(f"ladder_ratio_{t}", kind="ladder"), "one", False) for t in TIERS],
+    ("difficulty headline (sr_1lane band)", headline("difficulty"), "up", False),
+    ("musicality headline", headline("musicality"), "up", False),
+    ("overall (equal weights)", overall, "up", False),
+    *[(f"{k}, band score", band_of(k), "up", False) for k in LANE_KEYS],
+    ("tier_order_ok", key("tier_order_ok", kind="ladder"), "up", True),
+    ("flam_rate (whole)", key("flam_rate", **WHOLE_CHART), "down", True),
+    ("gap_violations_per_min (whole)", key("gap_violations_per_min", **WHOLE_CHART), "down", True),
+    ("hard_ok (whole)", hard_ok, "up", True),
+    ("keysound_timing_p95_ms", key("keysound_timing_p95_ms", **WHOLE_CHART), "down", True),
+    *[
+        (
+            f"keysound_precision_{ms}ms",
+            key(f"keysound_precision_{ms}ms", **WHOLE_CHART),
+            "up",
+            ms == 10,  # the search's gate; the other tolerances reported beside it
+        )
+        for ms in (5, 10, 20, 50)
+    ],
+]
+
+SEARCHES = {
+    "heldout": HELDOUT,
+    "ladder": LADDER,
+    "keys": KEYS,
+    "gap_guitar": gap_measures("guitar"),
+    "gap_vocals": gap_measures("vocals"),
+}
 
 
 def human_bands(res: Results, names: tuple[str, ...]) -> list[str]:
@@ -163,9 +270,11 @@ def human_bands(res: Results, names: tuple[str, ...]) -> list[str]:
     return out
 
 
-def table(res: Results, measures: list, against: str = "default") -> tuple[list[str], dict]:
+def table(
+    res: Results, measures: list, against: str = "default", only: str = ""
+) -> tuple[list[str], dict]:
     variants = res.variants
-    others = [v for v in variants if v != against]
+    others = [v for v in variants if v != against and v.startswith(only)]
     lines = [
         f"| measure | {against} | " + " | ".join(others) + " |",
         "|---|---|" + "---|" * len(others),
@@ -199,16 +308,38 @@ def table(res: Results, measures: list, against: str = "default") -> tuple[list[
     return lines, fails
 
 
+def _in_sync(set_dir: Path, items: list[str]) -> set[str]:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "ch_groups", Path(__file__).resolve().parent / "ch_groups.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.groups(set_dir, items)["in sync"]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("search", choices=sorted(SEARCHES))
     ap.add_argument("results", nargs="+", type=Path)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--against", default="default", help="the variant differences are taken from")
+    ap.add_argument("--only", default="", help="show only the variants with this prefix")
+    ap.add_argument(
+        "--in-sync",
+        type=Path,
+        metavar="SET_DIR",
+        help="Clone Hero: only the songs whose own sync is within 5 ms (ch_groups.groups)",
+    )
     a = ap.parse_args()
     out = []
     for path in a.results:
         doc = read_json(path)
+        if a.in_sync:
+            keep = _in_sync(a.in_sync, sorted({r["item"] for r in doc["rows"]}))
+            rows = [r for r in doc["rows"] if r["item"] in keep]
+            doc = {**doc, "rows": rows, "items": [i for i in doc["items"] if i in keep]}
         res = Results(doc)
         out += [
             f"### {doc['dataset']}, {doc['split']}, {len(res.items)} songs (`{path}`)",
@@ -217,7 +348,7 @@ def main() -> None:
             "with a 95 % interval). Bold: the interval excludes zero. ✗: a gate lost.",
             "",
         ]
-        lines, fails = table(res, SEARCHES[a.search], a.against)
+        lines, fails = table(res, SEARCHES[a.search], a.against, a.only)
         out += lines
         out += [
             "",
