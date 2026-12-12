@@ -1,0 +1,29 @@
+# `split` with the whole-song charts' confidence floor at 0.3 instead of heuristic_v1's 0.5
+# (split_v1 0.13.0, `mix_heuristic`; track C, docs/tracks/C.md "Version 8"): more of the
+# lattice's own events are whole-song candidates; the parts keep their floors. Off by default:
+# track H scores it. The selector block repeats split's: `extends` replaces a key.
+name: split_mix_floor03
+extends: split
+description: split, the whole-song charts taking the lattice's events down to confidence 0.3.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    keys:
+      rule: pattern
+    onset_gap_ms: {piano: 35}
+    onset_gap_keep: confidence
+    onset_gap_same_position: keep
+    mix_heuristic:
+      min_confidence: 0.3
