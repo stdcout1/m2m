@@ -203,14 +203,15 @@ def gap_measures(inst: str) -> list:
 
 
 # The held-out ranking: the frozen candidates against the default, every tolerance, the
-# headlines, the 4-key band scores and every gate.
+# headlines and the 4-key band scores, with the search's gates (closeness is the objective, not a
+# gate; keysound precision gates at 10 ms).
 HELDOUT = [
     *[
         (
             f"closeness F1 {ms} ms (density)",
             key(f"close_f1_{ms}ms", pairing="density", **WHOLE_PAIR),
             "up",
-            ms == 50,
+            False,
         )
         for ms in (5, 10, 20, 50)
     ],
@@ -239,7 +240,12 @@ HELDOUT = [
     ("hard_ok (whole)", hard_ok, "up", True),
     ("keysound_timing_p95_ms", key("keysound_timing_p95_ms", **WHOLE_CHART), "down", True),
     *[
-        (f"keysound_precision_{ms}ms", key(f"keysound_precision_{ms}ms", **WHOLE_CHART), "up", True)
+        (
+            f"keysound_precision_{ms}ms",
+            key(f"keysound_precision_{ms}ms", **WHOLE_CHART),
+            "up",
+            ms == 10,  # the search's gate; the other tolerances reported beside it
+        )
         for ms in (5, 10, 20, 50)
     ],
 ]
