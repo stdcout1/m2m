@@ -181,6 +181,15 @@ def final2() -> dict:
     return out
 
 
+def voices() -> dict:
+    """The winner (final2's `win_keys_e7.5`) alone and with `keys.voices: position` (split_v1
+    0.12.3): a chord may take the sounds the tier's part charts play on its grid position."""
+    prof, params = final2()["win_keys_e7.5"]
+    with_voices = copy.deepcopy(params)
+    with_voices["keys"]["voices"] = "position"
+    return {"win_keys_e7.5": [prof, params], "win_keys_e7.5_voices": [prof, with_voices]}
+
+
 PIANO = {
     "onset_gap_ms": {"piano": 35},
     "onset_gap_keep": "confidence",
@@ -218,6 +227,7 @@ SEARCHES = {
     "final": final,
     "final2": final2,
     "gap": gap,
+    "voices": voices,
     "ladder": ladder,
     "ladder2": ladder2,
     "ladder3": ladder3,
@@ -238,7 +248,7 @@ def main() -> None:
     a = ap.parse_args()
     over = _over(a.over, a.over_variant)
     base = {f"base_{a.over_variant}": [BASE, copy.deepcopy(over)]} if over else {}
-    if a.name in ("ladder", "ladder2", "ladder3", "final", "final2", "gap"):
+    if a.name in ("ladder", "ladder2", "ladder3", "final", "final2", "gap", "voices"):
         variants = SEARCHES[a.name]()
     elif a.name == "keys1":
         variants = keys1(over)
