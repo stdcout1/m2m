@@ -50,9 +50,9 @@ def _instrument_holds_without(key: str) -> dict:
     return ih
 
 
-def ladder() -> dict:
+def ladder(easy=(0.75, 1.0, 1.5), curve=(0.6, 0.8, 1.0, 1.25)) -> dict:
     out = {}
-    for e, c in itertools.product((0.75, 1.0, 1.5), (0.6, 0.8, 1.0, 1.25)):
+    for e, c in itertools.product(easy, curve):
         lad = {"easy_nps": e, "min_ratio": 3.0, "expert_cap": None, "curve": c}
         out[f"lad_e{e:g}_c{c:g}"] = [
             BASE,
@@ -123,7 +123,13 @@ def keys2(over: dict, chord: str = "c", max_keys: str = "k2233") -> dict:
     return out
 
 
-SEARCHES = {"ladder": ladder, "keys1": keys1, "keys2": keys2}
+def ladder2() -> dict:
+    """The first grid's middle tiers stayed sparser than the human charts at every curve, and
+    easy at 1 note per second fit best: lower curves around it."""
+    return ladder(easy=(1.0, 1.25), curve=(0.25, 0.35, 0.45, 0.6))
+
+
+SEARCHES = {"ladder": ladder, "ladder2": ladder2, "keys1": keys1, "keys2": keys2}
 
 
 def main() -> None:
@@ -137,8 +143,8 @@ def main() -> None:
     ap.add_argument("--suffix", default="")
     a = ap.parse_args()
     over = _over(a.over, a.over_variant)
-    if a.name == "ladder":
-        variants = ladder()
+    if a.name in ("ladder", "ladder2"):
+        variants = SEARCHES[a.name]()
     elif a.name == "keys1":
         variants = keys1(over)
     else:
