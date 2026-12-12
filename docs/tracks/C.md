@@ -135,9 +135,69 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   `split_mix_bass_beats` (win_mix with the bass on beats only): on every train song, BMS
   keysound precision +0.002 / +0.000 / +0.000 at 10 / 20 / 50 ms, closeness F1 at 50 ms
   +0.037 to +0.041, no gate lost; split's pool stays off. Section "Version 11".
+- **Version 12 (C29, 2026-12-12):** clips 5 to 7 under the candidates. Neither adds an onset.
+  `mix_b_beats` equals the heard `win_mix` in clip 6, drops 1 onset in clip 7 and 8 in clip 5
+  (5 of them bass). `mix_bv_beats` drops 1 to 11 and moves about half of each window's onsets to
+  other keys. Five candidate files are rendered beside the old ones. Section "Version 12".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 12: would the human hear the candidates? (C29, 2026-12-12)
+
+Clips 5 to 7's windows (the same songs, tiers and windows), replayed under the two candidates,
+the default and `win_mix`.
+- `win_mix` as the human heard it is rebuilt on version 8's parts (`split_onset_gap_piano` with
+  final3's `win_mix`). Its window stats equal those saved when the clips were cut.
+- Replays only (scratch `c29/compare.py`); nothing was written to H's work dirs.
+- A note differs when its onset is added or removed, or when a shared onset moves to other keys.
+  The renders sound each key at its own pitch, so both can be heard.
+
+Positions / keys / chords in the window:
+
+| clip | win_mix (heard) | default | `mix_b_beats` | `mix_bv_beats` |
+|---|---|---|---|---|
+| 5 expert | 93 / 132 / 32 | 56 / 76 / 20 | 85 / 124 / 32 | 82 / 120 / 31 |
+| 6 expert | 77 / 113 / 28 | 53 / 68 / 14 | 77 / 113 / 28 | 76 / 111 / 26 |
+| 7 hard | 70 / 91 / 18 | 56 / 76 / 20 | 69 / 90 / 19 | 67 / 88 / 19 |
+
+Against `win_mix` as heard (first half + second half of the window):
+
+| clip | `mix_b_beats`: onsets removed | re-keyed | `mix_bv_beats`: onsets removed | re-keyed |
+|---|---|---|---|---|
+| 5 | 8: bass 3 + 2, guitar 1 + 1, vocals 0 + 1 | 30 (23 + 7) | 11: bass 3 + 2, vocals 2 + 2, guitar 1 + 1 | 44 (20 + 24) |
+| 6 | 0 (identical) | 0 | 1: vocals 0 + 1 | 48 (23 + 25) |
+| 7 | 1: bass 1 + 0 | 9 (5 + 4) | 3: vocals 2 + 0, bass 1 + 0 | 38 (9 + 29) |
+
+- **Neither candidate adds an onset.**
+- **Some of clip 5's removed onsets come from today's gaps, not the trim.** The guitar's 2 and
+  one vocal onset are gone from today's `win_mix` too (`split_mix_parts`: the gaps, and the
+  vocals keeping the first onset). Against it, the trim alone removes 5 bass onsets
+  (`mix_b_beats`), or 5 bass and 3 vocal onsets (`mix_bv_beats`).
+- **Re-keying is the keys rule's.** It lays lanes over the whole chart, so a note removed
+  anywhere, in the window or not, can move the keys around it. Today's `win_mix` already
+  re-keys 43, 9 and 4 positions in clips 5 to 7 from the gaps alone.
+- **Clip 7's "new notes at the start":** the default lacks 14 of them (piano 9, vocals 4,
+  bass 1, all in the first half). `mix_b_beats` keeps 13 and `mix_bv_beats` 11.
+- **Would the human hear it?**
+  - `mix_b_beats`: clip 6 is identical and clip 7 nearly so (one onset, 9 keys). Clip 5 has 8 of 93 onsets
+    fewer (5 of them bass) and 30 re-keyed, most in the first half.
+  - `mix_bv_beats`: 1 to 11 onsets fewer, and about half of each window's onsets on other keys.
+
+**Renders**, where more than 5 notes differ, beside the old files in
+`shared/cache/ear_check/2026-12-12/osu_pool/`:
+- `5_expert/`: `candidate_mix_b_beats.flac` and `candidate_mix_bv_beats.flac`;
+- `6_expert/`: `candidate_mix_bv_beats.flac`;
+- `7_hard/`: `candidate_mix_b_beats.flac` and `candidate_mix_bv_beats.flac`.
+
+Each comes with its `clicks_only_candidate_<name>.flac`. They use the last render's settings:
+- music at −15 dB;
+- a 35 ms burst at −3 dBFS per onset;
+- each file peak-normalised to −1 dBFS, with no limiter;
+- the window played twice.
+
+Every file peaks at −1.00 dBFS. Click peaks are −2.0 to −3.0 dBFS and music peaks −14.0 to
+−15.0 dBFS, as in the old files.
 
 ## Version 11: where the pool's stray notes are; per-part knobs; a candidate (C28, 2026-12-12)
 
