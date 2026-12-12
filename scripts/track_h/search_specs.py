@@ -154,7 +154,22 @@ def ladder3() -> dict:
     return out
 
 
+SPECS = Path("shared/results/H/search_specs")
+WINNERS = {"ladder": ("ladder3", "tiers_x1.25"), "keys": ("keys2", "keys_mid_b2.4_o1.2_d0.3")}
+
+
+def final() -> dict:
+    """The searches' winners, frozen on the train songs (docs/tracks/H.md, deliverable 4): the
+    ladder's alone, and the ladder's with the keys' (keys2 ran over the ladder's winner)."""
+    out = {}
+    for what, (spec, variant) in WINNERS.items():
+        prof, params = json.loads((SPECS / f"{spec}.json").read_text())["variants"][variant]
+        out[f"win_{what}"] = [prof, params]
+    return out
+
+
 SEARCHES = {
+    "final": final,
     "ladder": ladder,
     "ladder2": ladder2,
     "ladder3": ladder3,
@@ -175,7 +190,7 @@ def main() -> None:
     a = ap.parse_args()
     over = _over(a.over, a.over_variant)
     base = {f"base_{a.over_variant}": [BASE, copy.deepcopy(over)]} if over else {}
-    if a.name in ("ladder", "ladder2", "ladder3"):
+    if a.name in ("ladder", "ladder2", "ladder3", "final"):
         variants = SEARCHES[a.name]()
     elif a.name == "keys1":
         variants = keys1(over)
