@@ -190,6 +190,25 @@ def voices() -> dict:
     return {"win_keys_e7.5": [prof, params], "win_keys_e7.5_voices": [prof, with_voices]}
 
 
+# C's denser whole-song pool (split_v1 0.13.0; profiles split_mix_parts, split_mix_parts16,
+# split_mix_floor03), as settings so they apply over the winner too.
+POOLS = {
+    "mix_parts": {"mix_pool": "parts", "mix_pool_divisors": [1, 2]},
+    "mix_parts16": {"mix_pool": "parts", "mix_pool_divisors": [1, 2, 4]},
+    "mix_floor03": {"mix_heuristic": {"min_confidence": 0.3}},
+}
+
+
+def pool() -> dict:
+    """C's pool options over the default and over the winner (final2's `win_keys_e7.5`)."""
+    prof, win = final2()["win_keys_e7.5"]
+    out = {name: [BASE, copy.deepcopy(opt)] for name, opt in POOLS.items()}
+    out["win"] = [prof, copy.deepcopy(win)]
+    for name, opt in POOLS.items():
+        out[f"win_{name}"] = [prof, {**copy.deepcopy(win), **copy.deepcopy(opt)}]
+    return out
+
+
 PIANO = {
     "onset_gap_ms": {"piano": 35},
     "onset_gap_keep": "confidence",
@@ -227,6 +246,7 @@ SEARCHES = {
     "final": final,
     "final2": final2,
     "gap": gap,
+    "pool": pool,
     "voices": voices,
     "ladder": ladder,
     "ladder2": ladder2,
@@ -248,7 +268,7 @@ def main() -> None:
     a = ap.parse_args()
     over = _over(a.over, a.over_variant)
     base = {f"base_{a.over_variant}": [BASE, copy.deepcopy(over)]} if over else {}
-    if a.name in ("ladder", "ladder2", "ladder3", "final", "final2", "gap", "voices"):
+    if a.name in ("ladder", "ladder2", "ladder3", "final", "final2", "gap", "voices", "pool"):
         variants = SEARCHES[a.name]()
     elif a.name == "keys1":
         variants = keys1(over)
