@@ -317,8 +317,9 @@ def test_v3_profiles_repeat_splits_settings():
         for k, v in base.items():
             # split's cymbal holds and guitar floor (instrument_holds), its bass late window, its
             # ride lane and its 4 keys (2026-12-11, tracks E, B and C), and the piano's onset gap
-            # (2026-12-12, track C) came after the v3 runs; v3 holds by `heuristic`
-            later = ("instrument_holds", "late_window", "ride_lane", "keys")
+            # and the osu! winner's whole-song targets (2026-12-12, tracks C and H) came after
+            # the v3 runs; v3 holds by its own `heuristic`
+            later = ("instrument_holds", "late_window", "ride_lane", "keys", "heuristic")
             if k not in later and not k.startswith("onset_gap"):
                 assert cand[k] == v, (rule, k)
         assert {k: v for k, v in cand.items() if k != "mix_rule"} == V3

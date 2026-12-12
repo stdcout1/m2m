@@ -1,0 +1,28 @@
+# `split` with the whole-song charts of before 2026-12-12 (BENCHMARK.md rule 4): heuristic_v1's
+# tier targets 1.5 / 3 / 5 / 7.5 notes per second and `pattern`'s own chord shares (0.15 / 0.2 /
+# 0.25 / 0.3) and weights, as version 7 put them in. `split` now has track H's osu! winner
+# (`win_keys_e7.5`; the human: "Yes, make it the default"). The parts are split's.
+# The selector block repeats split's: `extends` replaces a key.
+name: split_keys_v7
+extends: split
+description: split with the 4-key whole-song charts of before 2026-12-12 (targets 1.5 / 3 / 5 / 7.5, pattern's defaults).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    keys:
+      rule: pattern
+    onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
+    onset_gap_keep: confidence
+    onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}

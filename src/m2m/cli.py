@@ -13,8 +13,9 @@ def _csv(text: str | None) -> tuple[str, ...]:
     return tuple(x.strip() for x in text.split(",") if x.strip()) if text else ()
 
 
-# The whole-song charts of the default, without its split charts (no Basic Pitch needed).
-WHOLE_SONG_PROFILE = "holds_kick808_absorb"
+# The whole-song charts of the default, without its split charts (no Basic Pitch needed; one
+# lane). holds_kick808_absorb until 2026-12-12, when the osu! winner's tier targets went in.
+WHOLE_SONG_PROFILE = "holds_kick808_absorb_osu"
 
 
 def missing_environments(profile) -> list[tuple[str, str, bool]]:
