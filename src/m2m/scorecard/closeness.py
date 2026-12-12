@@ -64,7 +64,10 @@ def close(ours: Notes, human: Notes, song: Song) -> dict:
         ours.n_lanes and human.n_lanes and (ours.lane >= 0).all() and (human.lane >= 0).all()
     )
     r = cl.song(_d(ours, lanes), _d(human, lanes), sr, span=_span(human, sr), lane_contour=lanes)
-    return {k: r.get(k.removeprefix("close_")) for k in PAIR_KEYS}
+    out = {k: r.get(k.removeprefix("close_")) for k in PAIR_KEYS}
+    if human.instrument == "drums":  # Clone Hero drums never hold: hold keys are undefined
+        out.update({k: None for k in out if k.startswith("close_hold_")})
+    return out
 
 
 @metric(

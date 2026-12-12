@@ -16,12 +16,14 @@ The 4K lane keys' human bands for track C's `pattern` rule are below.
   `v3_layered`'s events). Each is replayed with `m2m.replay` (0.3 s per song) on one cached
   run per song, so every variant chooses among the same events at the same times.
 - **Families** (seven in the plan): timing, closeness, difficulty, playability, musicality and
-  cost. Per instrument is built, but needs Clone Hero runs, which are separating now.
-  Sub-agents built three families, each with corruption tests on synthetic charts and real
+  cost. Per instrument is built ([H/instrument.md](H/instrument.md)). It is scored on
+  only 3 Clone Hero runs so far, so it is not in the table; more are separating now.
+  Sub-agents built four families, each with corruption tests on synthetic charts and real
   songs:
   - [H/difficulty.md](H/difficulty.md);
   - [H/playability.md](H/playability.md);
-  - [H/musicality.md](H/musicality.md).
+  - [H/musicality.md](H/musicality.md);
+  - [H/instrument.md](H/instrument.md).
 - **Results:** `shared/results/H/scorecard/tier_h_sm/20261211T223049Z_d03f49b.{json,md}` and
   `shared/results/H/scorecard/tier_h_bms/20261211T225809Z_b22d56d.{json,md}`. Each row is one song, variant and chart or pair, so any interval can be
   recomputed.
@@ -283,8 +285,13 @@ band, with the other reported beside it. Sent to track C.
    - C's per-part minimum gap, scored by `flam_rate`.
 
    A tuned setting reaches the default only with its gates passed and a clip for the human.
-2. **Instrument headline:** on the Clone Hero train songs as their runs finish. The runner
-   loads the family once its module, from the sub-agent, is merged.
+2. **Instrument headline:** on the Clone Hero train songs as their runs finish. The family
+   is merged ([H/instrument.md](H/instrument.md)): drum pads and pieces against Clone Hero's
+   pro drums, the vocal pitch line against the charted notes, and Clone Hero's own ceilings.
+   - On 3 songs, our expert drums' pad agreement (0.985) and pad recall (0.90) match the human
+     tiers' own.
+   - pYIN on our separated vocal stem gives voicing F1 0.69 and 30 cents, as on the true stem.
+   - Drum pairs carry no hold keys, because Clone Hero drums never hold.
 3. **Held out:** the ranking on held-out songs once the search is frozen.
 
 ## Deliverable 2: the first table, C's five rules and the default (10 StepMania songs)
