@@ -24,3 +24,4 @@ result
 
 # osu-collect search downloads (track H): copyrighted audio, moved into shared/datasets/osu/ when done
 /search-*/
+/mp3/
