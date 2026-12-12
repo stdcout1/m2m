@@ -567,12 +567,20 @@ def test_split_profile_is_bp_only_with_bass_808s():
     # Since 2026-12-11 the whole-song charts on 4 keys, lane rule pattern (track C, split_v1
     # `keys`); split_one_lane keeps the one-lane whole-song charts of before.
     assert params.pop("keys") == {"rule": "pattern"}
+    # Since 2026-12-12 piano onsets at different grid positions within 35 ms are one (track C,
+    # split_v1 rule 13); split_no_onset_gap keeps the parts of before.
+    assert params.pop("onset_gap_ms") == {"piano": 35}
+    assert params.pop("onset_gap_keep") == "confidence"
+    assert params.pop("onset_gap_same_position") == "keep"
     assert params == b808.select.params and split.select.backend == b808.select.backend
     before = load_profile("split_late_floor_off")
     assert before.select.params == {
         **params,
         "ride_lane": True,
         "keys": {"rule": "pattern"},
+        "onset_gap_ms": {"piano": 35},
+        "onset_gap_keep": "confidence",
+        "onset_gap_same_position": "keep",
         "instrument_holds": {"drums": drums},
     }
     taps = load_profile("split_ridden_taps")
@@ -1004,9 +1012,18 @@ def test_split_hold_candidates_keep_splits_settings(name):
     base = load_profile("split").resolved()["select"]
     cand = load_profile(name).resolved()["select"]
     assert cand["backend"] == base["backend"]
-    # `ride_lane` (2026-12-11, the ride on the hi-hat's lane) and `keys` (2026-12-11, the
-    # whole-song charts on 4 keys) came after these candidates.
-    holds = ("heuristic", "instrument_holds", "ride_lane", "keys")
+    # `ride_lane` (2026-12-11, the ride on the hi-hat's lane), `keys` (2026-12-11, the
+    # whole-song charts on 4 keys) and the piano's onset gap (2026-12-12) came after these
+    # candidates.
+    holds = (
+        "heuristic",
+        "instrument_holds",
+        "ride_lane",
+        "keys",
+        "onset_gap_ms",
+        "onset_gap_keep",
+        "onset_gap_same_position",
+    )
     rest = {k: v for k, v in cand["params"].items() if k not in holds}
     assert rest == {k: v for k, v in base["params"].items() if k not in holds}
 

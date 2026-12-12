@@ -19,3 +19,6 @@ select:
       guitar:
         min_confidence: 0.65
     ride_lane: true
+    onset_gap_ms: {piano: 35}
+    onset_gap_keep: confidence
+    onset_gap_same_position: keep

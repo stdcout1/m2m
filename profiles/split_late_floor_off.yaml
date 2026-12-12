@@ -19,3 +19,6 @@ select:
     ride_lane: true
     keys:
       rule: pattern
+    onset_gap_ms: {piano: 35}
+    onset_gap_keep: confidence
+    onset_gap_same_position: keep

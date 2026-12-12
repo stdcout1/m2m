@@ -34,6 +34,13 @@
 #   "i want them to feel the notes so the playing should match what the human expect"
 #   (docs/DECISIONS.md); track H's search tunes its settings. split_one_lane keeps the one-lane
 #   whole-song charts of before.
+# - piano: since 2026-12-12, two piano onsets at different grid positions no more than 35 ms
+#   apart are one onset, the more confident staying; onsets at one grid position stay as a chord
+#   (split_v1 rule 13, `onset_gap_ms`; track C, docs/tracks/C.md "Version 7"). No time moves.
+#   BENCHMARK.md rule 1 passed on Tier A and rule 2 won the Slakh test split, true and separated
+#   stems (expert part_f1_tight_10ms +0.0025 and +0.0034), tied rock, lost nowhere; the piano's
+#   expert flams went to 0 (docs/DECISIONS.md, 2026-12-12). split_no_onset_gap keeps the parts
+#   of before.
 # History: split_bp_only (split_v1 0.6.1, Basic Pitch bass) until 2026-12-09; then split_bass808,
 # whose vocals (bp_attack's SuperFlux pairing) stay selectable as split_vocal_fluxpair.
 # 2026-12-11: the bass's late window (track B; split_bass_offgrid, every bass event off the grid,
@@ -85,6 +92,9 @@ select:
     ride_lane: true
     keys:
       rule: pattern
+    onset_gap_ms: {piano: 35}
+    onset_gap_keep: confidence
+    onset_gap_same_position: keep
 sync_convention:
   per_instrument:
     vocals:
