@@ -24,7 +24,11 @@
 # - Since 2026-12-12 the whole-song tiers are track H's osu! winner (targets 1.875 / 3.75 / 6.25 /
 #   7.5 notes per second, `pattern`'s chord shares 0.17 / 0.32 / 0.43 / 0.45, balance 2.4, one_hand
 #   1.2; the human: "Yes, make it the default"). `split_keys_v7` gives the 4-key charts of before;
-#   `holds_kick808_absorb_osu` (cli.WHOLE_SONG_PROFILE) the same notes alone, on one lane.
+#   `holds_kick808_absorb_osu` (cli.WHOLE_SONG_PROFILE) the whole-song charts alone, on one lane.
+# - Since 2026-12-12 the parts' onsets on beats and 8ths join the whole-song pool (split_v1
+#   `mix_pool: parts`; the human on clips 5 to 7: "make it the default"), at every tier.
+#   `split_lattice_pool` gives the pool of before. `holds_kick808_absorb_osu` (heuristic_v1, no
+#   parts) cannot have it: its notes are `split_lattice_pool`'s, sparser than the default's.
 # Split charts need Basic Pitch in shared/envs/basic_pitch (handoff.md, "Backend environments").
 # It takes minutes per song on CPU (BS-RoFormer); `--profile no_separation` is the fast
 # alternative, `permissive_only` the permissive one.

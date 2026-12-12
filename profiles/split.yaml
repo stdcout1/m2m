@@ -54,6 +54,15 @@
 #   chord shares 0.17 / 0.32 / 0.43 / 0.45 and weights balance 2.4, one_hand 1.2
 #   (docs/DECISIONS.md, 2026-12-12). `heuristic` replaces split_v1's hold settings whole, so they
 #   are repeated. split_keys_v7 keeps the 4-key charts of before.
+# - the whole-song pool: since 2026-12-12, each charted part's split-only onsets on beats and 8ths
+#   join the lattice's events as whole-song candidates (split_v1 rule 7, `mix_pool: parts`, with
+#   `mix_pool_divisors` at its default [1, 2]; track C, docs/tracks/C.md "Version 8"): as taps,
+#   over the part's own floors and onset gap, judged on the grid, so a note sounds at its grid
+#   position, never at Basic Pitch's time. Track H's `win_mix` passed every gate on osu!,
+#   StepMania and BMS and gained closeness at 5 to 50 ms on all three; the human, on clips 5 to
+#   7: "the two experts are amazing, make them as defaults ... good job this is good make it
+#   the default" (docs/DECISIONS.md, 2026-12-12). split_lattice_pool keeps the pool of before;
+#   split_mix_parts, which was this, is gone.
 # History: split_bp_only (split_v1 0.6.1, Basic Pitch bass) until 2026-12-09; then split_bass808,
 # whose vocals (bp_attack's SuperFlux pairing) stay selectable as split_vocal_fluxpair.
 # 2026-12-11: the bass's late window (track B; split_bass_offgrid, every bass event off the grid,
@@ -121,6 +130,7 @@ select:
     onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
     onset_gap_keep: confidence
     onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
+    mix_pool: parts
 sync_convention:
   per_instrument:
     vocals:
