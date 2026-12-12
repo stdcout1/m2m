@@ -2,6 +2,9 @@
 
 Usage: scorecard.py SET_DIR WORK_ROOT [--split train|heldout|all] [--variants a,b,...]
                     [--items N] [--no-parts] [--out shared/results/H/scorecard] [--profile P]
+                    [--spec SEARCH.json] [--families closeness,difficulty,...]
+
+A search (`--spec`) writes under `<out>/search/<name>/` and scores `default` beside its variants.
 
 Songs are those with an ok run of PROFILE (default v3_layered) in WORK_ROOT/runs.jsonl, in the
 set's order; `--items N` keeps the first N. Writes `<out>/<dataset>/<UTC>_<sha>.json` and the
@@ -36,15 +39,36 @@ def main() -> None:
     ap.add_argument("--no-parts", action="store_true")
     ap.add_argument("--profile", default="v3_layered")
     ap.add_argument("--out", type=Path, default=Path("shared/results/H/scorecard"))
+    ap.add_argument(
+        "--spec",
+        type=Path,
+        help="a search's variants: JSON {name, variants: {variant: [profile, params]}}; scores "
+        "`default` and every variant unless --variants names them",
+    )
+    ap.add_argument("--families", help="score only these families (a search's objective, gates)")
+    ap.add_argument("--modes", help="the human charts' modes, over the set's (run.SET_MODES)")
+    ap.add_argument("--ids", type=Path, help="only these item ids (one per line)")
     a = ap.parse_args()
     families = run.load_families()
+    spec = read_json(a.spec) if a.spec else None
+    if spec:
+        run.SEARCH.update({k: (v[0], v[1]) for k, v in spec["variants"].items()})
+        if a.variants == DEFAULT_VARIANTS:
+            a.variants = ",".join(["default", *spec["variants"]])
+        a.out = a.out / "search" / spec["name"]
+    if a.families:
+        run.ONLY = set(a.families.split(","))
+        families = [f for f in families if f in run.ONLY]
     index = read_json(a.set_dir / "index.json")
     dataset = index["dataset"].split("@")[0]
-    modes = run.SET_MODES.get(dataset, ())
+    modes = tuple(a.modes.split(",")) if a.modes else run.SET_MODES.get(dataset, ())
     runs = run.cost_rows(a.work_root, a.profile)
     items = [
         i for i in index["items"] if i["id"] in runs and (a.split == "all" or i["split"] == a.split)
     ]
+    if a.ids:
+        keep = set(a.ids.read_text().split())
+        items = [i for i in items if i["id"] in keep]
     if a.items:
         items = items[: a.items]
     variants = a.variants.split(",")
@@ -85,6 +109,7 @@ def main() -> None:
             "variants": variants,
             "profile": a.profile,
             "families": families,
+            "search": spec,
             "keys": run.key_table(),
             "convention": index.get("convention"),
             "items": [i["id"] for i in items],

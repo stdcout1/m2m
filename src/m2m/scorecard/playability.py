@@ -6,7 +6,10 @@ chart alike, so a `band` key gets the human charts' distribution. Times are the 
 samples; nothing here moves, rounds or quantises one.
 
 **Rows.** A chord is the notes within `CHORD_MS` (1 ms) of the first of them: a human chart's
-chord shares one sample (its notes share a beat), and the flam window starts at 1 ms.
+chord shares one sample (its notes share a beat), and the flam window starts at 1 ms. For
+flams, notes at one grid position (equal exact beats) on a chart with lanes are one chord
+whatever their measured spread (coordinator, 2026-12-12): a part's drum pieces of one beat,
+each timed on its own stem, are a chord, not a flam.
 
 **Which charts.** Keys that read lanes (`needs=("lanes",)`: the hard limits, the export's check
 rates and the lane patterns) run where every note has a lane: our per-part maps (`drum_kit`,
@@ -264,11 +267,17 @@ def hard_limits(notes: Notes, song: Song) -> dict:
 
 def flam_partners(n: Notes) -> np.ndarray:
     """Per note, the index of the nearest earlier note on another lane (any earlier note on a
-    lane-less chart) that starts 1 to 35 ms before it; -1 where there is none."""
+    lane-less chart) that starts 1 to 35 ms before it; -1 where there is none.
+
+    On a chart with lanes, two notes at one grid position (equal exact `beat`) are one chord
+    whatever their measured spread: a part's notes of one beat, timed apart on their own
+    stems, are no flam (coordinator's decision, 2026-12-12; no time moves). Where either beat
+    is unknown (osu!) the times alone decide. On one lane every pair counts."""
     lo, hi = _samples(n, CHORD_MS), _samples(n, FLAM_MS)
     lanes = has_lanes(n)
     start = n.start.tolist()
     lane = n.lane.tolist()
+    beat = n.beat if (lanes and n.beat is not None and len(n.beat) == len(n)) else None
     out = np.full(len(n), -1, dtype=np.int64)
     for i, s in enumerate(start):
         for j in range(i - 1, -1, -1):
@@ -277,6 +286,8 @@ def flam_partners(n: Notes) -> np.ndarray:
                 break
             if d < lo or (lanes and lane[j] == lane[i]):
                 continue
+            if beat is not None and beat[i] is not None and beat[i] == beat[j]:
+                continue  # one grid position: a chord
             out[i] = j
             break
     return out
@@ -302,8 +313,10 @@ FLAM_BIN_KEYS = tuple(_bin_key(a, b) for a, b in zip(FLAM_BINS_MS, FLAM_BINS_MS[
         "flam_rate": ("down", "I", False, "flammed notes per 100 notes"),
         **{k: ("info", "I", False, "flam_rate by the flam's gap") for k in FLAM_BIN_KEYS},
     },
-    corruption="split_chords(10 ms): up; double(3/7/15/30 ms) on a lane-less chart: the bin "
-    "of the gap up; shift: unchanged; jitter(20 ms): up on clean charts only",
+    corruption="split_chords(10 ms) at grid positions of their own: up; split_chords and "
+    "jitter keeping beats: unchanged on a chart with lanes; double(3/7/15/30 ms) on a "
+    "lane-less chart: the bin of the gap up; shift: unchanged; jitter(20 ms) without beats: up "
+    "on clean charts only",
 )
 def flams(notes: Notes, song: Song) -> dict:
     """Notes 1 to 35 ms after a note on another lane (any note, without lanes), not in its
@@ -616,9 +629,11 @@ ALL_KEYS = (
 # ------------------------------------------------------------------------------------ #
 
 
-def jitter(n: Notes, ms: float, seed: int = 0) -> Notes:
-    """Every note (and its end) moved by its own uniform offset in [-ms, ms]; beats kept, as a
-    measured time keeps its grid beat: chords split into flams."""
+def jitter(n: Notes, ms: float, seed: int = 0, keep_beats: bool = True) -> Notes:
+    """Every note (and its end) moved by its own uniform offset in [-ms, ms]. With
+    `keep_beats`, as a measured time keeps its grid beat: a chord's notes spread but stay one
+    grid position (no flam on a chart with lanes). Without, the beats are dropped and the
+    times alone decide: chords split into flams."""
     import copy
 
     from m2m.scorecard import corrupt
@@ -628,6 +643,8 @@ def jitter(n: Notes, ms: float, seed: int = 0) -> Notes:
     out = copy.copy(n)
     out.start = n.start + d
     out.end = np.where(n.end >= 0, n.end + d, -1)
+    if not keep_beats:
+        out.beat, out.end_beat = None, None
     return corrupt._sorted(out)
 
 
@@ -721,9 +738,14 @@ def anchor_rows(n: Notes) -> Notes:
     return corrupt._sorted(out)
 
 
-def split_chords(n: Notes, ms: float = 10.0) -> Notes:
-    """Every chord spread: the k-th note of a row (k = 0, 1, ...) `k * ms` later, its beat
-    kept, as two stems' notes of one beat measured apart."""
+SPLIT_BEAT_STEP = Fraction(1, 192)  # a grid finer than any chart's: a grace note's position
+
+
+def split_chords(n: Notes, ms: float = 10.0, keep_beats: bool = True) -> Notes:
+    """Every chord spread: the k-th note of a row (k = 0, 1, ...) `k * ms` later. With
+    `keep_beats`, as two stems' notes of one beat measured apart: still one grid position, so
+    no flam on a chart with lanes. Without, the k-th note is also charted `k` 192nds of a beat
+    later, at a grid position of its own: a flam."""
     import copy
 
     from m2m.scorecard import corrupt
@@ -735,6 +757,14 @@ def split_chords(n: Notes, ms: float = 10.0) -> Notes:
     out = copy.copy(n)
     out.start = n.start + d
     out.end = np.where(n.end >= 0, n.end + d, -1)
+    if not keep_beats:
+        if n.beat is not None and len(n.beat) == len(n):
+            out.beat = [
+                None if b is None else b + int(kk) * SPLIT_BEAT_STEP
+                for b, kk in zip(n.beat, k.tolist(), strict=True)
+            ]
+        else:
+            out.beat = None
     return corrupt._sorted(out)
 
 
