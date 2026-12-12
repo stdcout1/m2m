@@ -13,10 +13,8 @@ def _csv(text: str | None) -> tuple[str, ...]:
     return tuple(x.strip() for x in text.split(",") if x.strip()) if text else ()
 
 
-# The whole-song charts without the split charts (no Basic Pitch needed; one lane), from the
-# lattice's events alone: since the parts' onsets joined the default's whole-song pool
-# (2026-12-12, `mix_pool: parts`), these are split_lattice_pool's notes, not the default's.
-# holds_kick808_absorb until 2026-12-12, when the osu! winner's tier targets went in.
+# The whole-song charts of the default, without its split charts (no Basic Pitch needed; one
+# lane). holds_kick808_absorb until 2026-12-12, when the osu! winner's tier targets went in.
 WHOLE_SONG_PROFILE = "holds_kick808_absorb_osu"
 
 

@@ -122,7 +122,7 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   `onset_gap_same_position` per part); `split_onset_gap_piano` keeps the piano's gap alone.
   Rule 1 holds on Tier A: precision and timing unchanged, the easier tiers' density keys moved
   with their targets. `split_mix_parts16` sets `mix_pool_divisors` once. Section "Version 9".
-- **Version 10 (2026-12-12):** the human approved clips 5 to 7 ("make it the default"):
+- **Version 10 (2026-12-12; not merged, reverted):** the human approved clips 5 to 7 ("make it the default"):
   `split` sets `mix_pool: parts` (beats and 8ths) at every tier and equals H's `win_mix` chart
   for chart. `split_lattice_pool` keeps the pool of before and `split_mix_parts` is gone. The
   whole-song-only profile cannot pool the parts, so its charts are now sparser than the
@@ -133,6 +133,13 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
 
 ## Version 10: the parts' onsets in the whole-song pool by default (2026-12-12)
+
+**Not merged; reverted (C28).** Track H's held-out ranking (H.md, "Deliverable 5, part 2")
+found `win_mix` losing the BMS keysound gate: precision at 10 ms −0.005 [−0.010, −0.000], −0.004
+at 20 and 50 ms. Added notes far from any keysound are false notes, not late ones. The human
+chose "Fix first, then merge", so `split` keeps version 9's selection with the pool off, and
+`split_mix_parts` is `win_mix` again. This section is kept as history; section "Version 11" is
+the fix.
 
 The human, on the re-rendered clips 5 to 7 (`ear_check/2026-12-12/osu_pool/`, the music 15 dB
 down, with clicks-only files): "the two experts are amazing, make them as defaults. the hard is
