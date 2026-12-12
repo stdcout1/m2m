@@ -1183,3 +1183,40 @@ The builder has a known gap: `m2m.tier_b_user_rock` refuses recordings that are 
 because `tier_b_gigamidi.render` is fixed at its `SR`. All 18 recordings are 48 kHz. Stage 0 and
 the pipeline keep a recording's own rate, so only the builder is affected. Fix it without
 resampling the canonical audio if this set is ever built.
+
+## Version 2: the held-out ranking; the denser pool waits for a fix (2026-12-12)
+
+Track H ranked the frozen candidates on the held-out songs (docs/tracks/H.md, deliverable 5,
+part 2; merged `ed15487`): osu!mania 4K 18, StepMania 11, BMS 19, and Clone Hero's 12 for the
+gaps.
+
+- **`win`, the default since `96edd97`, holds.**
+  - osu!: overall +0.010 and by name +0.011, both clear.
+  - BMS: +0.006 at every tolerance.
+  - StepMania: −0.008 to −0.009, as on train.
+  - No gate is lost.
+- **`win_mix`, the denser pool, loses the BMS keysound gate.**
+  - Precision at 10 ms: −0.005 [−0.010, −0.000]. At 20 and 50 ms: −0.004. These are added notes
+    far from any keysound, mostly in easy and normal.
+  - Closeness gains are large: osu! +0.023 to +0.052, BMS +0.023 to +0.046, StepMania ties.
+  - `split_mix_floor03` was refused for the same loss on train.
+
+  The coordinator put it back to the human, as the earlier entry promised. The human chose
+  **"Fix first, then merge"**.
+  - The default keeps the pool off. Track C's version 10 (the pool in `split`) is not merged.
+  - Track C (C28) will:
+    - find the stray pool notes on train songs only;
+    - add the knobs they call for (no tier restriction);
+    - choose a candidate on train that keeps BMS keysound precision within 0.001 at 10, 20 and
+      50 ms and loses no gate.
+  - Track H runs the held-out second look and reports it as one.
+  - The pool goes in only if the gate holds there. New clips only if it sounds different from
+    clips 5 to 7.
+- **The gaps on Clone Hero's held-out songs:**
+  - Guitar holds: precision at 50 ms +0.020 (clear); flams 3.5 → 0 per 100; nothing lost at 5 or
+    10 ms.
+  - Vocals tie at 50 ms and win by name, but `confidence` loses 0.010 at 5 ms on the in-sync
+    songs (edge of clear).
+  - Coordinator's decision: `onset_gap_keep` becomes per part, with vocals on `first` + `merge`
+    and piano and guitar on `confidence`. On train it gave +0.006 at 50 ms and +0.005 by name
+    (clear), flams 0, and 5 and 10 ms unchanged.
