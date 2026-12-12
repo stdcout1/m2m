@@ -33,6 +33,5 @@ select:
     onset_gap_ms: {piano: 35}
     onset_gap_keep: confidence
     onset_gap_same_position: keep
-    mix_pool_divisors: [1, 2]
     mix_pool: parts
     mix_pool_divisors: [1, 2, 4]
