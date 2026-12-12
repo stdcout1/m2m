@@ -1064,3 +1064,35 @@ as the plan says.
     downloads.
   - Songs whose own sync is more than 5 ms off are reported with and without at 5 and 10 ms.
   - The vocal chart is paired with our vocal tier of nearest density, like every other pairing.
+
+## Version 2: flams, the onset gap, and the osu! search's winner (2026-12-12)
+
+Merged: track C's version 7, parts 2 and 3; track E's version 6; and track H's deliverable 4.
+- C: split_v1 0.12.3, with `onset_gap_ms`, its keep rules and `keys.voices: position`, all off. C also added the `keys` golden package.
+- E: the Clone Hero held-out test.
+- H: the ladder and 4-key searches.
+
+**Ridden crashes (E, version 6).** On 19 Clone Hero songs (real recordings, the charters' cymbal pads), crashes in a run named crash went 0.52 → 0.91 [+0.00, +0.67]: unproven, with 28 such crashes in 9 songs. All crashes named crash went 0.72 → 0.82, clear of zero, and no guard lost. 0.4.0 stays, as the human decided ("Keep it, test more"). Track E stops: the question has reached the data's limit.
+
+**`flam_rate` reads the exact beat.** Notes at one exact grid position on a chart with lanes are one chord. Under that rule the drums' flams go from 14–28 per 100 notes to 0.02 or less: the selector keeps each kit chord on one beat.
+
+Some pitched notes are left 14 to 35 ms after a note on a beat or an 8th. The lattice snapped them to a 1/48 or 1/64 position. A player meets two notes there, so they stay flams. Reading positions as cells would hide them.
+
+**The onset gap (split_v1 rule 13).**
+- **Piano passes rules 1 and 2:** `onset_gap_ms: {piano: 35}`, `onset_gap_keep: confidence`, `onset_gap_same_position: keep`. It wins the Slakh test split with true and separated stems, ties rock, never loses, and its expert flams go to 0. It goes into the default (track C).
+- **Guitar:** no gap wins rule 2 on the Slakh test split. Its truth renders strummed chords as separate notes 20 to 35 ms apart, so all-truth F1 cannot judge a gap that writes a strum as one note, as human charts do. Track H decides the guitar on Clone Hero's guitar charts (`close_part_f1_50ms`), with `flam_rate` and Tier B's tight-truth keys as guards.
+
+**The osu! search's winner (H, train songs, every gate passed):**
+- whole-song tier targets ×1.25 for easy, normal and hard, with expert kept at 7.5 notes per second;
+- `keys.chord_share` 0.17 / 0.32 / 0.43 / 0.45, the middle of osu!mania 4K's band;
+- `keys.weights` balance 2.4 and one_hand 1.2.
+
+On 23 osu! songs:
+- closeness by name +0.021, clear of zero;
+- ladder error −0.078;
+- musicality +0.025;
+- chord share inside osu!'s band.
+
+StepMania, reported beside, loses a little (−0.010 at 50 ms by density), since the two games disagree. It reaches the default only with the human's ear on four clips (track C cuts them).
+
+**The largest closeness gap left is upstream.** The whole-song expert tier takes nearly every eligible position, yet it has only 0.63× osu!'s onsets. Track C builds a denser eligible pool as an option, judged on the grid.
