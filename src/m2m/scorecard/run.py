@@ -56,10 +56,17 @@ def load_families() -> list[str]:
     return got
 
 
+# A search's variants: name -> (profile, select params over it), registered by the caller
+# (scripts/track_h/scorecard.py --spec). Looked up before m2m.human.score's named variants.
+SEARCH: dict[str, tuple[str, dict]] = {}
+# The families scored (None: all). A search scores the families its objective and gates read.
+ONLY: set[str] | None = None
+
+
 def variant_spec(variant: str) -> tuple[str, dict]:
     from m2m.human.score import VARIANTS
 
-    prof, params = VARIANTS.get(variant, (variant, {}))
+    prof, params = SEARCH.get(variant) or VARIANTS.get(variant, (variant, {}))
     base = load_profile(prof).select.params
     over = copy.deepcopy(params)
     for key in replay.MERGED:  # these settings merge key by key, as m2m.replay.whole_song does
@@ -130,7 +137,9 @@ def _call(m: core.Metric, args: tuple, notes, song, row: dict) -> None:
 
 
 def _metrics(kind: str) -> list[core.Metric]:
-    return [m for m in core.REGISTRY.values() if m.kind == kind]
+    return [
+        m for m in core.REGISTRY.values() if m.kind == kind and (ONLY is None or m.family in ONLY)
+    ]
 
 
 def score_item(
