@@ -241,6 +241,10 @@ def test_mix_pool_is_lattice_or_parts(tmp_path):
     [
         ("split_mix_parts", {"mix_pool": "parts", "mix_pool_divisors": [1, 2]}),
         ("split_mix_parts16", {"mix_pool": "parts", "mix_pool_divisors": [1, 2, 4]}),
+        (
+            "split_mix_bass_beats",
+            {"mix_pool": "parts", "mix_pool_divisors": {"bass": [1], "default": [1, 2]}},
+        ),
         ("split_mix_floor03", {"mix_heuristic": {"min_confidence": 0.3}}),
     ],
 )

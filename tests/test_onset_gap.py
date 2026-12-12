@@ -305,6 +305,7 @@ KEPT_IN_STEP = (
     "split_ridden_taps",
     "split_mix_parts",
     "split_mix_parts16",
+    "split_mix_bass_beats",
     "split_mix_floor03",
     "split_keys_v7",
 )

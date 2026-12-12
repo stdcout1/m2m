@@ -1,0 +1,47 @@
+# `split` with the parts' onsets in the whole-song pool, the bass's on beats only (split_v1
+# 0.13.2; track C, docs/tracks/C.md "Version 11"): track H's `win_mix` (split_mix_parts) with
+# `mix_pool_divisors: {bass: [1], default: [1, 2]}`. win_mix lost the BMS keysound gate held out
+# (precision at 10 ms -0.005); on the BMS train songs the pool's notes with no keysound within
+# 50 ms were almost all 8ths (139 of 146), bass 8ths most of them (103). On every train song
+# (BMS 32, osu! 42, StepMania 22), against the default: keysound precision at 10 / 20 / 50 ms
+# +0.002 / +0.000 / +0.000, closeness F1 at 50 ms +0.037 / +0.039 / +0.041, no gate lost.
+# The candidate for track H's held-out second look; split's pool stays off until then.
+# The selector block repeats split's: `extends` replaces a key.
+name: split_mix_bass_beats
+extends: split
+description: split, the whole-song charts also choosing among the parts' onsets on beats and 8ths, the bass's on beats only (as taps, on the grid).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    heuristic:
+      hold_mode: replace
+      hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+      hold_replace_tiers: [easy]
+      hold_drum_classes: [kick]
+      hold_absorb: {easy: true}
+      tiers:
+        - {tier: easy, level: 2, nps: 1.875, max_divisor: 2}
+        - {tier: normal, level: 4, nps: 3.75, max_divisor: 2}
+        - {tier: hard, level: 7, nps: 6.25, max_divisor: 4}
+        - {tier: expert, level: 9, nps: 7.5, max_divisor: null}
+    keys:
+      rule: pattern
+      chord_share: {easy: 0.17, normal: 0.32, hard: 0.43, expert: 0.45}
+      weights: {balance: 2.4, one_hand: 1.2}
+    onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
+    onset_gap_keep: {piano: confidence, guitar: confidence, vocals: first}
+    onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
+    mix_pool: parts
+    mix_pool_divisors: {bass: [1], default: [1, 2]}
