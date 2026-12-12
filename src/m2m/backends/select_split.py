@@ -94,8 +94,8 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
      loose test for a part's onset: with tau 12 ms and steps down to 36 ms, a stray or late
      Basic Pitch onset is often within tau of a 1/8 or 1/12 position. On B's rock and the
      Slakh test split (docs/tracks/C.md, "Version 8") the parts' notes on beats and 8ths
-     kept the whole-song expert tier's precision at every tolerance; on 16ths about 80 % of
-     the added notes were true onsets, between 16ths about half.
+     kept the whole-song expert tier's precision at every tolerance; on 16ths 77 and 88 % of
+     the added notes were true onsets at 10 ms, between 16ths 20 to 32 %.
    - `mix_heuristic`: heuristic_v1 settings over `heuristic` for the whole-song charts only
      (a lower `min_confidence`, say); the parts' charts keep `heuristic`'s.
    `lead_chart` adds a LEAD chart set: per `lead_window_bars` window the pitched instrument

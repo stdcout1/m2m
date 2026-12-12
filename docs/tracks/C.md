@@ -102,9 +102,206 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   at a median of 0.29. `keys.voices: position` (0.12.3, off) lifts the ceiling to 0.53 or more
   on 24 of 25 songs. The conformance set has a `keys` golden package. Section "Version 7",
   part 3.
+- **Version 8 (2026-12-12):** track H's four osu! clips (the default against H's winner) are in
+  `shared/cache/ear_check/2026-12-12/osu_winner/`. Piano's onset gap is in `split`, and so the
+  default (`split_no_onset_gap` keeps the parts of before). A denser whole-song pool is an
+  option (split_v1 0.13.0, off): `mix_pool: parts` lets the parts' on-grid onsets join as taps
+  on the grid time basis, on beats and 8ths by default (`mix_pool_divisors`); `mix_heuristic`
+  sets the whole-song charts' own floor. Rule 1 holds on Tier A. On B's rock and the Slakh
+  test split beats and 8ths add 9 and 21 % to expert, nearly all true onsets; 16ths add 22 and
+  35 % at 77 and 88 %; finer levels add mostly false notes. On H's songs the pool grows 1.12
+  to 1.35 times, short of the human density. Track H scores `split_mix_parts`,
+  `split_mix_parts16` and `split_mix_floor03`. Section "Version 8".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 8: a denser pool for the whole-song charts (2026-12-12)
+
+Brief (coordinator, after track H's deliverable 4; main `4e99fea`):
+
+1. Cut track H's four clips for the human: the default against H's winner (`final2.json`,
+   `win_keys_e7.5`), version 6's 4-key sound.
+2. Piano's onset gap into the default (`onset_gap_ms: {piano: 35}`, `confidence`, `keep`), with
+   `split_no_onset_gap` for the parts of before.
+3. A denser pool for the whole-song charts. Track H found the whole-song expert tier at 0.63× osu!'s
+   onsets, 0.71× StepMania's and 0.49× BMS's while taking nearly every eligible position. Build an
+   option that widens the pool; rule 1 on Tier A, replayable through `m2m.replay`, default
+   unchanged. H scores it under the timing gate on BMS keysounds.
+
+### 1. Track H's clips
+
+The four windows of H.md ("Clips for the human"), the default against `win_keys_e7.5`, both
+replayed with `m2m.replay` from H's work dirs (`shared/cache/track_h/work_osu/`; nothing
+written there) as H's `clip_windows.py` does (`m2m.scorecard.run.variant_spec`). Version 6's
+4-key sound: lane 0 low and left to lane 3 high and right (700, 1000, 1400, 2000 Hz; panned 10%
+to 90%), a chord's keys together, a hold humming in its lane's pitch to its end; music at
+−3 dB; each window played twice. Our charts and the run's canonical audio only: no human chart
+was read.
+
+Files: `shared/cache/ear_check/2026-12-12/osu_winner/<n>_<tier>/{default,winner}.flac`.
+
+| # | song (work dir) | tier | window | default → winner, in the window | what to listen for |
+|---|---|---|---|---|---|
+| 1 | `9d5781cddb5fe084` | normal | 14.6–29.6 s | 46 → 60 positions, 59 → 77 keys, 13 → 17 chords; no position lost; 43 of the 46 shared positions change lanes | is normal still normal with more notes |
+| 2 | `357d2df746e44d49` | hard | 19.1–34.1 s | 86 → 109 positions, 111 → 170 keys, 13 → 40 chords; no position lost; 72 of 86 change lanes | the chords on accents |
+| 3 | `f9c2b2ab5d947cee` | expert | 27.4–42.4 s | the same 90 positions; 126 → 145 keys, 31 → 50 chords; 68 of 90 change lanes | chords and lanes alone |
+| 4 | `41f60d42a8516530` | expert | 33.3–48.3 s | the same 161 positions, 174 keys and 13 chords; 69 of 161 change lanes (lane use 45/43/43/43 → 43/44/44/43) | lanes alone; hands even |
+
+The counts are the replay's, on this branch. They are within 1 or 2 of H.md's table (clip 1:
+45 → 60 positions and 57 → 76 notes there). Counted from the first note at the window's start,
+as H's script does, clips 3 and 4 give H's numbers exactly and clips 1 and 2 still differ by 1
+or 2. The clips start at the times H printed.
+
+### 2. Piano's onset gap in the default (`dc1c800`)
+
+The coordinator's decision (DECISIONS, 2026-12-12): rule 1 passed and rule 2 won piano on the
+Slakh test split with both stem kinds, tied rock, lost nowhere.
+
+- `split`, and so the default, sets `onset_gap_ms: {piano: 35}`, `onset_gap_keep: confidence`,
+  `onset_gap_same_position: keep`: `split_onset_gap35_confident_chords`'s piano.
+- The profiles kept in step with split's selector block carry it too: `split_one_lane`,
+  `split_keys_contour`, `split_keys_piece_melody`, `split_late_floor_off`,
+  `split_ridden_taps`. The older candidates (`split_drums_absorb`, `v3_*`, ...) are not kept in
+  step and do not.
+- `split_no_onset_gap` (new) is `split` without the three keys: the part charts of before
+  (BENCHMARK.md rule 4).
+- Replayed on three Slakh songs: the piano charts are `split_onset_gap35_confident_chords`'s
+  exactly, every other chart is `split_no_onset_gap`'s exactly.
+- Tests: `test_the_default_gaps_the_piano_only`; the older profile tests leave the gap keys out
+  as they do `keys` and `ride_lane`.
+
+### 3. The whole-song pool (split_v1 0.13.0)
+
+**Why the pool is thin.** On track H's songs the lattice's own events are the drum
+transcriber's alone (`adtof_mix`; e.g. `{'drums': 480}` on an osu! song). Every pitched
+part is in the split-only layer, which rule 7 never reads. Eligible whole-song positions per
+second (medians; heuristic_v1's floors; our events only, no human chart read):
+
+| set | songs | lattice (now) | + the parts, any grid level | beats, 8ths, 16ths | beats, 8ths | floor 0.3 |
+|---|---|---|---|---|---|---|
+| osu! | 35 | 3.98 | 7.45 | 4.98 | 4.52 | 4.30 |
+| StepMania | 22 | 3.88 | 6.13 | 5.24 | 4.75 | 4.56 |
+| BMS | 10 | 2.83 | 5.16 | 3.45 | 3.17 | 3.97 |
+
+The parts are those the split charts play (drums, bass, guitar, piano, vocals), over their
+own floors (guitar 0.65). Counting every split-only stem, `other` included and with no guitar
+floor, the "any level" column would read 10.85, 8.62 and 8.36. No part chart plays the `other`
+stem (synths, pads), so `mix_pool` never takes it.
+
+**What was built** (split_v1 0.13.0, `aba127d`; rule 7; all off by default, the default's
+charts unchanged):
+
+- `mix_pool: parts`. Each charted part's split-only events join the whole-song candidates as
+  that part would take them: over its own floors (`instrument_holds`, so the guitar's 0.65),
+  outside its onset gap, and only where the lattice put them on the grid (their own
+  `on_grid`; `off_grid` and `late_window` admit a part's events, never the whole song's).
+  - They join as taps: their `end_beat` is set aside, so the whole-song charts still hold
+    kicks only.
+  - The whole-song charts stay on the grid time basis. A note sounds at its grid position,
+    within tau of the event, never at Basic Pitch's late time.
+  - split.json reports the events each part gave and the positions without a lattice event.
+- `mix_pool_divisors`: the grid levels a part's event may join at (its beat's denominator),
+  beats and 8ths (`[1, 2]`) by default, `null` for any. On the grid is a loose test for a
+  pitched onset: with tau 12 ms and steps down to 36 ms, a stray or late Basic Pitch onset is
+  often within tau of a 1/8 or 1/12 position (below).
+- `mix_heuristic`: heuristic_v1 settings over `heuristic` for the whole-song charts only (a
+  lower `min_confidence`); the parts keep theirs. `heuristic` itself also sets the parts'
+  floors, so a lower floor there would move the parts too.
+- Profiles, each `split`'s selector block plus the option: `split_mix_parts` (beats and 8ths),
+  `split_mix_parts16` (and 16ths), `split_mix_floor03` (floor 0.3).
+- For track H: `replay.select(replay.inputs(work_dir), "split", {"mix_pool": "parts"})`, or
+  with `"mix_pool_divisors": [1, 2, 4]`, `"mix_heuristic": {"min_confidence": 0.3}`, over any
+  other override (H's `win_keys_e7.5` included). Nothing is written to the work dir.
+- Tests: `tests/test_mix_pool.py` (the default is the lattice; the parts' on-grid events
+  join as taps, with the parts' floors and onset gap; the parts' charts never change; the grid
+  levels; `mix_heuristic` reaches the whole-song charts only; the profiles).
+
+**Rule 1 on Tier A.** The bench's gates read the lattice's events, which no selection option
+changes. The whole-song notes, replayed on version 7's Tier A work dirs and judged at their
+grid times against every truth onset (non-soft items; one onset per keys chord):
+
+| set | pool | expert onsets/s | P 5 / 10 / 20 / 50 ms | p95 / p99 ms |
+|---|---|---|---|---|
+| tier_a | lattice (`split`) | 2.32 | 0.998 / 1.000 / 1.000 / 1.000 | 1.6 / 3.1 |
+| tier_a | parts, beats and 8ths | 2.32 | 0.998 / 1.000 / 1.000 / 1.000 | 1.6 / 3.1 |
+| tier_a | parts, to 16ths | 2.32 | 0.997 / 0.999 / 0.999 / 0.999 | 1.6 / 3.1 |
+| tier_a | parts, any level | 2.35 | 0.981 / 0.984 / 0.984 / 0.986 | 1.6 / 3.4 |
+| tier_a | floor 0.3 | 2.32 | 0.998 / 1.000 / 1.000 / 1.000 | 1.6 / 3.1 |
+| tier_a_struct | lattice (`split`) | 5.52 | 0.998 / 0.999 / 1.000 / 1.000 | 1.3 / 2.9 |
+| tier_a_struct | parts, beats and 8ths | 5.52 | 0.998 / 0.999 / 1.000 / 1.000 | 1.3 / 2.9 |
+| tier_a_struct | parts, to 16ths | 5.54 | 0.996 / 0.997 / 0.998 / 0.998 | 1.3 / 2.9 |
+| tier_a_struct | parts, any level | 5.73 | 0.961 / 0.964 / 0.964 / 0.968 | 1.4 / 3.7 |
+| tier_a_struct | floor 0.3 | 5.56 | 0.998 / 0.999 / 1.000 / 1.000 | 1.2 / 2.9 |
+| tier_a_808 | lattice (`split`) | 5.05 | 1.000 / 1.000 / 1.000 / 1.000 | 0.1 / 0.1 |
+| tier_a_808 | parts, beats and 8ths | 5.05 | 1.000 / 1.000 / 1.000 / 1.000 | 0.1 / 0.1 |
+| tier_a_808 | parts, to 16ths | 5.05 | 1.000 / 1.000 / 1.000 / 1.000 | 0.1 / 0.1 |
+| tier_a_808 | parts, any level | 5.05 | 1.000 / 1.000 / 1.000 / 1.000 | 0.1 / 0.1 |
+| tier_a_808 | floor 0.3 | 5.29 | 0.997 / 0.997 / 0.997 / 0.997 | 0.1 / 0.1 |
+
+- Every variant keeps the expert tier's p99 under 4 ms (the gate is 12 ms).
+- Tier A shows the problem plainly. The parts add few positions there, and the ones they add
+  between 16ths are false. Of the expert notes
+  `parts` added at any level (flac items), those on beats and 8ths were all within 10 ms of a
+  truth onset (18 of 18). Those on 16ths: 3 of 13. Those on 1/3, 1/6, 1/8 and 1/12 positions:
+  2 of 142, a median 55 ms from the nearest onset.
+- The bench (`m2m bench`, `--reuse-work` on hard-linked copies of version 7's work dirs). The
+  gates are as before, and `split`'s whole-song keys are version 7's.
+  - `tier_a` (`aba127d`): every profile passes every gate (event p99 2.17 ms in all four).
+    `split` against version 7's `split` (`1ff1bf6`): only piano keys differ (the onset gap,
+    part 2; Tier A has no piano truth to gate), every whole-song key is the same.
+    `split_mix_parts` keeps note precision at 1.000 at 10 to 50 ms in every tier (only easy's
+    and normal's anchored offset moves: other positions, as many); `split_mix_parts16` gives
+    expert 0.9988 at 10 ms; `split_mix_floor03` changes precision by under 0.0001 and
+    `supported_notes` falls to 0.99 (by definition).
+  - `tier_a_struct`: every profile passes; `split` differs from version 7's in piano keys only.
+    Expert notes per song 594.3 (`split`), 594.7 (`parts`), 596.5 (`parts16`), 599.2
+    (`floor03`); expert precision at 10 ms 0.9994, 0.9994, 0.9972, 0.9994.
+  - `tier_a_808`: every profile fails the tempo gate, as every profile did in version 7
+    (`sine_150` and `limited_150` read at half tempo); `split` is version 7's key for key.
+    `parts` changes only easy's and normal's anchored offset; `floor03` gives 0.9903 to 0.9974
+    at 10 ms.
+  - Result files: `shared/results/C/<profile>/20261212T07*_aba127d.json`.
+
+**On real music with exact truth** (B's rock renders, 25 songs; the Slakh test split, 32 songs;
+separated stems; the whole-song expert tier against every truth onset, at its grid times):
+
+| set | pool | onsets/s | P 5 / 10 / 20 / 50 ms | recall at 10 ms | p95 / p99 ms |
+|---|---|---|---|---|---|
+| rock | lattice (`split`) | 3.70 | 0.962 / 0.986 / 0.992 / 0.993 | 0.128 | 3.9 / 7.3 |
+| rock | parts, beats and 8ths | 4.02 | 0.955 / 0.984 / 0.990 / 0.991 | 0.138 | 4.6 / 8.5 |
+| rock | parts, to 16ths | 4.50 | 0.907 / 0.949 / 0.966 / 0.976 | 0.149 | 6.5 / 19.4 |
+| rock | parts, to 1/6 | 4.82 | 0.874 / 0.915 / 0.938 / 0.961 | 0.154 | 10.6 / 39.3 |
+| rock | parts, any level | 5.64 | 0.775 / 0.820 / 0.864 / 0.948 | 0.162 | 33.5 / 46.0 |
+| rock | floor 0.3 | 3.83 | 0.956 / 0.981 / 0.988 / 0.989 | 0.132 | 4.4 / 8.4 |
+| Slakh | lattice (`split`) | 2.75 | 0.949 / 0.968 / 0.978 / 0.986 | 0.154 | 3.7 / 18.4 |
+| Slakh | parts, beats and 8ths | 3.32 | 0.943 / 0.969 / 0.980 / 0.987 | 0.187 | 4.5 / 15.0 |
+| Slakh | parts, to 16ths | 3.70 | 0.906 / 0.946 / 0.966 / 0.974 | 0.203 | 6.8 / 18.2 |
+| Slakh | parts, to 1/6 | 3.90 | 0.862 / 0.902 / 0.925 / 0.942 | 0.204 | 9.1 / 25.7 |
+| Slakh | parts, any level | 4.66 | 0.743 / 0.794 / 0.831 / 0.915 | 0.214 | 31.7 / 44.4 |
+| Slakh | floor 0.3 | 3.06 | 0.934 / 0.960 / 0.972 / 0.984 | 0.170 | 5.1 / 25.3 |
+
+Recall is low in every row because the truth holds every part's onsets and a whole-song chart
+plays one of a position's sounds; it is there to show that the added notes are onsets.
+
+- **Beats and 8ths** add 9 % (rock) and 21 % (Slakh) to expert with the precision kept at
+  every tolerance: by the matched counts, 95 % and 98 % of the added notes are within 10 ms of
+  a truth onset. Easy and normal move by 0.003 or less at 10 ms.
+- **16ths** add 22 % and 35 %; 77 % and 88 % of the added notes are true at 10 ms, and rock's
+  p99 rises from 7 to 19 ms.
+- **Between 16ths** only 32 % and 20 % of the further notes are true. With every level, half
+  the added notes are (50 % and 54 %), and Basic Pitch's late times show in p95 (31 to 34 ms):
+  the timing cost track H measured for the derived rules.
+- **Floor 0.3** adds 4 % and 11 %; 84 % and 89 % of its added notes are true, and Slakh's p99
+  rises to 25 ms.
+- On track H's songs, the pool grows 1.12 to 1.22 times with beats and 8ths and 1.22 to 1.35
+  times with 16ths (medians, table above). Neither closes H's 0.49 to 0.71: of what the parts
+  hold on the grid, the rest is mostly not onsets. The lead left: the `other` stem, which no
+  part chart plays, and pitched onsets timed well enough to sit at their own position (track
+  B's and V's timing work), not between grid levels.
+
+Track H scores `split_mix_parts`, `split_mix_parts16` and `split_mix_floor03` under the timing
+gate on BMS keysounds. The default is unchanged.
 
 ## Version 7: the whole-song charts on 4 keys by default (2026-12-11)
 
@@ -3357,3 +3554,12 @@ After the rebase onto main `6099cfe`: `8dc136a` and `bf2379b` (0.12.1 and part 2
 (0.12.3: `keys.voices`), `555dc32` (the `keys` golden package). The `_chords` benches ran at
 `e948493` on a clean tree. The flam readings and the `keys` replays are scratch scripts on
 the kept charts and the cached songs; no tracked file changed during the benches.
+
+Version 8: on main `4e99fea`. `dc1c800` (piano's onset gap in `split`, `split_no_onset_gap`),
+`aba127d` (split_v1 0.13.0: `mix_pool`, `mix_pool_divisors`, `mix_heuristic`, the profiles
+`split_mix_parts`, `split_mix_parts16` and `split_mix_floor03`), then this section with the
+docstring's corrected shares. Tier A's benches ran at `aba127d` on a clean tree. The clips, the
+pool census, the Tier A diagnosis and the rock and Slakh evaluations are scratch replays
+(`m2m.replay`, nothing written to the work dirs). The Tier A and Tier B replays ran on the
+option's code before `aba127d`, when `mix_pool_divisors` still defaulted to any level: each
+variant named its levels, and "parts, any level" named none.
