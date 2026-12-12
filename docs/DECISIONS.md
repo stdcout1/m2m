@@ -1005,3 +1005,62 @@ think 3 + 4 is good." That is **`pattern`** (even hands, the fewest fast jacks, 
 - **A change from the search reaches the default** with the scorecard's gates passed and a clip
   for the human.
 
+
+## Version 2: the first scorecard; held-out crashes; the 4-key target (2026-12-12)
+
+Merged on main: track C's version 7 (the whole-song charts on 4 keys by default, `pattern`;
+`split_one_lane` keeps one lane; option `onset_gap_ms`, off), track E's version 5 and track H's
+scorecard (`m2m.scorecard`, the human-chart readers and sets, closeness). Contract: Tier H and
+the `close_*` keys replace `ref_f1_25ms` (H's diff), and the `part_hold_*` row names the crash
+rings' truth (E's diff).
+
+**Rule 1 for 4 keys.** On Tier A every aggregate key of `split` and `split_one_lane` is identical.
+A keys chord counts as one onset in every metric (`metrics.one_per_event`). Counted per key,
+note precision would have read 0.83 instead of 1.0.
+
+**Ridden crashes, held out.** On 75 songs that m2m.ring 0.4.0's cues never saw (track B's pop,
+electronic and rap), no primary key moves against 0.4.0 and no guard loses beyond its interval.
+But no gain clears its interval on the default's own hits either:
+- pop's crashes in a run named crash: 0.29 → 0.57 [+0.00, +0.68];
+- ridden crashes sit in 4 to 7 songs per set;
+- rap stays weak.
+
+The human chose **"Keep it, test more"**. So 0.4.0 and `ride_lane` stay in the default, and
+track E scores the names on the Clone Hero set: real band recordings with true drum stems, and
+the charters' own crash and ride pads.
+
+**The 4-key target: osu!mania 4K.** The human chose it over StepMania. Track H tunes `pattern`'s
+settings toward osu!mania 4K's human band per tier and reports StepMania's beside it:
+- chord share: 0.02–0.32 at easy, rising to 0.24–0.65 at expert;
+- hand balance: 0.92–0.98;
+- jacks and anchors.
+
+**The first scorecard** (22 StepMania train songs, and 8 BMS songs for timing on exact keysound
+truth) keeps the default's whole-song selection. C's five rules gain closeness at 50 ms (+0.035
+to +0.047, clear of zero) but fail two gates:
+- **timing:** keysound p95 of 17 to 18 ms against the default's 6 ms;
+- **flams:** whole-song `flam_rate` 1.4 against 0.12, and gap violations 6.7 per minute against
+  0.24.
+
+So `pulse_lead` stays out of the default until its part times and flams are fixed upstream. The
+five rules still tie with each other. The ladder is the clearest gap. With equal weights the
+overall number ties every variant (0.86), so it stays a summary: the gates and headlines decide,
+as the plan says.
+
+**Coordinator decisions on track H's questions.**
+- **Drum flams** (each piece timed on its own band, so one beat's kick and hat land a few ms
+  apart): no time moves (invariants 1, 2 and 4).
+  - A part's notes at one grid position are one chord. `flam_rate` counts only notes at
+    different grid positions, or on one lane.
+  - An exporter to another game may snap a chord to one time; that is quantisation inside the
+    exporter, with the largest snap reported.
+- **BMS:**
+  - Timing keys use the keysound attacks, and closeness uses the notes' samples.
+  - Single play (5 and 7 keys) is matched for density and tier.
+  - 14-key and 9-button charts are reported apart.
+  - The 7 charts with tempo tricks stay out.
+- **Clone Hero:**
+  - The 6 Harmonix-credited songs are kept as their own group, local only like all chart
+    downloads.
+  - Songs whose own sync is more than 5 ms off are reported with and without at 5 and 10 ms.
+  - The vocal chart is paired with our vocal tier of nearest density, like every other pairing.
