@@ -1,0 +1,85 @@
+--- a/bench/result.schema.json	2026-12-11 16:42:01.957204524 -0500
++++ b/bench/result.schema.json	2026-12-11 16:42:01.996406266 -0500
+@@ -7,7 +7,7 @@
+   "required": ["schema", "track", "variant", "git_sha", "created_utc", "dataset", "metrics", "cost", "license_class"],
+   "properties": {
+     "schema": { "const": "m2m-bench-result/0.1" },
+-    "track": { "description": "T (tempo/sync), S (separation), E (events), R (structure), C (charts), P (whole-pipeline profile), SPLIT (per-instrument charts).", "enum": ["T", "S", "E", "R", "C", "P", "SPLIT"] },
++    "track": { "description": "T (tempo/sync), S (separation), E (events), R (structure), C (charts), P (whole-pipeline profile), SPLIT (per-instrument charts), H (closeness to human-made charts).", "enum": ["T", "S", "E", "R", "C", "P", "SPLIT", "H"] },
+     "variant": { "description": "Stable short name, e.g. 'beat_this+lsq+comb'.", "type": "string", "minLength": 1 },
+     "profile": { "description": "Profile name when track is P.", "type": "string" },
+     "git_sha": { "type": "string" },
+@@ -18,7 +18,7 @@
+       "required": ["name", "tier", "n_items", "items_sha256"],
+       "properties": {
+         "name": { "type": "string" },
+-        "tier": { "enum": ["A", "B", "C"] },
++        "tier": { "description": "A synthetic, B real audio with exact or loose truth, C the human's songs, H human-made charts of the same audio (BENCHMARK.md, Tier H).", "enum": ["A", "B", "C", "H"] },
+         "n_items": { "type": "integer", "minimum": 1 },
+         "items_sha256": { "description": "Hash of the sorted item id list, so runs are compared only on identical items.", "type": "string", "pattern": "^[0-9a-f]{64}$" }
+       }
+--- a/bench/BENCHMARK.md	2026-12-11 16:42:01.953204552 -0500
++++ b/bench/BENCHMARK.md	2026-12-11 16:42:01.996833454 -0500
+@@ -82,6 +82,22 @@
+   detector. Report the signed offset; do not treat a small constant as error until it
+   has been characterised.
+ 
++### Tier H: human-made charts of the same audio
++
++Built by our code from rhythm-game charts whose terms allow it (docs/tracks/H/sources.md):
++StepMania (`tier_h_sm`), BMS rendered sample-exact from their own keysounds (`tier_h_bms`),
++Clone Hero with true stems (`tier_h_ch`) and osu!mania 4K (`tier_h_osu`, the human's
++download: no agent reads its contents).
++
++- Each item is a 60 s excerpt of the song's audio in the canonical timebase, with every chart's
++  notes in integer samples (`human.json`).
++- Songs are split 70/30 into train and held out by a hash of the song, before any result.
++  Variants may be tuned on train songs; a ranking uses held-out songs only.
++- Each source's convention offset (the median lag of its notes against our onset envelope, on
++  its train songs) is measured once and applied to its notes, and reported with its interval
++  and spread. BMS needs none: its renders are the chart's own sounds.
++- Sources are never pooled: each source, and each osu! genre, is its own column.
++
+ ## Metrics
+ 
+ Names are fixed. Report `null` for a metric a track cannot compute.
+@@ -151,7 +167,7 @@
+ | `subset_consistency` | Fraction of an easier tier's notes that also appear in the next harder tier. |
+ | `repeat_consistency` | Agreement of bar-relative note patterns between sections sharing a repeat cluster. |
+ | `supported_notes` | Fraction of notes whose event has `confidence` above the selector's threshold. |
+-| `ref_f1_25ms` | Note-onset F-measure against a human chart of similar density, where one exists. |
++| `close_*` | Closeness to the human charts of the same audio (Tier H): see below. |
+ 
+ Validate each chart metric before trusting it: inject a known corruption (shift all
+ notes by 15, 30, 60 ms; loop one bar; delete a tier's downbeats) and confirm the metric
+@@ -159,6 +175,30 @@
+ ChartGenEval finding that chart-only statistics can miss whole-chart shifts and reward
+ looping.
+ 
++### Closeness to human charts (Tier H)
++
++Implemented in `m2m.closeness` and `m2m.scorecard` (docs/tracks/H/scorecard.md).
++
++- **Onsets.** The notes of a chart within 20 ms of the first of them are one onset (a chord, a
++  flam), as for split charts. An onset holds when any of its notes holds.
++- **Matching.** Our onsets and the human chart's are matched one to one at each tolerance
++  (`m2m.metrics._match`), over the human chart's first to last onset padded by 1 s.
++- **Pairing.** Each human chart is paired with one of our tiers twice: by name (their Hard
++  with our hard) and by density (our tier of nearest onsets per second, on a log scale). Both
++  are reported.
++- **Per song first.** A song's value is the mean over its human charts; intervals are 95 %
++  bootstrap intervals over songs, paired between variants.
++
++| Key | Definition |
++|---|---|
++| `close_{precision,recall,f1}_{5,10,20,50}ms` | Onsets matched one to one; precision over ours, recall over theirs. Headline: `close_f1_50ms` paired by density, with the other tolerances beside it. |
++| `close_ceiling_f1_{5,10,20,50}ms` | The same F1 between the song's human charts adjacent in level (the easier standing in for ours): the human ceiling. |
++| `event_ceiling_recall_{5,10,20,50}ms` | The share of the human onsets that any event of ours (before selection) matches: what no selection can exceed. |
++| `close_density_ratio`, `close_density_corr` | Our onsets per second over theirs; correlation of onset counts in 8 s windows. |
++| `close_hold_{precision,recall}`, `close_hold_end_within_{5,10,20,50,100}ms` | Holds over onset pairs matched at 50 ms; ends of pairs where both hold. |
++| `close_offset_ms`, `close_pair_mad_ms`, `close_pair_p95_ms` | Median and spread of the matched pairs' signed error at 50 ms: diagnostics separating timing from choice. |
++| `keysound_{precision,recall}_{5,10,20,50}ms`, `keysound_timing_p95_ms`, `keysound_timing_bias_ms` | BMS: our onsets against the exact attacks of the rendered keysounds (−30 dB of each keysound's peak). Exact truth on whole real songs. |
++
+ ### Split charts
+ 
+ For files with per-instrument charts (`instrument` set). A chart of instrument X is matched

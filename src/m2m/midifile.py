@@ -144,8 +144,14 @@ def _read_events(data: bytes) -> tuple[int, int, int, list[tuple], dict[int, str
     return fmt, division, ntrk, events, names
 
 
-def parse(data: bytes) -> MidiSong:
-    """Every note of a standard MIDI file with its channel's state (module docstring)."""
+def parse(data: bytes, per_track: bool = False) -> MidiSong:
+    """Every note of a standard MIDI file with its channel's state (module docstring).
+
+    `per_track`: pair a note-off only with a note of its own track (open notes keyed by
+    track, channel and pitch). For files whose tracks are separate parts on one channel, not
+    one performance: Clone Hero's `notes.mid` puts every part on channel 0, and its HARM1
+    repeats PART VOCALS note for note (track H, docs/tracks/H/instrument.md). The default,
+    channel-wide pairing, is what one synth playing the file does (track B's renders)."""
     fmt, division, _ntrk, events, names = _read_events(data)
     program = [0] * 16
     bank = [0] * 16
@@ -155,7 +161,7 @@ def parse(data: bytes) -> MidiSong:
     pedal = [False] * 16
     # Open notes per (channel, pitch): FIFO of [on, velocity, track, program, bank, drum, vol,
     # pan, pitch]
-    sounding: dict[tuple[int, int], list[list]] = {}
+    sounding: dict[tuple, list[list]] = {}  # (channel, pitch), or (track, channel, pitch)
     held: dict[int, list[tuple[list, int]]] = {}  # channel -> notes released under the pedal
     notes: list[Note] = []
     tempos: list[tuple[int, int]] = []
@@ -214,7 +220,7 @@ def parse(data: bytes) -> MidiSong:
                         finish(rec, key_off, tick, ch, rec_pitch(rec))
                 pedal[ch] = False
         elif kind == "on":
-            key = (ch, a)
+            key = (trk, ch, a) if per_track else (ch, a)
             # A re-strike of a key still held by the pedal ends the held note now.
             if ch in held:
                 keep = []
@@ -231,7 +237,7 @@ def parse(data: bytes) -> MidiSong:
             vol = (volume[ch] / 127.0) * (expression[ch] / 127.0)
             stack.append([tick, b, trk, program[ch], bank[ch], drum, vol, pan[ch], a])
         elif kind == "off":
-            stack = sounding.get((ch, a))
+            stack = sounding.get((trk, ch, a) if per_track else (ch, a))
             if stack:
                 rec = stack.pop(0)
                 if pedal[ch] and not rec[5]:
@@ -239,7 +245,8 @@ def parse(data: bytes) -> MidiSong:
                 else:
                     finish(rec, tick, tick, ch, a)
     end = last_tick
-    for (ch, pitch), stack in sounding.items():
+    for key, stack in sounding.items():
+        ch, pitch = key[-2], key[-1]
         for rec in stack:
             finish(rec, end, end, ch, pitch)
     for ch, recs in held.items():
