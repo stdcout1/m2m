@@ -129,7 +129,36 @@ def ladder2() -> dict:
     return ladder(easy=(1.0, 1.25), curve=(0.25, 0.35, 0.45, 0.6))
 
 
-SEARCHES = {"ladder": ladder, "ladder2": ladder2, "keys1": keys1, "keys2": keys2}
+def ladder3() -> dict:
+    """osu!mania 4K's human charts are denser than the default's tiers at every tier (0.55 to
+    0.66 of their onsets) and spread less than the ladder's: heuristic_v1's fixed targets
+    scaled, with expert at its target or at every eligible position (`all`)."""
+    from m2m.backends.select_heuristic import DEFAULT_TIERS
+
+    out = {}
+    for scale, every in itertools.product((1.0, 1.25, 1.5, 2.0), (False, True)):
+        if scale == 1.0 and not every:
+            continue  # the default itself
+        tiers = []
+        for t in DEFAULT_TIERS:
+            row = {**t, "nps": round(t["nps"] * scale, 4)}
+            if every and t["tier"] == "expert":
+                row["all"] = True
+            tiers.append(row)
+        out[f"tiers_x{scale:g}{'_all' if every else ''}"] = [
+            BASE,
+            {"heuristic": {**_heuristic(), "tiers": tiers}},
+        ]
+    return out
+
+
+SEARCHES = {
+    "ladder": ladder,
+    "ladder2": ladder2,
+    "ladder3": ladder3,
+    "keys1": keys1,
+    "keys2": keys2,
+}
 
 
 def main() -> None:
@@ -143,7 +172,7 @@ def main() -> None:
     ap.add_argument("--suffix", default="")
     a = ap.parse_args()
     over = _over(a.over, a.over_variant)
-    if a.name in ("ladder", "ladder2"):
+    if a.name in ("ladder", "ladder2", "ladder3"):
         variants = SEARCHES[a.name]()
     elif a.name == "keys1":
         variants = keys1(over)
