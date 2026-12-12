@@ -118,17 +118,21 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    extra keys following the position's own event. A rule picks the lanes: `contour`,
    `piece_melody` or `pattern`. Scheme `keys`; off (None) by default.
 13. Onset gap (0.12.0, `onset_gap_ms`: instrument -> ms; empty by default): two onsets of one
-   part no further apart than the gap are one onset. Within the part's eligible events in time
-   order (each at its judged time: its sample on `measured`, its beat's on `grid`), an event
-   1 ms to `gap` (inclusive) after the last kept onset leaves the candidates before the tiers
-   are chosen; an event within 1 ms of it is a chord tone and stays; one more than `gap` after
-   it is the next kept onset. A left-out event on the kept onset's grid position is named in
-   its note's `merged_events` (after lanes and chords, so it never becomes a chord tone of its
-   own); one on another position is dropped. Every tier chooses from the same candidates, so
-   the tiers still nest. No time moves. A Basic Pitch onset detected twice 14 to 33 ms apart,
-   or a chord tone with its own onset a few ms late, is a flam a player cannot play (track H's
-   `flam_rate`: a note 1 to 35 ms after a note on another lane). Not meant for drums: a kit
-   chord's later piece would leave the piece charts too.
+   part no further apart than the gap are one onset. The part's eligible events are taken in
+   `onset_gap_keep` order (0.12.1): `first`, by time; `confidence`, the most confident first
+   (Basic Pitch's note confidence, then strength); or `grid`, the nearest its grid position
+   first (the smallest residual, then confidence). Each is timed at its judged time (its
+   sample on `measured`, its beat's on `grid`). An event 1 ms to `gap` (inclusive) from an
+   event that stays leaves the candidates before the tiers are chosen; one within 1 ms of
+   those it meets is a chord tone and stays. So no two onsets that stay are 1 ms to `gap`
+   apart. A left-out event on the grid position of the nearest onset that stays is named in
+   that onset's note's `merged_events` (after lanes and chords, so it never becomes a chord
+   tone of its own); one on another position is dropped. The tier targets come from the
+   part's activity before the gap, as without it; every tier chooses from the same
+   candidates, so the tiers still nest. No time moves. A Basic Pitch onset detected twice 14
+   to 33 ms apart, or a chord tone with its own onset a few ms late, is a flam a player
+   cannot play (track H's `flam_rate`: a note 1 to 35 ms after a note on another lane). Not
+   meant for drums: a kit chord's later piece would leave the piece charts too.
 A chord tone that a harder tier merged into another note on its lane (pitch-rank lanes put two
 pitches on one lane when its window holds more pitches) is merged in the easier tiers too, so
 the tiers nest by event (0.8.0).
@@ -136,6 +140,7 @@ the tiers nest by event (0.8.0).
 
 from __future__ import annotations
 
+import bisect
 import copy
 import statistics
 from collections import defaultdict
@@ -221,7 +226,10 @@ class SplitSelector(SelectorBackend):
         #        keys (even hands); piece_melody keeps the piece lanes in every window
         # 0.12.0: `onset_gap_ms` (rule 13: two onsets of one part closer than the gap are
         #        one); without it the charts are 0.11.2's
-        version="0.12.0",
+        # 0.12.1: `onset_gap_keep` (the most confident onset of a close group, or the one
+        #        nearest the grid, may stay instead of the first);
+        #        every onset that stays, chord tones included, holds the gap
+        version="0.12.1",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -248,6 +256,9 @@ class SplitSelector(SelectorBackend):
         # rule 13 (0.12.0): instrument -> ms; an onset closer than that to the last kept one
         # leaves the part's candidates (empty: none)
         "onset_gap_ms": {},
+        # rule 13 (0.12.1): which onset of a close group stays: the first, the most confident
+        # (Basic Pitch's note confidence, then strength) or the nearest its grid position
+        "onset_gap_keep": "first",
         "late_window_tau_ms": 12.0,  # the lattice's tau
         "late_window_min_events": 16,  # fewer candidates: no lag measured, no window
         "mix_charts": True,
@@ -310,23 +321,50 @@ class SplitSelector(SelectorBackend):
 
     def _onset_gap(self, inst: str, evs: list[dict], eligible, tm: TempoMap, sr: int) -> dict:
         """Rule 13: the part's eligible events that leave its candidates, each mapped to the
-        kept onset it falls behind (event id -> kept event id)."""
+        nearest onset that stays within the gap of it (event id -> event id)."""
         gap = (self.params["onset_gap_ms"] or {}).get(inst)
         if not gap:
             return {}
+        keep = self.params["onset_gap_keep"]
+        if keep not in ("first", "confidence", "grid"):
+            raise ValueError(f"onset_gap_keep: {keep!r} (first, confidence or grid)")
         grid = self.params["time_basis"] == "grid"
 
         def judged(e: dict) -> int:
             return int(tm.grid_sample(beat_to_fraction(e["beat"]))) if grid else int(e["sample"])
 
         lo, hi = sr / 1000.0, float(gap) * sr / 1000.0
+        cand = [(judged(e), e) for e in evs if eligible(e)]
+        if keep == "confidence":
+            cand.sort(key=lambda te: (-te[1]["confidence"], -te[1]["strength"], te[0], te[1]["id"]))
+        elif keep == "grid":
+            cand.sort(
+                key=lambda te: (
+                    abs(te[1]["residual_samples"]),
+                    -te[1]["confidence"],
+                    te[0],
+                    te[1]["id"],
+                )
+            )
+        else:
+            cand.sort(key=lambda te: (te[0], te[1]["id"]))
+        times: list[int] = []  # judged times of the events that stay, ascending
+        ids: list[str] = []
         out: dict[str, str] = {}
-        kept: tuple[int, str] | None = None
-        for t, e in sorted((judged(e), e["id"]) for e in evs if eligible(e)):
-            if kept is not None and lo <= t - kept[0] <= hi:
-                out[e] = kept[1]
-            elif kept is None or t - kept[0] > hi:
-                kept = (t, e)
+        for t, e in cand:
+            near = None
+            j = bisect.bisect_left(times, t - hi)
+            while j < len(times) and times[j] <= t + hi:
+                d = abs(times[j] - t)
+                if d >= lo and (near is None or d < abs(times[near] - t)):
+                    near = j
+                j += 1
+            if near is not None:
+                out[e["id"]] = ids[near]
+            else:
+                k = bisect.bisect_left(times, t)
+                times.insert(k, t)
+                ids.insert(k, e["id"])
         return out
 
     @staticmethod
@@ -470,6 +508,7 @@ class SplitSelector(SelectorBackend):
                 pool = [e for e in pool if e["id"] not in absorbed]
                 row["onset_gap"] = {
                     "ms": float(p["onset_gap_ms"][inst]),
+                    "keep": p["onset_gap_keep"],
                     "left_out": len(absorbed),
                     "same_position": sum(
                         by_id[a]["beat"] == by_id[k]["beat"] for a, k in absorbed.items()
