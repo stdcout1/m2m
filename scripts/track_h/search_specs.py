@@ -13,7 +13,7 @@ parameters over it, replayed on the cached runs (m2m.replay): no time moves, no 
   own targets: each instrument's heuristic settings set `ladder` back to None.
 - `keys1`: the 4-key chart's chord caps (`chord_share` per tier: C's, the osu!mania 4K band's
   middle and top, or free) and `max_keys` per tier, on `pattern`'s weights.
-- `keys2`: `pattern`'s jack and anchor weights at one chord setting.
+- `keys2`: `pattern`'s hand and contour weights at one chord setting.
 
 `--over` puts another search's variant (the ladder's winner) under every variant.
 """
@@ -106,17 +106,19 @@ def keys1(over: dict) -> dict:
     return out
 
 
-def keys2(over: dict, chord: str = "c", max_keys: str = "k2233") -> dict:
-    """`pattern`'s jack and anchor weights (2.0 and 1.0), at one chord setting."""
+def keys2(over: dict, chord: str = "mid", max_keys: str = "k2233") -> dict:
+    """`pattern`'s hand and contour weights (balance 0.6, one_hand 0.6, direction 0.3) at one
+    chord setting: keys1's `mid` caps brought chord share into osu!'s band and cost hand
+    balance; jacks and anchors were inside the band already."""
     out = {}
-    for jack, anchor in itertools.product((0.5, 1.0, 2.0), (0.25, 0.5, 1.0)):
+    for bal, one, dirn in itertools.product((0.6, 1.2, 2.4), (0.6, 1.2), (0.3, 1.0)):
         keys = {
             "rule": "pattern",
             "chord_share": CHORD_CAPS[chord],
             "max_keys": MAX_KEYS[max_keys],
-            "weights": {"jack": jack, "anchor": anchor},
+            "weights": {"balance": bal, "one_hand": one, "direction": dirn},
         }
-        out[f"keys_{chord}_{max_keys}_j{jack:g}_a{anchor:g}"] = [
+        out[f"keys_{chord}_b{bal:g}_o{one:g}_d{dirn:g}"] = [
             BASE,
             {**copy.deepcopy(over), "keys": keys},
         ]
@@ -167,7 +169,7 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("shared/results/H/search_specs"))
     ap.add_argument("--over", type=Path, help="a spec whose variant is the base (--over-variant)")
     ap.add_argument("--over-variant")
-    ap.add_argument("--chord", default="c", help="keys2: the chord caps (CHORD_CAPS)")
+    ap.add_argument("--chord", default="mid", help="keys2: the chord caps (CHORD_CAPS)")
     ap.add_argument("--max-keys", default="k2233", help="keys2: MAX_KEYS")
     ap.add_argument("--suffix", default="")
     a = ap.parse_args()
