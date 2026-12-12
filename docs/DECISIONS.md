@@ -1158,3 +1158,28 @@ before), every gate passes on osu!, StepMania and BMS, and closeness gains at 5 
 three. 16ths and a lower floor stay out: they add flams or keysound misses. A profile keeps the
 whole-song pool of before (rule 4). Track H's held-out ranking of the old default, `win` and
 `win_mix` runs independently. A clear held-out loss would reopen this.
+
+## Version 2: the human's rock recordings are not benchmarked (2026-12-12)
+
+The human put 18 recordings of the rock shortlist in `./mp3/` (git-ignored). Most of them are
+covers:
+- karaoke and instrumental re-recordings;
+- three 8-bit chiptune covers;
+- an orchestral arrangement;
+- a rough mix of one song's intro and outro.
+
+The coordinator advised against the `tier_b_user_rock` benchmark, and the human chose "Drop it
+for now". The reasons:
+- Covers often fail `align.accept` against the GigaMIDI arrangement.
+- Aligned truth is good to about 20 ms (0.74 of RWC-P's beats), too coarse for 5 and 10 ms.
+- Track H's Clone Hero set already gives human per-instrument charts on real rock recordings.
+- It would take about 18 heavy separations during H's held-out ranking.
+
+Track U (its brief, `aae50d0`) was removed before it changed anything. The recordings stay only
+in `./mp3/`. `shared/datasets/user_songs/rock/pairs.json` keeps the file-to-shortlist pairing (16
+by title, 2 by hand).
+
+The builder has a known gap: `m2m.tier_b_user_rock` refuses recordings that are not 44.1 kHz,
+because `tier_b_gigamidi.render` is fixed at its `SR`. All 18 recordings are 48 kHz. Stage 0 and
+the pipeline keep a recording's own rate, so only the builder is affected. Fix it without
+resampling the canonical audio if this set is ever built.
