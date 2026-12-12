@@ -112,9 +112,149 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   35 % at 77 and 88 %; finer levels add mostly false notes. On H's songs the pool grows 1.12
   to 1.35 times, short of the human density. Track H scores `split_mix_parts`,
   `split_mix_parts16` and `split_mix_floor03`. Section "Version 8".
+- **Version 9 (2026-12-12):** track H's clips 5 to 7 (the winner against the winner with the
+  denser pool) are in `shared/cache/ear_check/2026-12-12/osu_pool/`; the pool goes in only if
+  the human approves them. H's osu! winner is in `split`, and so the default: whole-song tier
+  targets 1.875 / 3.75 / 6.25 / 7.5, `pattern`'s chord shares 0.17 / 0.32 / 0.43 / 0.45,
+  balance 2.4 and one_hand 1.2. `split_keys_v7` keeps the 4-key charts of before and
+  `holds_kick808_absorb_osu` is the whole-song-only profile. Guitar and vocals take piano's
+  35 ms onset gap, merging a position's second onset (split_v1 0.13.1:
+  `onset_gap_same_position` per part); `split_onset_gap_piano` keeps the piano's gap alone.
+  Rule 1 holds on Tier A: precision and timing unchanged, the easier tiers' density keys moved
+  with their targets. `split_mix_parts16` sets `mix_pool_divisors` once. Section "Version 9".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 9: the osu! winner in the default; guitar and vocal onset gaps (2026-12-12)
+
+Brief (coordinator, after version 8's merge `74ab84d` and DECISIONS `275f483`):
+
+1. Cut track H's clips 5 to 7 (H's deliverable 5, "Clips for `mix_parts`"): `win_mix` against
+   `win` (`final3.json`), with the sound and rules of clips 1 to 4.
+2. The winner into the default (the human: "Yes, make it the default"): `split` takes
+   `win_keys_e7.5`'s settings, a profile keeps the 4-key charts of before, the profiles that
+   follow split's block stay in step; rule 1 on Tier A.
+3. `onset_gap_same_position` per part; `split` gaps piano, guitar and vocals at 35 ms, piano
+   keeping a position's chord tones and guitar and vocals merging them; rule 1 on Tier A.
+4. `split_mix_parts16` set `mix_pool_divisors` twice (H's note).
+
+The pool (`mix_pool: parts`) goes in only if the human approves clips 5 to 7.
+
+### 1. Track H's clips 5 to 7
+
+H's `win` (the winner, now the default) against `win_mix` (the winner with `mix_pool: parts`
+on beats and 8ths), both replayed with `m2m.replay` from H's work dirs
+(`shared/cache/track_h/work_osu/`; nothing written there) through
+`m2m.scorecard.run.variant_spec`. The same sound as clips 1 to 4: lane 0 low and left to lane
+3 high and right, a chord's keys together, holds humming, music at −3 dB, each window played
+twice. Our charts and the run's canonical audio only: no human chart was read.
+
+Files: `shared/cache/ear_check/2026-12-12/osu_pool/<n>_<tier>/{winner,winner_pool}.flac`.
+
+| # | song (work dir) | tier | window | winner → winner with the pool, in the window | what to listen for |
+|---|---|---|---|---|---|
+| 5 | `f0e857eb9f87060b` | expert | 7.9–22.9 s | 56 → 93 positions, 76 → 132 keys, 20 → 32 chords; none lost; the 37 new ones are guitar 24, vocals 7, bass 6 | do the guitar and vocal notes between the drums feel like the song |
+| 6 | `291cdd82c8ca2f23` | expert | 2.6–17.6 s | 53 → 77 positions, 68 → 113 keys, 14 → 28 chords; none lost; 23 of the 24 new ones are guitar | a guitar line on top of the drums |
+| 7 | `a0d52e5059cbc134` | hard | 29.7–44.7 s | 56 → 70 positions, 76 → 91 keys, 20 → 18 chords; none lost; new: piano 9, vocals 4, bass 1 | hard, a little fuller: piano and vocals |
+
+Most shared positions change lanes too (48, 39 and 48 of them): the lane search runs over the
+fuller chart.
+
+The clips were cut at `8ac958b`, before guitar and vocals took their onset gaps: the `win_mix`
+H scored. With the gaps in (`6d9ea91`) the pool changes little in these windows (clip 5: 93 →
+90 positions; clips 6 and 7: the same positions, one more chord each), and `win` equals the new
+default in all three.
+
+### 2. The winner in the default (`e69531a`)
+
+- `split`, and so the default, takes `win_keys_e7.5`'s settings (`final2.json`):
+  - whole-song tier targets 1.875 / 3.75 / 6.25 / 7.5 notes per second (`heuristic.tiers`;
+    heuristic_v1's are 1.5 / 3 / 5 / 7.5);
+  - `keys.chord_share` 0.17 / 0.32 / 0.43 / 0.45 (`pattern`'s own: 0.15 / 0.2 / 0.25 / 0.3);
+  - `keys.weights` balance 2.4 and one_hand 1.2 (`pattern`'s own: 0.6 and 0.6).
+
+  `heuristic` replaces split_v1's hold settings whole, so the profile repeats them, as H's
+  variant does.
+- Replayed on six of H's osu! songs, `split`'s charts equal `split_keys_v7` with
+  `win_keys_e7.5`'s overrides, chart for chart, and its part charts are unchanged.
+- `split_keys_v7` (new) keeps the 4-key charts of before (rule 4). On all three Tier A sets
+  its bench equals version 8's `split` key for key.
+- The profiles that repeat split's selector block take the settings: `split_late_floor_off`,
+  `split_ridden_taps`, `split_no_onset_gap`, the onset-gap and mix-pool variants; the tier
+  targets alone for `split_one_lane`, `split_keys_contour` and `split_keys_piece_melody`, which
+  keep their own lanes.
+- The whole-song charts without Basic Pitch: `holds_kick808_absorb` played the default's
+  whole-song notes (on one lane; heuristic_v1 has no `keys`). With the winner's targets it no
+  longer does, and it is a benched profile, so it stays as it is.
+  `holds_kick808_absorb_osu` (new) is it at the winner's targets. Replayed on two osu! songs, it
+  has the default's whole-song notes in every tier. It is now `cli.WHOLE_SONG_PROFILE`, and
+  CLAUDE.md and handoff.md name it, as split_v1 0.7.0 did for `holds_kick808_absorb`.
+
+**Rule 1 on Tier A** (`split` at `e69531a` against version 8's at `aba127d`; selection only,
+on hard-linked copies of version 7's bench work dirs):
+
+| set | gates | precision 5 / 10 / 20 / 50 ms | timing p95 | notes easy / normal / hard / expert | density_err easy / normal / hard / expert |
+|---|---|---|---|---|---|
+| tier_a | pass → pass | 0.9979 → 0.9977 / 1 / 1 / 1 | 1.16 → 1.29 ms | 24.9 → 29.5 / 43.5 → 52.5 / 72.7 → 78.0 / 78.0 | 0.011 → 0.049 / 0.102 → 0.120 / 0.110 → 0.237 / 0.364 |
+| tier_a_struct | pass → pass | 0.9989 → 0.9986 / 0.9998 / 1 / 1 | 0.88 → 1.00 ms | 152 → 190 / 305 → 350 / 506 → 576 / 594 | 0.012 → 0.012 / 0.004 → 0.074 / 0.007 → 0.081 / 0.209 |
+| tier_a_808 | fail → fail (tempo, as before) | 1 / 1 / 1 / 1 | 0.112 → 0.113 ms | 39.8 → 49.0 / 72.4 → 85.2 / 125.6 → 131.6 / 146.6 | 0.013 → 0.012 / 0.083 → 0.142 / 0.042 → 0.194 / 0.253 |
+
+- No gate key moves, and no part chart's key moves on any set. The 808 set fails its tempo
+  gate for every profile, as in version 8 (two items at half tempo).
+- Precision is unchanged at 10, 20 and 50 ms. At 5 ms it moves by at most 0.0014 (tier_a
+  normal 0.9979 → 0.9965); timing p95 rises by 0.1 ms. The notes the higher targets add are
+  the lattice's own events, as before, so their timing is the lattice's.
+- **Density keys:**
+  - `density_err` is measured against each chart's own target. Easy, normal and hard now aim
+    25 % higher. Tier A's synthetic songs have too few eligible positions to fill them. For example, tier_a's hard tier has 7 % more notes against a 25 % higher
+    target, so its error grows from 0.11 to 0.24.
+  - Expert's target is unchanged, and so are its notes.
+  - Easy on the struct and 808 sets reaches its new target (0.012).
+- **Descriptive keys:** `pacing_corr` falls a little (0.866 → 0.846 on tier_a, 0.956 → 0.947
+  on struct): a tier filled close to its pool follows the pool more than the song's intensity.
+  `repeat_consistency` rises (0.989 → 0.994).
+
+### 3. The onset gap per part (split_v1 0.13.1, `6d9ea91`)
+
+- `onset_gap_same_position` takes a dict, instrument → `merge` or `keep`. A part it does not
+  name merges, as by default. A string is every part's, as before: the same charts. The part's
+  rule is reported in its `onset_gap` row (`same_position_rule`).
+- `split`, and so the default, sets:
+  - `onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}`;
+  - `onset_gap_keep: confidence`;
+  - `onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}`.
+
+  Guitar and vocals take H's `gap35_confident`, and piano keeps its chord tones, as it went
+  in. The profiles that repeat split's block carry it, `split_keys_v7` and the mix-pool
+  profiles among them.
+- `split_onset_gap_piano` (new) keeps the parts with the piano's gap alone (version 8's,
+  rule 4). `split_no_onset_gap` keeps the parts without any gap.
+- **Replays:** three Slakh test songs, two rock songs and two osu! songs (the Slakh and rock
+  songs have no vocals). The guitar and vocal charts equal `split_onset_gap35_confident`'s, and
+  every other chart equals `split_onset_gap_piano`'s, piano and the whole-song charts included.
+  Expert examples:
+  - guitar 195 → 186, 318 → 295 and 82 → 76 notes on Slakh and rock;
+  - guitar 324 → 298 and vocals 389 → 339 on one osu! song;
+  - vocals 161 → 149 on another.
+
+**Rule 1 on Tier A** (`split` at `6d9ea91` against `split` at `e69531a`):
+
+- On all three sets `split`'s bench equals part 2's key for key (815, 839 and 619 keys), and so
+  does `split_onset_gap_piano`'s: gates, precision at 5, 10, 20 and 50 ms, timing and density
+  alike.
+- Tier A's synthetic guitar and vocal parts never have two eligible onsets 1 to 35 ms apart, so
+  the gap leaves out none of theirs (44 select reports). Piano's gap leaves out the same 16
+  onsets as at `e69531a`.
+- So Tier A cannot show the gap working. Track H's Clone Hero search on Tier B's tight truth is
+  the evidence (DECISIONS, 2026-12-12), and the replays above show the charts are the ones H
+  scored.
+
+### 4. `split_mix_parts16` (`8ac958b`)
+
+It set `mix_pool_divisors` twice, `[1, 2]` and then `[1, 2, 4]`. PyYAML kept the last; a strict
+reader refuses the file. The first is gone. `tests/test_profile_yaml.py` reads every profile
+with a loader that refuses a key twice in one mapping; no other profile did.
 
 ## Version 8: a denser pool for the whole-song charts (2026-12-12)
 
@@ -3563,3 +3703,10 @@ pool census, the Tier A diagnosis and the rock and Slakh evaluations are scratch
 (`m2m.replay`, nothing written to the work dirs). The Tier A and Tier B replays ran on the
 option's code before `aba127d`, when `mix_pool_divisors` still defaulted to any level: each
 variant named its levels, and "parts, any level" named none.
+
+Version 9: on main `275f483`. `8ac958b` (`split_mix_parts16`, the strict YAML test), `e69531a`
+(the winner in `split`, `split_keys_v7`, `holds_kick808_absorb_osu`), `6d9ea91` (split_v1
+0.13.1, guitar's and vocals' gaps, `split_onset_gap_piano`), then this section. Tier A's
+benches ran at `e69531a` and `6d9ea91` on a clean tree, selection only, on hard-linked copies
+of version 7's work dirs. The clips and the replays are scratch replays (`m2m.replay`, nothing
+written to the work dirs).
