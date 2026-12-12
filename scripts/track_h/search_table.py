@@ -259,6 +259,17 @@ def table(
     return lines, fails
 
 
+def _in_sync(set_dir: Path, items: list[str]) -> set[str]:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "ch_groups", Path(__file__).resolve().parent / "ch_groups.py"
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.groups(set_dir, items)["in sync"]
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("search", choices=sorted(SEARCHES))
@@ -266,10 +277,20 @@ def main() -> None:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--against", default="default", help="the variant differences are taken from")
     ap.add_argument("--only", default="", help="show only the variants with this prefix")
+    ap.add_argument(
+        "--in-sync",
+        type=Path,
+        metavar="SET_DIR",
+        help="Clone Hero: only the songs whose own sync is within 5 ms (ch_groups.groups)",
+    )
     a = ap.parse_args()
     out = []
     for path in a.results:
         doc = read_json(path)
+        if a.in_sync:
+            keep = _in_sync(a.in_sync, sorted({r["item"] for r in doc["rows"]}))
+            rows = [r for r in doc["rows"] if r["item"] in keep]
+            doc = {**doc, "rows": rows, "items": [i for i in doc["items"] if i in keep]}
         res = Results(doc)
         out += [
             f"### {doc['dataset']}, {doc['split']}, {len(res.items)} songs (`{path}`)",
