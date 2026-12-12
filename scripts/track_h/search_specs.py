@@ -209,6 +209,19 @@ def pool() -> dict:
     return out
 
 
+def final3() -> dict:
+    """The candidates for the human's ear and the held-out ranking: the winner (final2's
+    `win_keys_e7.5`), with C's pool `mix_parts`, and each with `keys.voices: position`."""
+    prof, win = final2()["win_keys_e7.5"]
+    out = {"win": [prof, copy.deepcopy(win)]}
+    out["win_mix"] = [prof, {**copy.deepcopy(win), **copy.deepcopy(POOLS["mix_parts"])}]
+    for name in ("win", "win_mix"):
+        p = copy.deepcopy(out[name][1])
+        p["keys"]["voices"] = "position"
+        out[f"{name}_voices"] = [prof, p]
+    return out
+
+
 PIANO = {
     "onset_gap_ms": {"piano": 35},
     "onset_gap_keep": "confidence",
@@ -245,6 +258,7 @@ def gap(parts=("guitar", "vocals")) -> dict:
 SEARCHES = {
     "final": final,
     "final2": final2,
+    "final3": final3,
     "gap": gap,
     "pool": pool,
     "voices": voices,
@@ -268,7 +282,17 @@ def main() -> None:
     a = ap.parse_args()
     over = _over(a.over, a.over_variant)
     base = {f"base_{a.over_variant}": [BASE, copy.deepcopy(over)]} if over else {}
-    if a.name in ("ladder", "ladder2", "ladder3", "final", "final2", "gap", "voices", "pool"):
+    if a.name in (
+        "ladder",
+        "ladder2",
+        "ladder3",
+        "final",
+        "final2",
+        "final3",
+        "gap",
+        "voices",
+        "pool",
+    ):
         variants = SEARCHES[a.name]()
     elif a.name == "keys1":
         variants = keys1(over)
