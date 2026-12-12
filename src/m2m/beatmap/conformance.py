@@ -15,7 +15,10 @@ tests/fixtures/beatmap/conformance.json:
   each be rejected at the stated stage). `split_v1` (format 1.1) is song_34 in the shape
   track C's split_v1 writes (drum-piece charts, whole-song charts derived from the instrument
   charts, every derived note naming its source): the links come from the chart, and the
-  vocals mark their own sync point.
+  vocals mark their own sync point. `keys` (format 1.1) is `split_v1` with its whole-song
+  tiers on 4 keys as split_v1's default writes them (m2m.keys, rule `pattern`; lanes scheme
+  `keys`): a chord is several notes on one event, each on its own lane at the event's time
+  (one core line each), and a chord key links its part's note only at the key's own time.
 
 core_sha256 of a map: SHA-256 of UTF-8 text with one line per note, in file order,
 "<time_ms> <lane> <type> <end_time_ms or ->\\n".
@@ -57,6 +60,11 @@ GOLDEN = {
         "tests/fixtures/beatmap/split_v1/chart.json",
         "Tier A song_34, split_v1's derived charts (format 1.1: piece charts and links from "
         "the derivation, the vocals' own sync point)",
+    ),
+    "keys": (
+        "tests/fixtures/beatmap/keys/chart.json",
+        "Tier A song_34, split_v1's derived charts with the whole-song tiers on 4 keys "
+        "(scheme keys, rule pattern: chords as several notes on one event)",
     ),
 }
 PIECES = ("kick", "snare", "hihat", "tom", "cymbal")
@@ -262,6 +270,22 @@ def split_v1_chart(chart: dict, until_s: float = 6.0) -> dict:
     return c
 
 
+def keys_chart(chart: dict, until_s: float = 6.0) -> dict:
+    """`split_v1_chart` with every whole-song tier on 4 keys, as split_v1's default writes
+    them (`keys: {rule: pattern}`; m2m.keys.assign, which only sets lanes and chords)."""
+    from m2m import keys
+
+    c = split_v1_chart(chart, until_s)
+    sr = int(c["audio"]["sample_rate"])
+    c["charts"] = [
+        keys.assign(x, c["events"], c["tempo_map"], sr, {"rule": "pattern"}, c["charts"])
+        if not x.get("instrument")
+        else x
+        for x in c["charts"]
+    ]
+    return c
+
+
 def _piece_note(n: dict, piece: str, events: dict) -> dict:
     """A kit note as its piece chart's note: no lane, merged events of that piece only."""
     out = {**n, "lane": None}
@@ -319,7 +343,7 @@ def export_golden(name: str, out: Path) -> dict:
         # fixture does not validate strictly.
         opts.allow_invalid = True
         opts.pitch_contour = synthetic_contour(read_json(ROOT / src))
-    if name == "split_v1":
+    if name in ("split_v1", "keys"):
         opts.pitch = "off"  # no vocal stem; the derived package has the pitch lines
     res = export_package(ROOT / src, out, opts)
     return res.manifest
@@ -665,6 +689,11 @@ def build(fixtures: Path = FIXTURES) -> dict:
     v3.parent.mkdir(parents=True, exist_ok=True)
     v3.write_text(
         dumps(split_v1_chart(read_json(fixtures / "song_34" / "chart.json"))), encoding="utf-8"
+    )
+    kc = fixtures / "keys" / "chart.json"
+    kc.parent.mkdir(parents=True, exist_ok=True)
+    kc.write_text(
+        dumps(keys_chart(read_json(fixtures / "song_34" / "chart.json"))), encoding="utf-8"
     )
     golden = []
     for name in GOLDEN:

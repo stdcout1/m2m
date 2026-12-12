@@ -14,7 +14,8 @@ exported from it and can always be exported again.
 - Reference reader: `src/m2m/beatmap/loader.py` (Python, standard library only, one file).
   TypeScript: `docs/formats/m2m-beatmap/reference/` (see its README).
 - Conformance: `tests/fixtures/beatmap/conformance.json`, golden packages exported from
-  synthetic Tier A songs, and reader cases.
+  synthetic Tier A songs (`keys`: whole-song maps on 4 keys, a chord as several notes at one
+  time on different lanes), and reader cases.
 
 ## The core, in ten lines
 
