@@ -1,9 +1,7 @@
 # `split` with the whole-song charts of before 2026-12-12 (BENCHMARK.md rule 4): heuristic_v1's
 # tier targets 1.5 / 3 / 5 / 7.5 notes per second and `pattern`'s own chord shares (0.15 / 0.2 /
 # 0.25 / 0.3) and weights, as version 7 put them in. `split` now has track H's osu! winner
-# (`win_keys_e7.5`; the human: "Yes, make it the default"), and since 2026-12-12 the parts'
-# onsets in the whole-song pool (`mix_pool: parts`); this keeps the lattice's pool of version 8.
-# The parts are split's.
+# (`win_keys_e7.5`; the human: "Yes, make it the default"). The parts are split's.
 # The selector block repeats split's: `extends` replaces a key.
 name: split_keys_v7
 extends: split

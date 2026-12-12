@@ -591,9 +591,6 @@ def test_split_profile_is_bp_only_with_bass_808s():
     assert params.pop("onset_gap_ms") == GAPS
     assert params.pop("onset_gap_keep") == "confidence"
     assert params.pop("onset_gap_same_position") == SAME_POSITION
-    # Since 2026-12-12 the parts' onsets on beats and 8ths in the whole-song pool (track C,
-    # split_v1 rule 7); split_lattice_pool keeps the pool of before.
-    assert params.pop("mix_pool") == "parts"
     assert params == b808.select.params and split.select.backend == b808.select.backend
     before = load_profile("split_late_floor_off")
     assert before.select.params == {
@@ -604,7 +601,6 @@ def test_split_profile_is_bp_only_with_bass_808s():
         "onset_gap_ms": GAPS,
         "onset_gap_keep": "confidence",
         "onset_gap_same_position": SAME_POSITION,
-        "mix_pool": "parts",
         "instrument_holds": {"drums": drums},
     }
     taps = load_profile("split_ridden_taps")
@@ -1037,8 +1033,8 @@ def test_split_hold_candidates_keep_splits_settings(name):
     cand = load_profile(name).resolved()["select"]
     assert cand["backend"] == base["backend"]
     # `ride_lane` (2026-12-11, the ride on the hi-hat's lane), `keys` (2026-12-11, the
-    # whole-song charts on 4 keys), the onset gaps and the parts' whole-song pool (2026-12-12)
-    # came after these candidates.
+    # whole-song charts on 4 keys) and the piano's onset gap (2026-12-12) came after these
+    # candidates.
     holds = (
         "heuristic",
         "instrument_holds",
@@ -1047,7 +1043,6 @@ def test_split_hold_candidates_keep_splits_settings(name):
         "onset_gap_ms",
         "onset_gap_keep",
         "onset_gap_same_position",
-        "mix_pool",
     )
     rest = {k: v for k, v in cand["params"].items() if k not in holds}
     assert rest == {k: v for k, v in base["params"].items() if k not in holds}
