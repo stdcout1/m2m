@@ -168,8 +168,22 @@ def final() -> dict:
     return out
 
 
+def final2() -> dict:
+    """final's winners with expert's target kept at the default's (7.5 per second): ×1.25 there
+    let expert take onsets under 35 ms apart (gap violations on three songs, all in expert)."""
+    out = {}
+    for name, (prof, params) in final().items():
+        params = copy.deepcopy(params)
+        for t in params["heuristic"]["tiers"]:
+            if t["tier"] == "expert":
+                t["nps"] = 7.5
+        out[f"{name}_e7.5"] = [prof, params]
+    return out
+
+
 SEARCHES = {
     "final": final,
+    "final2": final2,
     "ladder": ladder,
     "ladder2": ladder2,
     "ladder3": ladder3,
@@ -190,7 +204,7 @@ def main() -> None:
     a = ap.parse_args()
     over = _over(a.over, a.over_variant)
     base = {f"base_{a.over_variant}": [BASE, copy.deepcopy(over)]} if over else {}
-    if a.name in ("ladder", "ladder2", "ladder3", "final"):
+    if a.name in ("ladder", "ladder2", "ladder3", "final", "final2"):
         variants = SEARCHES[a.name]()
     elif a.name == "keys1":
         variants = keys1(over)
