@@ -7,7 +7,7 @@
   "required": ["schema", "track", "variant", "git_sha", "created_utc", "dataset", "metrics", "cost", "license_class"],
   "properties": {
     "schema": { "const": "m2m-bench-result/0.1" },
-    "track": { "description": "T (tempo/sync), S (separation), E (events), R (structure), C (charts), P (whole-pipeline profile), SPLIT (per-instrument charts).", "enum": ["T", "S", "E", "R", "C", "P", "SPLIT"] },
+    "track": { "description": "T (tempo/sync), S (separation), E (events), R (structure), C (charts), P (whole-pipeline profile), SPLIT (per-instrument charts), H (closeness to human-made charts).", "enum": ["T", "S", "E", "R", "C", "P", "SPLIT", "H"] },
     "variant": { "description": "Stable short name, e.g. 'beat_this+lsq+comb'.", "type": "string", "minLength": 1 },
     "profile": { "description": "Profile name when track is P.", "type": "string" },
     "git_sha": { "type": "string" },
@@ -18,7 +18,7 @@
       "required": ["name", "tier", "n_items", "items_sha256"],
       "properties": {
         "name": { "type": "string" },
-        "tier": { "enum": ["A", "B", "C"] },
+        "tier": { "description": "A synthetic, B real audio with exact or loose truth, C the human's songs, H human-made charts of the same audio (BENCHMARK.md, Tier H).", "enum": ["A", "B", "C", "H"] },
         "n_items": { "type": "integer", "minimum": 1 },
         "items_sha256": { "description": "Hash of the sorted item id list, so runs are compared only on identical items.", "type": "string", "pattern": "^[0-9a-f]{64}$" }
       }

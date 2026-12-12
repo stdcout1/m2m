@@ -221,7 +221,6 @@ def run_bench(
     m["subset_consistency"] = mean_of("subset_of_next")
     m["repeat_consistency"] = mean_of("repeat_consistency")
     m["supported_notes"] = mean_of("supported_notes")
-    m["ref_f1_25ms"] = None
     m.update(chartmetrics.aggregate_bench(tier_rows))
 
     if m["gate_timing_p99_ms"] is None or m["gate_timing_p99_ms"] >= GATES["timing_p99_ms"]:

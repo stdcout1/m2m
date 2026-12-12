@@ -1,7 +1,7 @@
 """The `.osu` importer: osu! beatmaps (human or generated) into the canonical timebase.
 
 Used for the end-to-end reference (Mapperatorinator writes .osu) and for human reference
-charts on Tier C (bench/BENCHMARK.md, `ref_f1_25ms`).
+charts (bench/BENCHMARK.md, Tier H: the `close_*` keys, track H's `m2m.closeness`).
 
 Timebase. osu! times are milliseconds from the start of the audio file *as osu! decodes
 it*. For a generator run on a WAV of the canonical PCM, 0 ms is canonical sample 0. For a

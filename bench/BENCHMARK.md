@@ -82,6 +82,22 @@ a human chart (`.osu`, `.sm`/`.ssc`). Do not download copyrighted audio.
   detector. Report the signed offset; do not treat a small constant as error until it
   has been characterised.
 
+### Tier H: human-made charts of the same audio
+
+Built by our code from rhythm-game charts whose terms allow it (docs/tracks/H/sources.md):
+StepMania (`tier_h_sm`), BMS rendered sample-exact from their own keysounds (`tier_h_bms`),
+Clone Hero with true stems (`tier_h_ch`) and osu!mania 4K (`tier_h_osu`, the human's
+download: no agent reads its contents).
+
+- Each item is a 60 s excerpt of the song's audio in the canonical timebase, with every chart's
+  notes in integer samples (`human.json`).
+- Songs are split 70/30 into train and held out by a hash of the song, before any result.
+  Variants may be tuned on train songs; a ranking uses held-out songs only.
+- Each source's convention offset (the median lag of its notes against our onset envelope, on
+  its train songs) is measured once and applied to its notes, and reported with its interval
+  and spread. BMS needs none: its renders are the chart's own sounds.
+- Sources are never pooled: each source, and each osu! genre, is its own column.
+
 ## Metrics
 
 Names are fixed. Report `null` for a metric a track cannot compute.
@@ -151,13 +167,37 @@ hold and only `crash_recall`, `crash_precision` and the per-minute keys are scor
 | `subset_consistency` | Fraction of an easier tier's notes that also appear in the next harder tier. |
 | `repeat_consistency` | Agreement of bar-relative note patterns between sections sharing a repeat cluster. |
 | `supported_notes` | Fraction of notes whose event has `confidence` above the selector's threshold. |
-| `ref_f1_25ms` | Note-onset F-measure against a human chart of similar density, where one exists. |
+| `close_*` | Closeness to the human charts of the same audio (Tier H): see below. |
 
 Validate each chart metric before trusting it: inject a known corruption (shift all
 notes by 15, 30, 60 ms; loop one bar; delete a tier's downbeats) and confirm the metric
 moves. A metric that does not react to its corruption is not reported. This follows the
 ChartGenEval finding that chart-only statistics can miss whole-chart shifts and reward
 looping.
+
+### Closeness to human charts (Tier H)
+
+Implemented in `m2m.closeness` and `m2m.scorecard` (docs/tracks/H/scorecard.md).
+
+- **Onsets.** The notes of a chart within 20 ms of the first of them are one onset (a chord, a
+  flam), as for split charts. An onset holds when any of its notes holds.
+- **Matching.** Our onsets and the human chart's are matched one to one at each tolerance
+  (`m2m.metrics._match`), over the human chart's first to last onset padded by 1 s.
+- **Pairing.** Each human chart is paired with one of our tiers twice: by name (their Hard
+  with our hard) and by density (our tier of nearest onsets per second, on a log scale). Both
+  are reported.
+- **Per song first.** A song's value is the mean over its human charts; intervals are 95 %
+  bootstrap intervals over songs, paired between variants.
+
+| Key | Definition |
+|---|---|
+| `close_{precision,recall,f1}_{5,10,20,50}ms` | Onsets matched one to one; precision over ours, recall over theirs. Headline: `close_f1_50ms` paired by density, with the other tolerances beside it. |
+| `close_ceiling_f1_{5,10,20,50}ms` | The same F1 between the song's human charts adjacent in level (the easier standing in for ours): the human ceiling. |
+| `event_ceiling_recall_{5,10,20,50}ms` | The share of the human onsets that any event of ours (before selection) matches: what no selection can exceed. |
+| `close_density_ratio`, `close_density_corr` | Our onsets per second over theirs; correlation of onset counts in 8 s windows. |
+| `close_hold_{precision,recall}`, `close_hold_end_within_{5,10,20,50,100}ms` | Holds over onset pairs matched at 50 ms; ends of pairs where both hold. |
+| `close_offset_ms`, `close_pair_mad_ms`, `close_pair_p95_ms` | Median and spread of the matched pairs' signed error at 50 ms: diagnostics separating timing from choice. |
+| `keysound_{precision,recall}_{5,10,20,50}ms`, `keysound_timing_p95_ms`, `keysound_timing_bias_ms` | BMS: our onsets against the exact attacks of the rendered keysounds (−30 dB of each keysound's peak). Exact truth on whole real songs. |
 
 ### Split charts
 
@@ -176,7 +216,7 @@ are timed by its `time_basis`. Keys carry the instrument and tier:
 | `presence_precision`, `presence_recall` | Over (song, part): charted versus playing (at least 16 truth onsets). |
 | `lane_contour_agreement`, `lane_reversal_rate` | Successive single-note onsets where the true pitch moves: the lane moves the same way; the opposite way. |
 | `drum_lane_accuracy` | Drum notes whose lane's kit piece sounds at that onset. |
-| `part_hold_precision_*ms`, `part_hold_recall_*ms`, `part_sustain_coverage`, `part_hold_spill` | Track C's hold metrics (`m2m.chartmetrics`: a hold matches a sustained truth sound whose onset is within the tolerance of its start and whose end is within max(100 ms, 20 %) of its end; recall over sounds at least the tier's minimum length), with a chart's holds matched only to its own part's sustained sounds, and a drum chart's kick holds to the bass part's (the 808 or bass note the kick starts), and its cymbal holds to the drum part's crash holds and its hi-hat holds to its ringing open hi-hats (Ends). |
+| `part_hold_precision_*ms`, `part_hold_recall_*ms`, `part_sustain_coverage`, `part_hold_spill` | Track C's hold metrics (`m2m.chartmetrics`: a hold matches a sustained truth sound whose onset is within the tolerance of its start and whose end is within max(100 ms, 20 %) of its end; recall over sounds at least the tier's minimum length), with a chart's holds matched only to its own part's sustained sounds, and a drum chart's kick holds to the bass part's (the 808 or bass note the kick starts), and its cymbal holds to the drum part's crash holds and its hi-hat holds to its ringing open hi-hats (Ends). A ride rings but is a tap: a truth cymbal hit named `ride` is no sustained sound. Tier B's truths give cymbals no length: there the crash holds are track E's ring truth beside the case's truth (`truth.rings.json`, `scripts/track_e/ring_truth.py`: the ring bench's crash rings, `m2m.ring`'s fade and choke rules on the true drum stem, bounded on B's renders by the crash note rendered alone), and a song with ring truth scores every hold, a crash hold where no crash rings counting as a false one. Where a truth measures no drum ring (no true drum stem: RWC-P), cymbal and hi-hat holds are unscored, counted as `holds_unscored`, never spill. |
 | `part_hold_end_within_5ms` ... `part_hold_end_within_100ms` | Of the holds matched by start alone (the onset tolerance, no end condition): fraction whose end is within each tolerance of the true end, at 5, 10, 20, 50 and 100 ms. |
 
 Genre parity. Report each genre set (`tier_b_rock`, `tier_b_rock_live`, `tier_b_pop`,
