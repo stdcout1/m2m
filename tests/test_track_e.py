@@ -819,3 +819,51 @@ def test_tier_a_ring_names_its_cymbals_and_its_ride_falls_as_a_real_one(tmp_path
     assert named == rung and {p for _s, p in named} == {"crash", "ride"}
     assert not any("cymbal" in e for e in events if e["class"] != "cymbal")
     assert info["generator_version"] == "0.2.0"
+
+
+def _track_e_script(name: str):
+    """A module of scripts/track_e (the analysis scripts are no package)."""
+    import importlib.util
+    import sys
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "track_e" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"track_e_{name}", path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_clone_hero_cymbal_colours_and_pads():
+    """Version 6: a Clone Hero drum chart follows Rock Band's colours (blue a ride on a steady
+    pulse, green crashes on accents), and its cymbal pads become the ring bench's truth names."""
+    conv = _track_e_script("ch_convention")
+    sr = 1000
+
+    def note(t, lane, cymbal=True, **flags):
+        attrs = {**({"cymbal": "1"} if cymbal else {}), **flags}
+        return [t, lane, "tap", None, "0", "0", attrs or None]
+
+    ride = [note(i * 500, 3) for i in range(16)]
+    crash = [note(i * 4000, 4) for i in range(4)]
+    v = conv.verdict({"notes": ride + crash}, sr)
+    assert (v["verdict"], v["reason"]) == ("follows", "blue pulse, green accents")
+    assert v["blue_steady"] == 1.0 and v["green_accent"] == 1.0
+    assert conv.verdict({"notes": crash}, sr)["reason"] == "no ride charted"
+    ridden = conv.verdict({"notes": ride + [note(i * 500, 4) for i in range(16)]}, sr)
+    assert (ridden["verdict"], ridden["reason"]) == ("dropped", "green not on accents")
+    sparse_blue = conv.verdict({"notes": [note(i * 3000, 3) for i in range(8)] + crash}, sr)
+    assert sparse_blue["reason"] == "blue not on a steady pulse"
+    toms = [note(i * 4000, 4, cymbal=False) for i in range(4)]
+    five = [note(i * 4000 + 7, 4, five_lane="1") for i in range(4)]
+    assert conv.verdict({"notes": toms + five}, sr)["verdict"] == "no_crash"
+
+    ch = _track_e_script("ring_bench_ch")
+    hits, truth = ch.chart_truth(
+        {"notes": [note(0, 4), note(0, 3), note(0, 2), note(0, 0, cymbal=False), note(500, 3)]}
+    )
+    # a crash and a ride at one time are one cymbal hit, named crash; a kick is no pad
+    assert hits == [(0, "cymbal"), (0, "hihat"), (500, "cymbal")]
+    assert [truth[k][2] for k in hits] == ["crash1", "hihat_closed", "ride"]
+    assert all(truth[k][:2] == (None, None) for k in hits)  # no ends: the charts time nothing

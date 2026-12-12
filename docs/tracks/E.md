@@ -3698,3 +3698,189 @@ Result files:
   (B's rock, rock played live, pop, Slakh test split). The same results rescored without ring
   truth (`split_bench.py rescore` from main 78c221c, on copies) are in
   `shared/cache/track_e/v5/split_without_ring_truth/`.
+
+## Version 6: Clone Hero, a held-out test of 0.4.0 on real recordings (`tier_h_ch`)
+
+Request (coordinator, after main merged version 5 and the human answered "Keep it, test more"):
+0.4.0 and `ride_lane` stay in the default, `crash.name_votes` stays off.
+- Test 0.3.1 against 0.4.0 on track H's Clone Hero set, as in version 5: real band
+  recordings, true drum stems, and the charters' cymbal pads.
+- First check, content-blind and per song, that the charts follow Rock Band's colours (yellow
+  hi-hat, blue ride, green crash), and drop the songs that do not.
+- Score on the true drum stem, then on mixes track H has already separated (no separation of
+  my own).
+- Match at 50 ms, and use the charts for names only, never for timing.
+- Report hip hop and electronic apart.
+
+### The verdict: the gain does not hold
+
+On the deciding condition (the default's detected hits on the true stems, 19 songs), 0.4.0's
+gain on crashes in a run does not exceed its 95 % interval:
+- **Names:** 0.52 → 0.91 [+0.00, +0.67].
+- **Holds:** 0.43 → 0.68 [+0.00, +0.50].
+
+That is version 5's result again. The point estimates are large and favour 0.4.0, but the
+intervals reach 0.
+- **What does hold:** crash recall over all crashes, for names (0.72 → 0.82 [+0.01, +0.21])
+  and holds (0.53 → 0.58 [+0.01, +0.14]), and ride precision (0.90 → 0.93 [+0.00, +0.06]).
+- **Guards:** no pre-registered guard loses.
+- **One count moves against 0.4.0:** holds on hits that are not a charted crash, 1.00 → 1.26
+  per minute [+0.05, +0.53]. That is 5 holds in 19 minutes: 2 on ride pads and 3 on hits
+  within 50 ms of a charted hi-hat. This count was not a pre-registered guard.
+- **The test is not larger in ridden crashes than version 5's.** After the convention check,
+  19 songs hold 28 charted crashes in a run (version 5's pop: 328 true crashes in a run, 88 % of
+  them in three songs). They are spread more evenly, though: 9 songs, the top three holding
+  57 %.
+- **No electronic or hip hop song tests ridden crashes.** The 4 electronic and rap songs that
+  follow the colours have 4 crashes in a run (all rap). The two rules give identical rows on
+  every one of their hits.
+
+### What the test is
+
+**The songs.** `tier_h_ch` holds 40 songs from Chorus Encore (track H, `docs/tracks/H/ch.md`).
+Each item is a 60 s excerpt of the mix of the package's part audio, with the true drum stem
+beside it and an Expert pro drums chart with cymbal flags. No version of `m2m.ring` has seen
+any of them. They are real recordings, where version 5's sets were Tier B renders.
+
+**The colours** (`scripts/track_e/ch_convention.py`, fixed before any ring score). These
+counts are content-blind, on each Expert chart's 60 s.
+- **Blue on a steady pulse:** at least 8 blue cymbals, at least 60 % of them with 2 or more
+  other blue cymbals within 1 s, and at least half of the successive intervals inside those
+  runs within 5 % of the one before.
+- **Green on accents:** at least 2 green cymbals, and at least half of them not in such a run
+  of greens.
+- **A song follows** if green is on accents and blue either is on a steady pulse or has fewer
+  than 8 cymbals (no ride charted).
+
+| Verdict | Songs | Rock | Pop | Electronic | Rap |
+|---|---|---|---|---|---|
+| Follows: blue on a pulse, green on accents | 9 | | | | |
+| Follows: no ride charted | 10 | | | | |
+| Follows, all | 19 | 12 | 3 | 2 | 2 |
+| Dropped: green not on accents | 8 | | | | |
+| Dropped: blue not on a steady pulse | 6 | | | | |
+| Dropped, all | 14 | 10 | 3 | 1 | 0 |
+| No crash (under 2 green cymbals) | 7 | 2 | 0 | 2 | 3 |
+
+- **What the check can and cannot tell:** "green not on accents" (8 songs) is either a crash
+  ridden through a section or a ride charted on green, and a content-blind count cannot tell
+  them apart. So the songs most likely to hold ridden crashes are the ones the rule drops.
+  That was stated in the pre-registration.
+- **Only counts are reported.** No chart content leaves `shared/`; the verdicts per song are
+  in `shared/cache/track_e/v6/ch_convention.json`.
+
+**The charts name; the stems time.** I first tried to move each charted note to the true
+stem's attack (`ring_bench_ch.py snapcheck`: the steepest rise of `m2m.ring`'s band level
+within ±50 ms). On B's rock, with each exact hit jittered by up to ±30 ms, these shares landed
+within each tolerance of the true time:
+
+| Hit | n | Within 2.5 ms | 5 ms | 10 ms | 20 ms | p95 of the error |
+|---|---|---|---|---|---|---|
+| Crash | 530 | 43.8 % | 61.5 % | 64.1 % | 65.1 % | 49.37 ms |
+| Ride | 897 | 83.7 % | 90.0 % | 94.0 % | 97.8 % | 11.5 ms |
+| Hi-hat, closed | 2187 | 61.9 % | 96.6 % | 99.0 % | 99.5 % | 4.38 ms |
+| Hi-hat, other (`hihat`) | 1020 | 83.5 % | 88.5 % | 89.0 % | 94.7 % | 45.15 ms |
+| Kick | 2591 | 56.1 % | 92.0 % | 94.3 % | 96.1 % | 11.36 ms |
+
+Crashes fail the pre-registered bar (90 % within 5 ms): 35 % of the snapped crashes land
+more than 20 ms from the true attack. As fixed beforehand:
+- **True hits are not scored.** Those conditions put cues at the truth's times: a late
+  placement would move the kick and rise cues.
+- **Only the default's own hits are scored.** Their times come from the detector on the stem,
+  and they are paired with the chart's pads per class within 50 ms. 50 ms is the only
+  tolerance here, as the coordinator set it: the charts' times are placements, so a tighter
+  window would measure the charter, not the rule.
+- **Holds and ends:** with no attack there is no true ring. So every charted crash counts as a
+  crash hold, as on RWC-P, and no end is scored.
+- **Runs** are counted on the chart's cymbal times (other pads within 1 s), where a few ms do
+  not matter.
+
+**Conditions.**
+- **True stems (deciding):** I ran the default with the true stems (`m2m run --profile default
+  --truth human.json --oracle stems`) on the 19 songs. That takes 58 s and 1 GB per song, with
+  no separation and no heavy lock. The detector's hits and rings are on the true drum stem.
+- **Separated:** track H's runs (`work_ch`, profile `v3_layered`, whose events and lattice equal
+  the default's), copied. Of the 10 songs H had separated, 3 follow the colours.
+
+The pre-registration (`docs/tracks/E/prereg-v6.md`) was written before the convention check
+and any score. Its last section was added after the two checks and before any ring score. It
+fixed:
+- the primaries: crash recall in a run, names and holds;
+- the guards: crash precision, ride recall, crash hold precision, ride holds per minute;
+- the paired bootstrap over songs (2000 resamples, `ring_paired.py`);
+- that a condition with under 20 crashes in a run cannot decide;
+- that the true stems decide.
+
+### Results
+
+Each cell reads 0.3.1 → 0.4.0 [95 % interval of the difference]. No interval is given where
+the two rules agree on every hit.
+
+The names: the default's detected cymbal hits paired with a charted crash or ride.
+
+| Condition | Songs | Crashes (in a run) / rides | Crash recall in a run | Crash recall, accents | Crash precision | Ride recall | Ride precision |
+|---|---|---|---|---|---|---|---|
+| True stems | 19 | 119 (23) / 310 | 0.52 → 0.91 [+0.00, +0.67] | 0.77 → 0.79 [+0.00, +0.06] | 0.91 → 0.89 [−0.08, +0.01] | 0.97 → 0.96 [−0.04, +0.00] | 0.90 → 0.93 [+0.00, +0.06] |
+| True stems, electronic and rap | 4 | 18 (4) / 3 | 1.00 → 1.00 | 1.00 → 1.00 | 0.86 → 0.86 | 0.00 → 0.00 | – |
+| Separated (track H's) | 3 | 21 (0) / 1 | – | 0.90 → 0.95 [+0.00, +0.11] | 0.95 → 0.95 [+0.00, +0.01] | 0.00 → 0.00 | 0.00 → 0.00 |
+
+The holds: every charted crash counts as a crash hold. "Other holds" are holds on a hit that is
+not a charted crash.
+
+| Condition | Charted crashes (in a run) | Crash hold recall in a run | Accents | All | Crash hold precision | Ride holds per min | Other holds per min |
+|---|---|---|---|---|---|---|---|
+| True stems | 161 (28) | 0.43 → 0.68 [+0.00, +0.50] | 0.55 → 0.56 [+0.00, +0.04] | 0.53 → 0.58 [+0.01, +0.14] | 0.82 → 0.80 [−0.06, +0.00] | 0.42 → 0.53 [+0.00, +0.26] | 1.00 → 1.26 [+0.05, +0.53] |
+| True stems, electronic and rap | 33 (4) | 1.00 → 1.00 | 0.48 → 0.48 | 0.55 → 0.55 | 0.86 → 0.86 | 0.75 → 0.75 | 0.75 → 0.75 |
+| Separated (track H's) | 30 (1) | 0.00 → 0.00 | 0.66 → 0.69 [+0.00, +0.09] | 0.63 → 0.67 [+0.00, +0.09] | 0.83 → 0.83 [+0.00, +0.03] | 0.33 → 0.33 | 1.33 → 1.33 |
+
+**Reading.**
+- **Where the crashes in a run are:** the true stems' 28 sit in 9 songs (6, 5, 5, 4, 4 and four
+  songs with 1): 24 in rock, 4 in rap.
+  - That is enough to decide by the pre-registered count (23 named, 28 held), and not enough
+    for the interval to clear 0.
+- **0.4.0 names more crashes overall** (+0.09, interval above 0), and the ride's precision
+  rises. Crash precision and ride recall dip within their intervals.
+- **The separated condition cannot decide:** 3 rock songs, with no charted crash in a run
+  among the names and one among the holds.
+- **Electronic and rap:** 2 electronic songs and 2 rap songs follow the colours. Their 4
+  crashes in a run (rap) are named crash by both rules. The electronic songs chart no crash in
+  a run. That is too few to test version 5's weak spot.
+- **Track H's split:** of the 19 songs, 14 are in H's train split and 5 in H's held-out one.
+  Nothing here was tuned, so both count.
+
+### What is left (version 6)
+
+- **0.4.0 stays in the default (the human's "Keep it, test more").** On detected hits, in
+  both held-out tests, the point estimates for crashes in a run favour it, but no interval
+  clears 0. A test that can decide needs more ridden crashes, in more songs, than either set
+  held.
+- **The 8 dropped "green not on accents" songs are the likeliest source.** A content-blind rule
+  cannot tell a ridden crash from a ride charted green. Someone listening to those sections, or
+  a check against the true stem that does not use `m2m.ring`'s own cues, would decide which
+  they are.
+- **True ends on real recordings need the crash's attack, and the snap is too coarse for
+  crashes.** A crash's onset within ±50 ms is not reliably its band's steepest rise.
+- **Rap, version 5's weak set, is not tested on real recordings:** 4 crashes in a run in 2
+  rap songs, and none in electronic.
+
+### Reproducing (version 6)
+
+```sh
+python scripts/track_e/ch_convention.py --out shared/cache/track_e/v6/ch_convention.json
+python scripts/track_e/ring_bench_ch.py snapcheck --dataset tier_b_rock \
+  --out shared/cache/track_e/v6/snapcheck_tier_b_rock.json
+# the default with the true stems (main 6099cfe), per song that follows the colours:
+m2m run shared/datasets/tier_h_ch/<case>/audio.flac --truth shared/datasets/tier_h_ch/<case>/human.json \
+  --oracle stems --profile default --work shared/cache/track_e/v6/work_ch_true --out <dir>
+python scripts/track_e/ring_bench_ch.py run --work shared/cache/track_e/v6/work_ch_true --stems oracle \
+  --convention shared/cache/track_e/v6/ch_convention.json --settings '{}' --out R/tier_h_ch__true__v040.json \
+  --dump R/tier_h_ch__true__v040.rows.json
+python scripts/track_e/ring_bench_ch.py run ... --settings '{"crash": {"sustain_db": null, "restrike_db": 5.0}}'  # v031
+python scripts/track_e/ring_bench_ch.py run --work shared/cache/track_e/v6/work_ch_sep --stems bs_roformer_sw ...
+python scripts/track_e/ring_paired.py R tier_h_ch true --json R/tier_h_ch__true__paired.json
+python scripts/track_e/ring_paired.py R tier_h_ch true --cases <the electronic and rap songs> --json ...
+```
+
+Results are in `shared/results/E/ring_ch/16ba78d/` (R above). The true-stem runs are in
+`shared/cache/track_e/v6/work_ch_true`, and the copies of track H's separated runs in
+`shared/cache/track_e/v6/work_ch_sep`.

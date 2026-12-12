@@ -1,7 +1,7 @@
 """Paired bootstrap over songs of two ring bench runs on one set (docs/tracks/E.md, version 5).
 
     python scripts/track_e/ring_paired.py RESULT_DIR DATASET TAG [--base v031] [--new v040]
-        [--n 2000] [--json OUT]
+        [--n 2000] [--cases ID ...] [--json OUT]
 
 Reads RESULT_DIR/DATASET__TAG__{BASE,NEW}.json and their .rows.json (ring_bench.py --out and
 --dump, same songs). Both runs are scored on the same resample of songs (ring_bench.crash_score
@@ -63,12 +63,13 @@ def main():
     ap.add_argument("--base", default="v031")
     ap.add_argument("--new", default="v040")
     ap.add_argument("--json")
+    ap.add_argument("--cases", nargs="*", help="resample these songs only (default: every one)")
     a = ap.parse_args()
     d = Path(a.dir)
     r31, rows31 = load(d, a.dataset, a.tag, a.base)
     r40, rows40 = load(d, a.dataset, a.tag, a.new)
-    cases = sorted(r40["cases"])
-    assert cases == sorted(r31["cases"])
+    assert sorted(r40["cases"]) == sorted(r31["cases"])
+    cases = sorted(c for c in r40["cases"] if not a.cases or c in a.cases)
     minutes = {c: r40["cases"][c]["minutes"] for c in cases}
     has_ends = all(
         any(x.get("t_end") is not None for x in rows40[v]) for v in rows40
