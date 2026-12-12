@@ -524,8 +524,13 @@ def true_rings(
                     length = None
             ok = p != "hihat_closed" and length is not None
             found[(s, c)].append((p, s + length if ok else None, rule if ok else None))
-    # one truth record per hit: a ringing crash first (a crash struck with a ride is a
-    # crash), then the longest ring; a hit without a ring keeps its piece (crash first)
+    return hits, truth_records(hits, found)
+
+
+def truth_records(hits: list[tuple[int, str]], found: dict) -> dict[tuple[int, str], tuple]:
+    """One truth record per hit, from found: {(sample, class): [(piece, end, rule)]}: a ringing
+    crash first (a crash struck with a ride is a crash), then the longest ring; a hit without a
+    ring keeps its piece (crash first)."""
     truth = {}
     for k in hits:
         got = found.get(k, [])
@@ -538,7 +543,7 @@ def true_rings(
             pcs = [g[0] for g in got]
             pc = next((q for q in pcs if q in CRASH), pcs[0] if pcs else None)
             truth[k] = (None, None, pc)
-    return hits, truth
+    return truth
 
 
 def work_items(work: Path, dataset: str) -> dict[str, Path]:
