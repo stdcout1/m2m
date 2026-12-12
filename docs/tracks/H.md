@@ -1,6 +1,184 @@
 # Track H: human-made charts as a closeness target
 
-Status, 2026-12-12. The track's brief: `tracks/H-human-charts.md`.
+Status, 2026-12-12 (later). The track's brief: `tracks/H-human-charts.md`.
+
+## Deliverable 5, part 1: the onset gap, C's denser pool, `keys.voices` (train songs)
+
+The held-out ranking (part 2) waits for the human's answer on the winner. The candidates are
+frozen in `shared/results/H/search_specs/final3.json`. The held-out songs are being separated
+(StepMania 6 of 11, then BMS 19, then osu! 18).
+
+On main 74ab84d: piano's gap is in the default, and split_v1 0.13.0 has the pool.
+
+### Summary
+
+1. **A better candidate: the winner with C's `mix_parts` pool** (`final3.json`, `win_mix`):
+   - closeness gains at 5, 10, 20 and 50 ms on all three sets;
+   - every gate passed on all three, the BMS keysound gate included;
+   - it also removes the winner's StepMania loss.
+
+   It needs its own clips (below).
+2. **`keys.voices: position`** brings the winner's chord share into osu!'s band. Over
+   `win_mix` it adds nothing: the denser pool does that already. Not proposed.
+3. **Guitar's onset gap:** `gap35_confident` (35 ms, `confidence`, `merge`) wins Clone Hero's
+   guitar closeness (+0.007 [+0.003, +0.012]) and loses no gate. Its `merge` conflicts with
+   piano's `keep`, and that rule is one setting for every part (question 1).
+4. **The vocal gap** ties the objective (+0.006, interval touching zero) and wins by name. It
+   takes flams and gap violations to the human charts' level. My recommendation is to take it
+   (question 2).
+5. **Piano's gap in the default** loses nothing on Clone Hero (3 songs with a human piano
+   chart): flams 0.21 → 0 per 100.
+
+### 1. C's denser whole-song pool (spec `pool.json`, then `final3.json`)
+
+C's three options, over the default and over the winner. Train songs: osu! 23, StepMania 22,
+BMS 10.
+
+| option, over the default | osu! F1 50 / overall | StepMania F1 50 / overall | BMS F1 50 / overall | gates lost |
+|---|---|---|---|---|
+| `mix_parts` (beats and 8ths) | **+0.039 / +0.022** | **+0.036 / +0.022** | **+0.027 / +0.015** | none |
+| `mix_parts16` (and 16ths) | **+0.044 / +0.027** | **+0.045 / +0.023** | **+0.024 / +0.016** | osu! flams and gaps; BMS keysound precision at 10 ms (−0.016) |
+| `mix_floor03` (floor 0.3) | **+0.032 / +0.018** | **+0.026 / +0.011** | **+0.049 / +0.020** | BMS keysound precision at 10 ms (−0.005) |
+
+The same holds over the winner. **The winner with `mix_parts` (`win_mix`) minus the default**,
+paired by song (bold: the interval excludes zero):
+
+| key | osu!mania 4K (23) | StepMania (22) | BMS (10) |
+|---|---|---|---|
+| closeness F1 by density, 5 / 10 / 20 / 50 ms | **+0.029 / +0.037 / +0.039 / +0.041** | **+0.029 / +0.030 / +0.033 / +0.031** | **+0.025 / +0.028 / +0.028 / +0.027** |
+| closeness F1 50 ms by name | **+0.061** | **+0.032** | **+0.030** |
+| precision / recall at 50 ms | +0.001 / **+0.054** | **−0.015 / +0.083** | −0.009 / **+0.054** |
+| expert onsets, ours / human's | **0.62 → 0.67** | **0.70 → 0.83** | **0.44 → 0.48** |
+| `ladder_log_err` | **−0.184** | −0.018 | −0.076 |
+| difficulty / musicality headlines | **+0.014 / +0.108** | **−0.054 / +0.068** | −0.013 / **+0.044** |
+| overall (equal weights) | **+0.033** (0.864 → 0.897) | +0.009 (0.909 → 0.918) | **+0.013** (0.836 → 0.850) |
+| `chord_share` / `hand_balance` band scores | **+0.054 / +0.076** | **−0.091 / −0.067** | (7 keys) |
+| gates: flams, gaps, hard, tier order | none lost (flams lower) | none lost (flams lower; tier order −0.045, not clear) | none lost |
+| keysound p95; precision at 5 / 10 / 20 / 50 ms (gates) | | | 5.25 → 4.79 ms; −0.005 / −0.004 / −0.003 / −0.003, none clear |
+
+- **Where the gain comes from:** the parts' onsets on beats and 8ths. Recall rises (+0.05 to
+  +0.08 at 50 ms) at nearly the same precision. The gain holds at 5 ms (+0.025 to +0.029), so the
+  added notes are on time.
+- **StepMania** still prefers fewer chords and lower difficulty. With the pool, its closeness
+  and overall improve on the default's.
+- **16ths and the lower floor** add flams or keysound misses: not proposed.
+
+**Clips for `mix_parts`** (`win_mix` against `win`; osu! train songs; `clip_windows.py`):
+
+| # | work dir | tier | window | what changes | listen for |
+|---|---|---|---|---|---|
+| 5 | `f0e857eb9f87060b` | expert | 7.9–22.9 s | 56 → 93 positions, 76 → 132 notes | Do the added notes land on sounds you hear (the parts' onsets on beats and 8ths)? |
+| 6 | `291cdd82c8ca2f23` | expert | 2.6–17.6 s | 53 → 78 positions, 68 → 115 notes | the same, on another song |
+| 7 | `a0d52e5059cbc134` | hard | 29.7–44.7 s | 56 → 70 positions, 76 → 91 notes | Is hard still hard? |
+
+### 2. `keys.voices: position` (spec `voices.json`, then `final3.json`)
+
+Over the winner alone, on osu!:
+- the chord-share band score goes 0.963 → 0.990 (clear);
+- expert chord share goes 0.36 → 0.41;
+- the songs under osu!'s band go 5 → 1 at hard and 3 → 1 at expert;
+- hand balance improves at hard and expert (clear).
+
+Only lanes move, and no gate is lost on any set. StepMania loses (chord band −0.044, hand
+balance −0.051).
+
+Over `win_mix` it adds nothing clear: chord band 0.989 → 0.991, hand balance band 0.959 →
+0.940. The denser pool gives more positions with two voices by itself. **Not proposed with
+the pool.**
+
+If the pool is not taken, `win_voices` is the variant to clip:
+- `064941a7558d85ea`, hard, 21.8–36.8 s: the same 102 positions, 137 → 162 notes;
+- `f9c2b2ab5d947cee`, expert, 27.8–42.8 s: 148 → 173 notes.
+
+### 3. The onset gap on Clone Hero (28 train songs; spec `gap.json`)
+
+Each of C's six gap settings on guitar alone and on vocals alone, against `piano35` (piano's
+setting of the default). The whole-song charts are identical in every variant.
+- Results: `shared/results/H/scorecard/search/gap/tier_h_ch/20261212T095255Z_af6c933.json`;
+  tables with `search_table.py gap_guitar|gap_vocals ... --against piano35 --only guitar_`.
+- In sync: the 21 songs within 5 ms of their own sync (5 and 10 ms only).
+- Bold: the paired interval excludes zero.
+
+**Guitar** (objective: F1 at 50 ms by density):
+
+| setting (ms, keep, one position) | F1 50 density | F1 5 / 10 / 20 (all) | F1 5 / 10 (in sync) | F1 50 by name | precision / recall 50 | flams per 100 (expert) | gaps per min |
+|---|---|---|---|---|---|---|---|
+| piano35 (no guitar gap) | 0.442 | 0.082 / 0.158 / 0.290 | 0.093 / 0.177 | 0.417 | 0.506 / 0.417 | 0.68 (2.71) | 5.42 |
+| gap20 (first, merge) | −0.000 | 0 / −0.001 / 0 | 0 / −0.001 | **−0.001** | +0.003 / −0.001 | **0.59** (2.37) | **4.00** |
+| gap35 (first, merge) | +0.005 | 0 / −0.003 / −0.002 | +0.002 / −0.001 | −0.003 | **+0.023** / −0.005 | **0** | **0.78** |
+| **gap35_confident (confidence, merge)** | **+0.007 [+0.003, +0.012]** | −0.003 / −0.004 / −0.002 | −0.001 / −0.001 | −0.001 | **+0.014** / +0.003 | **0** | **1.01** |
+| gap35_confident_chords (confidence, keep) | −0.000 | **−0.002 / −0.003 / −0.004** | **−0.002** / −0.001 | **−0.004** | **+0.007 / −0.005** | **0** | **3.95** |
+| gap35_grid (grid, merge) | −0.004 | +0.002 / +0.002 / −0.005 | +0.005 / +0.005 | **−0.013** | **+0.018 / −0.016** | **0** | **0.90** |
+| gap35_grid_chords (grid, keep) | −0.006 | 0 / 0 / **−0.007** | +0.001 / +0.001 | **−0.013** | +0.005 / **−0.012** | **0** | **3.84** |
+
+**Vocals** (objective: F1 at 50 ms by density):
+
+| setting | F1 50 density | F1 5 / 10 / 20 (all) | F1 5 / 10 (in sync) | F1 50 by name | flams per 100 (expert) | gaps per min |
+|---|---|---|---|---|---|---|
+| piano35 (no vocal gap) | 0.526 | 0.101 / 0.202 / 0.363 | 0.104 / 0.208 | 0.538 | 0.73 (2.92) | 5.21 |
+| gap20 | +0.002 | +0.001 / 0 / −0.002 | +0.001 / 0 | 0 | **0.40** (1.60) | **1.71** |
+| gap35 | +0.006 | 0 / +0.001 / −0.001 | +0.001 / 0 | **+0.005** | **0** | **0.45** |
+| gap35_confident | +0.007 [−0.001, +0.018] | −0.004 / −0.003 / −0.005 | −0.004 / −0.003 | **+0.007** | **0** | **0.46** |
+| gap35_confident_chords | +0.006 | −0.003 / −0.003 / −0.005 | −0.003 / −0.003 | **+0.005** | **0** | **3.95** |
+| gap35_grid | +0.005 | +0.002 / +0.002 / −0.003 | +0.002 / +0.002 | +0.002 | **0** | **0.49** |
+| gap35_grid_chords | +0.001 | +0.001 / +0.002 / −0.001 | +0.001 / +0.003 | +0.002 | **0** | **3.90** |
+
+**The human charts** (the same 28 songs) have no guitar or vocal flams at all, and 0 to 0.18 gap
+violations per minute. Ours have about 5 in both parts. With `keep`, the onsets of one grid
+position stay apart in time (a strum), and the gap violations stay near 4 per minute.
+
+**The timing guard** (Tier B tight truth, C's runs, not rerun; `scripts/track_h/tight_gate.py`):
+C's six profiles against `split` on the Slakh test split and B's rock, true and separated stems,
+per tier.
+- **Expert** (rule 2's tier): no profile loses. `gap35_confident` wins F1 tight at 10 ms on the
+  Slakh test split with both stem kinds (+0.013 and +0.010) and ties rock. Timing p95 is never
+  clearly worse.
+- **Other tiers:** `gap35_confident` loses one cell, rock separated at normal (F1 tight
+  −0.005). `gap35_confident_chords` loses three, rock at normal and hard (−0.003 to −0.004).
+- **Vocals** have no truth on these sets. Their timing view is Clone Hero's 5 and 10 ms on the
+  in-sync songs: no clear change for any setting.
+
+**Piano, the new default** (`piano35` against the default of before; 3 songs with a human piano
+chart):
+- F1 at 50 ms +0.001 [0.000, +0.002];
+- 5 to 20 ms unchanged;
+- flams 0.21 → 0 per 100 (expert 0.84 → 0);
+- gap violations 3.5 → 3.2 per minute.
+
+Under `merge` (from the `guitar_gap35_confident` run, where the rule is shared), on the same 3
+songs:
+- piano F1 at 50 ms +0.001;
+- at 10 ms −0.014 [−0.028, 0.000];
+- gap violations 3.2 → 1.9 per minute.
+
+Too few songs to judge. C's Slakh result favoured `merge` for piano (rule 2's larger gain).
+
+### Tools added
+
+- `search_specs.py`: `gap`, `voices`, `pool` and `final3`.
+- `search_table.py`: `gap_guitar` and `gap_vocals`, `--only`, and `--in-sync` (Clone Hero
+  songs within 5 ms of their own sync).
+- `tight_gate.py`: Tier B tight truth on C's results, any part and tier.
+
+### Questions for the coordinator
+
+1. **Guitar's gap and the shared rule.** Guitar wins with `merge`, and piano's default has
+   `keep`. Either:
+   - move piano to `merge` too: `split_onset_gap35_confident`, which passed C's rules 1 and 2
+     for piano with the larger gain;
+   - or make `onset_gap_same_position` per part (a small change for C).
+
+   Then `onset_gap_ms: {piano: 35, guitar: 35}` with `confidence`. `keep` for guitar ties the
+   objective and loses a little at 5 to 20 ms: not proposed.
+2. **Vocals:** take `{vocals: 35}` with the same rule? It ties the objective, wins by name, and
+   brings flams and gap violations to the human charts' level. By rule 3 a tie keeps the
+   default, so this is a playability call.
+3. **The candidates for the ear and the held-out ranking:** the winner (clips 1 to 4, cut) and
+   the winner with `mix_parts` (clips 5 to 7, to cut). I would rank `default`, `win` and
+   `win_mix` on the held-out songs once the human has answered.
+
+A small note for C: `profiles/split_mix_parts16.yaml` sets `mix_pool_divisors` twice. The later
+`[1, 2, 4]` wins, but a strict YAML loader would refuse the file.
 
 ## Deliverable 4: the ladder and 4-key searches (train songs), and the next table
 
@@ -654,20 +832,13 @@ It ends with four questions for the human:
     kept for its table.
 - **Running,** one song at a time under the heavy lock (`scripts/track_h/run_items.py`, with a
   30 s yield after each separation):
-  - done: StepMania train (22), BMS train (10), Clone Hero train (10), osu! train (30 of 42);
-    all refreshed on main 6099cfe except 7 osu! songs;
-  - next: the rest of osu! train, then osu! held out, then the rest of BMS and Clone Hero.
+  - done: StepMania train (22), BMS train (10), Clone Hero train (28 of 28), osu! train (35 of
+    42; the search uses the 23 run on main 6099cfe), StepMania held out (6 of 11);
+  - next: the rest of StepMania held out, then BMS held out (19), then osu! held out (18), then
+    the rest of osu! and BMS train.
 - **osu!:** `tier_h_osu` (60 songs), built content-blind from `shared/datasets/osu/` (above).
 
-## Questions from deliverable 4, for the coordinator
+## Questions from deliverable 4
 
-1. **The winner** (osu!'s gains; StepMania's losses reported beside): take it to the human with
-   the four clips above? If the human accepts it, it goes to track C as default settings, and
-   I score the held-out songs before it lands.
-2. **The expert pool** (for track C): the whole-song expert reaches only 0.49 to 0.71 of the
-   human expert densities, because the pool is the lattice's own on-grid events. A denser pool
-   (the parts' events, as the derived charts use) is the largest closeness gap left, and it
-   is not a setting this search can reach.
-
-The questions from deliverable 3 and from the sets are answered (docs/DECISIONS.md,
-2026-12-12) and applied above. The contract diff is on main (1b8f3dc).
+Answered (docs/DECISIONS.md, 2026-12-12, "flams, the onset gap, and the osu! search's winner"):
+the winner goes to the human by ear (C cut the clips), and C built the denser pool.
