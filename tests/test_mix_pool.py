@@ -1,0 +1,213 @@
+"""split_v1 rule 7's pool options (0.13.0): `mix_pool` (`lattice` or `parts`) and
+`mix_heuristic` (track C, docs/tracks/C.md "Version 8"). Fixture: test_split's song with the
+drums as the lattice's events and the bass, vocals and guitar as split-only events (as on a real
+song, where the lattice's own events are the drum transcriber's); some guitar notes off the
+grid, some under the guitar's onset floor, some with a length."""
+
+from __future__ import annotations
+
+from fractions import Fraction
+
+import pytest
+
+from m2m import split
+from m2m.backends.select_split import DEFAULT_INSTRUMENT_HOLDS, SplitSelector
+from m2m.pipeline import load_profile
+from m2m.timebase import TempoMap, beat_to_fraction, fraction_to_beat
+from m2m.validate import validate
+from test_selection import SPB, SR, tempo_map
+from test_split import events_with_guitar, run_split, split_doc
+
+MS = SR // 1000
+FLOOR = 0.65
+PARAMS = {"instrument_holds": {**DEFAULT_INSTRUMENT_HOLDS, "guitar": {"min_confidence": FLOOR}}}
+
+
+def layers() -> tuple[list[dict], list[dict]]:
+    """(the lattice's events: drums; split-only events: bass, vocals, guitar)."""
+    tm = TempoMap(tempo_map()["anchors"])
+    drums, parts = [], []
+    for e in events_with_guitar():
+        if e["stem"] == "drums":
+            drums.append(e)
+            continue
+        if e["stem"] == "guitar":
+            k = int(e["id"][-1]) + 8 * int(e["id"][1:3])
+            if k % 5 == 1:  # late, off the grid (a part's late onset)
+                d = 20 * MS
+                e = {**e, "sample": e["sample"] + d, "residual_samples": d, "on_grid": False}
+            elif k % 7 == 2:  # under the guitar's onset floor
+                e = {**e, "confidence": 0.6}
+            elif k % 3 == 0:  # a note with a length
+                end = beat_to_fraction(e["beat"]) + 1
+                e = {**e, "end_beat": fraction_to_beat(end), "duration_samples": SPB}
+            assert tm.grid_sample(beat_to_fraction(e["beat"])) <= e["sample"]
+        parts.append(e)
+    return drums, parts
+
+
+def _run(tmp_path, name, **params):
+    drums, parts = layers()
+    return run_split(tmp_path / name, drums, {**PARAMS, **params}, split_events=parts)
+
+
+def _whole(charts):
+    return {c["id"]: c for c in charts if split.chart_instrument(c) == split.MIX}
+
+
+def _parts(charts):
+    return {c["id"]: c for c in charts if split.chart_instrument(c) != split.MIX}
+
+
+def _named(chart):
+    return {i for n in chart["notes"] for i in (n["event"], *n.get("merged_events", []))}
+
+
+@pytest.fixture(scope="module")
+def runs(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("mix_pool")
+    return {
+        "default": _run(tmp, "default"),
+        "lattice": _run(tmp, "lattice", mix_pool="lattice", mix_heuristic={}),
+        "parts": _run(tmp, "parts", mix_pool="parts"),
+    }
+
+
+def test_the_default_pool_is_the_lattice(runs):
+    """`mix_pool: lattice` and an empty `mix_heuristic` are rule 7 as before: the same charts."""
+    assert SplitSelector.defaults["mix_pool"] == "lattice"
+    assert SplitSelector.defaults["mix_heuristic"] == {}
+    assert runs["lattice"][0] == runs["default"][0]
+    whole = _whole(runs["default"][0])
+    drums = {e["id"] for e in layers()[0]}
+    assert all(_named(c) <= drums for c in whole.values())
+    assert "mix_pool" not in runs["default"][2]
+
+
+def test_parts_adds_the_parts_events_on_the_grid_as_taps(runs):
+    """With `parts`, the whole-song pool takes each part's split-only events that the part's
+    own charts could choose and that sit on the grid; they are taps, on the grid time basis,
+    and the parts' charts do not change."""
+    drums, parts = layers()
+    by_id = {e["id"]: e for e in [*drums, *parts]}
+    charts, inp, report = runs["parts"]
+    base = _whole(runs["default"][0])
+    whole = _whole(charts)
+    assert whole.keys() == base.keys()
+    allowed = {
+        e["id"]
+        for e in parts
+        if e["on_grid"] and e["confidence"] >= (FLOOR if e["stem"] == "guitar" else 0.5)
+    }
+    named = set().union(*(_named(c) for c in whole.values()))
+    assert named <= {e["id"] for e in drums} | allowed
+    assert named & allowed  # the parts' events are there
+    # the off-grid and under-the-floor guitar onsets never are
+    assert not named & {e["id"] for e in parts if not e["on_grid"]}
+    assert not named & {e["id"] for e in parts if e["confidence"] < FLOOR}
+    for tier, c in whole.items():
+        assert c["time_basis"] == "grid" and c["selector"] == "select.heuristic_v1"
+        positions = {n["event"] for n in c["notes"]}
+        assert len(positions) >= len({n["event"] for n in base[tier]["notes"]})
+        for n in c["notes"]:  # a part's event is a tap: only the lattice's kicks hold
+            if n["type"] == "hold":
+                assert by_id[n["event"]]["stem"] == "drums"
+    lengths = {e["id"] for e in parts if "end_beat" in e and e["id"] in allowed}
+    assert lengths & named  # a part's note with a length is in the pool, as a tap
+    expert = whole["expert"]
+    assert len({n["event"] for n in expert["notes"]}) > len(
+        {n["event"] for n in base["expert"]["notes"]}
+    )
+    assert _parts(charts) == _parts(runs["default"][0])
+    row = report["mix_pool"]
+    assert row["pool"] == "parts" and row["positions_without_a_lattice_event"] > 0
+    assert set(row["events_from_parts"]) >= {"bass", "vocals", "guitar"}
+    assert row["events_from_parts"]["guitar"] == len(
+        {i for i in allowed if by_id[i]["stem"] == "guitar"}
+    )
+    assert validate(split_doc(charts, inp), strict=True) == []
+
+
+def test_parts_leaves_out_what_the_onset_gap_leaves_out(tmp_path):
+    """A part's onset that its onset gap leaves out is not a whole-song candidate either (any
+    grid level admitted, so only the gap decides)."""
+    drums, parts = layers()
+    tm = TempoMap(tempo_map()["anchors"])
+    near = []
+    for e in parts:  # a second guitar onset 1/16 beat (31.25 ms) later, on the grid
+        if e["stem"] == "guitar" and e["on_grid"] and e["confidence"] >= FLOOR:
+            b = beat_to_fraction(e["beat"]) + Fraction(1, 16)
+            s = tm.grid_sample(b)
+            near.append(
+                {
+                    **e,
+                    "id": e["id"] + "n",
+                    "sample": s,
+                    "raw_sample": s,
+                    "beat": fraction_to_beat(b),
+                    "snap_divisor": 16,
+                    "confidence": 0.7,
+                }
+            )
+    every = sorted([*parts, *near], key=lambda e: (e["sample"], e["id"]))
+    ids = {e["id"] for e in near}
+
+    def named(**params):
+        charts, _, _ = run_split(
+            tmp_path / str(len(params)),
+            drums,
+            {**PARAMS, "mix_pool": "parts", "mix_pool_divisors": None, **params},
+            split_events=every,
+        )
+        return set().union(*(_named(c) for c in _whole(charts).values()))
+
+    assert named() & ids
+    assert not named(onset_gap_ms={"guitar": 35}, onset_gap_keep="confidence") & ids
+
+
+def test_mix_pool_divisors_limit_the_grid_levels(runs, tmp_path):
+    """`mix_pool_divisors` lets a part's event join only on those grid levels (its beat's
+    denominator): with [1], only the parts' events on beats."""
+    assert SplitSelector.defaults["mix_pool_divisors"] == [1, 2]
+    drums, parts = layers()
+    by_id = {e["id"]: e for e in parts}
+    charts, _, report = _run(tmp_path, "beats", mix_pool="parts", mix_pool_divisors=[1])
+    named = set().union(*(_named(c) for c in _whole(charts).values()))
+    joined = named & by_id.keys()
+    assert joined
+    assert {beat_to_fraction(by_id[i]["beat"]).denominator for i in joined} == {1}
+    every = set().union(*(_named(c) for c in _whole(runs["parts"][0]).values())) & by_id.keys()
+    assert {beat_to_fraction(by_id[i]["beat"]).denominator for i in every} > {1}
+    n = sum(report["mix_pool"]["events_from_parts"].values())
+    assert n < sum(runs["parts"][2]["mix_pool"]["events_from_parts"].values())
+
+
+def test_mix_heuristic_changes_the_whole_song_charts_only(runs, tmp_path):
+    """`mix_heuristic` goes over `heuristic` for the whole-song charts alone: a floor above
+    every event's confidence empties them; the parts' charts stay; provenance records it."""
+    charts, _, _ = _run(tmp_path, "floor", mix_heuristic={"min_confidence": 0.95})
+    assert all(not c["notes"] for c in _whole(charts).values())
+    assert _parts(charts) == _parts(runs["default"][0])
+    b = SplitSelector({**PARAMS, "mix_heuristic": {"min_confidence": 0.95}})
+    (mix,) = b.inner_backends()
+    assert mix.params["min_confidence"] == 0.95
+    assert SplitSelector(PARAMS).inner_backends()[0].params == b._inner().params
+
+
+def test_mix_pool_is_lattice_or_parts(tmp_path):
+    with pytest.raises(ValueError, match="mix_pool"):
+        _run(tmp_path, "bad", mix_pool="stems")
+
+
+@pytest.mark.parametrize(
+    "name,over",
+    [
+        ("split_mix_parts", {"mix_pool": "parts", "mix_pool_divisors": [1, 2]}),
+        ("split_mix_parts16", {"mix_pool": "parts", "mix_pool_divisors": [1, 2, 4]}),
+        ("split_mix_floor03", {"mix_heuristic": {"min_confidence": 0.3}}),
+    ],
+)
+def test_the_pool_profiles_are_split_with_their_option(name, over):
+    s = load_profile("split").select.params
+    assert "mix_pool" not in s and "mix_heuristic" not in s
+    assert load_profile(name).select.params == {**s, **over}

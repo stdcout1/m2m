@@ -78,8 +78,27 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    with `heuristic` (the default profile's selector settings) on the lattice's `events`
    alone, never on split-only events (m2m.lattice, step 4). On the default's lattice they
    are the default profile's charts, byte for byte, `selector` heuristic_v1 included (the
-   pipeline records it through `inner_backends`). `lead_chart` adds a LEAD chart set: per
-   `lead_window_bars` window the pitched instrument
+   pipeline records it through `inner_backends`). Two settings widen their pool (0.13.0;
+   track H: the whole-song expert tier at 0.49 to 0.71 of the human charts' onsets while
+   taking nearly every eligible position), both off by default:
+   - `mix_pool`: `lattice` (the default, as above) or `parts`: each charted part's split-only
+     events join the whole-song candidates as that part would take them (over its own floors,
+     `instrument_holds` included, outside its onset gap) and only where the lattice put them
+     on the grid (`on_grid`, their own flag: `off_grid` and `late_window` admit a part's
+     events, never the whole song's). They join as taps (their `end_beat` set aside: the
+     whole-song charts hold kicks only), and the whole-song charts stay on the grid time
+     basis, so a part's measured time (Basic Pitch's late onsets) is never a whole-song
+     note's time: the note sounds at its grid position, within tau of the event.
+     `mix_pool_divisors` limits the grid levels a part's event may join at (its beat's
+     denominator in the list; None: any): beats and 8ths ([1, 2]) by default. On the grid is a
+     loose test for a part's onset: with tau 12 ms and steps down to 36 ms, a stray or late
+     Basic Pitch onset is often within tau of a 1/8 or 1/12 position. On B's rock and the
+     Slakh test split (docs/tracks/C.md, "Version 8") the parts' notes on beats and 8ths
+     kept the whole-song expert tier's precision at every tolerance; on 16ths 77 and 88 % of
+     the added notes were true onsets at 10 ms, between 16ths 20 to 32 %.
+   - `mix_heuristic`: heuristic_v1 settings over `heuristic` for the whole-song charts only
+     (a lower `min_confidence`, say); the parts' charts keep `heuristic`'s.
+   `lead_chart` adds a LEAD chart set: per `lead_window_bars` window the pitched instrument
    (of `lead_instruments`) with the most salient eligible events (sum of strength times
    confidence), kept unless another beats it by `lead_switch_margin`; heuristic_v1 then
    chooses among those events only.
@@ -238,7 +257,9 @@ class SplitSelector(SelectorBackend):
         #        is a chord tone and stays); without it the charts are 0.12.1's
         # 0.12.3: `keys.voices: position` (a whole-song position's chord may take the sounds
         #        its tier's part charts play there); without it the charts are 0.12.2's
-        version="0.12.3",
+        # 0.13.0: rule 7's `mix_pool` (the parts' on-grid events as whole-song taps) and
+        #        `mix_heuristic`; without them the charts are 0.12.3's
+        version="0.13.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -274,6 +295,14 @@ class SplitSelector(SelectorBackend):
         "late_window_tau_ms": 12.0,  # the lattice's tau
         "late_window_min_events": 16,  # fewer candidates: no lag measured, no window
         "mix_charts": True,
+        # rule 7 (0.13.0): the whole-song pool, `lattice` (the lattice's events) or `parts` (and
+        # the charted parts' split-only events on the grid, as taps)
+        "mix_pool": "lattice",
+        # rule 7 (0.13.0), `parts`: the grid denominators a part's event may join at (its beat's
+        # denominator in the list; None: any position on the grid): beats and 8ths
+        "mix_pool_divisors": [1, 2],
+        # rule 7 (0.13.0): heuristic_v1 settings over `heuristic`, the whole-song charts only
+        "mix_heuristic": {},
         "lead_chart": False,
         "lead_instruments": ["vocals", "guitar", "piano", "other"],
         "lead_window_bars": 4,
@@ -312,13 +341,37 @@ class SplitSelector(SelectorBackend):
         """The whole-song charts' selector (rule 7), for provenance.models; derived whole-song
         charts (rule 10) are this selector's own."""
         p = self.params
-        return [self._inner()] if p["mix_charts"] and not p["mix_rule"] else []
+        return [self._mix()] if p["mix_charts"] and not p["mix_rule"] else []
 
     def _inner(self, tiers: list[dict] | None = None, inst: str | None = None) -> HeuristicSelector:
         """heuristic_v1 with this selector's settings; `tiers=None` gives the whole-song
         (MIX) selector, exactly heuristic_v1 with `heuristic` parameters. An instrument's
         `instrument_holds` go over `heuristic` for its charts."""
         return HeuristicSelector(self._inner_params(tiers, inst))
+
+    def _mix(self) -> HeuristicSelector:
+        """Rule 7's whole-song selector: heuristic_v1 with `heuristic`, `mix_heuristic` over it
+        (equal to `_inner()` when `mix_heuristic` is empty)."""
+        params = self._inner_params()
+        params.update(copy.deepcopy(self.params["mix_heuristic"] or {}))
+        return HeuristicSelector(params)
+
+    def _part_candidates(self, inst: str, evs: list[dict], split_ids: set, absorbed) -> list:
+        """Rule 7, `mix_pool: parts`: the part's split-only events that its own charts could
+        choose and that sit on the grid, as taps (no `end_beat`)."""
+        ip = self._inner(None, inst).params
+        dens = self.params["mix_pool_divisors"]
+        dens = None if dens is None else {int(d) for d in dens}
+        return [
+            {k: v for k, v in e.items() if k != "end_beat"}
+            for e in evs
+            if e["id"] in split_ids
+            and e["id"] not in absorbed
+            and e["on_grid"]
+            and (dens is None or beat_to_fraction(e["beat"]).denominator in dens)
+            and e["timing_confidence"] >= ip["min_timing_confidence"]
+            and e["confidence"] >= ip["min_confidence"]
+        ]
 
     def _inner_params(self, tiers: list[dict] | None = None, inst: str | None = None) -> dict:
         params = copy.deepcopy(self.params["heuristic"])
@@ -487,10 +540,16 @@ class SplitSelector(SelectorBackend):
                 i: {k: v for k, v in w.items() if k != "limit_samples"} for i, w in late.items()
             }
 
-        if p["mix_charts"] and not p["mix_rule"]:  # rule 7: heuristic_v1's own, inp.events alone
+        if p["mix_pool"] not in ("lattice", "parts"):
+            raise ValueError(f"mix_pool: {p['mix_pool']!r} (lattice or parts)")
+        mix = p["mix_charts"] and not p["mix_rule"]
+        if mix and p["mix_pool"] == "lattice":  # rule 7: heuristic_v1's own, inp.events alone
             d = out_dir / "mix"
             d.mkdir(parents=True, exist_ok=True)
-            charts += self._inner().select(replace(inp, split_events=None), d)
+            charts += self._mix().select(replace(inp, split_events=None), d)
+        split_ids = {e["id"] for e in inp.split_events or []}
+        from_parts: dict[str, dict] = {}  # rule 7, mix_pool parts: event id -> event
+        pool_rows: dict[str, int] = {}
 
         # Stems with energy (rule 1); None when the run has no separated stems to judge.
         energy = None
@@ -534,6 +593,10 @@ class SplitSelector(SelectorBackend):
                         by_id[a]["beat"] == by_id[k]["beat"] for a, k in absorbed.items()
                     ),
                 }
+            if mix and p["mix_pool"] == "parts" and inst != split.LEAD:
+                cand = self._part_candidates(inst, evs, split_ids, absorbed)
+                pool_rows[inst] = len(cand)
+                from_parts.update((e["id"], e) for e in cand)
             kit = inst == "drums" and p["piece_charts"]
             piece_charts: list[dict] = []
             if kit:  # rule 9
@@ -559,6 +622,21 @@ class SplitSelector(SelectorBackend):
                 for c in mine:
                     self._merge_left_out(c, absorbed, by_id)
             charts += mine + piece_charts
+        if mix and p["mix_pool"] == "parts":  # rule 7 on the lattice's events and the parts'
+            d = out_dir / "mix"
+            d.mkdir(parents=True, exist_ok=True)
+            own = {beat_to_fraction(e["beat"]) for e in inp.events or []}
+            pool = sorted(
+                [*(inp.events or []), *from_parts.values()], key=lambda e: (e["sample"], e["id"])
+            )
+            charts = self._mix().select(replace(inp, events=pool, split_events=None), d) + charts
+            report["mix_pool"] = {
+                "pool": "parts",
+                "events_from_parts": pool_rows,
+                "positions_without_a_lattice_event": len(
+                    {beat_to_fraction(e["beat"]) for e in from_parts.values()} - own
+                ),
+            }
         if p["mix_charts"] and p["mix_rule"]:  # rule 10: from the instrument charts
             d = out_dir / "mix"
             d.mkdir(parents=True, exist_ok=True)

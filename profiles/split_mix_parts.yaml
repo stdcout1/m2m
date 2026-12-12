@@ -1,0 +1,37 @@
+# `split` with a denser pool for the whole-song charts (split_v1 0.13.0, rule 7 `mix_pool:
+# parts`; track C, docs/tracks/C.md "Version 8"): each charted part's split-only events on
+# beats and 8ths join the whole-song candidates where the lattice put them on the grid, as
+# the part would take them (its floors, its onset gap), as taps; the whole-song charts stay on
+# the grid time basis, so a note sounds at its grid position, never at Basic Pitch's late time.
+# Track H found the whole-song expert tier at 0.49 to 0.71 of the human charts' onsets on a pool
+# of the drum transcriber's events alone. Off by default: track H scores it (timing gate on BMS
+# keysounds).
+# On B's rock and the Slakh test split the added expert notes were nearly all true onsets
+# (precision kept at every tolerance; recall +8 % and +21 % at 10 ms); the pool grows 1.12 to
+# 1.22 times on track H's songs (medians).
+# The selector block repeats split's: `extends` replaces a key.
+name: split_mix_parts
+extends: split
+description: split, the whole-song charts also choosing among the parts' onsets on beats and 8ths (as taps, on the grid).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    keys:
+      rule: pattern
+    onset_gap_ms: {piano: 35}
+    onset_gap_keep: confidence
+    onset_gap_same_position: keep
+    mix_pool: parts
+    mix_pool_divisors: [1, 2]

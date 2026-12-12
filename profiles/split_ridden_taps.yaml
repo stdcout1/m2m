@@ -37,3 +37,6 @@ select:
         min_confidence: 0.65
     keys:
       rule: pattern
+    onset_gap_ms: {piano: 35}
+    onset_gap_keep: confidence
+    onset_gap_same_position: keep

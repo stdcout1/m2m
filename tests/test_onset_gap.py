@@ -242,6 +242,20 @@ def test_without_the_option_nothing_changes(tmp_path):
     assert "onset_gap" not in a[2]["instruments"]["guitar"]
 
 
+GAP_KEYS = ("onset_gap_ms", "onset_gap_keep", "onset_gap_same_position")
+KEPT_IN_STEP = (
+    "split_one_lane",
+    "split_keys_contour",
+    "split_keys_piece_melody",
+    "split_late_floor_off",
+    "split_ridden_taps",
+)
+
+
+def _without_gap(params: dict) -> dict:
+    return {k: v for k, v in params.items() if k not in GAP_KEYS}
+
+
 @pytest.mark.parametrize(
     "name,gap,keep,same",
     [
@@ -254,15 +268,29 @@ def test_without_the_option_nothing_changes(tmp_path):
     ],
 )
 def test_the_profiles_set_the_gap_on_the_pitched_parts_only(name, gap, keep, same):
-    """The gap profiles are split with the gap on bass, guitar, piano and vocals; split
-    itself keeps every onset (the default goes in on rule 2's result)."""
+    """The gap profiles are split with their own gap on bass, guitar, piano and vocals."""
     assert SplitSelector.defaults["onset_gap_ms"] == {}
     assert SplitSelector.defaults["onset_gap_keep"] == "first"
     assert SplitSelector.defaults["onset_gap_same_position"] == "merge"
     s = load_profile("split").select.params
-    assert "onset_gap_ms" not in s
     p = load_profile(name).select.params
     assert p.pop("onset_gap_ms") == dict.fromkeys(("bass", "guitar", "piano", "vocals"), gap)
     assert p.pop("onset_gap_keep", None) == keep
     assert p.pop("onset_gap_same_position", None) == same
-    assert p == s
+    assert p == _without_gap(s)
+
+
+def test_the_default_gaps_the_piano_only():
+    """Since 2026-12-12 split, and so the default, makes piano onsets at different grid
+    positions within 35 ms one onset, the more confident staying, one position staying a chord
+    (rule 2 won; docs/DECISIONS.md). split_no_onset_gap gives the parts of before, and every
+    profile kept in step with split carries the same gap."""
+    s = load_profile("split").select.params
+    assert s["onset_gap_ms"] == {"piano": 35}
+    assert s["onset_gap_keep"] == "confidence"
+    assert s["onset_gap_same_position"] == "keep"
+    assert load_profile("default").select.params == s
+    assert load_profile("split_no_onset_gap").select.params == _without_gap(s)
+    for name in KEPT_IN_STEP:
+        p = load_profile(name).select.params
+        assert {k: p.get(k) for k in GAP_KEYS} == {k: s[k] for k in GAP_KEYS}, name

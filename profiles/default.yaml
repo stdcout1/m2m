@@ -16,6 +16,9 @@
 #   `pattern`; the human: "the playing should match what the human expect"): the same notes as
 #   `holds_kick808_absorb`'s, with chords of the sounds a note merged. `split_one_lane` gives the
 #   one-lane whole-song charts of before; `holds_kick808_absorb` alone is still one lane.
+# - Since 2026-12-12 piano onsets at different grid positions no more than 35 ms apart are one
+#   onset (track C, split_v1 `onset_gap_ms`, the more confident staying; one position stays a
+#   chord). `split_no_onset_gap` gives the part charts of before.
 # Split charts need Basic Pitch in shared/envs/basic_pitch (handoff.md, "Backend environments").
 # It takes minutes per song on CPU (BS-RoFormer); `--profile no_separation` is the fast
 # alternative, `permissive_only` the permissive one.
