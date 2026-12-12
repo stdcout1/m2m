@@ -33,3 +33,4 @@ select:
         - {tier: normal, level: 4, nps: 3.75, max_divisor: 2}
         - {tier: hard, level: 7, nps: 6.25, max_divisor: 4}
         - {tier: expert, level: 9, nps: 7.5, max_divisor: null}
+    mix_pool: parts
