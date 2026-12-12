@@ -172,7 +172,7 @@ def table(res: Results, measures: list) -> tuple[list[str], dict]:
     ]
     fails: dict[str, list[str]] = defaultdict(list)
     for label, fn, direction, gate in measures:
-        base = fn(res, "default")
+        base = fn(res, against)
         if not base:
             continue
         m, ci, n = summary(base)
@@ -204,6 +204,7 @@ def main() -> None:
     ap.add_argument("search", choices=sorted(SEARCHES))
     ap.add_argument("results", nargs="+", type=Path)
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--against", default="default", help="the variant differences are taken from")
     a = ap.parse_args()
     out = []
     for path in a.results:
@@ -212,11 +213,11 @@ def main() -> None:
         out += [
             f"### {doc['dataset']}, {doc['split']}, {len(res.items)} songs (`{path}`)",
             "",
-            "Each cell: the variant's mean (its difference from the default, paired by song, "
+            f"Each cell: the variant's mean (its difference from {a.against}, paired by song, "
             "with a 95 % interval). Bold: the interval excludes zero. ✗: a gate lost.",
             "",
         ]
-        lines, fails = table(res, SEARCHES[a.search])
+        lines, fails = table(res, SEARCHES[a.search], a.against)
         out += lines
         out += [
             "",

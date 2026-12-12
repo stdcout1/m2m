@@ -174,6 +174,7 @@ def main() -> None:
     ap.add_argument("--suffix", default="")
     a = ap.parse_args()
     over = _over(a.over, a.over_variant)
+    base = {f"base_{a.over_variant}": [BASE, copy.deepcopy(over)]} if over else {}
     if a.name in ("ladder", "ladder2", "ladder3"):
         variants = SEARCHES[a.name]()
     elif a.name == "keys1":
@@ -185,7 +186,7 @@ def main() -> None:
         "name": name,
         "base": BASE,
         "over": [str(a.over), a.over_variant] if a.over else None,
-        "variants": variants,
+        "variants": {**base, **variants},
     }
     a.out.mkdir(parents=True, exist_ok=True)
     path = a.out / f"{name}.json"
