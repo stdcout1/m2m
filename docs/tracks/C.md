@@ -92,6 +92,16 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   strum notes 20 to 35 ms apart, and the gap makes each strum one onset. The default is
   unchanged. The drums' flams (14 to 28 per 100, mostly kit chords 1 to 5 ms apart) need a
   contract change, not this option. Section "Version 7", part 2.
+- **Version 7, after the chord rule (2026-12-12):** under the coordinator's rule (a part's
+  notes at one grid position are one chord) the drums have no flams, and the pitched parts
+  keep some in expert only. Most of those pair a beat with a 1/48 or 1/64 note; read as a 16th
+  or triplet cell, `split` is inside osu!'s band except for vocals. That reading is the
+  coordinator's to decide. A gap that keeps one-position chords (split_v1 0.12.2) still loses
+  Slakh's guitar, and passes piano as `confident` does. Every gap stays off. For 4 keys,
+  `chord_share` and `max_keys` have no bound, but the named voices capped expert's chord share
+  at a median of 0.29. `keys.voices: position` (0.12.3, off) lifts the ceiling to 0.53 or more
+  on 24 of 25 songs. The conformance set has a `keys` golden package. Section "Version 7",
+  part 3.
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
@@ -408,6 +418,216 @@ bass in normal stay within 0.005.
 - The strummed guitar (above): BENCHMARK.md's question.
 - `grid` is strong on the renders, but needs real recordings with tight truth to be trusted.
   It is the one pick rule that leans on the grid.
+
+### 3. After the coordinator's chord rule (2026-12-12)
+
+Brief (coordinator, after merging version 7 into main `6099cfe`):
+
+- **The 4-key target is osu!mania 4K.** Its expert chord share is 0.24 to 0.65, above `pattern`'s
+  30% cap. Make sure `max_keys` and `chord_share` can reach that range, and say if anything in
+  `m2m.keys` caps it lower.
+- **Drum flams.** No time moves. A part's notes at one grid position are one chord, and H's
+  `flam_rate` will count them so. Nothing for track C, unless the selector hides the grid
+  position.
+- **The onset gap.** Continue rule 2 for `onset_gap_ms` (the Slakh test split and B's rock;
+  part F1 at 5, 10, 20 and 50 ms per tier, with `flam_rate`), report it here, and stop.
+- **Then a golden package with a `keys` map** in the beatmap conformance set.
+
+**Flams under the chord rule.**
+
+- **How they were scored.** Every kept chart of part 2 was scored with main's
+  `playability.flams` (today's rule, identical to the numbers above), and again with the
+  coordinator's rule:
+  - a note counts only where an earlier note 1 to 35 ms before it, on another lane, is at
+    another grid position (the event's `beat`);
+  - same-lane pairs are left to the lane gap, as today.
+- **Every table** is in the appendix, `docs/tracks/C/v7-onset-gap-tables.md`.
+
+| expert, per 100 notes | Slakh, true | Slakh, separated | rock, true | rock, separated |
+|---|---|---|---|---|
+| drums, `split` (normal and hard: 0.00) | 13.66 -> 0.00 | 15.88 -> 0.01 | 23.37 -> 0.02 | 23.69 -> 0.02 |
+| guitar, `split` | 3.88 -> 2.35 | 4.10 -> 2.64 | 5.41 -> 2.59 | 4.68 -> 2.25 |
+| guitar, gap20 | 3.41 -> 2.17 | 3.52 -> 2.37 | 4.57 -> 2.27 | 3.69 -> 1.98 |
+| piano, `split` | 1.22 -> 0.46 | 1.55 -> 0.72 | 0.05 -> 0.00 | 2.65 -> 0.74 |
+| bass, `split` | 0.51 -> 0.14 | 0.65 -> 0.25 | 0.44 -> 0.16 | 0.88 -> 0.34 |
+| vocals, `split` | - | 11.70 -> 3.80 | - | 7.08 -> 4.42 |
+| gap35, `confident`, `grid`: every part but drums | 0 -> 0 | 0 -> 0 | 0 -> 0 | 0 -> 0 |
+
+- **The drums.**
+  - A kit chord's pieces carry one beat, so the selector does not hide the grid position. The
+    drums' flams go from 14 to 28 per 100 to at most 0.02.
+  - Nothing more is needed from track C for the drums.
+- **The pitched parts, normal and hard:** every flam was at one grid position, so all go to 0.
+- **The pitched parts, expert** keeps flams at different positions (table above).
+
+**What the remaining flams are.**
+
+- **The pairs.** In `split`'s guitar and piano expert charts, most remaining pairs are a note on
+  a beat or an 8th, then one 14 to 35 ms later at a beat with denominator 12 or 16 (a 1/48 or
+  1/64 note).
+- **Why.** The lattice snaps a late strum note, or Basic Pitch's second onset, to its finest
+  division. On the exact beat they are two positions. A human chart has no such positions.
+- **Scored as cells.** If a note's position is its beat's nearest 16th or triplet 8th
+  (whichever is nearer), `split`'s own expert flams per 100 are:
+
+  | part | Slakh, true | Slakh, separated | rock, true | rock, separated |
+  |---|---|---|---|---|
+  | guitar | 0.16 | 0.19 | 0.52 | 0.55 |
+  | piano | 0.04 | 0.09 | 0.00 | 0.36 |
+  | bass | 0.04 | 0.05 | 0.10 | 0.06 |
+  | vocals | - | 1.46 | - | 1.77 |
+
+  All but the vocals are inside osu!mania's expert band (0 to 1.6).
+- **This choice is the coordinator's, with track H:** the exact beat, or a cell.
+  - With the exact beat, the guitar keeps 2.3 to 2.6 per 100 in expert, and only a 35 ms gap
+    takes them to 0.
+  - With a cell, `split` needs no gap for its guitar, piano or bass. The vocals would still
+    need it.
+
+**The gap that keeps chords (split_v1 0.12.2, `e948493`).**
+
+- **The option.** `onset_gap_same_position: keep`: an onset on the grid position of an onset
+  that stays near it is a chord tone and stays too.
+  - Only onsets at another position within the gap leave.
+  - The default, `merge`, gives 0.12.1's charts.
+- **Why.** 42 to 53% of what the 35 ms gap left out on the Tier B sets sat on its kept onset's
+  own grid position, which is a chord under the new rule.
+- **Profiles:**
+  - `split_onset_gap35_confident_chords` (the most confident onset stays);
+  - `split_onset_gap35_grid_chords` (the onset nearest the grid stays).
+- **Rule 1 (Tier A):** both pass every part's gate on `tier_a`, `tier_a_struct` and
+  `tier_a_808`, with `split`'s p99 values.
+- **Rule 2 (expert, against `split`; Slakh guitar on `part_f1_10ms`):**
+
+| part | set | gap35_confident_chords | gap35_grid_chords |
+|---|---|---|---|
+| guitar | Slakh, true | loses: F1 10 −0.0055 [−0.0092, −0.0019] | loses: −0.0089 [−0.0142, −0.0036] |
+| guitar | Slakh, separated | loses: −0.0047 [−0.0087, −0.0007] | loses: −0.0134 [−0.0256, −0.0035] |
+| guitar | rock, true | tied (F1t 10 +0.0037 [−0.0021, +0.0092]) | tied (+0.0074 [−0.0021, +0.0156]) |
+| guitar | rock, separated | tied (+0.0027 [−0.0011, +0.0061]) | tied (+0.0055 [−0.0003, +0.0109]) |
+| piano | Slakh, true | wins: F1t 10 +0.0025 [+0.0010, +0.0043] | tied (+0.0015 [−0.0004, +0.0036]) |
+| piano | Slakh, separated | wins: +0.0034 [+0.0014, +0.0058] | loses: p95t +0.35 ms [+0.02, +0.82] |
+| piano | rock, true (7 songs) | tied | tied |
+| piano | rock, separated (13) | tied | tied |
+| bass | Slakh, true | tied | tied |
+| bass | Slakh, separated | tied | wins: +0.0011 [+0.0003, +0.0025] |
+| bass | rock, true | wins: +0.0007 [+0.0002, +0.0014] | tied |
+| bass | rock, separated | tied | tied |
+
+- **What they leave out.** 659 to 1083 events per Tier B set, against 1129 to 1483 for
+  `confident`, and none on the kept onset's position. On `tier_a_struct` they leave out 15 and
+  14 events, where `confident` leaves out 58.
+- **Guitar on Slakh.** Keeping one-position notes nearly halves `confident`'s loss (−0.0055
+  and −0.0047, against −0.0091 and −0.0083), but the loss stays. The strum notes the gap still
+  merges are the different-position pairs above: a beat and a 1/48 or 1/64 note.
+- **Guitar on rock.** The wins of gap35 (`first`) and `grid` turn into ties. Those wins came
+  from merging one-position notes. Guitar bleed on rock with true stems: 0.080 in `split`,
+  0.032 in `confident`, 0.057 in the `_chords` profiles.
+- **Piano.** `confident_chords` passes as `confident` does: it wins the Slakh test split with
+  both stem kinds, ties rock and never loses. Its gain is smaller (+0.0025 and +0.0034,
+  against +0.0051 and +0.0036), since it keeps the rolled chord tones.
+- **Bass.** `confident_chords` wins only rock with true stems (+0.0007).
+- **Flams.** Under the chord rule, both profiles are at 0 in every part, tier and set, as
+  every 35 ms profile is. Under today's rule they keep their one-position chords, for example
+  guitar expert at 1.3 to 2.8 per 100.
+- **Part F1 per tier.** The appendix has it for all seven profiles. For example, guitar expert
+  F1 at 5 / 10 / 20 / 50 ms on Slakh with true stems: `split` 0.321 / 0.534 / 0.655 / 0.770,
+  `confident_chords` 0.320 / 0.528 / 0.649 / 0.766. On rock with true stems: 0.371 / 0.609 /
+  0.734 / 0.860 against 0.372 / 0.609 / 0.732 / 0.868.
+
+**Chord share on 4 keys (osu!mania 4K).**
+
+- **The settings.** `m2m.keys` puts no bound on `chord_share` below 1.0 and none on `max_keys`
+  below the key count (4).
+- **The cap.** A chord can only take a position's voices. A voice is a part, or a drum piece,
+  among the sounds the whole-song note names (its `event` and `merged_events`).
+- **What the whole-song note names.** The whole-song chart (heuristic_v1, judged on the grid)
+  puts a drum hit on most positions and names only the drum sounds merged with it. The notes
+  the guitar, piano and bass charts play on that same position stay unnamed: 2800 sounds on
+  a81b5118d2d1c49a's 798 expert positions, from 19 ms before the hit to 23 ms after (p5 to
+  p95).
+- **The measurement.** On the 25 songs of version 6, the positions with two or more named
+  voices are 0.64, 0.53, 0.44 and 0.44 of easy to expert (pooled).
+  - With `chord_share` 1.0 and `max_keys` 4, expert's median chord share stays at 0.29, and
+    the lowest tenth of songs at 0.03.
+  - Even a 1 ms lane gap changes nothing.
+  - So 11 of the 25 songs cannot reach osu!'s expert band at any setting: their ceiling is
+    under 0.24, and for 7 of them 0.11 or less.
+
+**`keys.voices: position` (split_v1 0.12.3, `6052d5b`; off by default).**
+
+- **What it does.** A position's voices also take the sounds the same tier's part charts play
+  on its grid position, where no note of the chart names them. FORMAT.md defines
+  `merged_events` as "other events at the same grid position this note stands for".
+- **What does not change.** No event is added, dropped or moved. A chord key still sounds at
+  the position's own event, and every metric still counts one onset per event.
+- **The new ceiling.** The positions with two or more voices are 0.83, 0.80, 0.79 and 0.82 of
+  easy to expert.
+
+| 25 songs, expert | chord share: median [p10, p90] | songs in 0.24–0.65 | hand balance | anchor rate |
+|---|---|---|---|---|
+| `pattern` (`named`, default settings) | 0.29 [0.03, 0.30] | 14 | 0.95 | 0.000 |
+| `named`, `chord_share` 1.0 | 0.29 [0.03, 0.58] | 11 | 0.94 | 0.000 |
+| `position`, default settings | 0.30 [0.28, 0.30] | 24 | 0.96 | 0.000 |
+| `position`, `chord_share` 1.0 | 0.82 [0.56, 0.90] | 4 | 0.96 | 0.177 |
+
+- **Reaching the band.** With `position`, `chord_share` sets the expert chord share anywhere up
+  to each song's ceiling. The ceiling is 0.53 to 0.97 on 24 of the 25 songs, and 0.14 on one
+  song, the one with 7 expert positions. So H's search can reach 0.24 to 0.65.
+- **Playability.** No lane-gap or hard violation in any setting. Only near full chord share do
+  anchors rise (0.18 at expert).
+- **Before it goes into the default:**
+  - rule 1 on Tier A (one onset per event, so the whole-song keys should not move);
+  - G's checks;
+  - H's scores.
+
+**The `keys` golden package (`555dc32`).**
+
+- **What it is.** `tests/fixtures/beatmap/keys/`: the `split_v1` fixture (song_34's derived
+  charts) with its whole-song tiers passed through `m2m.keys.assign` under `pattern`, as
+  split_v1's default writes them.
+- **Its maps:**
+  - `full.easy` to `full.expert` are on 4 lanes (scheme `keys`);
+  - 9, 12, 21 and 29 notes on 8, 10, 15 and 19 onsets;
+  - 1, 2, 3 and 5 chords, up to 3 keys on one event.
+- **What a reader must handle.** A chord is several core lines at one `time_ms`, on different
+  lanes.
+- **Links.** Each chord's first key links its part's note. The extra keys link none here,
+  because their part notes are at other times.
+- **How it was built.** `python -m m2m.beatmap.conformance --write` rebuilt the set. Every
+  other golden package and case is byte-identical, and the Python and TypeScript readers pass
+  all of them. `docs/formats/m2m-beatmap.md` now names the case; the format itself is
+  unchanged.
+
+**Result for the coordinator** (every default unchanged):
+
+- **Drums: nothing to do.** Under the chord rule they have no flams, because the selector
+  keeps each kit chord's one beat.
+- **The part charts' flams** under the chord rule are only in expert. Every 35 ms profile takes
+  them to 0.
+- **Piano passes rule 2 twice:**
+  - `split_onset_gap35_confident` (0.12.1), with the larger gain;
+  - `split_onset_gap35_confident_chords` (0.12.2), which keeps the one-position chord tones the
+    new rule allows.
+
+  Both win the Slakh test split with both stem kinds, tie rock and never lose.
+- **Guitar passes with no variant** on the Slakh test split, whose truth times strummed chords
+  as separate notes. With the cell reading, `split`'s guitar needs no gap at all (0.16 to 0.55
+  per 100).
+- **Bass** gains nothing clear on the Slakh test split.
+- **Before any default:** decide which reading of "one grid position" `flam_rate` takes. The
+  piano setting is `onset_gap_ms: {piano: 35}` with `onset_gap_keep: confidence`, plus
+  `onset_gap_same_position: keep` for the `_chords` variant.
+- **4 keys:** `chord_share` and `max_keys` had no bound, but the named voices capped expert's
+  chord share at a median of 0.29. With `keys.voices: position`, H can tune `pattern` across
+  0.24 to 0.65 on every song but one.
+
+**Open items (3).**
+
+- **What "one grid position" means for `flam_rate`:** the exact beat or a cell. The
+  coordinator decides with H. It also decides whether the part charts need a gap at all.
+- **`keys.voices: position`** waits for H's search before it goes into the default.
+- **The strummed guitar truth** (part 2) is still BENCHMARK.md's question.
 
 ## Version 6: the whole-song chart on 4 keys (2026-12-11)
 
@@ -3132,3 +3352,8 @@ in every metric), `0a21d8d` (this section's part 1), `7a733e4` (split_v1 0.12.0:
 tones keep the gap). Tier A's whole-song bench ran at `1ff1bf6`. The part benches of `split`,
 gap20 and gap35 ran at `7a733e4`; `confident` and `grid` ran at `69bf810`. Every run was on a
 clean tree.
+After the rebase onto main `6099cfe`: `8dc136a` and `bf2379b` (0.12.1 and part 2, rebased),
+`e948493` (split_v1 0.12.2: `onset_gap_same_position`, the two `_chords` profiles), `6052d5b`
+(0.12.3: `keys.voices`), `555dc32` (the `keys` golden package). The `_chords` benches ran at
+`e948493` on a clean tree. The flam readings and the `keys` replays are scratch scripts on
+the kept charts and the cached songs; no tracked file changed during the benches.
