@@ -236,7 +236,9 @@ class SplitSelector(SelectorBackend):
         #        every onset that stays, chord tones included, holds the gap
         # 0.12.2: `onset_gap_same_position: keep` (an onset on a kept onset's grid position
         #        is a chord tone and stays); without it the charts are 0.12.1's
-        version="0.12.2",
+        # 0.12.3: `keys.voices: position` (a whole-song position's chord may take the sounds
+        #        its tier's part charts play there); without it the charts are 0.12.2's
+        version="0.12.3",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",

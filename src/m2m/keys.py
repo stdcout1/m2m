@@ -16,6 +16,13 @@ A position with two or more voices may become a chord:
 - no more keys than leave every window of the tier's `lane_gap_ms` with at most `count` keys
   (more could not keep the lane gap: a chord there would force a violation later).
 
+`voices` says which sounds a position has: `named` (the default) takes the note's own
+(`event`, `merged_events`); `position` adds the sounds that the same tier's part charts play
+on the note's grid position and that no note of the chart names. Their share of positions with
+two or more voices is about twice the named one (expert, 25 songs: 0.82 against 0.44), so
+`chord_share` can reach osu!mania 4K's expert band (0.24 to 0.65; docs/DECISIONS.md,
+2026-12-12). The grid position is the contract's own unit for `merged_events`.
+
 A chord's extra key is a note that follows the position's own event. So it sounds with the
 first key: a derived chart's parts sit up to 25 ms apart, and their own events would make
 flams. The extra key names its voice's sounds in `merged_events`, and the position's first
@@ -141,6 +148,9 @@ DEFAULTS: dict = {
     },
     "beam": 24,
     "weights": {},  # over the rule's
+    # a position's sounds: the note's own (`named`), or also those the same tier's part charts
+    # play on its grid position (`position`)
+    "voices": "named",
 }
 VIOLATION = 1e4  # the cost of breaking a hard limit (a single note with no lawful lane)
 
@@ -162,6 +172,8 @@ def settings(keys: dict | None) -> dict:
         raise ValueError(f"unknown keys weights {sorted(set(out['weights']) - set(COSTS))}")
     if int(out["count"]) < 2:
         raise ValueError("keys count must be at least 2")
+    if out["voices"] not in ("named", "position"):
+        raise ValueError(f"keys voices {out['voices']!r} is not named or position")
     return out
 
 
@@ -213,8 +225,28 @@ def _owners(chart: dict, charts: list[dict]) -> dict[str, tuple[str, str]]:
     return out
 
 
-def _voices(note: dict, by_id: dict, owners: dict) -> list[Voice]:
-    ids = [i for i in [note["event"], *note.get("merged_events", [])] if i in by_id]
+def _at_position(chart: dict, charts: list[dict], by_id: dict) -> dict[Fraction, list[str]]:
+    """`voices: position`: grid position -> the events the same tier's part charts play there
+    (their notes' events and merged events) that no note of `chart` names."""
+    named = {i for n in chart["notes"] for i in (n["event"], *n.get("merged_events", []))}
+    tier = chart.get("tier")
+    out: dict[Fraction, list[str]] = defaultdict(list)
+    seen: set[str] = set()
+    for c in charts:
+        if c["id"] == chart["id"] or c.get("tier") != tier:
+            continue
+        if not c.get("instrument") or c.get("instrument") == split.LEAD or c.get("piece"):
+            continue
+        for n in c["notes"]:
+            for i in (n["event"], *n.get("merged_events", [])):
+                if i in by_id and i not in named and i not in seen:
+                    seen.add(i)
+                    out[beat_to_fraction(by_id[i]["beat"])].append(i)
+    return out
+
+
+def _voices(note: dict, by_id: dict, owners: dict, extra: list[str] = ()) -> list[Voice]:
+    ids = [i for i in [note["event"], *note.get("merged_events", []), *extra] if i in by_id]
     groups: dict[tuple, list[str]] = {}
     srcs: dict[tuple, tuple[str, str] | None] = {}
     for i in ids:
@@ -246,8 +278,11 @@ def _voices(note: dict, by_id: dict, owners: dict) -> list[Voice]:
     ]
 
 
-def _positions(chart, by_id, owners, tm: TempoMap, bars: BarGrid, sr: int) -> list[Position]:
+def _positions(
+    chart, by_id, owners, tm: TempoMap, bars: BarGrid, sr: int, at: dict | None = None
+) -> list[Position]:
     grid = chart.get("time_basis") == "grid"
+    at = dict(at or {})
     out = []
     for n in chart["notes"]:
         e = by_id[n["event"]]
@@ -261,7 +296,7 @@ def _positions(chart, by_id, owners, tm: TempoMap, bars: BarGrid, sr: int) -> li
                 if grid
                 else t + (tm.grid_sample(eb) - tm.grid_sample(b)) * 1000.0 / sr
             )
-        vs = _voices(n, by_id, owners)
+        vs = _voices(n, by_id, owners, sorted(at.pop(b, [])))
         bar = bars.bar_start(b)
         accent = len(vs) + (1.0 if b == bar else 0.5 if b.denominator == 1 else 0.0)
         accent += max((v.strength for v in vs[1:]), default=0.0)
@@ -507,7 +542,8 @@ def assign(
         b = chart.get("time_basis")
         return basis.get(src[0]) == b and judged(b, src[1]) == judged(b, eid)
 
-    pos = _positions(chart, by_id, owners, tm, bars, sample_rate)
+    at = _at_position(chart, charts or [], by_id) if s["voices"] == "position" else None
+    pos = _positions(chart, by_id, owners, tm, bars, sample_rate, at)
     _chords(pos, s, tier)
     _targets(pos, s, RULES[s["rule"]]["aim"], bars)
     lanes, violations = _assign(pos, s, tier) if pos else ([], 0)

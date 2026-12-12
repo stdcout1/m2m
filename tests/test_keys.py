@@ -303,6 +303,54 @@ def test_piece_melody_puts_the_kick_on_lane_0(keyed):
     assert kicks and sum(1 for ln in kicks if ln == 0) / len(kicks) >= 0.6
 
 
+def test_voices_position_takes_the_part_charts_sounds_at_the_position(plain, tmp_path):
+    """`voices: position`: a position's chord may also take the sounds the same tier's part
+    charts play on its grid position. Here the whole-song notes name no sound but their own
+    event: `named` makes no chord, `position` makes chords of the part charts' sounds there."""
+    charts, inp, _ = plain
+    events = [*inp.events, *(inp.split_events or [])]
+    by_id = {e["id"]: e for e in events}
+    every = dict.fromkeys(TIERS, 1.0)
+    for tier, c in whole(charts).items():
+        bare = {
+            **c,
+            "notes": [{k: v for k, v in n.items() if k != "merged_events"} for n in c["notes"]],
+        }
+        k = {"rule": "pattern", "chord_share": every}
+        a = keys.assign(bare, events, inp.tempo_map, SR, k, charts)
+        b = keys.assign(bare, events, inp.tempo_map, SR, {**k, "voices": "position"}, charts)
+        assert a["stats"]["keys"]["chords"] == 0
+        assert b["stats"]["keys"]["chords"] > 0, tier
+        part = {
+            i
+            for x in charts
+            if x.get("instrument") and x.get("tier") == tier and not x.get("piece")
+            for n in x["notes"]
+            for i in (n["event"], *n.get("merged_events", []))
+        }
+        first = {}
+        for n in b["notes"]:
+            if n["event"] not in first:
+                first[n["event"]] = n
+                assert "merged_events" not in n
+                continue
+            assert n["merged_events"]
+            for i in n["merged_events"]:
+                assert i in part and by_id[i]["beat"] == by_id[n["event"]]["beat"]
+        assert list(first) == [n["event"] for n in bare["notes"]]
+        m = keys.measure(b, events, inp.tempo_map, SR, {**k, "voices": "position"})
+        assert m["lane_gap_violations"] == 0 and m["hard_violations"] == 0, (tier, m)
+        assert m["chord_violations"] == 0
+    # through split_v1: valid, and no other chart changes
+    k = {"rule": "pattern", "chord_share": every, "voices": "position"}
+    keyed, inp2, _ = run_split(tmp_path, events_with_guitar(), {"keys": k})
+    assert validate(split_doc(keyed, inp2), strict=True) == []
+    others = {c["id"]: c for c in charts if c.get("instrument") is not None}
+    assert {c["id"]: c for c in keyed if c.get("instrument") is not None} == others
+    with pytest.raises(ValueError):
+        keys.settings({"voices": "all"})
+
+
 def test_settings():
     s = keys.settings({"rule": "pattern", "max_keys": {"hard": 2}, "weights": {"jack": 5}})
     assert s["max_keys"] == {"easy": 2, "normal": 2, "hard": 2, "expert": 3}
