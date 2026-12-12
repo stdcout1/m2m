@@ -181,9 +181,43 @@ def final2() -> dict:
     return out
 
 
+PIANO = {
+    "onset_gap_ms": {"piano": 35},
+    "onset_gap_keep": "confidence",
+    "onset_gap_same_position": "keep",
+}
+# C's onset-gap profiles (profiles/split_onset_gap*.yaml): gap ms, keep, same_position.
+GAPS = {
+    "gap20": (20, "first", "merge"),
+    "gap35": (35, "first", "merge"),
+    "gap35_confident": (35, "confidence", "merge"),
+    "gap35_confident_chords": (35, "confidence", "keep"),
+    "gap35_grid": (35, "grid", "merge"),
+    "gap35_grid_chords": (35, "grid", "keep"),
+}
+
+
+def gap(parts=("guitar", "vocals")) -> dict:
+    """The onset-gap search (split_v1 rule 13) for the parts C's Slakh truth cannot judge: each
+    of C's gap settings on one part, with piano's (the default after C lands it) kept.
+    `onset_gap_keep` and `onset_gap_same_position` are one setting for every part, so a
+    variant whose rules differ from piano's also changes piano's charts (never the part's)."""
+    out = {"piano35": [BASE, copy.deepcopy(PIANO)]}
+    for part in parts:
+        for name, (ms, keep, same) in GAPS.items():
+            params = {
+                "onset_gap_ms": {"piano": 35, part: ms},
+                "onset_gap_keep": keep,
+                "onset_gap_same_position": same,
+            }
+            out[f"{part}_{name}"] = [BASE, params]
+    return out
+
+
 SEARCHES = {
     "final": final,
     "final2": final2,
+    "gap": gap,
     "ladder": ladder,
     "ladder2": ladder2,
     "ladder3": ladder3,
@@ -204,7 +238,7 @@ def main() -> None:
     a = ap.parse_args()
     over = _over(a.over, a.over_variant)
     base = {f"base_{a.over_variant}": [BASE, copy.deepcopy(over)]} if over else {}
-    if a.name in ("ladder", "ladder2", "ladder3", "final", "final2"):
+    if a.name in ("ladder", "ladder2", "ladder3", "final", "final2", "gap"):
         variants = SEARCHES[a.name]()
     elif a.name == "keys1":
         variants = keys1(over)

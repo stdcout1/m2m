@@ -2,7 +2,7 @@
 
 Usage: python scripts/track_h/search_table.py SEARCH RESULTS.json [RESULTS.json ...] [--out F]
 
-SEARCH is `ladder` or `keys`; each results file is one set's scorecard of the search
+SEARCH is `ladder`, `keys`, `gap_guitar` or `gap_vocals`; each results file is one set's scorecard of the search
 (scripts/track_h/scorecard.py --spec). Every measure is per song (a mean over the song's tiers
 or pairs), with a 95 % bootstrap interval over songs; differences from the default are paired
 by song. A gate fails where the variant is worse than the default and the paired interval
@@ -149,7 +149,65 @@ KEYS = [
         True,
     ),
 ]
-SEARCHES = {"ladder": LADDER, "keys": KEYS}
+PART_PAIR = {"kind": "pair", "group": "part"}
+
+
+def part_chart(name: str, inst: str, tier: str | None = None):
+    """Per song, the mean of a key over our part charts of one instrument (ids `inst.<tier>`)."""
+
+    def f(res: Results, v: str) -> dict[str, float]:
+        by: dict[str, list] = defaultdict(list)
+        for r in res.select(kind="chart", group="part", variant=v):
+            if not str(r.get("chart", "")).startswith(inst + ".") or r["chart"].count(".") != 1:
+                continue
+            if tier and r.get("tier") != tier:
+                continue
+            x = r["values"].get(name)
+            if x is not None and np.isfinite(x):
+                by[r["item"]].append(float(x))
+        return {i: float(np.mean(x)) for i, x in by.items()}
+
+    return f
+
+
+def gap_measures(inst: str) -> list:
+    """The onset-gap search on one part (Clone Hero): closeness to the human part charts, the
+    objective at 50 ms by density; `flam_rate` of our part charts, the gate. Tier B's
+    tight-truth timing gate is scripts/track_h/tight_gate.py, on track C's results."""
+
+    def pair(k: str, pairing: str = "density"):
+        return key(k, pairing=pairing, instrument=inst, **PART_PAIR)
+
+    return [
+        (f"{inst} closeness F1 50 ms (density)", pair("close_f1_50ms"), "up", False),
+        *[
+            (f"{inst} F1 {ms} ms (density)", pair(f"close_f1_{ms}ms"), "up", False)
+            for ms in (5, 10, 20)
+        ],
+        (f"{inst} closeness F1 50 ms (name)", pair("close_f1_50ms", "name"), "up", False),
+        (f"{inst} precision 50 ms (density)", pair("close_precision_50ms"), "info", False),
+        (f"{inst} recall 50 ms (density)", pair("close_recall_50ms"), "info", False),
+        (f"{inst} density ratio, ours/human (density)", pair("close_density_ratio"), "one", False),
+        (f"{inst} flam_rate (part charts)", part_chart("flam_rate", inst), "down", True),
+        *[
+            (f"{inst} flam_rate {t}", part_chart("flam_rate", inst, t), "info", False)
+            for t in TIERS
+        ],
+        (
+            f"{inst} gap_violations_per_min",
+            part_chart("gap_violations_per_min", inst),
+            "down",
+            True,
+        ),
+    ]
+
+
+SEARCHES = {
+    "ladder": LADDER,
+    "keys": KEYS,
+    "gap_guitar": gap_measures("guitar"),
+    "gap_vocals": gap_measures("vocals"),
+}
 
 
 def human_bands(res: Results, names: tuple[str, ...]) -> list[str]:
@@ -163,9 +221,11 @@ def human_bands(res: Results, names: tuple[str, ...]) -> list[str]:
     return out
 
 
-def table(res: Results, measures: list, against: str = "default") -> tuple[list[str], dict]:
+def table(
+    res: Results, measures: list, against: str = "default", only: str = ""
+) -> tuple[list[str], dict]:
     variants = res.variants
-    others = [v for v in variants if v != against]
+    others = [v for v in variants if v != against and v.startswith(only)]
     lines = [
         f"| measure | {against} | " + " | ".join(others) + " |",
         "|---|---|" + "---|" * len(others),
@@ -205,6 +265,7 @@ def main() -> None:
     ap.add_argument("results", nargs="+", type=Path)
     ap.add_argument("--out", type=Path)
     ap.add_argument("--against", default="default", help="the variant differences are taken from")
+    ap.add_argument("--only", default="", help="show only the variants with this prefix")
     a = ap.parse_args()
     out = []
     for path in a.results:
@@ -217,7 +278,7 @@ def main() -> None:
             "with a 95 % interval). Bold: the interval excludes zero. ✗: a gate lost.",
             "",
         ]
-        lines, fails = table(res, SEARCHES[a.search], a.against)
+        lines, fails = table(res, SEARCHES[a.search], a.against, a.only)
         out += lines
         out += [
             "",
