@@ -122,9 +122,60 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   `onset_gap_same_position` per part); `split_onset_gap_piano` keeps the piano's gap alone.
   Rule 1 holds on Tier A: precision and timing unchanged, the easier tiers' density keys moved
   with their targets. `split_mix_parts16` sets `mix_pool_divisors` once. Section "Version 9".
+- **Version 10 (2026-12-12):** the human approved clips 5 to 7 ("make it the default"):
+  `split` sets `mix_pool: parts` (beats and 8ths) at every tier and equals H's `win_mix` chart
+  for chart. `split_lattice_pool` keeps the pool of before and `split_mix_parts` is gone. The
+  whole-song-only profile cannot pool the parts, so its charts are now sparser than the
+  default's. Rule 1 holds on Tier A: no precision, timing, gate or part key moves beyond
+  0.01 ms. Section "Version 10".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 10: the parts' onsets in the whole-song pool by default (2026-12-12)
+
+The human, on the re-rendered clips 5 to 7 (`ear_check/2026-12-12/osu_pool/`, the music 15 dB
+down, with clicks-only files): "the two experts are amazing, make them as defaults. the hard is
+still hard, just with some much needed needed new notes at the start. good job this is good
+make it the default" (DECISIONS, 2026-12-12).
+
+- **`split`, and so the default, sets `mix_pool: parts`** (`a8cf058`), at every tier.
+  `mix_pool_divisors` stays at its default `[1, 2]` (beats and 8ths), as in H's `win_mix`.
+- **Replays:** on the seven osu! songs of clips 1 to 7, `split` equals `win_mix` chart for
+  chart. That holds built on `default` as H's spec names it, and built on `split_lattice_pool`
+  with `win_mix`'s overrides. Only the four whole-song charts differ from `split_lattice_pool`;
+  expert keys rise from 343 to 489, 292 to 415 and 268 to 370 on clips 5 to 7's songs, from
+  360 to 508 on clip 3's, and by 4 to 7 % on clips 1, 2 and 4's.
+- **Profiles:**
+  - `split_lattice_pool` (new) keeps the pool of before (rule 4).
+  - `split_mix_parts` is gone: it is `split` now, as `split_keys_pattern` went in version 7.
+  - `split_mix_parts16` and `split_mix_floor03` are `split` with their own option.
+  - The profiles that follow split's block take the pool. `split_keys_v7` keeps version 8's
+    whole-song charts, lattice pool included.
+- **The whole-song-only profile** (`holds_kick808_absorb_osu`, `cli.WHOLE_SONG_PROFILE`) is
+  heuristic_v1 alone, with no parts to pool. `m2m run --profile holds_kick808_absorb_osu` no
+  longer matches the default's whole-song charts. Its notes are `split_lattice_pool`'s
+  whole-song notes in every tier (two osu! songs), sparser where the parts add onsets: expert
+  242 against 322 onsets on one song. Its comment, `cli.py`, CLAUDE.md and handoff.md say so.
+
+**Rule 1 on Tier A** (winner, gaps and pool together; `split` at `a8cf058` against version 9's
+`split` at `6d9ea91`, selection only, on hard-linked copies of version 7's work dirs):
+
+| set | gates | precision 5 / 10 / 20 / 50 ms | timing p95 | notes per tier | keys that move |
+|---|---|---|---|---|---|
+| tier_a | pass → pass | 0.9977 / 1 / 1 / 1, unchanged | 1.289 → 1.292 ms | unchanged | 7: offset, bias and p95 by under 0.01 ms |
+| tier_a_struct | pass → pass | 0.9986 / 0.9998 / 1 / 1 (5 ms +0.000001) | 0.9996 → 0.9997 ms | +0.17 to +0.33 per tier | 55, all whole-song: notes, density, support, purity, repeat_consistency 0.9489 → 0.9478 |
+| tier_a_808 | fail → fail (tempo, as before) | 1 / 1 / 1 / 1 | 0.113 ms | unchanged | 2: anchored offset |
+
+- No part-chart key and no gate key moves on any set.
+- `split_lattice_pool` equals version 9's `split` key for key on all three sets.
+- Tier A barely shows the pool: its synthetic parts' onsets mostly sit where the lattice already
+  has an event. The evidence on real songs is track H's (every gate on osu!, StepMania and BMS,
+  closeness +0.025 to +0.041) and version 8's rock and Slakh replays.
+
+Commits: `a8cf058` (the pool in `split`, `split_lattice_pool`, `split_mix_parts` retired, the
+whole-song-only profile's docs), then this section. The benches ran at `a8cf058` on a clean tree;
+the replays are scratch (`m2m.replay`, nothing written to the work dirs).
 
 ## Version 9: the osu! winner in the default; guitar and vocal onset gaps (2026-12-12)
 
