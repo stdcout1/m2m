@@ -255,3 +255,19 @@ def test_per_stem_breakdown_splits_a_shared_class_by_true_stem():
     assert m["timing_bias_ms.note@bass"] == 3.0
     assert m["timing_bias_ms.note@other"] == -5.0
     assert not any("kick@" in k for k in m)  # one stem only: no breakdown
+
+
+def test_pooled_f1_interval_contains_the_pooled_point():
+    """m2m bench reports F1 pooled over songs; its interval must resample songs and pool each
+    draw. One large song that is good and many small songs that are bad: the per-song mean's
+    interval lies far below the pooled F1, the pooled bootstrap's contains it."""
+    counts = [(900, 50, 50)] + [(2, 8, 8)] * 9
+    tp, fp, fn = (sum(c[i] for c in counts) for i in range(3))
+    pooled = 2 * tp / (2 * tp + fp + fn)
+    lo, hi = metrics.bootstrap_pooled_f1(counts)
+    assert lo <= pooled <= hi
+    per_song = [2 * a / (2 * a + b + c) for a, b, c in counts]
+    mlo, mhi = metrics.bootstrap_ci(per_song)
+    assert mhi < pooled  # the bug H found: the old interval missed its own point
+    assert metrics.bootstrap_pooled_f1([(5, 1, 1)]) is None
+    assert metrics.bootstrap_pooled_f1([(0, 0, 0), (0, 0, 0)]) is None

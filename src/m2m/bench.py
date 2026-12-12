@@ -99,6 +99,7 @@ def run_bench(
     tempo_songs, ev_songs, raw_songs, clean_songs, chart_rows = [], [], [], [], []
     tier_rows: dict[str, list[dict]] = {}  # track C chart metrics, per tier
     per_song_f1, per_song_offset, per_song_bpm, gate_fail = [], [], [], []
+    per_song_counts_10ms = []  # (tp, fp, fn): the pooled F1's interval
     wall, audio_s = 0.0, 0.0
     cost_s, unrecorded = 0.0, set()  # wall plus reused stages' recorded compute time
     item_rows: list[dict] = []
@@ -130,6 +131,7 @@ def run_bench(
             ev_songs.append(e)
             raw_songs.append(r)
             per_song_f1.append(metrics.aggregate_events([e])["f1_10ms"])
+            per_song_counts_10ms.append(e["counts"][10])
             per_song_offset.append(t["offset_err_ms"])
             per_song_bpm.append(t["bpm_abs_err"])
             soft = bool(item.get("soft", False))  # real-music sets (Harmonix) have no flag
@@ -232,11 +234,15 @@ def run_bench(
     for key, vals in (
         ("offset_err_ms", per_song_offset),
         ("bpm_abs_err", per_song_bpm),
-        ("f1_10ms", per_song_f1),
     ):
         ci = metrics.bootstrap_ci(vals)
         if ci:
             intervals[key] = ci
+    # f1_10ms is pooled over songs (aggregate_events), so its interval resamples songs and
+    # pools each draw (track H's finding: the per-song mean's interval need not contain it).
+    ci = metrics.bootstrap_pooled_f1(per_song_counts_10ms)
+    if ci:
+        intervals["f1_10ms"] = ci
 
     result = {
         "schema": "m2m-bench-result/0.1",

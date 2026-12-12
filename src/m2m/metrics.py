@@ -468,6 +468,26 @@ def supported_notes(chart: dict, events_by_id: dict[str, dict], threshold: float
 # ------------------------------------------------------------------------------------ #
 
 
+def bootstrap_pooled_f1(
+    counts: list[tuple[int, int, int]], n_boot: int = 2000, seed: int = 0
+) -> list[float] | None:
+    """95% bootstrap interval of F1 pooled over songs: songs are resampled and the F1 of each
+    draw's summed (tp, fp, fn) is taken, so the interval belongs to the pooled point that
+    `aggregate_events` reports. (An interval of the per-song mean need not contain it.)"""
+    c = np.asarray([x for x in counts if x is not None], dtype=float).reshape(-1, 3)
+    if len(c) < 2:
+        return None
+    rng = np.random.default_rng(seed)
+    draws = c[rng.integers(0, len(c), size=(n_boot, len(c)))].sum(axis=1)
+    tp, fp, fn = draws[:, 0], draws[:, 1], draws[:, 2]
+    denom = 2 * tp + fp + fn
+    f1 = np.divide(2 * tp, denom, out=np.full(len(tp), np.nan), where=denom > 0)
+    f1 = f1[~np.isnan(f1)]
+    if not len(f1):
+        return None
+    return [float(np.percentile(f1, 2.5)), float(np.percentile(f1, 97.5))]
+
+
 def bootstrap_ci(values: list[float], n_boot: int = 2000, seed: int = 0) -> list[float] | None:
     """95% bootstrap interval of the mean over songs."""
     v = np.asarray([x for x in values if x is not None], dtype=float)
