@@ -1096,3 +1096,45 @@ On 23 osu! songs:
 StepMania, reported beside, loses a little (−0.010 at 50 ms by density), since the two games disagree. It reaches the default only with the human's ear on four clips (track C cuts them).
 
 **The largest closeness gap left is upstream.** The whole-song expert tier takes nearly every eligible position, yet it has only 0.63× osu!'s onsets. Track C builds a denser eligible pool as an option, judged on the grid.
+
+## Version 2: the osu! winner in the default; guitar and vocal gaps; the denser pool waits for the ear (2026-12-12)
+
+Merged: track C's version 8. It adds piano's onset gap to the default, with `split_no_onset_gap`
+keeping the parts of before, and split_v1 0.13.0's denser whole-song pool, off. C also cut the
+osu! clips.
+
+**The human heard the osu! winner's clips** (`ear_check/2026-12-12/osu_winner/`, the default
+against `win_keys_e7.5`) and answered **"Yes, make it the default"**. Track C puts it in `split`,
+with a profile that keeps the 4-key charts of before:
+- whole-song tier targets 1.875 / 3.75 / 6.25 / 7.5 notes per second;
+- `keys.chord_share` 0.17 / 0.32 / 0.43 / 0.45;
+- `keys.weights` balance 2.4 and one_hand 1.2.
+
+**The onset gap per part** (track H's Clone Hero search, 28 train songs; Tier B's tight truth as
+the timing guard):
+- **Guitar** takes `gap35_confident` (35 ms, the more confident onset staying, one position
+  merged):
+  - closeness +0.007 [+0.003, +0.012] at 50 ms by density;
+  - flams to 0, gap violations 5.4 → 1.0 per minute;
+  - no gate lost, and tight-truth F1 at 10 ms wins the Slakh test split at expert.
+- **Vocals** take the same setting:
+  - closeness ties (+0.007 [−0.001, +0.018]) and wins by name;
+  - flams go to 0 and gap violations 5.2 → 0.5 per minute, the human charts' level (0 to 0.18).
+
+  Rule 3 would keep the default on a tie. The coordinator takes the gap on playability, one of
+  the seven families: vocal notes under 35 ms apart cannot be sung or played as separate notes.
+- **Piano** keeps `keep` (chord tones at one position stay), as it went in.
+- `onset_gap_same_position` becomes a per-part setting (track C).
+
+**The denser pool, waiting for the ear.** `mix_parts` puts the parts' onsets on beats and 8ths
+into the whole-song pool. Over the winner (`win_mix`), every gate passes on all three sets, the
+BMS keysound gate included, and closeness gains at every tolerance:
+- osu!: +0.029 to +0.041;
+- StepMania: +0.029 to +0.033;
+- BMS: +0.025 to +0.028.
+
+Overall rises on all three sets, so it also removes the winner's StepMania loss. 16ths and a
+lower confidence floor add flams or keysound misses, and are not proposed. Track C cuts H's
+clips 5 to 7, and the human decides.
+
+**`keys.voices: position`** is not proposed: over `win_mix` it adds nothing clear.
