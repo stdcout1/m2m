@@ -1,6 +1,7 @@
 """Track H's search specs: the variants each search scores against the default.
 
-Usage: python scripts/track_h/search_specs.py NAME [--out DIR]   (NAME: ladder, keys1, ...)
+Usage: python scripts/track_h/search_specs.py NAME [--out DIR] [--over SPEC --over-variant V]
+       [--chord c|mid|hi|free --max-keys k2233|k2334] [--suffix S]     (NAME: ladder, keys1, keys2)
 
 Writes `<out>/<NAME>.json` ({name, base, variants: {variant: [profile, params]}}), the input of
 `scripts/track_h/scorecard.py --spec`. Every variant is the default profile with select
@@ -10,6 +11,11 @@ parameters over it, replayed on the cached runs (m2m.replay): no time moves, no 
   `easy_nps`, expert every eligible position, the middle tiers bent by `curve`) in place of
   heuristic_v1's fixed targets (1.5, 3, 5 and 7.5 notes per second). The part maps keep their
   own targets: each instrument's heuristic settings set `ladder` back to None.
+- `keys1`: the 4-key chart's chord caps (`chord_share` per tier: C's, the osu!mania 4K band's
+  middle and top, or free) and `max_keys` per tier, on `pattern`'s weights.
+- `keys2`: `pattern`'s jack and anchor weights at one chord setting.
+
+`--over` puts another search's variant (the ladder's winner) under every variant.
 """
 
 from __future__ import annotations
@@ -58,17 +64,94 @@ def ladder() -> dict:
     return out
 
 
-SEARCHES = {"ladder": ladder}
+# osu!mania 4K's human band per tier (scripts/track_h/osu_lane_bands.py, all 621 sets): the
+# 4-key chart's target (the human, 2026-12-12: "feel like osu!mania 4K").
+OSU_CHORD_SHARE = {
+    "easy": (0.02, 0.32),
+    "normal": (0.17, 0.46),
+    "hard": (0.28, 0.58),
+    "expert": (0.24, 0.65),
+}
+CHORD_CAPS = {
+    "c": {"easy": 0.15, "normal": 0.2, "hard": 0.25, "expert": 0.3},  # track C's
+    "mid": {t: round(sum(b) / 2, 2) for t, b in OSU_CHORD_SHARE.items()},  # the band's middle
+    "hi": {t: b[1] for t, b in OSU_CHORD_SHARE.items()},  # the band's top
+    "free": {"easy": 0.9, "normal": 0.9, "hard": 0.9, "expert": 0.9},  # what the voices allow
+}
+MAX_KEYS = {
+    "k2233": {"easy": 2, "normal": 2, "hard": 3, "expert": 3},  # track C's
+    "k2334": {"easy": 2, "normal": 3, "hard": 3, "expert": 4},
+}
+
+
+def _over(base_spec: Path | None, base_variant: str | None) -> dict:
+    """Another search's winner as the base (its params under the keys settings)."""
+    if base_spec is None:
+        return {}
+    spec = json.loads(base_spec.read_text())
+    prof, params = spec["variants"][base_variant]
+    if prof != BASE:
+        raise ValueError(f"{base_variant} is on {prof}, not {BASE}")
+    return copy.deepcopy(params)
+
+
+def keys1(over: dict) -> dict:
+    """The chord caps and the most keys at once, on `pattern`'s weights."""
+    out = {}
+    for (cn, caps), (kn, mk) in itertools.product(CHORD_CAPS.items(), MAX_KEYS.items()):
+        if cn == "c" and kn == "k2233" and not over:
+            continue  # the default itself
+        keys = {"rule": "pattern", "chord_share": caps, "max_keys": mk}
+        out[f"keys_{cn}_{kn}"] = [BASE, {**copy.deepcopy(over), "keys": keys}]
+    return out
+
+
+def keys2(over: dict, chord: str = "c", max_keys: str = "k2233") -> dict:
+    """`pattern`'s jack and anchor weights (2.0 and 1.0), at one chord setting."""
+    out = {}
+    for jack, anchor in itertools.product((0.5, 1.0, 2.0), (0.25, 0.5, 1.0)):
+        keys = {
+            "rule": "pattern",
+            "chord_share": CHORD_CAPS[chord],
+            "max_keys": MAX_KEYS[max_keys],
+            "weights": {"jack": jack, "anchor": anchor},
+        }
+        out[f"keys_{chord}_{max_keys}_j{jack:g}_a{anchor:g}"] = [
+            BASE,
+            {**copy.deepcopy(over), "keys": keys},
+        ]
+    return out
+
+
+SEARCHES = {"ladder": ladder, "keys1": keys1, "keys2": keys2}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("name", choices=sorted(SEARCHES))
     ap.add_argument("--out", type=Path, default=Path("shared/results/H/search_specs"))
+    ap.add_argument("--over", type=Path, help="a spec whose variant is the base (--over-variant)")
+    ap.add_argument("--over-variant")
+    ap.add_argument("--chord", default="c", help="keys2: the chord caps (CHORD_CAPS)")
+    ap.add_argument("--max-keys", default="k2233", help="keys2: MAX_KEYS")
+    ap.add_argument("--suffix", default="")
     a = ap.parse_args()
-    spec = {"name": a.name, "base": BASE, "variants": SEARCHES[a.name]()}
+    over = _over(a.over, a.over_variant)
+    if a.name == "ladder":
+        variants = ladder()
+    elif a.name == "keys1":
+        variants = keys1(over)
+    else:
+        variants = keys2(over, a.chord, a.max_keys)
+    name = a.name + a.suffix
+    spec = {
+        "name": name,
+        "base": BASE,
+        "over": [str(a.over), a.over_variant] if a.over else None,
+        "variants": variants,
+    }
     a.out.mkdir(parents=True, exist_ok=True)
-    path = a.out / f"{a.name}.json"
+    path = a.out / f"{name}.json"
     path.write_text(json.dumps(spec, indent=1, default=str) + "\n")
     print(path, len(spec["variants"]), "variants")
 
