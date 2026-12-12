@@ -96,6 +96,12 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
      Slakh test split (docs/tracks/C.md, "Version 8") the parts' notes on beats and 8ths
      kept the whole-song expert tier's precision at every tolerance; on 16ths 77 and 88 % of
      the added notes were true onsets at 10 ms, between 16ths 20 to 32 %.
+     Per part (0.13.2): a dict instrument -> levels (a list, None for any, an empty list
+     leaving the part out of the pool), `default` for the parts it does not name ([1, 2] if
+     it has no `default`). On track H's BMS train songs the added notes with no keysound
+     within 50 ms were 8ths, nearly all (139 of 146; beats 7 of 1535): bass and vocal 8ths in
+     a few songs where that part's onsets between beats were spurious (docs/tracks/C.md,
+     "Version 11").
    - `mix_heuristic`: heuristic_v1 settings over `heuristic` for the whole-song charts only
      (a lower `min_confidence`, say); the parts' charts keep `heuristic`'s.
    `lead_chart` adds a LEAD chart set: per `lead_window_bars` window the pitched instrument
@@ -140,7 +146,8 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    part no further apart than the gap are one onset. The part's eligible events are taken in
    `onset_gap_keep` order (0.12.1): `first`, by time; `confidence`, the most confident first
    (Basic Pitch's note confidence, then strength); or `grid`, the nearest its grid position
-   first (the smallest residual, then confidence). Each is timed at its judged time (its
+   first (the smallest residual, then confidence). Per part (0.13.2): a dict instrument ->
+   order, a part it does not name taking `first`; a string is every part's. Each is timed at its judged time (its
    sample on `measured`, its beat's on `grid`). An event 1 ms to `gap` (inclusive) from an
    event that stays leaves the candidates before the tiers are chosen; one within 1 ms of
    those it meets is a chord tone and stays. So no two onsets that stay are 1 ms to `gap`
@@ -263,7 +270,9 @@ class SplitSelector(SelectorBackend):
         # 0.13.0: rule 7's `mix_pool` (the parts' on-grid events as whole-song taps) and
         #        `mix_heuristic`; without them the charts are 0.12.3's
         # 0.13.1: `onset_gap_same_position` per part (a dict); a string gives 0.13.0's charts
-        version="0.13.1",
+        # 0.13.2: `onset_gap_keep` and `mix_pool_divisors` per part (dicts); a string and a
+        #        list give 0.13.1's charts
+        version="0.13.2",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -292,7 +301,7 @@ class SplitSelector(SelectorBackend):
         "onset_gap_ms": {},
         # rule 13 (0.12.1): which onset of a close group stays: the first, the most confident
         # (Basic Pitch's note confidence, then strength) or the nearest its grid position
-        "onset_gap_keep": "first",
+        "onset_gap_keep": "first",  # (0.13.2) or a dict instrument -> order, `first` unnamed
         # rule 13 (0.12.2): an onset on the grid position of a kept one near it: `merge` (it
         # leaves and is named in that note) or `keep` (a chord tone; it stays); every part's,
         # or (0.13.1) a dict instrument -> rule, a part not named merging
@@ -305,6 +314,7 @@ class SplitSelector(SelectorBackend):
         "mix_pool": "lattice",
         # rule 7 (0.13.0), `parts`: the grid denominators a part's event may join at (its beat's
         # denominator in the list; None: any position on the grid): beats and 8ths
+        # (0.13.2) or a dict instrument -> levels, `default` for the rest; [] leaves a part out
         "mix_pool_divisors": [1, 2],
         # rule 7 (0.13.0): heuristic_v1 settings over `heuristic`, the whole-song charts only
         "mix_heuristic": {},
@@ -361,12 +371,29 @@ class SplitSelector(SelectorBackend):
         params.update(copy.deepcopy(self.params["mix_heuristic"] or {}))
         return HeuristicSelector(params)
 
+    def _pool_levels(self, inst: str) -> set[int] | None:
+        """Rule 7's `mix_pool_divisors` for `inst`: a list (or None, any level) is every part's;
+        a dict names a part's (0.13.2), `default` the rest ([1, 2] without one)."""
+        dens = self.params["mix_pool_divisors"]
+        if isinstance(dens, dict):
+            dens = dens.get(inst, dens.get("default", [1, 2]))
+        return None if dens is None else {int(d) for d in dens}
+
+    def _gap_keep(self, inst: str) -> str:
+        """Rule 13's `onset_gap_keep` for `inst`: a string is every part's; a dict names a
+        part's (0.13.2), and a part it does not name takes `first`."""
+        keep = self.params["onset_gap_keep"]
+        rules = keep if isinstance(keep, dict) else {inst: keep}
+        for v in rules.values():
+            if v not in ("first", "confidence", "grid"):
+                raise ValueError(f"onset_gap_keep: {v!r} (first, confidence or grid)")
+        return rules.get(inst, "first")
+
     def _part_candidates(self, inst: str, evs: list[dict], split_ids: set, absorbed) -> list:
         """Rule 7, `mix_pool: parts`: the part's split-only events that its own charts could
         choose and that sit on the grid, as taps (no `end_beat`)."""
         ip = self._inner(None, inst).params
-        dens = self.params["mix_pool_divisors"]
-        dens = None if dens is None else {int(d) for d in dens}
+        dens = self._pool_levels(inst)
         return [
             {k: v for k, v in e.items() if k != "end_beat"}
             for e in evs
@@ -405,9 +432,7 @@ class SplitSelector(SelectorBackend):
         gap = (self.params["onset_gap_ms"] or {}).get(inst)
         if not gap:
             return {}
-        keep = self.params["onset_gap_keep"]
-        if keep not in ("first", "confidence", "grid"):
-            raise ValueError(f"onset_gap_keep: {keep!r} (first, confidence or grid)")
+        keep = self._gap_keep(inst)
         same = self._same_position(inst)
         grid = self.params["time_basis"] == "grid"
 
@@ -599,7 +624,7 @@ class SplitSelector(SelectorBackend):
                 pool = [e for e in pool if e["id"] not in absorbed]
                 row["onset_gap"] = {
                     "ms": float(p["onset_gap_ms"][inst]),
-                    "keep": p["onset_gap_keep"],
+                    "keep": self._gap_keep(inst),
                     "same_position_rule": self._same_position(inst),
                     "left_out": len(absorbed),
                     "same_position": sum(

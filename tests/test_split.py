@@ -36,6 +36,7 @@ WINNER_TIERS = [
 # split's onset gaps (rule 13): piano since 2026-12-12, guitar and vocals later that day
 GAPS = {"piano": 35, "guitar": 35, "vocals": 35}
 SAME_POSITION = {"piano": "keep", "guitar": "merge", "vocals": "merge"}
+GAP_KEEP = {"piano": "confidence", "guitar": "confidence", "vocals": "first"}  # since C28
 WINNER_KEYS = {
     "rule": "pattern",
     "chord_share": {"easy": 0.17, "normal": 0.32, "hard": 0.43, "expert": 0.45},
@@ -589,7 +590,7 @@ def test_split_profile_is_bp_only_with_bass_808s():
     # Since 2026-12-12 piano, guitar and vocal onsets at different grid positions within 35 ms
     # are one (track C, split_v1 rule 13); split_no_onset_gap keeps the parts of before.
     assert params.pop("onset_gap_ms") == GAPS
-    assert params.pop("onset_gap_keep") == "confidence"
+    assert params.pop("onset_gap_keep") == GAP_KEEP
     assert params.pop("onset_gap_same_position") == SAME_POSITION
     assert params == b808.select.params and split.select.backend == b808.select.backend
     before = load_profile("split_late_floor_off")
@@ -599,7 +600,7 @@ def test_split_profile_is_bp_only_with_bass_808s():
         "keys": WINNER_KEYS,
         "heuristic": {**DEFAULT_HOLDS, "tiers": WINNER_TIERS},
         "onset_gap_ms": GAPS,
-        "onset_gap_keep": "confidence",
+        "onset_gap_keep": GAP_KEEP,
         "onset_gap_same_position": SAME_POSITION,
         "instrument_holds": {"drums": drums},
     }

@@ -1,0 +1,42 @@
+# `split` with version 9's onset gaps (BENCHMARK.md rule 4): piano, guitar and vocals at 35 ms,
+# the most confident onset of a close group staying in every part. Since C28 (2026-12-12) the
+# vocals keep the first instead (split_v1 0.13.2, `onset_gap_keep` per part; track H's train
+# songs: +0.006 at 50 ms, +0.005 by name, flams 0, 5 and 10 ms unchanged; held out,
+# `confidence` lost 0.010 at 5 ms on the in-sync songs). The rest is split's.
+# The selector block repeats split's: `extends` replaces a key.
+name: split_onset_gap_v9
+extends: split
+description: split with version 9's onset gaps (the most confident onset staying in vocals too).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    heuristic:
+      hold_mode: replace
+      hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+      hold_replace_tiers: [easy]
+      hold_drum_classes: [kick]
+      hold_absorb: {easy: true}
+      tiers:
+        - {tier: easy, level: 2, nps: 1.875, max_divisor: 2}
+        - {tier: normal, level: 4, nps: 3.75, max_divisor: 2}
+        - {tier: hard, level: 7, nps: 6.25, max_divisor: 4}
+        - {tier: expert, level: 9, nps: 7.5, max_divisor: null}
+    keys:
+      rule: pattern
+      chord_share: {easy: 0.17, normal: 0.32, hard: 0.43, expert: 0.45}
+      weights: {balance: 2.4, one_hand: 1.2}
+    onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
+    onset_gap_keep: confidence
+    onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}

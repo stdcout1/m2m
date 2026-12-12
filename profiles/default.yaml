@@ -19,8 +19,9 @@
 # - Since 2026-12-12 piano onsets at different grid positions no more than 35 ms apart are one
 #   onset (track C, split_v1 `onset_gap_ms`, the more confident staying; one position stays a
 #   chord). Guitar and vocals take the same gap, an onset on a kept one's position merging into
-#   it. `split_onset_gap_piano` gives the piano's gap alone, `split_no_onset_gap` the part
-#   charts without any gap.
+#   it; the vocals keep the first onset of a close group, piano and guitar the most confident
+#   (C28). `split_onset_gap_v9` gives version 9's gaps, `split_onset_gap_piano` the piano's gap
+#   alone, `split_no_onset_gap` the part charts without any gap.
 # - Since 2026-12-12 the whole-song tiers are track H's osu! winner (targets 1.875 / 3.75 / 6.25 /
 #   7.5 notes per second, `pattern`'s chord shares 0.17 / 0.32 / 0.43 / 0.45, balance 2.4, one_hand
 #   1.2; the human: "Yes, make it the default"). `split_keys_v7` gives the 4-key charts of before;
