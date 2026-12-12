@@ -1,37 +1,37 @@
 {
   "model_id": "lattice.ring",
   "version": "0.4.0",
-  "bias_ms": 35.079,
-  "bias_samples_at_44100": 1547,
-  "n": 15,
-  "mad_ms": 76.417,
-  "spread_between_cases_ms": 164.286,
+  "bias_ms": 87.347,
+  "bias_samples_at_44100": 3852,
+  "n": 19,
+  "mad_ms": 52.268,
+  "spread_between_cases_ms": 85.76,
   "stable": false,
   "classes": {
     "cymbal": {
-      "bias_ms": 35.079,
-      "n": 15,
-      "mad_ms": 76.417,
-      "p95_abs_dev_ms": 142.619,
-      "spread_between_cases_ms": 164.286,
+      "bias_ms": 87.347,
+      "n": 19,
+      "mad_ms": 52.268,
+      "p95_abs_dev_ms": 161.406,
+      "spread_between_cases_ms": 85.76,
       "stable": false,
       "per_case": {
+        "rock_120": {
+          "n": 5,
+          "median_ms": 25.737
+        },
         "fast_160": {
-          "n": 4,
-          "median_ms": 27.029
+          "n": 7,
+          "median_ms": 65.873
         },
         "pop_96": {
           "n": 7,
           "median_ms": 111.497
-        },
-        "rock_120": {
-          "n": 4,
-          "median_ms": -52.789
         }
       },
       "true_stem": {
         "bias_ms": 111.497,
-        "n": 15
+        "n": 17
       }
     },
     "hihat": {
@@ -50,7 +50,7 @@
     }
   },
   "data": {
-    "dataset": "tier_a_ring@0.1.0",
+    "dataset": "tier_a_ring@0.2.0",
     "items_sha256": "cfc3412d6e4e31e38bda69ff8c8af132c7147d92f328f3c395208a4e53989b6e",
     "variant": "flac",
     "stems": "stems.bs_roformer_sw (separated)",
@@ -91,8 +91,8 @@
       },
       "max_ms": 4000.0
     },
-    "code_sha256": "1059ba60ee4ce63715647508fe88658de94917f4ad0fa1e3fdc7ff660fe4fd44"
+    "code_sha256": "fcca43ce470fde6add709aeabae791dc90114d247e39a5db19319d705149ce51"
   },
   "method": "per ringing hit of the set whose true end is a fade or a choke and which m2m.ring ends the same way: m2m.ring.lengths with no bias at the true hits (classes only, crash cues off) on the separated drum stem; each class's median of (end - true end). bias_ms is the cymbal class's; true_stem: the same on the true drum stem.",
-  "created_utc": "2026-12-11T21:22:21Z"
+  "created_utc": "2026-12-12T00:49:40Z"
 }

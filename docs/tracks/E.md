@@ -3354,3 +3354,347 @@ Work dirs as in version 3.1. Result files:
 in `crash.<variant>.names`). `shared/results/E/ring_v40/superseded_3ebed05/` holds the run
 without `hold_votes`. The end-bias calibration is unchanged (+35.079 ms over 15 ends, not
 removed). Dream On's runs and logs: `shared/cache/track_e/v4/ridden/`.
+
+## Version 5: a held-out check of 0.4.0, crash holds scored on Tier B, tier_a_ring's names
+
+Request (coordinator, after main 78c221c made `ride_lane` the default), in this order:
+1. a held-out check of 0.4.0's sustain cues, on cymbal hits no version has tuned on, reported
+   as rule 2 would (paired intervals against 0.3.1), saying plainly if the gain does not hold;
+2. crash holds on Tier B in `m2m bench`: the ring bench's crash rings as truth sustains, so
+   `part_hold_*` scores the default's crash holds;
+3. rides named crashes (E-GMD crash precision 0.39, Slakh 0.61), only if they can be cut
+   without losing ridden crashes on the held-out songs;
+4. tier_a_ring: its cymbals named in the truth, with a ride that falls like a real one (10 to
+   20 dB in 100 ms).
+
+### 1. Held out, 0.4.0's gain does not hold on the default's own hits
+
+**The verdict.** On the cymbal hits the default detects, 0.4.0's gain over 0.3.1 does not
+exceed its 95 % interval on any held-out set, for names or for holds.
+- **By rule 3, the held-out evidence alone would keep the simpler rule:** 0.3.1's names, with
+  no sustain cues.
+- **On true hits the gain holds on pop and electronic, not on rap.**
+- **No guard loses beyond its interval anywhere.** Rap's crash precision comes closest.
+- **The gain rests on the five sets the cues were read off, and on the human's ear (clip 3,
+  Dream On, a song of B's rock).**
+
+**What the cues never saw.** The cues were read off five sets in version 4: B's rock, rock
+played live, E-GMD, the Slakh test split and RWC-P. The held-out sets are track B's GigaMIDI
+renders `tier_b_pop`, `tier_b_electronic` and `tier_b_rap`: all 25 songs of each, a one-minute
+excerpt per song.
+- **Songs:** none shares a MIDI file (md5), a title or an artist with a song of the five sets.
+  None is a Lakh MIDI, so none is a Slakh song.
+- **Sounds, pop:** pop is rendered with the same two SoundFonts (Fluid R3 GM, GeneralUser GS)
+  and the same standard drum kit as B's rock and rock played live. Its crash and ride samples
+  are ones the cues were read off: pop holds out the songs, not the sounds.
+- **Sounds, electronic and rap:** these use the SoundFonts' TR-808 or Electronic kit (track B's
+  `KITS`), which no tuning set uses. They hold out both the songs and the cymbal sounds.
+- **Hits, pop:** pop's `detected` hits are the default's own, from track B's separations of
+  the default (`m_pop_sep_split`).
+- **Hits, electronic and rap:** these ran on their true stems only (track B's oracle runs,
+  `ring_bench.py --stems oracle`), so `detected` there is the drum detector on the true stem.
+  Their separated runs were stopped for memory after 2 of 34 songs and then dropped (the
+  coordinator: the heavy lock is better spent on track H). The default's own condition is
+  measured on pop alone.
+
+**Fixed before any held-out number was seen.**
+- **Primary:** crash recall in a run, of the names and of the holds. The gain holds on a set if
+  the 95 % percentile bootstrap interval over songs of 0.4.0 minus 0.3.1 lies above 0. There
+  are 2000 resamples of songs, and both rules are scored on the same resample. A resample with
+  no such hit is left out.
+- **Guards:** crash precision, ride recall, crash hold precision, ride holds per minute and ends
+  within 100 ms. A loss is real if its interval lies on the wrong side of 0.
+- **Small sets:** a set with under 20 true crashes in a run is reported but cannot decide.
+- **Rules compared:** both rules run with the same code, truth and hits (0.3.1:
+  `{"crash": {"sustain_db": null, "restrike_db": 5.0}}`). Pieces come from the MIDI
+  (`cymbal_pieces.py`), and the crash rings are bounded by the note alone (`crash_iso.py`), as
+  on B's rock.
+
+**The names.** Each cell reads 0.3.1 → 0.4.0 [95 % interval of the difference].
+- **Hits:** `detected` is the default's hits on pop, and the detector on the true stem for
+  electronic and rap. "True hits" is the truth's hits with the classes as the lattice sees
+  them, on the separated stem for pop and on the true stem for electronic and rap.
+- **Accents:** at most two other truth cymbal hits within 1 s either side. **Runs:** more than
+  two.
+
+| Set | Hits | True crashes (in a run) / rides | Crash recall in a run | Crash recall, accents | Crash precision | Ride recall | Ride precision |
+|---|---|---|---|---|---|---|---|
+| Pop | detected | 319 (230) / 323 | 0.29 → 0.57 [+0.00, +0.68] | 0.92 → 0.94 [+0.00, +0.05] | 0.99 → 0.98 [−0.03, +0.01] | 0.99 → 0.99 [−0.01, +0.00] | 0.65 → 0.75 [+0.00, +0.26] |
+| Pop | true hits | 455 (328) / 399 | 0.05 → 0.36 [+0.08, +0.88] | 0.86 → 0.86 [+0.00, +0.00] | 0.98 → 0.98 [−0.03, +0.03] | 0.99 → 0.99 [−0.01, +0.00] | 0.55 → 0.63 [+0.01, +0.24] |
+| Electronic | detected | 78 (43) / 248 | 0.88 → 0.95 [+0.00, +0.50] | 0.66 → 0.74 [+0.00, +0.23] | 0.98 → 0.99 [+0.00, +0.02] | 1.00 → 1.00 [+0.00, +0.00] | 0.94 → 0.96 [+0.00, +0.28] |
+| Electronic | true hits | 257 (71) / 704 | 0.44 → 0.69 [+0.07, +0.76] | 0.39 → 0.40 [+0.00, +0.02] | 0.99 → 0.98 [−0.05, +0.01] | 1.00 → 1.00 [−0.01, +0.00] | 0.82 → 0.84 [+0.00, +0.06] |
+| Rap | detected | 55 (23) / 327 | 0.04 → 0.09 [+0.00, +0.10] | 0.94 → 0.94 [+0.00, +0.00] | 1.00 → 0.94 [−0.31, +0.00] | 1.00 → 0.99 [−0.02, +0.00] | 0.93 → 0.93 [−0.00, +0.01] |
+| Rap | true hits | 219 (134) / 614 | 0.01 → 0.16 [+0.00, +0.36] | 0.41 → 0.41 [+0.00, +0.00] | 0.95 → 0.85 [−0.31, +0.01] | 1.00 → 0.98 [−0.03, +0.00] | 0.77 → 0.79 [−0.01, +0.06] |
+
+**The holds.** The default's crash holds, as in version 4's holds table.
+
+| Set | Hits | Crash recall in a run | Crash recall, accents | Crash precision | Ends within 100 ms | Ends within 5/10/20/50/100 ms | Ride holds per min |
+|---|---|---|---|---|---|---|---|
+| Pop | detected | 0.26 → 0.32 [+0.00, +0.14] | 0.66 → 0.68 [+0.00, +0.04] | 0.96 → 0.94 [−0.08, +0.02] | 0.69 → 0.70 [−0.02, +0.06] | 0.26/0.33/0.47/0.61/0.69 → 0.29/0.35/0.48/0.63/0.70 | 0.08 → 0.08 |
+| Pop | true hits | 0.06 → 0.21 [+0.04, +0.91] | 0.85 → 0.85 | 0.97 → 0.98 [+0.00, +0.02] | 0.62 → 0.66 [−0.01, +0.10] | 0.37/0.41/0.45/0.53/0.62 → 0.44/0.46/0.50/0.58/0.66 | 0.12 → 0.12 |
+| Electronic | detected | 0.58 → 0.63 [+0.00, +0.21] | 0.12 → 0.13 [+0.00, +0.07] | 0.86 → 0.79 [−0.14, +0.02] | 0.83 → 0.83 [−0.01, +0.12] | 0.80/0.80/0.80/0.81/0.83 → 0.72/0.72/0.72/0.82/0.83 | 0.04 → 0.04 |
+| Electronic | true hits | 0.48 → 0.71 [+0.06, +0.70] | 0.38 → 0.39 [+0.00, +0.02] | 0.99 → 0.99 [+0.00, +0.01] | 0.78 → 0.81 [−0.02, +0.08] | 0.67/0.67/0.67/0.74/0.78 → 0.72/0.72/0.72/0.78/0.81 | 0.04 → 0.04 |
+| Rap | detected | 0.01 → 0.01 | 0.36 → 0.36 | 0.69 → 0.66 [−0.11, +0.00] | 0.55 → 0.55 | 0.55/0.55/0.55/0.55/0.55 → 0.55/0.55/0.55/0.55/0.55 | 0.00 → 0.08 [+0.00, +0.20] |
+| Rap | true hits | 0.02 → 0.03 [+0.00, +0.05] | 0.42 → 0.42 | 0.95 → 0.93 [−0.10, +0.01] | 0.59 → 0.61 [+0.00, +0.09] | 0.59/0.59/0.59/0.59/0.59 → 0.61/0.61/0.61/0.61/0.61 | 0.08 → 0.08 |
+
+The interval is given for ends within 100 ms, the pre-registered guard. A cell without an
+interval did not change in any resample.
+
+**Reading.**
+- **Pop, the default's own hits:** crashes in a run named crash go 0.29 → 0.57, but the
+  interval reaches +0.00. Held, they go 0.26 → 0.32. On B's rock, with the same sounds and the
+  tuning songs, the same holds went 0.21 → 0.71 (version 4).
+- **The lower bounds sit at exactly +0.00 because ridden crashes are rare and bunched:**
+  - pop's 328 true crashes in a run are in 6 songs: one holds 149, the top three 88 %;
+  - electronic's 71 are in 7 songs (top three 75 %), and rap's 134 in 4 (top three 93 %);
+  - a resample that misses those songs moves nothing.
+  
+  Twenty-five songs decide little about ridden crashes. The intervals say the gain is unproven
+  out of sample, not that it is absent. No point estimate of a primary goes against 0.4.0.
+- **On the sets with new sounds:**
+  - Electronic's gain on true hits holds: names 0.44 → 0.69, holds 0.48 → 0.71.
+  - Rap's does not. Most of rap's crashes in a run stay named ride under both rules (0.01 →
+    0.16), and 0.4.0 holds almost none of them.
+  - Rap's crash precision moves against 0.4.0 (1.00 → 0.94 detected, 0.95 → 0.85 true hits),
+    with intervals down to −0.31 that touch 0 without crossing. By the pre-registered rule
+    that is no loss, but it is the closest to one.
+
+### 2. Crash holds on Tier B (`truth.rings.json`, ebfc53c)
+
+Tier B's truths give cymbals no length, so `part_hold_*` could not score a drum chart's crash
+holds there. Version 4 marked them unscored rather than spill.
+
+**The truth.** `scripts/track_e/ring_truth.py` writes `truth.rings.json` beside each case's
+truth. It holds the ring bench's crash rings: `m2m.ring`'s fade and choke rules on the true
+drum stem, bounded on B's renders by the crash note rendered alone (`crash_iso.py`).
+- **What it lists:** each crash piece's hit, picked by sample and class. Where several events
+  share a sample, it takes the one whose MIDI notes include a crash (49, 57, 55, 52). The entry
+  holds the hit's `duration_samples` and its end rule.
+- **What it records:** the truth's PCM hash, the `m2m.ring` version and the bound.
+- **Where there is none:** a case with no true drum stem gets no file.
+
+| Set | Cases | Crash rings written |
+|---|---|---|
+| B's rock | 25 | 423 |
+| Rock played live | 25 | 184 |
+| Pop | 25 | 375 |
+| Electronic | 25 | 245 |
+| Rap | 25 | 174 |
+| Slakh test split | 32 | 141 |
+| E-GMD | 32 | 54 |
+| Slakh split | 20 | 197 |
+| RWC-P | 30 | 0 (no true drum stem) |
+
+The counts equal the ring bench's crash holds.
+
+**How the split metrics use it.** `splitmetrics.with_ring_truth` merges the file into the
+truth and marks it as measuring every drum ring.
+- **Where the file exists:**
+  - every family's holds are scored;
+  - a drums chart's cymbal holds are matched to these crash rings;
+  - a crash hold where no crash rings counts as a false hold, and an empty file makes every
+    crash hold one.
+- **Where it does not:** cymbal and hi-hat holds stay unscored (`holds_unscored`), never spill.
+- **Errors:** a file made for other audio (PCM hash) or naming a non-cymbal event is an error.
+- **Elsewhere:** `split_bench.py run` and `rescore` read it, and report per item how many rings
+  they merged (`ring_truth`).
+- **The test:** `test_ring_truth_beside_the_truth_scores_tier_bs_crash_holds`.
+- **Rides:** `chartmetrics.truth_sustains` skips a truth cymbal hit named `ride`. A ride rings,
+  but the human's "ride stays" makes it a tap.
+
+**The default on Tier B, with and without it.** I ran `split_bench.py run --profile default
+--variants flac` at b785358 on B's rock, rock played live, pop and the Slakh test split. These
+are real copies of the work dirs, with their separations cached. I then rescored each result
+with main 78c221c's code, which has no ring truth, on a copy. This is the drums chart at each
+tier, before → after.
+- **Holds:** the drums chart's holds (unscored in brackets).
+- **Sustains:** the truth sustains a drums hold can match, at least the tier's minimum length:
+  - before, the bass part's notes a kick hold starts;
+  - after, those plus the crash rings.
+- **Precision and recall:** onset within 5/10/20/50 ms, and end within max(100 ms, 20 %).
+
+| Set | Tier | Holds (unscored) | Sustains | Precision 5/10/20/50 ms | Recall 5/10/20/50 ms | Coverage | Spill |
+|---|---|---|---|---|---|---|---|
+| B's rock | easy | 89 (88) → 89 (0) | 59 → 169 | 1.00/1.00/1.00/1.00 → 0.74/0.75/0.75/0.75 | 0.00/0.00/0.00/0.00 → 0.31/0.31/0.31/0.31 | 0.00 → 0.31 | 0.01 → 0.07 |
+| B's rock | normal | 112 (111) → 112 (0) | 59 → 169 | 1.00/1.00/1.00/1.00 → 0.78/0.79/0.79/0.79 | 0.00/0.00/0.00/0.00 → 0.38/0.39/0.39/0.39 | 0.00 → 0.38 | 0.01 → 0.07 |
+| B's rock | hard | 249 (243) → 249 (0) | 249 → 471 | 0.17/0.17/0.67/1.00 → 0.75/0.76/0.78/0.78 | 0.00/0.00/0.00/0.00 → 0.33/0.33/0.33/0.33 | 0.00 → 0.35 | 0.04 → 0.06 |
+| B's rock | expert | 257 (251) → 257 (0) | 249 → 471 | 0.17/0.17/0.67/1.00 → 0.74/0.74/0.76/0.77 | 0.00/0.00/0.00/0.00 → 0.33/0.34/0.34/0.34 | 0.00 → 0.36 | 0.04 → 0.07 |
+| Rock played live | easy | 41 (41) → 41 (0) | 184 → 287 | –/–/–/– → 0.54/0.61/0.61/0.61 | 0.00/0.00/0.00/0.00 → 0.06/0.07/0.07/0.07 | 0.00 → 0.07 | – → 0.14 |
+| Rock played live | normal | 75 (75) → 75 (0) | 184 → 287 | –/–/–/– → 0.65/0.69/0.69/0.69 | 0.00/0.00/0.00/0.00 → 0.15/0.16/0.16/0.16 | 0.00 → 0.13 | – → 0.12 |
+| Rock played live | hard | 123 (123) → 123 (0) | 354 → 500 | –/–/–/– → 0.58/0.63/0.67/0.67 | 0.00/0.00/0.00/0.00 → 0.11/0.13/0.13/0.13 | 0.00 → 0.17 | – → 0.09 |
+| Rock played live | expert | 136 (136) → 136 (0) | 354 → 500 | –/–/–/– → 0.57/0.62/0.65/0.66 | 0.00/0.00/0.00/0.00 → 0.13/0.14/0.15/0.15 | 0.00 → 0.19 | – → 0.10 |
+| Pop | easy | 26 (26) → 26 (0) | 323 → 384 | –/–/–/– → 0.88/0.88/0.88/0.88 | 0.00/0.00/0.00/0.00 → 0.04/0.04/0.04/0.04 | 0.00 → 0.03 | – → 0.06 |
+| Pop | normal | 42 (42) → 42 (0) | 323 → 384 | –/–/–/– → 0.83/0.83/0.83/0.83 | 0.00/0.00/0.00/0.00 → 0.07/0.07/0.07/0.07 | 0.00 → 0.05 | – → 0.13 |
+| Pop | hard | 85 (85) → 85 (0) | 428 → 550 | –/–/–/– → 0.81/0.81/0.81/0.81 | 0.00/0.00/0.00/0.00 → 0.10/0.10/0.10/0.10 | 0.00 → 0.09 | – → 0.11 |
+| Pop | expert | 86 (86) → 86 (0) | 428 → 550 | –/–/–/– → 0.81/0.81/0.81/0.81 | 0.00/0.00/0.00/0.00 → 0.11/0.11/0.11/0.11 | 0.00 → 0.09 | – → 0.11 |
+| Slakh test split | easy | 13 (13) → 13 (0) | 296 → 352 | –/–/–/– → 0.54/0.54/0.62/0.62 | 0.00/0.00/0.00/0.00 → 0.02/0.02/0.02/0.02 | 0.00 → 0.02 | – → 0.11 |
+| Slakh test split | normal | 16 (16) → 16 (0) | 296 → 352 | –/–/–/– → 0.44/0.44/0.50/0.50 | 0.00/0.00/0.00/0.00 → 0.02/0.02/0.02/0.02 | 0.00 → 0.03 | – → 0.09 |
+| Slakh test split | hard | 44 (44) → 44 (0) | 636 → 739 | –/–/–/– → 0.45/0.48/0.50/0.50 | 0.00/0.00/0.00/0.00 → 0.03/0.03/0.03/0.03 | 0.00 → 0.03 | – → 0.28 |
+| Slakh test split | expert | 45 (45) → 45 (0) | 636 → 739 | –/–/–/– → 0.47/0.49/0.51/0.51 | 0.00/0.00/0.00/0.00 → 0.03/0.03/0.03/0.03 | 0.00 → 0.03 | – → 0.27 |
+
+- **Before:** all but a handful of a drums chart's holds were unscored. The few scored ones
+  were B's rock's kick holds: 1 at easy and normal, 6 at hard and expert.
+- **After:** none is unscored. Every song of the four sets has a `truth.rings.json`.
+- **Precision is almost all crash holds** (B's rock adds 6 kick holds at hard and expert). It
+  is 0.74–0.79 on B's rock, 0.81–0.88 on pop, 0.54–0.69 on rock played live and 0.44–0.62 on
+  the Slakh test split.
+  - Precision barely moves from 5 to 50 ms, so the starts are right.
+  - What fails is the end: the ring bench found about 0.68 of B's rock's crash holds ending
+    within 100 ms (version 4).
+- **Recall is low because it pools:** the denominator holds every bass note a kick hold could
+  match (59–636 per tier) next to the crash rings (56–222), and the default holds a kick only
+  over an 808.
+- **Slakh's spill** rises to 0.27–0.28 at hard and expert: crash holds that outlast the ring
+  or hold where no crash rings, as the ring bench's crash hold precision of 0.47 there showed.
+- **Ends:** `bench/BENCHMARK.md` lists `part_hold_end_within_5ms` ... `100ms`, but at b785358
+  neither `split_bench.py` nor `m2m.chartmetrics` computes them. That gap predates this work.
+  The crash holds' ends at 5/10/20/50/100 ms are the ring bench's (section 1 and version 4).
+- **`m2m bench`:** it computes no split-chart metrics (`m2m.bench`'s docstring), so
+  `part_hold_*` exists only in `split_bench.py`, which is where the ring truth is read.
+
+**BENCHMARK.md.** The `part_hold_*` row needs a sentence on this truth's source. The diff is
+`docs/tracks/E/benchmark-ring-truth.diff`, sent and not applied.
+
+### 3. Rides named crashes (`crash.name_votes`, off)
+
+Version 4's false crash names are mostly hits named crash by sustain alone (under 3 votes,
+most with one).
+- **E-GMD:** 44 of 51 detected, 80 of 89 true hits.
+- **Slakh test split:** 55 of 60 true hits.
+
+`hold_votes: 2` already keeps them from holding, so they cost no holds. They put ride hits on
+the crash lane.
+
+`m2m.ring` now has `crash.name_votes`, default None (no change). A hit named crash by sustain
+alone keeps the name only with that many votes, as `hold_votes` does for the hold. With 2 it
+is named ride. Tried on the five tuning sets first; each cell is the default → `name_votes` 2,
+paired over songs.
+
+| Set | Hits | Crash precision | Crash recall in a run | Crash recall | Ride recall |
+|---|---|---|---|---|---|
+| B's rock | detected | 1.00 → 1.00 | 0.87 → 0.76 [−0.41, +0.00] | 0.90 → 0.83 [−0.23, +0.00] | 1.00 → 1.00 |
+| B's rock | true hits | 1.00 → 0.99 [−0.01, +0.00] | 0.85 → 0.59 [−0.48, −0.01] | 0.86 → 0.69 [−0.31, −0.00] | 1.00 → 1.00 |
+| Rock played live | detected | 0.88 → 0.95 [−0.00, +0.18] | 1.00 → 0.92 [−0.33, +0.00] | 0.99 → 0.98 [−0.04, +0.00] | 0.98 → 0.99 [+0.00, +0.03] |
+| Rock played live | true hits | 0.85 → 0.93 [+0.00, +0.15] | 0.95 → 0.76 [−0.50, +0.00] | 0.99 → 0.95 [−0.11, +0.00] | 0.97 → 0.99 [+0.00, +0.04] |
+| E-GMD | detected | 0.39 → 0.74 [+0.16, +0.54] | 0.74 → 0.70 [−0.13, +0.00] | 0.78 → 0.76 [−0.08, +0.00] | 0.96 → 0.99 [+0.02, +0.06] |
+| E-GMD | true hits | 0.32 → 0.66 [+0.23, +0.46] | 0.69 → 0.62 [−0.17, +0.00] | 0.62 → 0.59 [−0.08, +0.00] | 0.94 → 0.99 [+0.03, +0.07] |
+| Slakh test split | detected | 0.61 → 0.64 [−0.03, +0.06] | 0.58 → 0.54 [−0.14, +0.00] | 0.36 → 0.34 [−0.05, +0.00] | 0.95 → 0.96 [+0.00, +0.03] |
+| Slakh test split | true hits | 0.66 → 0.91 [−0.03, +0.57] | 0.39 → 0.09 [−0.47, −0.03] | 0.45 → 0.30 [−0.28, −0.01] | 0.94 → 0.99 [+0.00, +0.13] |
+| RWC-P | detected | 0.95 → 0.97 [−0.00, +0.05] | 0.70 → 0.70 | 0.88 → 0.87 [−0.05, +0.00] | 0.98 → 0.99 [+0.00, +0.02] |
+| RWC-P | true hits | 0.85 → 0.95 [+0.01, +0.26] | 0.74 → 0.68 [−0.20, +0.00] | 0.86 → 0.84 [−0.03, +0.00] | 0.94 → 0.98 [+0.00, +0.09] |
+
+- **What it gains:** E-GMD's crash precision doubles (0.39 → 0.74 detected).
+- **What it costs:** ridden crashes, on the sets it was tuned on.
+  - Named crash in a run on B's rock (true hits): 0.85 → 0.59.
+  - On the Slakh test split: 0.39 → 0.09.
+  - Both intervals lie below 0.
+- **Holds:** unchanged on every set, since `hold_votes` already made these hits taps.
+- **The verdict:** it fails the coordinator's condition on the tuning sets already, so it was
+  not run on the held-out songs and the default is unchanged.
+- **Why the cues cannot separate them:** the ride hits named crash and the ridden crashes named
+  by sustain overlap in every cue measured (decay, rise, fall, the bands, room, run length).
+  On E-GMD they differ mostly in the kick under them (0.14 of the false crashes against 0.91
+  of the true ones). A kick is already a vote, and on the Slakh test split it separates
+  nothing (0.02 against 0.23).
+
+### 4. tier_a_ring 0.2.0 (b785358)
+
+**The generator.** `m2m.synth_ring` 0.2.0 (`GENERATOR_VERSION`) changes two things.
+- **The ride falls as a real one:** its envelope is 90 % ping (`ride_ping`, 30 ms), so it
+  falls 11 to 17 dB in the 100 ms after its peak in eighths, about 15 dB alone. 0.1.0's fell
+  3 to 5 dB, as a crash does, and `m2m.ring` named most of its hits crashes.
+- **The truth names every cymbal hit** by its piece (the contract's `cymbal` field):
+  - rock_120: 7 crash hits and 48 ride hits;
+  - pop_96: 7 crash hits;
+  - fast_160: 7 crash hits and 24 ride hits.
+
+The test is `test_tier_a_ring_names_its_cymbals_and_its_ride_falls_as_a_real_one`. The
+0.1.0 set is kept as `shared/datasets/tier_a_ring@0.1.0`.
+
+**The set's runs.** I ran `m2m bench --profile long_ring` at b785358 (`work_ring_v2`). Then I
+ran the ring bench, 0.3.1 against 0.4.0, on the same hits. Three songs, so no intervals:
+21 true crashes (15 accents, 6 in a run) and 66 true rides paired with a cymbal hit.
+
+| Hits | Rule | Crash recall (accents / in a run) | Crash precision | Ride recall | Ride precision | Crash holds: recall, precision | Ends within 5/10/20/50/100 ms |
+|---|---|---|---|---|---|---|---|
+| true, true stem | 0.3.1 | 0.67 (0.93 / 0.00) | 1.00 | 1.00 | 0.90 | 0.67, 1.00 | 0.00/0.00/0.00/0.36/0.43 |
+| true, true stem | **0.4.0** | 1.00 (1.00 / 1.00) | 1.00 | 1.00 | 1.00 | 0.76, 1.00 | 0.00/0.00/0.00/0.31/0.44 |
+| true, separated | 0.3.1 | 0.67 (0.93 / 0.00) | 1.00 | 1.00 | 0.90 | 0.67, 1.00 | 0.00/0.00/0.07/0.29/0.43 |
+| true, separated | **0.4.0** | 1.00 (1.00 / 1.00) | 1.00 | 1.00 | 1.00 | 0.86, 1.00 | 0.00/0.00/0.06/0.28/0.44 |
+| detected | 0.3.1 | 1.00 (1.00 / 1.00) | 1.00 | – | – | 1.00, 0.95 | 0.00/0.00/0.10/0.33/0.48 |
+| detected | **0.4.0** | 1.00 (1.00 / 1.00) | 1.00 | – | – | 1.00, 0.95 | 0.00/0.00/0.10/0.33/0.48 |
+
+- **With the ride falling as a real one, 0.4.0 names every true hit right,** the 6 crashes in a
+  run included. 0.3.1 names those 6 crashes ride.
+- **The default's detector calls 0.2.0's ride a hi-hat.**
+  - In rock_120, the detected events within 50 ms of the 48 true ride hits are hi-hats (37) or
+    nothing (8). No true hi-hat is played within 50 ms of a ride.
+  - So `detected` has no ride hit to name, and the two rules agree there.
+  - On B's rock, real rides come out as cymbals: detected ride recall is 1.00 over 719 rides
+    (version 4).
+  - So the synthetic ride now falls like a real one, but it does not sound like one to the
+    detector.
+- **The ends are as before:** within 100 ms for about 0.44, and none within 10 ms.
+
+**The calibration** (`calibrate_ring.py`; `src/m2m/calibration/lattice.ring.json`).
+
+| Calibration | Ends | Bias | MAD | Case medians | Spread |
+|---|---|---|---|---|---|
+| tier_a_ring 0.1.0, committed | 15 | +35.1 ms | 76.4 ms | rock_120 −52.8, fast_160 +27.0, pop_96 +111.5 | 164.3 ms |
+| tier_a_ring 0.2.0, new | 19 | +87.3 ms | 52.3 ms | rock_120 +25.7, fast_160 +65.9, pop_96 +111.5 | 85.8 ms |
+
+- **It is still unstable:** the spread between cases is far over `calibrate.STABLE_SPREAD_MS`
+  (1 ms).
+- **So nothing changes in the default:** `m2m.ring`'s `end_bias` stays off, and the bias is
+  reported, not removed.
+- **Where it moves:** the two songs with a ride moved (rock_120 and fast_160). pop_96 has no
+  ride and did not move.
+
+### What is left (version 5)
+
+- **The default's sustain cues are unproven out of sample (section 1).** This is the
+  coordinator's decision. Rule 3 on the held-out sets alone keeps 0.3.1's names; the tuning
+  sets and the human's ear (clip 3) favour 0.4.0.
+- **A decisive held-out test needs more songs with ridden crashes, and more separated ones.**
+  Ridden crashes sit in 4 to 7 songs per set of 25.
+- **Rides named crashes are not cut.** No cue measured here tells them from ridden crashes
+  without losing the latter.
+- **tier_a_ring's ride falls like a real one but is detected as a hi-hat,** so the set tests
+  ride names on true hits only. Why the detector hears a hi-hat in it is not examined.
+
+### Reproducing (version 5)
+
+```sh
+# 1. Held out: track B's work dirs; the pieces and iso bounds first (cymbal_pieces.py, crash_iso.py)
+python scripts/track_e/ring_bench.py --dataset tier_b_pop --work <copy of shared/cache/track_b/m_pop_sep_split> \
+  --stems bs_roformer_sw --settings '{}' --out R/tier_b_pop__sep__v040.json --dump R/tier_b_pop__sep__v040.rows.json
+python scripts/track_e/ring_bench.py ... --settings '{"crash": {"sustain_db": null, "restrike_db": 5.0}}'  # v031
+python scripts/track_e/ring_bench.py --dataset tier_b_electronic --work <track B's true-stem work> --stems oracle ...
+# 2. Ring truth beside each Tier B case, then the split bench reads it
+python scripts/track_e/ring_truth.py tier_b_rock tier_b_rock_live tier_b_pop tier_b_electronic tier_b_rap \
+  tier_b_slakh_test_split tier_b_egmd_mix tier_b_slakh_split tier_b_rwc_p_split
+python scripts/split_bench.py run --profile default --dataset shared/datasets/tier_b_rock --work <cp -a copy> \
+  --variants flac --variant e5_default_ringtruth --results-track E
+# 3. name_votes 2 against the default
+python scripts/track_e/ring_bench.py ... --settings '{"crash": {"name_votes": 2}}'
+# 4. tier_a_ring 0.2.0, its runs and the ring calibration
+python -m m2m.synth_ring
+m2m bench --profile long_ring --dataset shared/datasets/tier_a_ring --variants flac --track E \
+  --variant long_ring_v2 --keep-work shared/cache/track_e/v5/work_ring_v2
+python scripts/track_e/calibrate_ring.py --work shared/cache/track_e/v5/work_ring_v2
+```
+
+The paired intervals are `scripts/track_e/ring_paired.py RESULT_DIR DATASET TAG [--base v031]
+[--new v040] --json OUT` (2000 resamples of songs, both runs on the same resample, seed
+20261211). It reproduces the `__paired.json` files below exactly; for `name_votes`, `--base
+v040 --new nv2`.
+
+Result files:
+- held out: `shared/results/E/ring_heldout/e6b4d79/<set>__<tag>__{v031,v040}.json`, with
+  `.rows.json` and `__paired.json` beside them;
+- `name_votes`: `shared/results/E/ring_namevotes/b785358/`;
+- tier_a_ring 0.2.0: `shared/results/E/ring_v50/b785358/`;
+- split benches: `shared/results/E/e5_default_ringtruth/20261211T{231404,232312,233416,235533}Z_b785358.split.json`
+  (B's rock, rock played live, pop, Slakh test split). The same results rescored without ring
+  truth (`split_bench.py rescore` from main 78c221c, on copies) are in
+  `shared/cache/track_e/v5/split_without_ring_truth/`.
