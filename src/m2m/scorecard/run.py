@@ -36,7 +36,9 @@ FORMAT = "m2m-scorecard/0.1"
 SET_MODES = {
     "tier_h_sm": ("dance-single",),
     "tier_h_osu": ("mania-4k",),
-    "tier_h_bms": (),
+    # single play (5 and 7 keys) for density and tier matching; 14-key and the 9-button (pop'n)
+    # charts are reported apart, never pooled (coordinator, 2026-12-12): --modes
+    "tier_h_bms": ("bms-5k", "bms-7k"),
     "tier_h_ch": (),
 }
 

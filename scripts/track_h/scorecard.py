@@ -46,6 +46,7 @@ def main() -> None:
         "`default` and every variant unless --variants names them",
     )
     ap.add_argument("--families", help="score only these families (a search's objective, gates)")
+    ap.add_argument("--modes", help="the human charts' modes, over the set's (run.SET_MODES)")
     a = ap.parse_args()
     families = run.load_families()
     spec = read_json(a.spec) if a.spec else None
@@ -59,7 +60,7 @@ def main() -> None:
         families = [f for f in families if f in run.ONLY]
     index = read_json(a.set_dir / "index.json")
     dataset = index["dataset"].split("@")[0]
-    modes = run.SET_MODES.get(dataset, ())
+    modes = tuple(a.modes.split(",")) if a.modes else run.SET_MODES.get(dataset, ())
     runs = run.cost_rows(a.work_root, a.profile)
     items = [
         i for i in index["items"] if i["id"] in runs and (a.split == "all" or i["split"] == a.split)
