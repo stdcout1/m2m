@@ -163,11 +163,11 @@ def human_bands(res: Results, names: tuple[str, ...]) -> list[str]:
     return out
 
 
-def table(res: Results, measures: list) -> tuple[list[str], dict]:
+def table(res: Results, measures: list, against: str = "default") -> tuple[list[str], dict]:
     variants = res.variants
-    others = [v for v in variants if v != "default"]
+    others = [v for v in variants if v != against]
     lines = [
-        "| measure | default | " + " | ".join(others) + " |",
+        f"| measure | {against} | " + " | ".join(others) + " |",
         "|---|---|" + "---|" * len(others),
     ]
     fails: dict[str, list[str]] = defaultdict(list)
