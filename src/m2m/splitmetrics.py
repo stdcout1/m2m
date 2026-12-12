@@ -42,7 +42,10 @@ as a bass sound (sound_family), so they are matched to the bass part's sustains 
 set: the 808s its case spec derives); its cymbal and hi-hat holds (a crash's ring, an open
 hi-hat's) to the drum part's own rings, where the truth measures them (track E's tier_a_ring),
 and are unscored where it does not (every Tier B truth: chartmetrics.scored_families), never
-spill. Rows carry them under `holdm`.
+spill. Rows carry them under `holdm`. On Tier B the drum part's crash rings come from track E's
+ring truth beside the case's truth (`truth.rings.json`, scripts/track_e/ring_truth.py: the
+ring bench's crash rings, bounded by each crash note alone on B's renders), merged by
+`with_ring_truth`; a case without one keeps its crash holds unscored.
 
 `aggregate` pools counts over songs (precision, recall, F1 per tolerance; timing bias, p50,
 p95, p99 of |error| after removing the bias, as bench/BENCHMARK.md defines timing_p95_ms).
@@ -55,10 +58,12 @@ from __future__ import annotations
 import copy
 import random
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 
 from m2m import chartmetrics, metrics, split
+from m2m.jsonio import read_json
 from m2m.timebase import TempoMap, beat_to_fraction
 
 TOLERANCES_MS = metrics.TOLERANCES_MS
@@ -77,6 +82,10 @@ LOOSE_SOURCES = frozenset(
     }
 )
 PRESENT_MIN_ONSETS = 16  # a part with fewer truth onsets in a song is "absent"
+# Track E's crash rings of a case's truth, beside truth.chart.json (with_ring_truth).
+RING_TRUTH = "truth.rings.json"
+RINGS_MEASURED = "_rings_measured"  # in memory only: the truth knows every drum ring
+ALL_FAMILIES = frozenset({"bass", "drums", "melodic"})
 
 
 @dataclass
@@ -276,6 +285,37 @@ def score_chart(
     return out
 
 
+def with_ring_truth(truth_doc: dict, case_dir: Path) -> tuple[dict, int]:
+    """The truth with track E's crash rings (RING_TRUTH in `case_dir`, if any) as the
+    `duration_samples` of its cymbal events, and how many it gave. The rings are measured on
+    the case's own audio: a file written for other audio (another pcm_sha256) or naming an
+    event the truth lacks or that is no drum cymbal fails. An event with a length keeps it.
+    The returned truth is marked as measuring the drum rings (RINGS_MEASURED), so a song
+    without a crash ring scores its crash holds too (hold_scores), as false ones."""
+    path = Path(case_dir) / RING_TRUTH
+    if not path.exists():
+        return truth_doc, 0
+    rings = read_json(path)
+    if rings["truth_pcm_sha256"] != truth_doc["audio"]["pcm_sha256"]:
+        raise ValueError(f"{path}: written for other audio than {case_dir}'s truth")
+    out = copy.copy(truth_doc)
+    by_id = {e["id"]: e for e in truth_doc["events"]}
+    events, given = [], 0
+    for eid in rings["events"]:
+        e = by_id.get(eid)
+        if e is None or e["stem"] != "drums" or e["class"] != "cymbal":
+            raise ValueError(f"{path}: {eid!r} is no drum cymbal event of the truth")
+    for e in truth_doc["events"]:
+        r = rings["events"].get(e["id"])
+        if r is not None and not e.get("duration_samples"):
+            e = {**e, "duration_samples": int(r["duration_samples"])}
+            given += 1
+        events.append(e)
+    out["events"] = events
+    out[RINGS_MEASURED] = True
+    return out, given
+
+
 def hold_scores(doc: dict, truth_doc: dict, case_spec: dict | None = None) -> dict:
     """{instrument: {tier: chartmetrics.hold_rows}}: each split chart's holds against the
     sustained sounds of its own part, with the truth's tempo map for the tiers' minimum
@@ -286,6 +326,8 @@ def hold_scores(doc: dict, truth_doc: dict, case_spec: dict | None = None) -> di
     sustains = chartmetrics.truth_sustains(
         truth_doc["events"], case_spec, sr, truth_doc["audio"].get("num_samples")
     )
+    # a truth with track E's ring truth judges every hold, a song without a crash ring too
+    scored = set(ALL_FAMILIES) if truth_doc.get(RINGS_MEASURED) else None
     by_id = {e["id"]: e for e in doc["events"]}
     out: dict = {}
     for c in doc["charts"]:
@@ -302,7 +344,12 @@ def hold_scores(doc: dict, truth_doc: dict, case_spec: dict | None = None) -> di
         else:
             own = [x for x in sustains if x[2] == inst]
         row = chartmetrics.hold_rows(
-            {**c, "id": c["tier"]}, by_id, doc, own, beat_map=truth_doc.get("tempo_map")
+            {**c, "id": c["tier"]},
+            by_id,
+            doc,
+            own,
+            beat_map=truth_doc.get("tempo_map"),
+            scored=scored,
         )
         out.setdefault(inst, {})[c["tier"]] = row
     return out

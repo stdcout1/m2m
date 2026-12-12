@@ -12,8 +12,9 @@ is the first of:
   hit, 4 ms);
 - `next_hit`: the next hit of the same piece (a crash re-struck, the next ride tap). Crash and
   ride are different pieces: a ride tap does not end a crash's ring.
-Truth events: crash and ride are `cymbal`, open and closed hi-hats `hihat` (the drum
-detector's classes), on the `drums` stem, timed at the first sample of the sound. A ringing
+Truth events: crash and ride are `cymbal`, named by the event field `cymbal` (`crash` or
+`ride`, version 0.2.0), open and closed hi-hats `hihat` (the drum detector's classes), on the
+`drums` stem, timed at the first sample of the sound. A ringing
 hit carries duration_samples to its true end and end_beat (the nearest 1/16 beat after its
 beat); a closed hi-hat carries none. case.json lists every ringing hit with its piece, end
 rule and end sample.
@@ -26,6 +27,9 @@ bass and pad):
 - pop_96    slower, longer crash (1.2 s) and ride (1.8 s), crashes alone in the chorus (no
             ride pattern), open hi-hats on every bar's last eighth
 - fast_160  short crash (0.6 s) and open hi-hat (0.3 s), ride quarters in the chorus
+A ride's envelope is mostly its ping (90 % of it decays in 30 ms): it falls 10 to 20 dB in the
+100 ms after its peak, as a real ride does, and its wash rings on 20 dB down (version 0.2.0;
+0.1.0's ride fell 3 to 5 dB, as a crash does, so m2m.ring named most of its hits crashes).
 Intro: one crash rings out. Outro: a crash choked on beat 2 (a stop), then a crash that rings
 out into the 3 s tail.
 
@@ -50,7 +54,7 @@ from m2m.jsonio import sha256_file, sha256_json, write_json
 from m2m.timebase import TempoMap, fraction_to_beat
 from m2m.validate import validate
 
-GENERATOR_VERSION = "0.1.0"
+GENERATOR_VERSION = "0.2.0"  # 0.2.0: a ride that falls as a real one; cymbal events named
 SR = synth.SR
 VARIANTS = {"flac": "mix.flac", "mp3_320": "mix.320.mp3"}
 FORM = (("intro", 2), ("verse", 6), ("chorus", 6), ("outro", 2))
@@ -71,6 +75,10 @@ class CaseRing:
     bpm: str
     crash_tau_s: float = 0.9
     ride_tau_s: float = 1.4
+    # the share of a ride's first, fast decay (its ping): a real ride falls 10 to 20 dB in the
+    # 100 ms after its peak and its wash rings on lower (0.2.0; 0.1.0's 0.4 fell 3 to 5 dB, as a
+    # crash does). 0.9 falls 11 to 17 dB in eighths (m2m.ring's decay cue), 15 alone.
+    ride_ping: float = 0.9
     open_tau_s: float = 0.45
     ride: str = "eighths"  # eighths | quarters | none (the chorus's ride pattern)
     choke_every: int = 3  # every n-th chorus crash is choked on beat 2 (0: none)
@@ -244,7 +252,7 @@ def envelope(piece: str, n: int, case: CaseRing) -> np.ndarray:
     t = np.arange(n) / SR
     fast, a, slow, ramp = {
         "crash": (0.06, 0.5, case.crash_tau_s, 0.001),
-        "ride": (0.03, 0.4, case.ride_tau_s, 0.0005),
+        "ride": (0.03, case.ride_ping, case.ride_tau_s, 0.0005),
         "open_hh": (0.02, 0.3, case.open_tau_s, 0.0003),
     }[piece]
     return np.minimum(1.0, t / ramp) * (a * np.exp(-t / fast) + (1 - a) * np.exp(-t / slow))
@@ -334,7 +342,8 @@ def render(case: CaseRing) -> tuple[synth.Rendered, list[dict]]:
 
 
 def truth_events(r: synth.Rendered, rings: list[dict]) -> list[dict]:
-    """Tier A's truth events, with each ringing hit's length to its true end."""
+    """Tier A's truth events, with each ringing hit's length to its true end, and each
+    cymbal hit named crash or ride (its `cymbal` field)."""
     tm = TempoMap(r.tempo_map["anchors"])
     events = synth.truth_events(r.notes, r.tempo_map)
     # (sample, class) -> its rings, the longest first: a crash and a ride struck together are
@@ -347,6 +356,8 @@ def truth_events(r: synth.Rendered, rings: list[dict]) -> list[dict]:
         if not todo:
             continue
         g = todo.pop(0)
+        if e["class"] == "cymbal":  # the hit's piece (spec/FORMAT.md, `cymbal`)
+            e["cymbal"] = g["piece"]
         e["duration_samples"] = g["end_sample"] - e["sample"]
         beat = F(e["beat"][0]) + F(e["beat"][1], e["beat"][2])
         end, _ = tm.snap(g["end_sample"], 16)

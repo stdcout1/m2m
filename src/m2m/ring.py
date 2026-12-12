@@ -193,6 +193,9 @@ CRASH_DEFAULTS = {
     # a crash named by sustain alone holds only with at least this many of the four votes;
     # with fewer (decay alone: no kick, no room, not alone) it is a crash and a tap
     "hold_votes": 2,
+    # a hit named by sustain alone is named a crash only with this many votes (None: any; 2,
+    # as hold_votes: a crash that would not hold is named a ride, a tap on the ride's lane)
+    "name_votes": None,
     "ended_by": "crash",
     # 0.3.1's re-strike, off since 0.4.0 (a crash struck again is a crash by sustain): a ride
     # whose own level falls at most this much in decay_ms also ends a crash's ring
@@ -430,7 +433,8 @@ def crash_votes(
             "run": run,
             "votes": votes,
         }
-        cue["kind"] = "crash" if votes >= c["min_votes"] or sustains(cue, c) else "ride"
+        by_sustain = sustains(cue, c) and votes >= (c.get("name_votes") or 0)
+        cue["kind"] = "crash" if votes >= c["min_votes"] or by_sustain else "ride"
         out.append(cue)
     return out
 

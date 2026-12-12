@@ -418,6 +418,59 @@ def test_a_drum_charts_crash_holds_match_the_drum_parts_rings(tmp_path):
     assert cm.scored_families([(0, 1, "drums", "drums")]) is None
 
 
+def test_ring_truth_beside_the_truth_scores_tier_bs_crash_holds(tmp_path):
+    """Tier B's truths give no cymbal a length, so a drums chart's crash holds are unscored
+    there; track E's ring truth beside the case's truth (truth.rings.json) gives the truth's
+    cymbal events their rings (splitmetrics.with_ring_truth), and the crash holds are scored."""
+    events = kick_808_events()
+    crash = next(e for e in events if e["id"] == "crash0")
+    crash["duration_samples"] = 2 * SPB
+    crash["end_beat"] = fraction_to_beat(beat_to_fraction(crash["beat"]) + 2)
+    charts, inp, _ = run_split(tmp_path / "s", events, load_profile("split").select.params)
+    doc = split_doc(charts, inp)
+    pcm = "ab" * 32
+    sub_808 = [
+        {**e, "stem": "bass", "class": "note", "pitch_midi": 36}
+        for e in events
+        if e["class"] == "kick" and "end_beat" in e
+    ]
+    t_crash = {k: v for k, v in crash.items() if k not in ("duration_samples", "end_beat")}
+    t_crash["id"] = "t_crash"
+    truth = {
+        "audio": {**doc["audio"], "pcm_sha256": pcm},
+        "events": [*sub_808, t_crash],
+        "tempo_map": doc["tempo_map"],
+    }
+    case = tmp_path / "case"
+    case.mkdir()
+    # no ring truth: the truth as it is, the crash hold unscored
+    same, n = sm.with_ring_truth(truth, case)
+    assert same is truth and n == 0
+    assert sm.hold_scores(doc, truth)["drums"]["expert"]["holds_unscored"] == 1
+    rings = {"truth_pcm_sha256": pcm, "events": {"t_crash": {"duration_samples": 2 * SPB}}}
+    (case / sm.RING_TRUTH).write_text(json.dumps(rings))
+    ringed, n = sm.with_ring_truth(truth, case)
+    assert n == 1 and "duration_samples" not in t_crash  # the truth itself is not changed
+    row = sm.hold_scores(doc, ringed)["drums"]["expert"]
+    assert row["holds_unscored"] == 0 and row["hold_precision_10ms"] == 1.0
+    assert row["hold_spill"] < 0.01
+    # measured, and no crash ring in the song: the crash hold is scored, a false one
+    (case / sm.RING_TRUTH).write_text(json.dumps({**rings, "events": {}}))
+    empty, n = sm.with_ring_truth(truth, case)
+    row = sm.hold_scores(doc, empty)["drums"]["expert"]
+    assert n == 0 and row["holds_unscored"] == 0
+    assert row["hold_precision_10ms"] < 1.0 and row["hold_spill"] > 0.05
+    # written for other audio, or naming an event that is no drum cymbal: refused
+    (case / sm.RING_TRUTH).write_text(json.dumps({**rings, "truth_pcm_sha256": "cd" * 32}))
+    with pytest.raises(ValueError, match="other audio"):
+        sm.with_ring_truth(truth, case)
+    kick = next(e["id"] for e in sub_808)
+    bad = {**rings, "events": {kick: {"duration_samples": SPB}}}
+    (case / sm.RING_TRUTH).write_text(json.dumps(bad))
+    with pytest.raises(ValueError, match="no drum cymbal"):
+        sm.with_ring_truth(truth, case)
+
+
 def test_whole_song_charts_ignore_split_only_events(tmp_path):
     """Split-only events (a profile's split_only event backends) feed the instruments' charts
     only: the whole-song charts are heuristic_v1's own on `events`, as the profile without
