@@ -219,6 +219,136 @@ def test_mix_pool_divisors_per_part(runs, tmp_path):
     assert rep2["mix_pool"]["events_from_parts"]["guitar"] > 0
 
 
+def _beats(chart, by_id):
+    return {beat_to_fraction(by_id[n["event"]]["beat"]) for n in chart["notes"]}
+
+
+def _eighths(evs, stem):
+    return {
+        beat_to_fraction(e["beat"])
+        for e in evs
+        if e["stem"] == stem and beat_to_fraction(e["beat"]).denominator == 2
+    }
+
+
+def test_offbeat_max_keeps_a_sparse_parts_8ths(runs, tmp_path):
+    """`mix_pool_offbeat_max` (0.14.0): a part whose candidates between beats number more than
+    that share of the song's beats joins on beats alone; under it the charts are those without
+    the setting. The report gives the test."""
+    assert SplitSelector.defaults["mix_pool_offbeat_max"] == {}
+    drums, parts = layers()
+    by_id = {e["id"]: e for e in [*drums, *parts]}
+    base = dict(mix_pool="parts", mix_pool_divisors=[1, 2])
+    kept, _, rep = _run(tmp_path, "kept", **base, mix_pool_offbeat_max={"bass": 0.6})
+    assert kept == runs["parts"][0]
+    test = rep["mix_pool"]["offbeat"]["bass"]
+    assert test["between_beats"] == 32 and not test["beats_only"]
+    assert 0.4 < test["per_beat"] < 0.6 and test["max"] == 0.6
+    charts, _, rep = _run(tmp_path, "beats", **base, mix_pool_offbeat_max={"bass": 0.4})
+    assert rep["mix_pool"]["offbeat"]["bass"]["beats_only"]
+    bass = {e["id"] for e in parts if e["stem"] == "bass"}
+    named = set().union(*(_named(c) for c in _whole(charts).values())) & bass
+    assert named and {beat_to_fraction(by_id[i]["beat"]).denominator for i in named} == {1}
+    assert rep["mix_pool"]["events_from_parts"]["bass"] == 32
+    assert _parts(charts) == _parts(runs["default"][0])
+
+
+def test_offbeat_tiers_take_a_sparse_parts_8ths(tmp_path):
+    """`mix_pool_offbeat_tiers` (0.14.0): only those whole-song tiers take a position that a
+    kept part's 8ths alone offer; the others rank a position by its other events."""
+    drums, parts = layers()
+    alone = _eighths(parts, "bass")  # the bass's 8ths, with nothing else on them
+
+    def free(e):
+        return e["stem"] == "bass" or beat_to_fraction(e["beat"]) not in alone
+
+    drums, parts = [e for e in drums if free(e)], [e for e in parts if free(e)]
+    by_id = {e["id"]: e for e in [*drums, *parts]}
+    params = {**PARAMS, "mix_pool": "parts", "mix_pool_offbeat_max": {"bass": 0.6}}
+
+    def run(name, **over):
+        return _whole(run_split(tmp_path / name, drums, {**params, **over}, split_events=parts)[0])
+
+    whole, before = run("expert_only", mix_pool_offbeat_tiers=["expert"]), run("every")
+    assert whole["expert"] == before["expert"]
+    assert _beats(before["hard"], by_id) & alone  # without it, hard takes some
+    for tier in ("easy", "normal", "hard"):
+        assert not _beats(whole[tier], by_id) & alone, tier
+
+
+def test_tier_confidence_floors_the_positions_only_the_parts_offer(runs, tmp_path):
+    """`mix_pool_tier_confidence` (0.14.0): a whole-song tier named takes a position with no
+    lattice event only when a part's event there is at least that confident; the tiers above
+    it are unchanged."""
+    assert SplitSelector.defaults["mix_pool_tier_confidence"] == {}
+    drums, parts = layers()
+    by_id = {e["id"]: e for e in [*drums, *parts]}
+    lattice = {beat_to_fraction(e["beat"]) for e in drums}
+    before = _whole(runs["parts"][0])
+    assert _beats(before["normal"], by_id) - lattice
+    floor = {"easy": 1.01, "normal": 1.01}
+    charts, _, rep = _run(tmp_path, "floor", mix_pool="parts", mix_pool_tier_confidence=floor)
+    whole = _whole(charts)
+    for tier in ("easy", "normal"):
+        assert _beats(whole[tier], by_id) <= lattice, tier
+    for tier in ("hard", "expert"):
+        assert whole[tier] == before[tier], tier
+    assert rep["mix_pool"]["tier_confidence"] == floor
+    # 0.9 lets the confident guitar onsets (0.9) stay where the drums are not
+    charts, _, _ = _run(
+        tmp_path, "floor09", mix_pool="parts", mix_pool_tier_confidence={"normal": 0.9}
+    )
+    got = {
+        by_id[n["event"]]["stem"]
+        for n in _whole(charts)["normal"]["notes"]
+        if beat_to_fraction(by_id[n["event"]]["beat"]) not in lattice
+    }
+    assert got and all(
+        by_id[i]["confidence"] >= 0.9
+        for n in _whole(charts)["normal"]["notes"]
+        for i in [n["event"]]
+        if beat_to_fraction(by_id[i]["beat"]) not in lattice
+    )
+
+
+def test_gap_grid_lets_a_group_kept_off_the_grid_join(tmp_path):
+    """`mix_pool_gap_grid` (0.14.0): a close group whose kept onset is off the grid joins the
+    whole-song pool through its most confident on-grid member; without it the group is not
+    there. The parts' charts do not change."""
+    drums, parts = layers()
+    tm = TempoMap(tempo_map()["anchors"])
+    near = []
+    for e in parts:  # an on-grid onset 20 ms before each late guitar onset, less confident
+        if e["stem"] == "guitar" and not e["on_grid"] and e["confidence"] >= FLOOR:
+            s = tm.grid_sample(beat_to_fraction(e["beat"]))
+            near.append(
+                {**e, "id": e["id"] + "g", "sample": s, "raw_sample": s, "residual_samples": 0}
+                | {"on_grid": True, "confidence": 0.7}
+            )
+    assert near
+    every = sorted([*parts, *near], key=lambda e: (e["sample"], e["id"]))
+    ids = {e["id"] for e in near}
+    gap = dict(
+        mix_pool="parts",
+        time_basis="measured",
+        off_grid=["guitar"],
+        onset_gap_ms={"guitar": 35},
+        onset_gap_keep="confidence",
+    )
+
+    def run(name, **params):
+        charts, _, _ = run_split(
+            tmp_path / name, drums, {**PARAMS, **gap, **params}, split_events=every
+        )
+        return charts, set().union(*(_named(c) for c in _whole(charts).values()))
+
+    without, named = run("without")
+    assert not named & ids
+    charts, named = run("with", mix_pool_gap_grid=True)
+    assert named & ids
+    assert _parts(charts) == _parts(without)
+
+
 def test_mix_heuristic_changes_the_whole_song_charts_only(runs, tmp_path):
     """`mix_heuristic` goes over `heuristic` for the whole-song charts alone: a floor above
     every event's confidence empties them; the parts' charts stay; provenance records it."""
@@ -242,6 +372,16 @@ def test_mix_pool_is_lattice_or_parts(tmp_path):
         ("split_mix_parts", {"mix_pool_divisors": [1, 2]}),
         ("split_mix_parts16", {"mix_pool_divisors": {"bass": [1], "default": [1, 2, 4]}}),
         ("split_mix_floor03", {"mix_heuristic": {"min_confidence": 0.3}}),
+        (
+            "split_pool_sparse",
+            {
+                "mix_pool_divisors": [1, 2],
+                "mix_pool_offbeat_max": {"bass": 0.1},
+                "mix_pool_offbeat_tiers": ["hard", "expert"],
+                "mix_pool_gap_grid": True,
+                "mix_pool_tier_confidence": {"easy": 0.9, "normal": 0.9},
+            },
+        ),
     ],
 )
 def test_the_pool_profiles_are_split_with_their_option(name, over):
