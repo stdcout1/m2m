@@ -255,3 +255,86 @@ def test_build_bms_item(song_dir, tmp_path):
     assert evs[kick[2]]["attack_sample"] == 10
     missing = [n for n in a["notes"] if evs[n[2]]["keysound"] is None] if a["notes"] else []
     assert len(missing) == 1  # the scratch note on missing.wav: an event without a keysound
+
+
+def test_add_bms_one_song_per_team_in_hash_order(song_dir, tmp_path, monkeypatch):
+    import hashlib
+    import shutil
+
+    from m2m.human import build
+    from m2m.jsonio import write_json
+
+    monkeypatch.setattr(build, "splits", lambda: {"version": 2, "train": {}})
+    event = tmp_path / "event"
+    m2s = iter(["00000001", "00010000", "01000000", "00000100"])  # four different renders
+    for team in ("Team A", "Team B"):
+        for song in ("one", "two"):
+            d = event / team / song
+            d.mkdir(parents=True)
+            for f in song_dir.iterdir():
+                shutil.copy(f, d / f.name)
+            (d / "a.bms").write_text(chart_text(next(m2s)) + "#00211:" + "01" * 24 + "\n")
+    (event / "Team A" / "one" / "template").mkdir()  # a nested folder is part of its song
+    songs = sets.event_bms_songs(event, "ev")
+    keys = [s["key"] for s in songs]
+    assert keys == ["ev/Team A/one", "ev/Team A/two", "ev/Team B/one", "ev/Team B/two"]
+    out = tmp_path / "tier_h_bms"
+    write_json(
+        out / "index.json",
+        {"dataset": "tier_h_bms@0.1.0", "tier": "H", "convention": {"offset_ms": 0.0}, "items": []},
+    )
+    excluded = {"ev/Team B/one"}
+
+    def h(k):
+        return hashlib.sha256(k.encode()).hexdigest()
+
+    left = [k for k in keys if k not in excluded]
+    first = {t: min((k for k in left if k.split("/")[1] == t), key=h) for t in ("Team A", "Team B")}
+    want = sorted(first.values(), key=h)
+    for limit in (1, 2):
+        for p in out.iterdir():
+            if p.is_dir():
+                shutil.rmtree(p)
+        write_json(
+            out / "index.json",
+            {
+                "dataset": "tier_h_bms@0.1.0",
+                "tier": "H",
+                "convention": {"offset_ms": 0.0},
+                "items": [],
+            },
+        )
+        new = sets.add_bms(
+            songs,
+            out,
+            tmp_path / "ks",
+            "terms",
+            "ev",
+            limit,
+            excluded,
+            log=lambda *a: None,
+            workers=1,
+        )
+        got = sorted((c["song"] for c in new.values()), key=h)
+        assert got == want[:limit]
+        assert all(c["split"] == "heldout" for c in new.values())
+        index = read_json(out / "index.json")
+        assert len(index["items"]) == limit and index["additions"][-1]["items"] == limit
+        assert not any((tmp_path / "ks").iterdir())  # the keysound caches are gone
+
+
+def test_build_bms_item_with_an_undecodable_keysound(song_dir, tmp_path):
+    # A keysound file that exists but is not audio: silent, as a missing one, never a KeyError.
+    (song_dir / "broken.ogg").write_bytes(b"OggS not really an ogg file" * 8)
+    text = chart_text() + "#WAV06 broken.ogg\n#00101:0600\n" + "#00211:" + "01" * 24 + "\n"
+    (song_dir / "a.bms").write_text(text)
+    out = tmp_path / "tier_h_bms"
+    sets.build_bms(tmp_path, None, out, tmp_path / "cache", log=lambda *a: None, workers=2)
+    index = read_json(out / "index.json")
+    item = out / index["items"][0]["id"]
+    case, truth = read_json(item / "case.json"), read_json(item / "truth_render.json")
+    assert case["render"]["stats"]["keysounds_undecodable"] == 1
+    assert "broken.ogg" not in {k["name"] for k in truth["keysounds"]}
+    f = truth["event_fields"]
+    evs = [dict(zip(f, e, strict=True)) for e in truth["events"]]
+    assert any(e["wav"] == "06" and e["keysound"] is None for e in evs)

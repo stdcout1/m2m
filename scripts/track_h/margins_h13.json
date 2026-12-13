@@ -1,0 +1,36 @@
+{
+ "status": "PROPOSED by track H, 2026-12-13, from train spread only; keysound_precision_10ms fixed by the coordinator. The coordinator fixes the rest before the confirmatory run.",
+ "rule": "Per set, candidate minus default, paired by song, 95 % bootstrap interval (m2m.metrics.bootstrap_ci, seed 0). A gate is lost when the interval's lower bound is below `limit` for a rising measure, or its upper bound above `limit` for a falling one (search_table.py --margins).",
+ "candidate": "split_pool_sparse (C's e90_n80 over split 0.14.0). Train spread from shared/results/C/scorecard/search/c30_floor/ (BMS 51, osu! 60, StepMania 33 songs) and shared/results/H/scorecard/tier_h_ch/20261213T085058Z_344aa84.json (Clone Hero 40)",
+ "gates": {
+  "keysound_precision_10ms": {
+   "limit": -0.005,
+   "fixed": "the coordinator, 2026-12-13"
+  },
+  "flam_rate (whole)": {
+   "limit": 0.1,
+   "unit": "flammed notes per 100 notes, mean over the four tiers",
+   "why": "About one more flammed note per three-minute song in an average tier: 0.1 per 100 notes, and the train tiers average 3.3 onsets a second (easy 1.8 to expert 4.4), so 600 onsets and somewhat more notes. Each flam is a doubled hit a player feels; about one a song is where a player starts to notice. Defaults 0.012 (Clone Hero) to 0.079 (StepMania); train change -0.0002 to -0.0015, per-song SD at most 0.009, so the 95 % half-width at 30 songs is about 0.003: the margin is far outside the noise."
+  },
+  "gap_violations_per_min (whole)": {
+   "limit": 0.25,
+   "unit": "osu!mania ranking-criteria gap guideline violations per minute, mean over the tiers",
+   "why": "One more violation per four minutes, about one a song: an awkward gap a player meets once a song. Defaults 0.03 (Clone Hero) to 0.28 a minute; no song changed on train in any set (SD 0)."
+  },
+  "hard_ok (whole)": {
+   "limit": 0.0,
+   "unit": "per song, the share of its whole-song tiers with none of the five hard limits broken",
+   "why": "A hard violation is unplayable, and a player notices every one. Zero margin: one new violation in one tier of one song puts the lower bound below zero and fails. Default and candidate break none on any train song of the four sets."
+  },
+  "tier_order_ok": {
+   "limit": -0.1,
+   "unit": "share of songs whose tiers rise in onset rate and star rating, no step above the human ladders' 90th percentile",
+   "why": "A broken ladder is noticed by a player who climbs that song's tiers. -0.10 lets one net song lose its order in 30 to 40 songs, or two in 60, and fails on more, about 3 % of songs. Bootstrap lower bounds when k songs lose and none gain: 33 songs k=1 -0.091, k=2 -0.152; 40 songs k=2 -0.125; 60 songs k=2 -0.083, k=3 -0.117. Train change +0.03 to +0.07, per-song SD 0.17 to 0.36 (a 0/1 check). Not computed for Clone Hero (no whole-song ladder there)."
+  },
+  "keysound_timing_p95_ms": {
+   "limit": 1.0,
+   "unit": "ms, BMS: per tier the 95th percentile of |our onset - its matched keysound attack| (pairs within 50 ms), mean over the tiers",
+   "why": "1 ms is a fifth of the default p95 (5.2 ms) and far inside the tightest judgement windows (about 16 to 20 ms) and the few milliseconds of offset a trained player can hear. Train: +0.014 [-0.028, +0.076] ms, per-song SD 0.21 ms (half-width about 0.06 ms at 60 songs)."
+  }
+ }
+}

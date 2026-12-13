@@ -175,6 +175,7 @@ OSU_GENRES = {
     "496274c1": "pop",
     "ef2f1dac": "rock",
     "c85b0510": "hip hop",
+    "0cccb0b8": "fresh (H13)",
 }
 OSU_MIN_AUDIO_S = 90.0
 OSU_MIN_CHARTS = 2
@@ -225,18 +226,31 @@ def _osu_blind(charts: list, set_hash: str) -> list:
     ]
 
 
-def build_osu(root: Path, out: Path, cache: Path, per_genre: int, log=print) -> dict:
+def build_osu(
+    root: Path,
+    out: Path,
+    cache: Path,
+    per_genre: int,
+    log=print,
+    quota: dict[str, int] | None = None,
+    exclude_audio: frozenset[str] = frozenset(),
+) -> dict:
     """tier_h_osu: the first `per_genre` usable songs of each genre in hash order (a song is
     usable with at least 90 s of audio), 60 s excerpts. Items already built are kept as they
-    are, so a larger `per_genre` adds a batch. The convention (the human onsets' lag against
-    our envelope) is measured on the train songs over the excerpts. Logs counts only."""
+    are, so a larger `per_genre` adds a batch. `quota` gives a search folder its own count (a
+    fresh download, H13); `exclude_audio` leaves out songs by their audio's sha256 (the same
+    song in another set). The convention (the human onsets' lag against our envelope) is
+    measured on the train songs over the excerpts. Logs counts only."""
     cands = osu_candidates(root, log)
     tmp = cache / "osu_audio"
     tmp.mkdir(parents=True, exist_ok=True)
     chosen: dict[str, list] = {}
     for c in cands:
         got = chosen.setdefault(c["genre"], [])
-        if len(got) >= per_genre:
+        if len(got) >= (quota or {}).get(c["folder"], per_genre):
+            continue
+        if c["audio_sha"] in exclude_audio:
+            c["skip"] = "same song in another set"
             continue
         src = tmp / f"{c['audio_sha'][:16]}{c['audio_ext']}"
         if not src.exists():
@@ -273,11 +287,14 @@ def build_osu(root: Path, out: Path, cache: Path, per_genre: int, log=print) -> 
         for g, v in chosen.items()
     }
     cases = {}
+    known = _known_pcm(out, old) if old else {}
+    new: list[str] = []
     for c in every:
         iid = build.item_id("osu", c["song_key"])
         if (out / iid / "case.json").exists() and (out / iid / "human.json").exists():
             cases[iid] = read_json(out / iid / "case.json")
             continue
+        new.append(iid)
         pcm, _sr, _meta = build.decode(c["src"], cache / "decoded")
         cases[iid] = build.write_item(
             out / iid,
@@ -294,16 +311,34 @@ def build_osu(root: Path, out: Path, cache: Path, per_genre: int, log=print) -> 
             extra={"genre": c["genre"], "folder": c["folder"], "modes": ["mania-4k"]},
         )
         del pcm
+        if _drop_duplicate(out, iid, cases[iid], known, log):
+            del cases[iid]
+            new.remove(iid)
+    additions = old.get("additions", []) if old else []
+    if old and new:
+        additions = [
+            *additions,
+            {
+                "source": f"osu! search folders {sorted(quota or {})}, the human's download",
+                "items": len(new),
+                "split": dict(Counter(cases[i]["split"] for i in new)),
+                "rule": "the first usable songs of each folder in hash order of their keys, "
+                "up to its quota",
+                "builder_version": build.BUILDER_VERSION,
+            },
+        ]
     build.write_index(
         out,
         OSU_DATASET,
         cases,
         {
+            **({"split": SPLIT_META, "additions": additions} if old else {}),
             "convention": conv,
             "convention_per_genre": per_genre_lag,
             "source": "osu! ranked mania 4K, the human's download (osu-collect 0.6.1)",
             "builder_version": build.BUILDER_VERSION,
             "per_genre": per_genre,
+            **({"quota": quota} if quota else {}),
             "genres": {iid: v["genre"] for iid, v in cases.items()},
         },
     )
@@ -408,7 +443,7 @@ def bms_song(d: Path, origin: str, cache: Path, workers: int = 6) -> dict:
     r = render.render(parsed[ref][1], src, cache, workers=workers)
     sr = r.sample_rate
     at = Counter((ev.sample, render.name_key(ev.written)) for ev in r.events)
-    sounding = Counter(ev.sample for ev in r.events if ev.keysound is not None)
+    sounding = Counter(ev.sample for ev in r.events if ev.keysound in r.keysounds)
     names_at: dict[str, list[int]] = {}
     for ev in r.events:
         names_at.setdefault(render.name_key(ev.written), []).append(ev.sample)
@@ -489,13 +524,15 @@ def truth_render(r, charts: list, start: int, n: int, ref_file: str) -> dict:
 
     sr = r.sample_rate
     evs = [ev for ev in r.events if start <= ev.sample < start + n]
-    names = sorted({ev.keysound for ev in evs if ev.keysound})
+    # A keysound file that exists but cannot be decoded is silent, as a missing one: the render
+    # keeps its name on the event but has no Keysound for it.
+    names = sorted({ev.keysound for ev in evs if ev.keysound in r.keysounds})
     kidx = {k: i for i, k in enumerate(names)}
     by_key: dict[tuple, list[int]] = {}
     first_at: dict[int, int] = {}  # sample -> the sounding event with the earliest attack
     for i, ev in enumerate(evs):
         by_key.setdefault((ev.sample, render.name_key(ev.written)), []).append(i)
-        if ev.keysound is not None:
+        if ev.keysound in r.keysounds:
             j = first_at.get(ev.sample)
             a = ev.attack if ev.attack is not None else ev.end
             if j is None or a < (evs[j].attack if evs[j].attack is not None else evs[j].end):
@@ -574,6 +611,92 @@ def truth_render(r, charts: list, start: int, n: int, ref_file: str) -> dict:
     }
 
 
+def _bms_item(
+    song: dict, res: dict, out: Path, commit: str | None, log=print
+) -> tuple[str, dict, float | None] | None:
+    """One BMS item from a rendered song (`bms_song`): human.json, the excerpt, truth_render.json
+    and case.json. None when no chart is usable. Returns (item id, case, measured lag)."""
+    from m2m import audio as audio_io
+    from m2m.jsonio import sha256_json, write_json
+
+    key, d = song["key"], song["dir"]
+    if not res["parsed"]:
+        log(f"{key[:48]:48s} skipped: no chart with notes")
+        return None
+    r, rows = res["render"], res["rows"]
+    charts = _unique_ids(
+        [s.chart for (f, s), row in zip(res["parsed"], rows, strict=True) if row["included"]]
+    )
+    if not charts:
+        log(f"{key[:48]:48s} skipped: no chart sounds in the render")
+        return None
+    lag = build.song_offset_ms(r.pcm, r.sample_rate, charts)
+    lag_attack = attack_lag_ms(r, charts)
+    ref_file = res["parsed"][res["reference"]][0].name
+    inputs = {f.name: sha256_file(f) for f, _ in res["parsed"]}
+    inputs.update({x["file"]: sha256_file(d / x["file"]) for x in res["skipped"]})
+    inputs["keysounds (sha256 of name -> sha256)"] = sha256_json(
+        {k: v.sha256 for k, v in sorted(r.keysounds.items())}
+    )
+    if song["origin"] == "bemuse":
+        inputs["assets/metadata.json"] = sha256_file(d / "assets" / "metadata.json")
+        terms = BMS_TERMS_BEMUSE.format(commit=commit)
+        notes_text = {"readme": _short_text(d / "README.md")}
+    elif song["origin"] == "serenity":
+        terms = BMS_TERMS_SERENITY
+        notes_text = {"credits": _short_text(d / "credits.txt")}
+    else:
+        terms = song["terms"]
+        notes_text = {"event": song.get("event"), "team": song.get("team")}
+    iid = build.item_id("bms", key)
+    case = build.write_item(
+        out / iid,
+        dataset=BMS_DATASET,
+        source="bms",
+        song_key=key,
+        pcm=r.pcm,
+        sample_rate=r.sample_rate,
+        charts=charts,
+        offset_ms=0.0,
+        song_offset=lag,
+        terms=terms,
+        inputs=inputs,
+        extra={
+            "origin": song["origin"],
+            "folder": d.name,
+            "bemuse_commit": commit if song["origin"] == "bemuse" else None,
+            "song_measured_lag_attack_ms": lag_attack,
+            "convention_note": "a render is exact: offset 0 by construction; "
+            "song_measured_lag_ms is a check, never applied",
+            "render": {
+                **r.rules(),
+                "reference_chart": ref_file,
+                "gain": r.gain,
+                "num_samples": int(r.pcm.shape[0]),
+                "stats": r.stats,
+            },
+            "charts_checked": rows,
+            "include_min": BMS_INCLUDE_MIN,
+            "skipped_files": res["skipped"],
+            **notes_text,
+        },
+    )
+    ex = case["excerpt"]
+    truth = truth_render(r, charts, ex["start_sample"], ex["num_samples"], ref_file)
+    truth["pcm_sha256"] = audio_io.pcm_sha256(
+        r.pcm[ex["start_sample"] : ex["start_sample"] + ex["num_samples"]]
+    )
+    write_json(out / iid / "truth_render.json", truth)
+    excl = [x["file"] for x in rows if not x["included"]]
+    log(
+        f"{key[:48]:48s} {case['split']:7s} {len(charts):2d} charts"
+        f" (-{len(excl)}) sr {r.sample_rate} lag {lag if lag is None else round(lag, 2)}"
+        f" attack-lag {lag_attack if lag_attack is None else round(lag_attack, 2)}"
+        f" missing {r.stats['names_missing']} resampled {r.stats['keysounds_resampled']}"
+    )
+    return iid, case, lag
+
+
 def build_bms(
     serenity_raw: Path | None,
     bemuse_raw: Path | None,
@@ -582,87 +705,16 @@ def build_bms(
     log=print,
     workers: int = 6,
 ) -> dict:
-    from m2m import audio as audio_io
-    from m2m.jsonio import sha256_json, write_json
-
     commit = git_head(bemuse_raw) if bemuse_raw is not None else None
     cases, lags = {}, {}
     for song in bms_songs(serenity_raw, bemuse_raw):
-        key, d = song["key"], song["dir"]
-        res = bms_song(d, song["origin"], cache, workers=workers)
-        if not res["parsed"]:
-            log(f"{key[:48]:48s} skipped: no chart with notes")
+        res = bms_song(song["dir"], song["origin"], cache, workers=workers)
+        got = _bms_item(song, res, out, commit, log)
+        if got is None:
             continue
-        r, rows = res["render"], res["rows"]
-        charts = _unique_ids(
-            [s.chart for (f, s), row in zip(res["parsed"], rows, strict=True) if row["included"]]
-        )
-        if not charts:
-            log(f"{key[:48]:48s} skipped: no chart sounds in the render")
-            continue
-        lag = build.song_offset_ms(r.pcm, r.sample_rate, charts)
-        lags[key] = lag
-        lag_attack = attack_lag_ms(r, charts)
-        ref_file = res["parsed"][res["reference"]][0].name
-        inputs = {f.name: sha256_file(f) for f, _ in res["parsed"]}
-        inputs.update({x["file"]: sha256_file(d / x["file"]) for x in res["skipped"]})
-        inputs["keysounds (sha256 of name -> sha256)"] = sha256_json(
-            {k: v.sha256 for k, v in sorted(r.keysounds.items())}
-        )
-        if song["origin"] == "bemuse":
-            inputs["assets/metadata.json"] = sha256_file(d / "assets" / "metadata.json")
-            terms = BMS_TERMS_BEMUSE.format(commit=commit)
-            notes_text = {"readme": _short_text(d / "README.md")}
-        else:
-            terms = BMS_TERMS_SERENITY
-            notes_text = {"credits": _short_text(d / "credits.txt")}
-        iid = build.item_id("bms", key)
-        case = build.write_item(
-            out / iid,
-            dataset=BMS_DATASET,
-            source="bms",
-            song_key=key,
-            pcm=r.pcm,
-            sample_rate=r.sample_rate,
-            charts=charts,
-            offset_ms=0.0,
-            song_offset=lag,
-            terms=terms,
-            inputs=inputs,
-            extra={
-                "origin": song["origin"],
-                "folder": d.name,
-                "bemuse_commit": commit if song["origin"] == "bemuse" else None,
-                "song_measured_lag_attack_ms": lag_attack,
-                "convention_note": "a render is exact: offset 0 by construction; "
-                "song_measured_lag_ms is a check, never applied",
-                "render": {
-                    **r.rules(),
-                    "reference_chart": ref_file,
-                    "gain": r.gain,
-                    "num_samples": int(r.pcm.shape[0]),
-                    "stats": r.stats,
-                },
-                "charts_checked": rows,
-                "include_min": BMS_INCLUDE_MIN,
-                "skipped_files": res["skipped"],
-                **notes_text,
-            },
-        )
-        ex = case["excerpt"]
-        truth = truth_render(r, charts, ex["start_sample"], ex["num_samples"], ref_file)
-        truth["pcm_sha256"] = audio_io.pcm_sha256(
-            r.pcm[ex["start_sample"] : ex["start_sample"] + ex["num_samples"]]
-        )
-        write_json(out / iid / "truth_render.json", truth)
+        iid, case, lag = got
         cases[iid] = case
-        excl = [x["file"] for x in rows if not x["included"]]
-        log(
-            f"{key[:48]:48s} {case['split']:7s} {len(charts):2d} charts"
-            f" (-{len(excl)}) sr {r.sample_rate} lag {lag if lag is None else round(lag, 2)}"
-            f" attack-lag {lag_attack if lag_attack is None else round(lag_attack, 2)}"
-            f" missing {r.stats['names_missing']} resampled {r.stats['keysounds_resampled']}"
-        )
+        lags[song["key"]] = lag
     conv_keys = set(build.convention_keys("bms", list(lags)))
     measured = build.convention([v for k, v in lags.items() if k in conv_keys])
     build.write_index(
@@ -1112,19 +1164,50 @@ def add_ch(raw: Path, out: Path, cache: Path, log=print) -> dict:
     return new
 
 
+def pack_sm_songs(raw: Path, modes: tuple[str, ...] = ("dance-single",)) -> list[dict]:
+    """Song folders of StepMania packs under `raw` (`raw/<pack>/<song>/`): the `.ssc` if there is
+    one, else the `.sm`. Key `<pack>/<song>`, so songs of different packs never share one."""
+    songs = []
+    for d in sorted({f.parent for f in raw.rglob("*") if f.suffix.lower() in (".ssc", ".sm")}):
+        files = sorted(d.glob("*.ssc")) or sorted(d.glob("*.sm"))
+        if not files:
+            continue
+        charts = [c for c in simfile.read(files[0]) if c.mode in modes and c.notes]
+        if not charts:
+            continue
+        audio = d / charts[0].audio[0] if charts[0].audio else None
+        if audio is None or not audio.exists():
+            continue
+        key = "/".join(d.relative_to(raw).parts)
+        songs.append({"key": key, "ssc": files[0], "audio": audio, "charts": charts})
+    return songs
+
+
 def add_serenity_sm(
-    raw: Path, out: Path, cache: Path, terms: str, source: str, log=print, modes=("dance-single",)
+    raw: Path,
+    out: Path,
+    cache: Path,
+    terms: str,
+    source: str,
+    log=print,
+    modes=("dance-single",),
+    songs: list[dict] | None = None,
+    exclude: set[str] = frozenset(),
 ) -> dict:
-    """Add the StepMania songs under `raw` (song folders with `.ssc` and audio) to tier_h_sm with
-    the set's frozen convention; songs already there, or with the same audio as one, are left
-    out. `terms` and `source` describe where `raw` came from."""
+    """Add StepMania songs to tier_h_sm with the set's frozen convention: `songs` (default: the
+    Serenity song folders under `raw`), less the keys in `exclude` (duplicates found by
+    scripts/track_h/fresh_dedupe.py); songs already there, or with the same audio as one, are
+    left out. `terms` and `source` describe where `raw` came from."""
     index = read_json(out / "index.json")
     have = {it["id"] for it in index["items"]}
     known = _known_pcm(out, index)
     conv = index["convention"]
     new: dict[str, dict] = {}
-    for s in serenity_sm_songs(raw, modes):
+    for s in songs if songs is not None else serenity_sm_songs(raw, modes):
         iid = build.item_id("sm", s["key"])
+        if s["key"] in exclude:
+            log(f"{iid}: a duplicate (fresh_dedupe); left out")
+            continue
         if iid in have or iid in new:
             log(f"{s['key'][:40]}: already in the set")
             continue
@@ -1158,6 +1241,103 @@ def add_serenity_sm(
             "source": source,
             "items": len(new),
             "split": "heldout",
+            "builder_version": build.BUILDER_VERSION,
+        },
+    )
+    return new
+
+
+BMS_SP_MODES = ("bms-5k", "bms-7k")  # the scorecard's (m2m.scorecard.run.SET_MODES)
+
+
+def event_bms_songs(event: Path, prefix: str) -> list[dict]:
+    """A BMS event's songs: each folder `event/<team>/<song>/` with charts in it (a nested
+    folder of a song, such as a template or an unplaced difference, is part of that song, not
+    one of its own). Key `<prefix>/<team>/<song>`."""
+    songs = []
+    for team in sorted(p for p in event.iterdir() if p.is_dir()):
+        for d in sorted(p for p in team.iterdir() if p.is_dir()):
+            if any(f.is_file() and f.suffix.lower() in BMS_EXTS for f in d.iterdir()):
+                key = f"{prefix}/{team.name}/{d.name}"
+                songs.append({"key": key, "dir": d, "origin": prefix, "team": team.name})
+    return songs
+
+
+def _hash_order(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def add_bms(
+    songs: list[dict],
+    out: Path,
+    tmp_root: Path,
+    terms: str,
+    source: str,
+    limit: int,
+    exclude: set[str] = frozenset(),
+    log=print,
+    workers: int = 6,
+) -> dict:
+    """Add up to `limit` songs of a BMS event to tier_h_bms, one per team. The order is fixed
+    before anything is rendered and reads no content: teams by the hash of their first song's
+    key, and within a team its songs by the hash of their keys; a team gives its first song with
+    a single-play chart that passes the render check (`BMS_INCLUDE_MIN`). Songs in `exclude`
+    (terms, duplicates) are skipped. Each song renders from a temporary keysound cache under
+    `tmp_root`, deleted after the song, so the set grows by its items alone. Their split is
+    `build.split_of`'s: held out, as they are new."""
+    import shutil
+    import tempfile
+
+    index = read_json(out / "index.json")
+    have = {it["id"] for it in index["items"]}
+    known = _known_pcm(out, index)
+    teams: dict[str, list[dict]] = {}
+    for s in songs:
+        if s["key"] not in exclude:
+            teams.setdefault(s["team"], []).append({**s, "terms": terms, "event": source})
+    for v in teams.values():
+        v.sort(key=lambda s: _hash_order(s["key"]))
+    order = sorted(teams, key=lambda team: _hash_order(teams[team][0]["key"]))
+    new: dict[str, dict] = {}
+    tried = 0
+    for team in order:
+        if len(new) >= limit:
+            break
+        for s in teams[team]:
+            iid = build.item_id("bms", s["key"])
+            if iid in have:
+                break
+            tried += 1
+            tmp_root.mkdir(parents=True, exist_ok=True)
+            cache = Path(tempfile.mkdtemp(prefix="keysounds-", dir=tmp_root))
+            try:
+                res = bms_song(s["dir"], s["origin"], cache, workers=workers)
+                got = _bms_item(s, res, out, None, log) if res["parsed"] else None
+            finally:
+                shutil.rmtree(cache, ignore_errors=True)
+            if got is None:
+                continue
+            iid, case, _lag = got
+            human = read_json(out / iid / "human.json")
+            if not any(c["mode"] in BMS_SP_MODES for c in human["charts"]):
+                shutil.rmtree(out / iid)
+                log(f"{iid}: no single-play chart passed the render check; next song")
+                continue
+            if _drop_duplicate(out, iid, case, known, log):
+                continue
+            known[case["source_pcm_sha256"]] = iid
+            new[iid] = case
+            break
+    log(f"{len(new)} songs added from {len(order)} teams ({tried} songs rendered)")
+    _add_to_index(
+        out,
+        index,
+        new,
+        {
+            "source": source,
+            "items": len(new),
+            "split": "heldout",
+            "rule": "one song per team, teams and songs in hash order of their keys",
             "builder_version": build.BUILDER_VERSION,
         },
     )
