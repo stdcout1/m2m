@@ -83,7 +83,9 @@ In all, 376 MB downloaded, far below the 5 GB limit. Sources, requests and terms
 - one song per lock hold, with a 30 s pause after each separation;
 - at least 3 GB free before each song.
 
-Started 2026-12-13, after this commit.
+Started 2026-12-13 (00:56 UTC). The first two songs finished cleanly: ok, about 8 minutes
+each (separation 7.5), complete work dirs with no empty file. The other 28 follow, about 4
+hours in all; the queue owns no other work.
 
 ### Questions for the coordinator
 
