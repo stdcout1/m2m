@@ -1220,3 +1220,36 @@ gaps.
   - Coordinator's decision: `onset_gap_keep` becomes per part, with vocals on `first` + `merge`
     and piano and guitar on `confidence`. On train it gave +0.006 at 50 ms and +0.005 by name
     (clear), flams 0, and 5 and 10 ms unchanged.
+
+## Version 2: the trimmed pool goes in; clip 5 to be restored; fresh held-out sets (2026-12-12)
+
+- **Track C's diagnosis** (C.md, version 11). The pool's stray notes are bass and vocal 8ths,
+  from spurious onsets in a few songs; confidence and tier do not explain them. Knobs (split_v1
+  0.13.2): `mix_pool_divisors` and `onset_gap_keep` per part. Vocals keep the first onset of a
+  close group.
+- **Track H's second look** (H.md, H11), by the rule fixed in advance:
+  - `mix_b_beats` (bass on beats only) loses no gate held out;
+  - closeness at 50 ms: osu! +0.044, BMS +0.038 (both clear), StepMania +0.002;
+  - overall gains on all three sets;
+  - the BMS keysound gate passes by 0.0002, but easy and normal still lose 0.005 to 0.006 at
+    10 ms per tier, mostly in one song.
+- **The human's answers:**
+  - "All tiers now, trim later": the trimmed pool goes into `split` at every tier (C30, part 1).
+  - On clip 5: "yea seconds 4 - 8 have noticabbly less notes. Fix it but dont comprimise the
+    others." The trimmed chart still has far more notes in that window than the default before
+    it (85 positions against 56, and 93 heard), so it goes in now. Track C designs the fix on
+    train (C30, part 2):
+    - a rule that keeps real off-beat part onsets, for example with support from the full mix's
+      lattice;
+    - easy and normal kept within 0.001 of the keysound precision per tier;
+    - clips 6 and 7 keep every approved position.
+
+    The fix goes in after the human's ear and a confirmatory look at fresh held-out songs.
+- **The held-out songs have been looked at twice, so they join train.**
+  - For the next confirmatory look, H sized fresh sets from the songs' own spread (80 % power):
+    osu! 40, BMS 60, StepMania 30, Clone Hero 30.
+  - Track H fetches BMS, StepMania and Clone Hero within each source's terms (H12); osu! is the
+    human's to download.
+  - Nobody looks at the fresh songs before that run.
+  - H's advice is noted for the next gate: a margin fixed in advance, so the gate measures size,
+    not the number of songs.
