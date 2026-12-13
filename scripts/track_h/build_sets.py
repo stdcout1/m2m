@@ -9,7 +9,8 @@ Split version 2 (H12; m2m.human.build.split_of, src/m2m/human/splits.json):
   build_sets.py sm-add RAW COMMIT  # Serenity song folders from branch v3.5 at COMMIT, held out
   build_sets.py sm-pack-add RAW    # StepMania packs the human downloaded (RAW/<pack>/<song>/)
   build_sets.py bms-add RAW N      # a BMS event the human downloaded: N songs, one per team
-Both read shared/results/H/fresh/dedupe_<set>.json (fresh_dedupe.py) and leave its keys out.
+  build_sets.py osu-add FOLDER N   # a fresh osu! search (datasets/osu/search-FOLDER): N songs
+All read shared/results/H/fresh/dedupe_<set>.json (fresh_dedupe.py) and leave its keys out.
 """
 
 import json
@@ -74,6 +75,23 @@ def main() -> None:
         out = SHARED / "datasets" / "tier_h_osu"
         sets.build_osu(
             SHARED / "datasets" / "osu", out, SHARED / "cache" / "track_h" / "osu", per_genre
+        )
+    elif which == "osu-add":
+        # A fresh search folder (H13): its own quota, the other genres as built; songs held
+        # elsewhere (fresh_dedupe.py osu) left out by their audio hash.
+        folder, n = sys.argv[2], int(sys.argv[3])
+        out = SHARED / "datasets" / "tier_h_osu"
+        per_genre = json.loads((out / "index.json").read_text(encoding="utf-8"))["per_genre"]
+        left = json.loads((FRESH / "dedupe_osu.json").read_text(encoding="utf-8"))[
+            "left_out_audio_sha256"
+        ]
+        sets.build_osu(
+            SHARED / "datasets" / "osu",
+            out,
+            SHARED / "cache" / "track_h" / "osu",
+            per_genre,
+            quota={folder: n},
+            exclude_audio=frozenset(left),
         )
     elif which == "resplit":
         for name in ("sm", "bms", "ch", "osu"):

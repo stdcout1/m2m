@@ -175,6 +175,7 @@ OSU_GENRES = {
     "496274c1": "pop",
     "ef2f1dac": "rock",
     "c85b0510": "hip hop",
+    "0cccb0b8": "fresh (H13)",
 }
 OSU_MIN_AUDIO_S = 90.0
 OSU_MIN_CHARTS = 2
@@ -225,18 +226,31 @@ def _osu_blind(charts: list, set_hash: str) -> list:
     ]
 
 
-def build_osu(root: Path, out: Path, cache: Path, per_genre: int, log=print) -> dict:
+def build_osu(
+    root: Path,
+    out: Path,
+    cache: Path,
+    per_genre: int,
+    log=print,
+    quota: dict[str, int] | None = None,
+    exclude_audio: frozenset[str] = frozenset(),
+) -> dict:
     """tier_h_osu: the first `per_genre` usable songs of each genre in hash order (a song is
     usable with at least 90 s of audio), 60 s excerpts. Items already built are kept as they
-    are, so a larger `per_genre` adds a batch. The convention (the human onsets' lag against
-    our envelope) is measured on the train songs over the excerpts. Logs counts only."""
+    are, so a larger `per_genre` adds a batch. `quota` gives a search folder its own count (a
+    fresh download, H13); `exclude_audio` leaves out songs by their audio's sha256 (the same
+    song in another set). The convention (the human onsets' lag against our envelope) is
+    measured on the train songs over the excerpts. Logs counts only."""
     cands = osu_candidates(root, log)
     tmp = cache / "osu_audio"
     tmp.mkdir(parents=True, exist_ok=True)
     chosen: dict[str, list] = {}
     for c in cands:
         got = chosen.setdefault(c["genre"], [])
-        if len(got) >= per_genre:
+        if len(got) >= (quota or {}).get(c["folder"], per_genre):
+            continue
+        if c["audio_sha"] in exclude_audio:
+            c["skip"] = "same song in another set"
             continue
         src = tmp / f"{c['audio_sha'][:16]}{c['audio_ext']}"
         if not src.exists():
@@ -273,11 +287,14 @@ def build_osu(root: Path, out: Path, cache: Path, per_genre: int, log=print) -> 
         for g, v in chosen.items()
     }
     cases = {}
+    known = _known_pcm(out, old) if old else {}
+    new: list[str] = []
     for c in every:
         iid = build.item_id("osu", c["song_key"])
         if (out / iid / "case.json").exists() and (out / iid / "human.json").exists():
             cases[iid] = read_json(out / iid / "case.json")
             continue
+        new.append(iid)
         pcm, _sr, _meta = build.decode(c["src"], cache / "decoded")
         cases[iid] = build.write_item(
             out / iid,
@@ -294,16 +311,34 @@ def build_osu(root: Path, out: Path, cache: Path, per_genre: int, log=print) -> 
             extra={"genre": c["genre"], "folder": c["folder"], "modes": ["mania-4k"]},
         )
         del pcm
+        if _drop_duplicate(out, iid, cases[iid], known, log):
+            del cases[iid]
+            new.remove(iid)
+    additions = old.get("additions", []) if old else []
+    if old and new:
+        additions = [
+            *additions,
+            {
+                "source": f"osu! search folders {sorted(quota or {})}, the human's download",
+                "items": len(new),
+                "split": dict(Counter(cases[i]["split"] for i in new)),
+                "rule": "the first usable songs of each folder in hash order of their keys, "
+                "up to its quota",
+                "builder_version": build.BUILDER_VERSION,
+            },
+        ]
     build.write_index(
         out,
         OSU_DATASET,
         cases,
         {
+            **({"split": SPLIT_META, "additions": additions} if old else {}),
             "convention": conv,
             "convention_per_genre": per_genre_lag,
             "source": "osu! ranked mania 4K, the human's download (osu-collect 0.6.1)",
             "builder_version": build.BUILDER_VERSION,
             "per_genre": per_genre,
+            **({"quota": quota} if quota else {}),
             "genres": {iid: v["genre"] for iid, v in cases.items()},
         },
     )
