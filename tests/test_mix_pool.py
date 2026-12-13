@@ -379,7 +379,7 @@ def test_mix_pool_is_lattice_or_parts(tmp_path):
                 "mix_pool_offbeat_max": {"bass": 0.1},
                 "mix_pool_offbeat_tiers": ["hard", "expert"],
                 "mix_pool_gap_grid": True,
-                "mix_pool_tier_confidence": {"easy": 0.9, "normal": 0.9},
+                "mix_pool_tier_confidence": {"easy": 0.9, "normal": 0.8},
             },
         ),
     ],

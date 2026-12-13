@@ -108,7 +108,7 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
      than that share of the song's beats, the part joins on beats alone. A part that plays
      most 8ths is a pulse the drums already carry; one that plays few is syncopating. On the
      BMS train songs every chosen 8th of a bass under 0.1 per beat was within 50 ms of a
-     keysound; above it 14 % (0.1 to 0.2) to 20 % (0.6 and more) were not.
+     keysound; above it, 9 to 20 % per band were not (docs/tracks/C.md, "Version 13").
      `mix_pool_offbeat_tiers`: the whole-song tiers that take a kept part's onsets between
      beats; the others (heuristic_v1's `part_offbeat: false`) set those events aside: a
      position they alone offer is not taken, and one they share is ranked by its other events.
