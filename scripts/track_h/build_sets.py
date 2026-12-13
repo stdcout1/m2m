@@ -7,14 +7,38 @@ Split version 2 (H12; m2m.human.build.split_of, src/m2m/human/splits.json):
   build_sets.py resplit            # every set's items take the registry's split
   build_sets.py ch-add RAW         # a new Chorus Encore download (shared/datasets/RAW), held out
   build_sets.py sm-add RAW COMMIT  # Serenity song folders from branch v3.5 at COMMIT, held out
+  build_sets.py sm-pack-add RAW    # StepMania packs the human downloaded (RAW/<pack>/<song>/)
+  build_sets.py bms-add RAW N      # a BMS event the human downloaded: N songs, one per team
+Both read shared/results/H/fresh/dedupe_<set>.json (fresh_dedupe.py) and leave its keys out.
 """
 
+import json
 import sys
 from pathlib import Path
 
 from m2m.human import sets
 
 SHARED = Path(__file__).resolve().parents[2] / "shared"
+FRESH = SHARED / "results" / "H" / "fresh"
+SM_PACK_TERMS = (
+    "StepMania pack downloaded by the human (2026-12-13, H13) into shared/datasets/{raw}: the "
+    "pack carries no readme or licence. Music copyrighted by its artists: local research only "
+    "(docs/tracks/H/sources.md)."
+)
+BOFXV_TERMS = (
+    "THE BMS OF FIGHTERS eXtreme Violence (BOFXV), entries No.1 to No.149, downloaded by the "
+    "human (2026-12-13, H13; the BOF venue refuses agents, the human may download). Every "
+    "team's readme was read: none forbids local use but one team's, left out. Music copyrighted "
+    "by its artists: local research only (docs/tracks/H/sources.md)."
+)
+# Teams whose readme forbids our use (docs/tracks/H/sources.md, 2026-12-13): left out.
+BOFXV_TERMS_LEFT_OUT = {
+    "おさかなりょーり！": "※このBMSのデータをBMSの範囲外で使用する事を禁じます。",
+}
+
+
+def dedupe_keys(which: str) -> set[str]:
+    return set(json.loads((FRESH / f"dedupe_{which}.json").read_text())["keys"])
 
 
 def main() -> None:
@@ -67,6 +91,32 @@ def main() -> None:
             cache,
             terms,
             f"OutFox Serenity branch v3.5 at {commit}",
+        )
+    elif which == "sm-pack-add":
+        raw = SHARED / "datasets" / sys.argv[2]
+        sets.add_serenity_sm(
+            raw,
+            SHARED / "datasets" / "tier_h_sm",
+            cache,
+            SM_PACK_TERMS.format(raw=raw.name),
+            f"StepMania packs in {raw.name} (the human's download)",
+            songs=sets.pack_sm_songs(raw),
+            exclude=dedupe_keys("sm"),
+        )
+    elif which == "bms-add":
+        raw = SHARED / "datasets" / sys.argv[2]
+        event = next(p for p in raw.iterdir() if p.is_dir())
+        songs = sets.event_bms_songs(event, "bofxv")
+        terms_out = {s["key"] for s in songs if s["team"] in BOFXV_TERMS_LEFT_OUT}
+        print(f"left out by terms: {len(terms_out)} songs of {len(BOFXV_TERMS_LEFT_OUT)} team")
+        sets.add_bms(
+            songs,
+            SHARED / "datasets" / "tier_h_bms",
+            SHARED / "cache" / "track_h" / "tmp_keysounds",
+            BOFXV_TERMS,
+            f"BOFXV in {raw.name} (the human's download)",
+            limit=int(sys.argv[3]),
+            exclude=dedupe_keys("bms") | terms_out,
         )
     else:
         raise SystemExit(f"unknown set {which}")
