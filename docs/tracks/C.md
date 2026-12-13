@@ -183,7 +183,7 @@ margin on any set, so `split_pool_sparse` goes into the default by the fixed rul
   - precision at 5, 10, 20 and 50 ms, the timing keys and every gate are unchanged, and no
     part chart moves.
 
-  The 808 set fails its timing p99 gate (3.78 ms) under both, as before.
+  The 808 set fails its tempo gate under both (two items at half tempo), as before; its timing p99 (3.78 ms) passes (coordinator's correction).
 
 **The clips replay as the human approved them** (scratch `c31/clips.py`). Each window under
 the new `split` (and `default`), rendered with the same code and settings:
@@ -392,7 +392,7 @@ What the human should hear (file seconds; the second pass repeats 15 s later):
 
 `split_pool_sparse` against `split` at `49ac9b9` (scratch `v9/bench.sh`, `TASK=c30c`):
 - **`tier_a`:** every key identical.
-- **`tier_a_808`:** every key identical. Both fail the set's timing p99 gate (3.78 ms), as
+- **`tier_a_808`:** every key identical. Both fail the set's tempo gate (two items at half tempo; timing p99 3.78 ms passes; coordinator's correction), as
   part 1's `split` did.
 - **`tier_a_struct`:** only easy and normal move. They lose 0.17 notes per item (the floors).
   Precision at 5, 10, 20 and 50 ms, the timing keys and every gate are unchanged; no part
