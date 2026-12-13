@@ -1253,3 +1253,48 @@ gaps.
   - Nobody looks at the fresh songs before that run.
   - H's advice is noted for the next gate: a margin fixed in advance, so the gate measures size,
     not the number of songs.
+
+## Version 2: the confirmatory run's rule, margins and fresh songs (2026-12-13)
+
+Fixed before any fresh held-out result was read.
+
+- **The candidate:** `split_pool_sparse` (C.md, version 13). The human approved it by ear and
+  chose its settings:
+  - on clip 5: "Yes, it's back";
+  - on easy and normal: "Stricter: no stray notes" (floors: easy 0.9, normal 0.8).
+- **The rule:** it goes into the default if no gate is lost by its margin on any fresh
+  held-out set. A gate is lost when the 95 % paired interval's bound (candidate minus default,
+  seed 0) passes its margin.
+  - Closeness at 5, 10, 20 and 50 ms, the headlines, and BMS keysound precision per tier are
+    reported, not gated.
+  - If a gate is lost, the decision goes back to the human.
+- **The margins** (`scripts/track_h/margins_h13.json`). Track H proposed them from train spread
+  only, and the coordinator approved them unchanged:
+
+  | gate | margin |
+  |---|---|
+  | BMS keysound precision at 10 ms | lower bound ≥ −0.005 (the coordinator's) |
+  | flam rate, per 100 notes | upper bound ≤ +0.1 |
+  | gap violations a minute | upper bound ≤ +0.25 |
+  | hard limits, share of tiers clean | lower bound ≥ 0 |
+  | tier order, share of songs | lower bound ≥ −0.10 |
+  | BMS keysound timing p95 | upper bound ≤ +1.0 ms |
+
+  A gate's margin is a statement about size, not about the number of songs (track H, H11).
+- **The fresh held-out sets** (H.md, H13; the human's downloads, extracted by the coordinator):
+  - **Clone Hero:** 30.
+  - **StepMania:** 33, from the pack "#1 Extra-Terrestrial Secret Training Box".
+  - **BMS:** 60, from BOFXV, one song per team. One team's readme forbids use outside BMS, so
+    its songs are out.
+  - **osu!mania 4K:** 12. 74 of the human's 100 sets were already held. The human chose "Go
+    with 12": with 12 songs, one song out of tier order fails that gate, and the decision then
+    comes back to the human.
+  - The 5 OpenTaiko songs are deleted (all rights reserved outside OpenTaiko).
+- **The StepMania MP3 reader** (H13, question 1), coordinator's decision: option (a).
+  - StepMania 5 decodes an MP3 with its CBR "Info" header frame as 1152 samples of silence,
+    and never trims LAME's encoder delay; ffmpeg does both. So a StepMania chart over an MP3 is
+    timed as StepMania decodes it.
+  - The rule per file comes from StepMania's source (`RageSoundReader_MP3`), not from fitting
+    songs. The pack's human notes measured +50.6 ms late before it; 31 of 33 songs fall within
+    6 ms of the prediction.
+  - No train song is affected: all are Opus. The 33 songs are rebuilt, still held out.

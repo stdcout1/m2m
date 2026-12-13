@@ -1,5 +1,5 @@
 {
- "status": "PROPOSED by track H, 2026-12-13, from train spread only; keysound_precision_10ms fixed by the coordinator. The coordinator fixes the rest before the confirmatory run.",
+ "status": "FIXED by the coordinator, 2026-12-13, before any fresh held-out result was read: track H's proposals (from train spread only) approved unchanged; keysound_precision_10ms set by the coordinator. Decision rule: split_pool_sparse goes into the default if no gate is lost by its margin on any fresh held-out set (docs/DECISIONS.md).",
  "rule": "Per set, candidate minus default, paired by song, 95 % bootstrap interval (m2m.metrics.bootstrap_ci, seed 0). A gate is lost when the interval's lower bound is below `limit` for a rising measure, or its upper bound above `limit` for a falling one (search_table.py --margins).",
  "candidate": "split_pool_sparse (C's e90_n80 over split 0.14.0). Train spread from shared/results/C/scorecard/search/c30_floor/ (BMS 51, osu! 60, StepMania 33 songs) and shared/results/H/scorecard/tier_h_ch/20261213T085058Z_344aa84.json (Clone Hero 40)",
  "gates": {
