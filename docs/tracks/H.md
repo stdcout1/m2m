@@ -2,6 +2,153 @@
 
 Status, 2026-12-13. The track's brief: `tracks/H-human-charts.md`.
 
+## H13: fresh held-out songs and the gate margins
+
+- **Fresh held-out songs:** Clone Hero 30 (H12), StepMania 33, BMS 60, osu!mania 4K **12**
+  (40 asked). Every one has been held out since its first build, and no result of theirs has
+  been read.
+- **Runs:** Clone Hero's are cached (H12). osu! and BMS are queued (`queue6`). StepMania waits
+  for question 1, because the answer may move its excerpts.
+- **Gate margins proposed** from train spread only: `scripts/track_h/margins_h13.json`. The
+  confirmatory run waits for your approval of them.
+- **Two questions** for you: the StepMania pack's MP3 sync (1) and osu!'s 12 songs (2).
+
+### The fresh held-out songs
+
+| set | asked | built | from | derived |
+|---|---|---|---|---|
+| Clone Hero | 30 | 30 | Chorus Encore (H12) | 835 MiB |
+| StepMania | 30 | **33** | "#1 Extra-Terrestrial Secret Training Box" | 251 MiB |
+| BMS | 60 | **60** | BOFXV, one song per team | 428 MiB |
+| osu!mania 4K | 40 | **12** | the human's `search-0cccb0b8` | 94 MiB |
+
+Terms and deduplication are in [H/sources.md](H/sources.md), "2026-12-13: the human's downloads".
+
+- **Terms:**
+  - The StepMania pack has no readme or licence file.
+  - BOFXV has no event-level readme. All 47 entry readmes were read. One team's readme
+    forbids use outside BMS, so its 2 songs are left out.
+  - The osu! songs are under osu!'s rules, as before.
+- **Deduplication against every song we hold**, by audio and by title:
+  - StepMania 33 fresh, 0 left out; BMS 149 fresh, 0 left out.
+  - osu! 74 of 100 sets were already in our download (same beatmapset id), so 26 are fresh,
+    and none is left out against another set.
+- **StepMania:** `sm-pack-add`. The pack has 34 song folders, and one has no single-play
+  chart. `tier_h_sm` now holds 66 songs (33 train, 33 held out), with the frozen convention
+  (+2.07 ms).
+- **BMS:**
+  - `bms-add` (`sets.add_bms`) takes one song per team, with teams and their songs in hash
+    order of their keys. A song counts only if it has a single-play chart that passes the
+    render check.
+  - Each song renders from a temporary keysound cache, deleted afterwards (the first set's
+    cache had reached 3.4 GB for 51 songs).
+  - 75 teams were eligible and 60 were taken. `tier_h_bms` now holds 111 songs (51 train,
+    60 held out).
+  - Measured lag median −2.4 ms (train −2.5 ms). That is the render against its own charts,
+    so a dataset check.
+  - **A fix on the way:** an existing but undecodable keysound raised a `KeyError` in
+    `truth_render`. It is now silent, as a missing keysound is (344aa84, with a test). One of
+    the 60 songs has one.
+- **osu!:**
+  - `osu-add 0cccb0b8 40` gives the new search folder its own quota. 19 of the 26 sets have two
+    4K charts, and 12 of those have at least 90 s of audio.
+  - `tier_h_osu` now holds 72 songs (60 train, 12 held out). The 60 old items are
+    byte-identical (checked by hash), and the convention stays the first build's.
+  - `build_osu` now keeps the split metadata and records the addition, as the other sets do.
+- **Size:** 2.5 GiB of new derived data before separations, below the 5 GB limit:
+  - the items, 773 MiB;
+  - the decoded-audio cache, 1.35 GiB;
+  - osu!'s audio cache, 395 MiB.
+
+### The gate margins (proposed)
+
+Per set, candidate minus default, paired by song, with a 95 % bootstrap interval (seed 0). A gate
+is lost when the interval's bound passes its margin: the lower bound for a rising measure, the
+upper bound for a falling one. The train spread is `split_pool_sparse` (C's `e90_n80`) against
+the default:
+- BMS 51, osu! 60 and StepMania 33 songs from C's `c30_floor` scorecards;
+- Clone Hero 40 from `shared/results/H/scorecard/tier_h_ch/20261213T085058Z_344aa84.json`.
+
+| gate | margin | what a player would notice | train spread (change, per-song SD) |
+|---|---|---|---|
+| keysound precision 10 ms (BMS) | lower bound ≥ −0.005 | fixed by you | +0.0005 [−0.0005, +0.0015], SD 0.004 |
+| flam rate (per 100 notes) | upper bound ≤ +0.1 | about one more flammed note per three-minute tier (3.3 onsets a second on train) | −0.0002 to −0.0015, SD ≤ 0.009 |
+| gap violations a minute | upper bound ≤ +0.25 | about one more awkward gap a song | 0 in every set, SD 0 |
+| hard limits (share of tiers clean) | lower bound ≥ 0 | every one: an unplayable spot | 0 in every set, SD 0 |
+| tier order (share of songs) | lower bound ≥ −0.10 | a broken ladder; one net song in 30 to 40, two in 60 | +0.03 to +0.07, SD 0.17 to 0.36 |
+| keysound timing p95 (BMS) | upper bound ≤ +1.0 ms | a fifth of the default's 5.2 ms, far inside judgement windows | +0.014 [−0.028, +0.076] ms, SD 0.21 ms |
+
+- **Tier order's bounds** when k songs lose their order and none gain:
+  - 33 songs: −0.091 at k = 1, −0.152 at k = 2;
+  - 40 songs: −0.125 at k = 2;
+  - 60 songs: −0.083 at k = 2, −0.117 at k = 3.
+
+  Clone Hero has no whole-song ladder, so no tier order.
+- **The run, once you fix the margins:** the scorecard on each set's held-out songs with
+  `default,split_pool_sparse`, then `search_table.py confirm FILES --margins
+  scripts/track_h/margins_h13.json`.
+  - `confirm` is the held-out table plus BMS keysound precision per tier at 10, 20 and 50 ms
+    (reported, not gated).
+  - Without `--margins` the old rule holds.
+
+### Question 1: the StepMania pack's human notes sit about 51 ms late
+
+The build measures each song's human notes against our onset envelope, a dataset check made
+for every set. The pack's median is **+50.6 ms**, against −2.0 ms for the train songs. I looked
+into it with numbers only: no chart contents, and none of our charts.
+
+- **The cause is the decoder.** All 33 songs are MP3, and every train song is Opus.
+  - StepMania 5's `RageSoundReader_MP3` (branch `5_1-new`, read once from GitHub) decodes a
+    CBR "Info" header frame as audio: 1152 samples of silence, "to match DWI/BASS". It skips
+    a VBR "Xing" frame, and it never trims LAME's encoder delay.
+  - ffmpeg (stage 0) drops the header frame and trims the delay (1105 samples here, 529 in
+    two files).
+- **The prediction from each file alone:** StepMania's start is later by ffmpeg's start trim,
+  plus one frame when ffmpeg drops an Info header (ffmpeg's packets equal the tag's frame
+  count).
+  - 31 of 33 songs measure within 6 ms of it, median residual 0.0 ms. The other 2 are at
+    about ±17 ms.
+  - The one Info file at 0 ms is the one file where ffmpeg also decodes the header frame.
+  - osu!'s train songs show no such split: MP3s with ffmpeg's trim at −20.8 and −24.5 ms,
+    Ogg at −24.8 ms.
+  - Tables: `shared/results/H/fresh/sm_mp3_sync.txt`, scripts beside it.
+- **What it changes:**
+  - Only these 33 songs' human note times. So closeness (reported, not gated) would be off
+    by 51 ms; no gate uses human times.
+  - But each excerpt is centred on the human notes, so a fix moves the excerpts by about
+    51 ms, and with them the audio our pipeline separates. That is why StepMania's runs wait.
+- **Options:**
+  - **(a) A reader fix (I recommend it):** StepMania MP3s timed as StepMania decodes them,
+    from the rule above. It comes from StepMania's source, not fitted to these songs, and no
+    train song is affected (all Opus). Then the 33 are rebuilt, still held out, and run.
+  - **(b) Leave them as built:** StepMania's closeness at 50 ms or less is meaningless for
+    this pack.
+  - **(c) A pack convention:** it could only be measured on these held-out songs, so it is
+    against our rules.
+
+### Question 2: osu! has 12 fresh songs, not 40
+
+74 of the 100 sets the human downloaded were already in our download. Of the other 26, 7 lack
+two 4K charts and 7 have less than 90 s of audio.
+
+- With 12 songs, one song losing its tier order fails the −0.10 margin (bound −0.25 at k = 1).
+- Options:
+  - the human downloads another search, avoiding the beatmapsets we hold (`dedupe_osu.json`
+    lists the duplicates' files);
+  - or the osu! verdict rests on 12 songs.
+
+The other three sets are not waiting on this.
+
+### The queue
+
+`queue6.sh` (scratchpad) runs profile `v3_layered` on the held-out songs, the profile every
+train song was run with. It records throughput only:
+- osu!'s 12, into `shared/cache/track_h/work_osu`;
+- then BMS's 60, into `shared/cache/track_h/work_bms`.
+
+One song per lock hold, at least 3 GB free before each song, and a 30 s pause after each
+separation. No tracked file changes while it runs.
+
 ## H12: split version 2 and fresh held-out sets
 
 ### The split

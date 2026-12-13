@@ -201,3 +201,39 @@ sources, by the same rules (osu! 40 is the human's download). What the sources s
   - Serenity's releases, repository, commits since the release, branches, and the trees of
     `v3.0s4` and `v3.5`;
   - Bemuse's `gh-pages` head and root listing.
+
+## 2026-12-13: the human's downloads (H13)
+
+The human downloaded one StepMania pack, one BMS event and one osu! search. No agent fetched any
+of them. Each was checked for terms, then deduplicated against every song we hold.
+
+- **Deduplication** (`scripts/track_h/fresh_dedupe.py`, reports in `shared/results/H/fresh/`).
+  - It compares each song with every set and raw download we hold: `tier_h_*`, the Serenity
+    and Bemuse raws, both Chorus raws and the osu! download.
+  - A song is left out on the same audio file, or else on the same normalised title.
+  - It prints counts only, and never prints osu! titles.
+  - Positive control: Serenity's songs match themselves 33 of 33, and Chorus's 40 of 40.
+- **StepMania: "#1 Extra-Terrestrial Secret Training Box"** (`h_fresh_sm_raw`, 189 MB).
+  - The pack has 34 song folders, all `.sm`, and carries no readme or licence file. Its music
+    is copyrighted by its artists, so it is for local research only.
+  - One folder has no single-play chart. 33 songs are fresh, and none is left out.
+- **BMS: THE BMS OF FIGHTERS eXtreme Violence (BOFXV), No.1 to No.149** (`h_fresh_bms_raw`,
+  8.9 GB, 76 entry folders).
+  - The BOF venue refuses agents, but the human may download from it.
+  - There is no event-level readme.
+  - 47 entries have a readme and 29 have none. Every readme was read. One team's forbids use
+    outside BMS: おさかなりょーり！, "※このBMSのデータをBMSの範囲外で使用する事を禁じます。"
+    ("using this BMS's data outside BMS is prohibited"). Its 2 songs are left out
+    (`BOFXV_TERMS_LEFT_OUT` in `scripts/track_h/build_sets.py`). No other readme forbids
+    local use. Two other lines were flagged:
+    - Ponytail Record(s): "※商用での無断転載は禁止です。" (no commercial reposting without
+      permission);
+    - 除菌信託: a bonus chart, not to be used in the event's impressions (votes).
+
+    The scan's two "AI" hits were BMS channel lines in text files.
+  - 149 songs in 76 teams are fresh, and none is left out (148 have a title to compare).
+- **osu!: `search-0cccb0b8`** (the human's osu-collect download, 100 `.osz`, 572 MB).
+  - 74 sets are already in our osu! download (same beatmapset id). They stay in the main
+    checkout's `search-0cccb0b8/`.
+  - The other 26 were moved to `shared/datasets/osu/search-0cccb0b8/` (129 MB).
+  - None of the 26 has the audio or title of a song in another set.
