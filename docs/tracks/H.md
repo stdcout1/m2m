@@ -1,6 +1,110 @@
 # Track H: human-made charts as a closeness target
 
-Status, 2026-12-12 (evening). The track's brief: `tracks/H-human-charts.md`.
+Status, 2026-12-13. The track's brief: `tracks/H-human-charts.md`.
+
+## H12: split version 2 and fresh held-out sets
+
+### The split
+
+The held-out songs had been looked at twice (deliverable 5 part 2, H11), so they join train
+(docs/DECISIONS.md, 2026-12-13).
+
+- **The registry:** `src/m2m/human/splits.json` lists the item ids of every song built so far.
+  It holds ids, not titles, so nothing of osu! enters the repository.
+- **The rule:** `m2m.human.build.split_of` makes a listed song train and **any other song held
+  out from the moment it is built**. Version 1's hash rule stays as `split_v1`.
+- **The conventions are frozen:** each set's convention stays measured on version 1's train
+  songs (`build.convention_keys`). So songs added later never move it, nor the truth of the
+  items built before. Every builder now uses it; osu! already kept its first build's.
+- **`build_sets.py resplit`** rewrote every item's split in `case.json` and `index.json`. Every
+  set's index now carries `"split": {"version": 2}`. The moves:
+
+  | set | moved to train | train now |
+  |---|---|---|
+  | StepMania | 11 | 33 |
+  | BMS | 19 | 51 |
+  | Clone Hero | 12 | 40 |
+  | osu! | 18 | 60 |
+
+  `--split train` in `run_items.py`, `scorecard.py` and `score.py` now takes every one of them,
+  and `--split heldout` only the new songs.
+- **New songs are added, not rebuilt:**
+  - `build_sets.py ch-add RAW` and `sm-add RAW COMMIT` (`sets.add_ch`, `sets.add_serenity_sm`)
+    write only the new items, with the set's frozen convention.
+  - A song with the same audio as an item already there is dropped.
+  - The index keeps the set's metadata and gains an `additions` entry.
+- Tests: `tests/test_human_splits.py`.
+
+### The fresh held-out songs
+
+| set | asked | got | from | downloaded |
+|---|---|---|---|---|
+| Clone Hero | 30 | **30** | Chorus Encore, `shared/datasets/h_chorus_raw_h12` | 370 MB, 49 requests |
+| StepMania | 30 | **0** | OutFox Serenity: no new free-licensed song (below) | 5.8 MB, held back |
+| BMS | 60 | **0** | Serenity and Bemuse: no new song | none |
+| osu!mania 4K | 40 | waits | the human's download | |
+
+In all, 376 MB downloaded, far below the 5 GB limit. Sources, requests and terms:
+[H/sources.md](H/sources.md), "2026-12-13".
+
+- **Clone Hero, by the first set's rules:**
+  - full band (drums, guitar and bass at all four difficulties, vocals), 2 to 6 minutes;
+  - full stems, all 30;
+  - genre quotas: pop 6, electronic 5, rap 5, rock 14;
+  - at most one song per artist.
+
+  It also shares **no song and no artist** with the first 40. All 30 are built into `tier_h_ch`
+  (now 70 songs: 40 train, 30 held out), with the frozen convention (+2.19 ms). Each item has
+  4 to 6 stems. No item failed, and none had the same audio as another.
+- **StepMania:**
+  - Serenity's newest release is still v3.0s3, the one the set was built from.
+  - Its unreleased branch `v3.5` adds 5 new songs with audio. Their `license.txt` is the
+    OpenTaiko Default License: All Rights Reserved outside OpenTaiko, "you need to obtain the
+    permission of the rights owner".
+  - So they are not built into the set (question 1). Fetched and checked, 5.8 MB, in
+    `shared/datasets/h_serenity_v35_raw`.
+- **BMS:**
+  - Bemuse's repository has not changed since 2016, and we hold all 42 of its songs.
+  - Serenity's 10 BMS songs are in the set.
+  - The BOF venue refuses agents by name and links to the artists' own hosts.
+  - Bemuse's list of community music servers is a 404.
+
+### Nobody looks at the new songs
+
+- Their runs are only cached: `run_items.py ... --split heldout` with profile `v3_layered`, the
+  profile every train song was run with. It records throughput only.
+- No replay, scorecard, clip or chart of theirs is opened before the confirmatory run.
+- The build logged each song's measured sync against its own chart (a dataset diagnostic, as
+  for every set); nothing was compared with our charts.
+
+### The queue
+
+`queue5.sh` runs Clone Hero's 30 new songs into `shared/cache/track_h/work_ch`:
+- one song per lock hold, with a 30 s pause after each separation;
+- at least 3 GB free before each song.
+
+Started 2026-12-13, after this commit.
+
+### Questions for the coordinator
+
+1. **StepMania and BMS need another source.** The same sources are exhausted. Options:
+   - **The human downloads**, as with osu!:
+     - StepMania: packs from StepMania Online, Club Fantastic (32 original tracks) or
+       Sockpuppet: Song and Dance (8 songs, CC BY-SA 4.0). All three refuse agents or their
+       download paths, so they are not mine to fetch.
+     - BMS: entries of a BMS event (the BOF venue lists the artists' own links).
+
+     Our readers take `.sm`/`.ssc` and `.bms`/`.bme`/`.pms` with keysounds. A folder of song
+     folders under a new `shared/datasets/` directory is enough. `sm-add` exists; a BMS add is
+     a short function on the same pattern, which I would write when the songs are there.
+   - **The 5 OpenTaiko songs**, only if the human accepts local research use under that
+     licence. If not, I delete the 5.8 MB.
+2. **osu!:** when the human's 40 songs are there, tell me the directory. The builder grows the
+   set, and every new song is held out from its first build.
+3. **A gate margin for the confirmatory run** (H11, point 4): with 30 or more songs per set, a
+   gate of "nothing that excludes zero" fails any real loss, however small. A margin fixed
+   before the run (for example keysound precision at 10 ms may fall by at most 0.005) would
+   keep it a statement about size.
 
 ## H11: the second look on the held-out songs
 
@@ -1178,7 +1282,7 @@ It ends with four questions for the human:
 
     The search used 23 of osu!'s train songs, those run on main 6099cfe.
   - The queue is finished; no runner is left.
-  - Held-out songs: looked at twice (deliverable 5 part 2, H11); a fresh split is sized in H11.
+  - Split version 2 (H12): every song above is train; new songs are held out from their first build.
 - **osu!:** `tier_h_osu` (60 songs), built content-blind from `shared/datasets/osu/` (above).
 
 ## Questions from deliverable 4
