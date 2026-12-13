@@ -484,7 +484,8 @@ def test_our_real_drums_chart_moves_under_corruption():
     for line in log.read_text().splitlines():
         r = json.loads(line)
         chart = ROOT / r.get("work", "") / "chart.json"
-        if r.get("ok") and r["item"] in items and chart.exists():
+        # Train songs only: no test reads a held-out song's run.
+        if r.get("ok") and items.get(r["item"], {}).get("split") == "train" and chart.exists():
             break
     else:
         pytest.skip("no finished Clone Hero run of ours")
