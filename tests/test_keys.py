@@ -15,7 +15,7 @@ from m2m.timebase import TempoMap, fraction_to_beat
 from m2m.validate import validate
 from test_derive import v3_params
 from test_selection import SR, tempo_map
-from test_split import events_with_guitar, run_split, split_doc
+from test_split import POOL_TRIM, events_with_guitar, run_split, split_doc
 
 TIERS = ("easy", "normal", "hard", "expert")
 RULES = tuple(keys.RULES)
@@ -382,7 +382,7 @@ def test_profiles_the_default_is_pattern():
         **{
             k: v
             for k, v in params.items()
-            if k not in ("heuristic", "mix_pool", "mix_pool_divisors")
+            if k not in ("heuristic", "mix_pool", "mix_pool_divisors") and k not in POOL_TRIM
         },
         "keys": {"rule": "pattern"},
     }

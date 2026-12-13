@@ -1,8 +1,9 @@
 # `split` with the bass's onsets on 8ths in the whole-song pool too: track H's `win_mix`
 # (split_v1 rule 7, `mix_pool: parts`, `mix_pool_divisors: [1, 2]` for every part), the pool the
-# human first heard on clips 5 to 7. `split` takes the bass's on beats only since 2026-12-12
-# (C30): on track H's BMS songs win_mix lost the keysound gate held out, its stray notes being
-# bass and vocal 8ths in a few songs (docs/tracks/C.md "Version 11").
+# human first heard on clips 5 to 7, with no trim. On track H's BMS songs win_mix lost the
+# keysound gate held out, its stray notes being bass and vocal 8ths in a few songs
+# (docs/tracks/C.md "Version 11"); since 2026-12-13 `split` takes a bass's 8ths only where the
+# bass plays few, in hard and expert, with floors in easy and normal (C30, "Version 13").
 # The selector block repeats split's: `extends` replaces a key.
 name: split_mix_parts
 extends: split

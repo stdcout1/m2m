@@ -1,9 +1,9 @@
 # `split` with the whole-song pool of before 2026-12-12 (BENCHMARK.md rule 4): the whole-song
 # charts choose from the lattice's own events alone (split_v1 rule 7, `mix_pool: lattice`, the
-# backend's default). `split` now lets the charted parts' onsets on beats and 8ths join them,
-# the bass's on beats only (`mix_pool: parts`; the human, on clips 5 to 7: "the two experts are
-# amazing, make them as defaults", then "All tiers now, trim later"). The parts, the tier
-# targets, the lanes and the onset gaps are split's.
+# backend's default). `split` now lets the charted parts' onsets on beats and 8ths join them
+# (`mix_pool: parts`; the human, on clips 5 to 7: "the two experts are amazing, make them as
+# defaults", then "All tiers now, trim later"), trimmed since 2026-12-13 (C30 part 2). The
+# parts, the tier targets, the lanes and the onset gaps are split's.
 # The selector block repeats split's: `extends` replaces a key.
 name: split_lattice_pool
 extends: split

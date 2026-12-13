@@ -38,8 +38,9 @@ decisions table and the questions at the end. What was decided since, with the n
   Basic Pitch (`holds_kick808_absorb` before the osu! winner's tier targets, 2026-12-12;
   `holds_kick808_replace_easy1p5` before split_v1 0.7.0). They come from the lattice's events
   alone, so they are sparser than the default's, whose pool also takes the parts' onsets on
-  beats and 8ths, the bass's on beats only (`mix_pool: parts`, 2026-12-12;
-  `split_lattice_pool` gives the same notes on 4 keys).
+  beats and 8ths (`mix_pool: parts`, 2026-12-12; trimmed 2026-12-13: a bass's 8ths only where
+  it plays few, in hard and expert, and floors in easy and normal; `split_lattice_pool` gives
+  the same notes on 4 keys).
 - **Running now:**
   - **Track SPLIT** (an Agent-tool subagent): a full-rate Slakh benchmark and the route to
     RWC-P.

@@ -28,8 +28,12 @@
 #   `holds_kick808_absorb_osu` (cli.WHOLE_SONG_PROFILE) the whole-song charts alone, on one lane.
 # - Since 2026-12-12 the parts' onsets on beats and 8ths, the bass's on beats only, join the
 #   whole-song pool (split_v1 `mix_pool: parts`; the human on clips 5 to 7: "make it the
-#   default", then "All tiers now, trim later"), at every tier. `split_mix_parts` takes the
-#   bass's 8ths too.
+#   default", then "All tiers now, trim later"), at every tier. Since 2026-12-13 the trim (C30
+#   part 2): the bass's 8ths in hard and expert where the bass plays few, gap groups through
+#   their on-grid onset, confidence floors 0.9 / 0.8 in easy and normal where only parts play
+#   (the human on clip 5: "Fix it but dont comprimise the others"; track H's confirmatory run).
+#   `split_pool_bass_beats` gives the pool of 2026-12-12, `split_mix_parts` takes every bass
+#   8th (win_mix).
 #   `split_lattice_pool` gives the pool of before. `holds_kick808_absorb_osu` (heuristic_v1, no
 #   parts) cannot have it: its notes are `split_lattice_pool`'s, sparser than the default's.
 # Split charts need Basic Pitch in shared/envs/basic_pitch (handoff.md, "Backend environments").

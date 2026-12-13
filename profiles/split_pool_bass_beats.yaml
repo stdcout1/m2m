@@ -1,0 +1,45 @@
+# `split` with the whole-song pool of C30's part 1 (BENCHMARK.md rule 4): the charted parts'
+# onsets on beats and 8ths join the lattice's events, the bass's on beats only, at every tier
+# with no confidence floor (split_v1 rule 7, `mix_pool_divisors` {bass: [1], default: [1, 2]};
+# track H's `mix_b_beats`). Since 2026-12-13 `split` takes C30's part 2 (split_pool_sparse: a
+# sparse bass's 8ths in hard and expert, gap groups on the grid, floors in easy and normal;
+# docs/tracks/C.md "Version 13" and "Version 14"; track H's confirmatory run, H14).
+# The selector block repeats split's: `extends` replaces a key.
+name: split_pool_bass_beats
+extends: split
+description: split with the whole-song pool of 2026-12-12 (the parts' beats and 8ths, the bass's beats only, no floors).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    heuristic:
+      hold_mode: replace
+      hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+      hold_replace_tiers: [easy]
+      hold_drum_classes: [kick]
+      hold_absorb: {easy: true}
+      tiers:
+        - {tier: easy, level: 2, nps: 1.875, max_divisor: 2}
+        - {tier: normal, level: 4, nps: 3.75, max_divisor: 2}
+        - {tier: hard, level: 7, nps: 6.25, max_divisor: 4}
+        - {tier: expert, level: 9, nps: 7.5, max_divisor: null}
+    keys:
+      rule: pattern
+      chord_share: {easy: 0.17, normal: 0.32, hard: 0.43, expert: 0.45}
+      weights: {balance: 2.4, one_hand: 1.2}
+    onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
+    onset_gap_keep: {piano: confidence, guitar: confidence, vocals: first}
+    onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
+    mix_pool: parts
+    mix_pool_divisors: {bass: [1], default: [1, 2]}
