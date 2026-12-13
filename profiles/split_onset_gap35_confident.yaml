@@ -42,3 +42,5 @@ select:
       weights: {balance: 2.4, one_hand: 1.2}
     onset_gap_ms: {bass: 35, guitar: 35, piano: 35, vocals: 35}
     onset_gap_keep: confidence
+    mix_pool: parts
+    mix_pool_divisors: {bass: [1], default: [1, 2]}

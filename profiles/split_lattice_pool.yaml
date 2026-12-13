@@ -1,15 +1,13 @@
-# `split` with the parts' onsets in the whole-song pool, the bass's on beats only (split_v1
-# 0.13.2; track C, docs/tracks/C.md "Version 11"): track H's `win_mix` (split_mix_parts) with
-# `mix_pool_divisors: {bass: [1], default: [1, 2]}`. win_mix lost the BMS keysound gate held out
-# (precision at 10 ms -0.005); on the BMS train songs the pool's notes with no keysound within
-# 50 ms were almost all 8ths (139 of 146), bass 8ths most of them (103). On every train song
-# (BMS 32, osu! 42, StepMania 22), against the default: keysound precision at 10 / 20 / 50 ms
-# +0.002 / +0.000 / +0.000, closeness F1 at 50 ms +0.037 / +0.039 / +0.041, no gate lost.
-# The candidate for track H's held-out second look; split's pool stays off until then.
+# `split` with the whole-song pool of before 2026-12-12 (BENCHMARK.md rule 4): the whole-song
+# charts choose from the lattice's own events alone (split_v1 rule 7, `mix_pool: lattice`, the
+# backend's default). `split` now lets the charted parts' onsets on beats and 8ths join them,
+# the bass's on beats only (`mix_pool: parts`; the human, on clips 5 to 7: "the two experts are
+# amazing, make them as defaults", then "All tiers now, trim later"). The parts, the tier
+# targets, the lanes and the onset gaps are split's.
 # The selector block repeats split's: `extends` replaces a key.
-name: split_mix_bass_beats
+name: split_lattice_pool
 extends: split
-description: split, the whole-song charts also choosing among the parts' onsets on beats and 8ths, the bass's on beats only (as taps, on the grid).
+description: split with the whole-song charts on the lattice's events alone (the pool of before 2026-12-12).
 select:
   backend: split_v1
   params:
@@ -43,5 +41,3 @@ select:
     onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
     onset_gap_keep: {piano: confidence, guitar: confidence, vocals: first}
     onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
-    mix_pool: parts
-    mix_pool_divisors: {bass: [1], default: [1, 2]}

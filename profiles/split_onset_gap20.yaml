@@ -37,3 +37,5 @@ select:
       chord_share: {easy: 0.17, normal: 0.32, hard: 0.43, expert: 0.45}
       weights: {balance: 2.4, one_hand: 1.2}
     onset_gap_ms: {bass: 20, guitar: 20, piano: 20, vocals: 20}
+    mix_pool: parts
+    mix_pool_divisors: {bass: [1], default: [1, 2]}

@@ -43,3 +43,5 @@ select:
     onset_gap_ms: {bass: 35, guitar: 35, piano: 35, vocals: 35}
     onset_gap_keep: confidence
     onset_gap_same_position: keep
+    mix_pool: parts
+    mix_pool_divisors: {bass: [1], default: [1, 2]}
