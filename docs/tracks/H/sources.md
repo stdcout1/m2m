@@ -151,3 +151,53 @@ From SPLIT's research (Q2): Muldjord (CC BY-SA 3.0) and Sectoid (Expat), 8 songs
 ### Not used: YARG's official setlist
 
 "Everything **must** be used exclusively for YARG" (SPLIT research Q1).
+
+## 2026-12-13: fresh held-out sets (H12)
+
+The coordinator asked for BMS 60, StepMania 30 and Clone Hero 30 new held-out songs from the same
+sources, by the same rules (osu! 40 is the human's download). What the sources still hold:
+
+- **Chorus Encore: 30 songs.**
+  - A new directory, `h_chorus_raw_h12`, seeded from the first download's searches, candidates
+    and probes (`chorus.py --raw h_chorus_raw_h12 seed --from h_chorus_raw`; no new search).
+  - Left out: the 40 songs downloaded before, and 10 more charts by their artists. That leaves
+    412 candidates.
+  - Requests: 19 header probes (64 KB range requests), then 30 downloads.
+    - 49 in all, one at a time and 2.5 s apart, all HTTP 200 or 206, logged in
+      `h_chorus_raw_h12/requests.jsonl`.
+    - 370 MB, every package's size as its header said.
+  - The choice used the first set's rules: full stems (30 of 30), genre quotas (pop 6,
+    electronic 5, rap 5, rock 14), at most one song per artist.
+- **OutFox Serenity: none usable.**
+  - v3.0s3 (2023-12-01) is still the newest of the 23 releases, and every earlier release is a
+    subset of it. Main has no commit since. Branches `v3.0s4` and `v3.5` are unreleased.
+  - `v3.5` (commit `6ded2f4485afae70e1f6e146bb5b9c68adf5e3c1`) has 10 song folders with
+    `.ssc` or `.sm` charts that are not in our release:
+    - 3 have no audio in the branch;
+    - 2 are renamed copies of songs we have (brokenHeart resurrection, Frenzied Serenity);
+    - 5 are new: ReCollapse, FunkBoi, Liar Prison, RUiNED GLORY, ΣxilƎ.
+  - The 5 were fetched into `h_serenity_v35_raw`: each folder's `.ssc`, audio and licence
+    file, 15 files, 5.8 MB, one request a second from raw.githubusercontent.com, each checked
+    against its git blob hash.
+  - Their `license.txt` is the "OpenTaiko Default License": "For content unrelated to OpenTaiko:
+    The terms are equivalent to the All Rights Reserved licence and you need to obtain the
+    permission of the rights owner." That is not the free licence the pack's guidelines ask
+    for, and no song of our release carries it.
+  - **Not used**: the 5 are not built into a set. Using them is the coordinator's and the
+    human's call; the 5.8 MB can be deleted.
+- **Bemuse's music repository: none.** `gh-pages` is still at `472b0f3` (2016-06-30), the commit
+  the BMS set was built from. Its 43 folders are the 42 songs we have and `bin` (tools).
+- **Searched for other sources** (reading only, nothing downloaded):
+  - Club Fantastic (clubfantastic.dance): 32 original tracks for StepMania. The artists keep
+    their copyrights, and the music is free to listen to and to make things with. Its
+    robots.txt disallows `ClaudeBot`, `anthropic-ai` and `Claude-Web` and states
+    `ai-train=no`. **Not used by an agent**; the human could download it.
+  - Sockpuppet: Song and Dance (fluffy.itch.io/sockmania): 8 StepMania songs, asset licence
+    CC BY-SA 4.0, 47 MB. itch.io's robots.txt disallows `/*/download/` for every agent.
+    **Not used by an agent**; the human could download it.
+  - Bemuse's list of community music servers (faq.bemuse.ninja/list-of-bemuse-servers): the
+    page is a 404.
+- **GitHub API requests** (unauthenticated, public): 8 in all:
+  - Serenity's releases, repository, commits since the release, branches, and the trees of
+    `v3.0s4` and `v3.5`;
+  - Bemuse's `gh-pages` head and root listing.

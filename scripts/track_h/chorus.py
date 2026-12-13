@@ -12,7 +12,10 @@ downloads cost the operator money. So this client is polite by construction:
   (stems and size known before the download);
 - downloads stop before the total passes `--budget-gb` (1.5 GB: the lead's limit).
 
-Run it with `python -I` (it reads downloaded files). RAW = shared/datasets/h_chorus_raw.
+Run it with `python -I` (it reads downloaded files). RAW = shared/datasets/h_chorus_raw, or
+`--raw NAME` (shared/datasets/NAME) for a later download in its own directory:
+  chorus.py --raw NEW seed --from h_chorus_raw   # NEW starts from the earlier searches and
+                # probes, without the songs downloaded there, their titles or their artists
   chorus.py search NAME [--genre G] [--drum-type fourLanePro] [--drums-reviewed]
                         [--instrument bass] [--pages N] [--per-page 100]
   chorus.py candidates   # merge the searches; full-band filter; RAW/candidates.json
@@ -27,6 +30,7 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 import sys
 import time
 import urllib.error
@@ -436,6 +440,56 @@ def cmd_probe(a) -> None:
 
 
 # ------------------------------------------------------------------------------------ #
+# seed (a later download, H12)
+# ------------------------------------------------------------------------------------ #
+
+
+def cmd_seed(a) -> None:
+    """Start RAW (new or empty) from another download's searches, candidates and probes, less
+    every song downloaded there, every (artist, title) pair and every artist: a later set
+    shares no song or artist with the earlier one. No request is made."""
+    src = RAW.parent / a.from_
+    if RAW.exists() and any(RAW.iterdir()):
+        raise SystemExit(f"{RAW} is not empty")
+    got = json.loads((src / "manifest.json").read_text())["songs"]
+    md5s = {s["md5"] for s in got}
+    artists = {_norm(s["artist"]) for s in got}
+    pairs = {(_norm(s["artist"]), _norm(s["title"])) for s in got}
+    cands = json.loads((src / "candidates.json").read_text())
+    why: dict[str, int] = {}
+    keep = []
+    for r in cands:
+        a_, t_ = _norm(r["artist"]), _norm(r["title"])
+        reason = (
+            "downloaded"
+            if r["md5"] in md5s
+            else "same song"
+            if (a_, t_) in pairs
+            else "same artist"
+            if a_ in artists
+            else None
+        )
+        if reason:
+            why[reason] = why.get(reason, 0) + 1
+        else:
+            keep.append(r)
+    (RAW / "search").mkdir(parents=True)
+    for f in sorted((src / "search").glob("*.json")):
+        shutil.copyfile(f, RAW / "search" / f.name)
+    shutil.copyfile(src / "probes.json", RAW / "probes.json")
+    (RAW / "candidates.json").write_text(json.dumps(keep, indent=1))
+    seed = {
+        "from": a.from_,
+        "seeded": _now(),
+        "candidates": len(cands),
+        "kept": len(keep),
+        "left_out": why,
+    }
+    (RAW / "seed.json").write_text(json.dumps(seed, indent=1))
+    print(seed)
+
+
+# ------------------------------------------------------------------------------------ #
 # choose
 # ------------------------------------------------------------------------------------ #
 
@@ -573,8 +627,12 @@ def cmd_download(a) -> None:
 
 
 def main() -> None:
+    global RAW
     ap = argparse.ArgumentParser()
+    ap.add_argument("--raw", default=RAW.name, help="download directory under shared/datasets")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    e = sub.add_parser("seed")
+    e.add_argument("--from", dest="from_", required=True)
     s = sub.add_parser("search")
     s.add_argument("name")
     s.add_argument("--genre", default="")
@@ -594,9 +652,13 @@ def main() -> None:
     d.add_argument("--budget-gb", type=float, default=1.5)
     d.add_argument("--limit", type=int, default=1000)
     a = ap.parse_args()
+    if "/" in a.raw or a.raw in ("", ".", ".."):
+        raise SystemExit("--raw is a directory name under shared/datasets")
+    RAW = RAW.parent / a.raw
     if a.cmd == "search" and a.drum_type in ("", "any"):
         a.drum_type = None
     {
+        "seed": cmd_seed,
         "search": cmd_search,
         "candidates": cmd_candidates,
         "probe": cmd_probe,

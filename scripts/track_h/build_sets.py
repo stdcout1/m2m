@@ -2,6 +2,11 @@
 
 Usage: build_sets.py sm|bms|ch|osu [PER_GENRE] (run with python -I). `osu` grows
 tier_h_osu to PER_GENRE songs per genre (default 15), keeping the items already built.
+
+Split version 2 (H12; m2m.human.build.split_of, src/m2m/human/splits.json):
+  build_sets.py resplit            # every set's items take the registry's split
+  build_sets.py ch-add RAW         # a new Chorus Encore download (shared/datasets/RAW), held out
+  build_sets.py sm-add RAW COMMIT  # Serenity song folders from branch v3.5 at COMMIT, held out
 """
 
 import sys
@@ -45,6 +50,23 @@ def main() -> None:
         out = SHARED / "datasets" / "tier_h_osu"
         sets.build_osu(
             SHARED / "datasets" / "osu", out, SHARED / "cache" / "track_h" / "osu", per_genre
+        )
+    elif which == "resplit":
+        for name in ("sm", "bms", "ch", "osu"):
+            sets.resplit(SHARED / "datasets" / f"tier_h_{name}")
+    elif which == "ch-add":
+        sets.add_ch(SHARED / "datasets" / sys.argv[2], SHARED / "datasets" / "tier_h_ch", cache)
+    elif which == "sm-add":
+        commit = sys.argv[3]
+        terms = sets.SERENITY_TERMS.replace(
+            "release v3.0s3", f"branch v3.5 at commit {commit}, song folders fetched one by one"
+        )
+        sets.add_serenity_sm(
+            SHARED / "datasets" / sys.argv[2],
+            SHARED / "datasets" / "tier_h_sm",
+            cache,
+            terms,
+            f"OutFox Serenity branch v3.5 at {commit}",
         )
     else:
         raise SystemExit(f"unknown set {which}")
