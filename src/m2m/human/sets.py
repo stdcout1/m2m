@@ -408,7 +408,7 @@ def bms_song(d: Path, origin: str, cache: Path, workers: int = 6) -> dict:
     r = render.render(parsed[ref][1], src, cache, workers=workers)
     sr = r.sample_rate
     at = Counter((ev.sample, render.name_key(ev.written)) for ev in r.events)
-    sounding = Counter(ev.sample for ev in r.events if ev.keysound is not None)
+    sounding = Counter(ev.sample for ev in r.events if ev.keysound in r.keysounds)
     names_at: dict[str, list[int]] = {}
     for ev in r.events:
         names_at.setdefault(render.name_key(ev.written), []).append(ev.sample)
@@ -489,13 +489,15 @@ def truth_render(r, charts: list, start: int, n: int, ref_file: str) -> dict:
 
     sr = r.sample_rate
     evs = [ev for ev in r.events if start <= ev.sample < start + n]
-    names = sorted({ev.keysound for ev in evs if ev.keysound})
+    # A keysound file that exists but cannot be decoded is silent, as a missing one: the render
+    # keeps its name on the event but has no Keysound for it.
+    names = sorted({ev.keysound for ev in evs if ev.keysound in r.keysounds})
     kidx = {k: i for i, k in enumerate(names)}
     by_key: dict[tuple, list[int]] = {}
     first_at: dict[int, int] = {}  # sample -> the sounding event with the earliest attack
     for i, ev in enumerate(evs):
         by_key.setdefault((ev.sample, render.name_key(ev.written)), []).append(i)
-        if ev.keysound is not None:
+        if ev.keysound in r.keysounds:
             j = first_at.get(ev.sample)
             a = ev.attack if ev.attack is not None else ev.end
             if j is None or a < (evs[j].attack if evs[j].attack is not None else evs[j].end):

@@ -250,8 +250,20 @@ HELDOUT = [
     ],
 ]
 
+# The confirmatory run (H13): the held-out table, and BMS keysound precision per tier at 10, 20
+# and 50 ms (reported, not gated: easy and normal carried the first loss).
+CONFIRM = [
+    *HELDOUT,
+    *[
+        (f"keysound_precision_{ms}ms {t}", tier_key(f"keysound_precision_{ms}ms", t), "up", False)
+        for t in TIERS
+        for ms in (10, 20, 50)
+    ],
+]
+
 SEARCHES = {
     "heldout": HELDOUT,
+    "confirm": CONFIRM,
     "ladder": LADDER,
     "keys": KEYS,
     "gap_guitar": gap_measures("guitar"),
@@ -271,8 +283,19 @@ def human_bands(res: Results, names: tuple[str, ...]) -> list[str]:
 
 
 def table(
-    res: Results, measures: list, against: str = "default", only: str = ""
+    res: Results,
+    measures: list,
+    against: str = "default",
+    only: str = "",
+    margins: dict[str, float] | None = None,
 ) -> tuple[list[str], dict]:
+    """With `margins` (gate label -> limit), a gate is lost when its 95 % interval's bound
+    passes the limit: the lower bound below it for a rising measure, the upper bound above it
+    for a falling one. Without, when the interval excludes zero on the losing side."""
+    if margins is not None:
+        missing = [m[0] for m in measures if m[3] and m[0] not in margins]
+        if missing:
+            raise SystemExit(f"no margin for the gates {missing}")
     variants = res.variants
     others = [v for v in variants if v != against and v.startswith(only)]
     lines = [
@@ -299,12 +322,20 @@ def table(
             )
             if clear:
                 s = f"**{s}**"
-            if gate and clear and worse:
+            if margins is not None and gate and dci:
+                limit = margins[label]
+                lost = dci[0] < limit if direction == "up" else dci[1] > limit
+            else:
+                lost = gate and clear and worse
+            if lost:
                 s += " ✗"
                 fails[v].append(label)
             cells.append(s)
         arrow = {"up": "↑", "down": "↓", "one": "→1", "info": ""}[direction]
-        lines.append(f"| {label} {arrow}{' (gate)' if gate else ''} | " + " | ".join(cells) + " |")
+        tag = ""
+        if gate:
+            tag = f" (gate, margin {margins[label]:+g})" if margins is not None else " (gate)"
+        lines.append(f"| {label} {arrow}{tag} | " + " | ".join(cells) + " |")
     return lines, fails
 
 
@@ -332,7 +363,15 @@ def main() -> None:
         metavar="SET_DIR",
         help="Clone Hero: only the songs whose own sync is within 5 ms (ch_groups.groups)",
     )
+    ap.add_argument(
+        "--margins",
+        type=Path,
+        help="JSON {gates: {label: {limit}}}: each gate lost only past its margin (H13)",
+    )
     a = ap.parse_args()
+    margins = None
+    if a.margins:
+        margins = {k: float(v["limit"]) for k, v in read_json(a.margins)["gates"].items()}
     out = []
     for path in a.results:
         doc = read_json(path)
@@ -345,10 +384,11 @@ def main() -> None:
             f"### {doc['dataset']}, {doc['split']}, {len(res.items)} songs (`{path}`)",
             "",
             f"Each cell: the variant's mean (its difference from {a.against}, paired by song, "
-            "with a 95 % interval). Bold: the interval excludes zero. ✗: a gate lost.",
+            "with a 95 % interval). Bold: the interval excludes zero. ✗: a gate lost"
+            + (f" (its interval's bound past its margin, `{a.margins}`)." if margins else "."),
             "",
         ]
-        lines, fails = table(res, SEARCHES[a.search], a.against, a.only)
+        lines, fails = table(res, SEARCHES[a.search], a.against, a.only, margins)
         out += lines
         out += [
             "",
