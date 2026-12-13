@@ -139,9 +139,236 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   `mix_b_beats` equals the heard `win_mix` in clip 6, drops 1 onset in clip 7 and 8 in clip 5
   (5 of them bass). `mix_bv_beats` drops 1 to 11 and moves about half of each window's onsets to
   other keys. Five candidate files are rendered beside the old ones. Section "Version 12".
+- **Version 13 (C30, 2026-12-12):** part 1 put `mix_b_beats` into the default (`a1d22c4`).
+  Part 2 restores clip 5's seconds 4 to 8 in a profile, `split_pool_sparse` (split_v1 0.14.0,
+  heuristic_v1 1.5.0), not the default. It takes a bass's 8ths only where the bass plays few
+  of them (0.1 per beat; hard and expert), lets an onset group the gap kept off the grid join
+  through its on-grid onset, and floors easy and normal (0.9 / 0.8) where only parts play.
+  Clip 5 has every heard onset again; clips 6 and 7 are as heard. On train it passes the BMS
+  keysound gate in every tier, where `split` fails easy and normal. Closeness F1 at 50 ms
+  rises by +0.0005 on the mean of the three sets (StepMania −0.0015), and no gate is lost.
+  The musicality headline drops. Section "Version 13".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 13: clip 5's seconds 4 to 8 back, the others kept (C30, 2026-12-12)
+
+The human, on clip 5 under `mix_b_beats`: "yea seconds 4 - 8 have noticabbly less notes. Fix it
+but dont comprimise the others."
+- Part 1 (merged, `a1d22c4`) put `mix_b_beats` into the default.
+- Part 2 is a candidate profile, `split_pool_sparse`. It goes into the default only after the
+  human's ear and a look at fresh held-out songs.
+- All tuning is on train songs (H's `splits.json` version 2: every song built so far).
+
+### Part 1: the pool in the default (`5217969`, merged `a1d22c4`)
+
+`split`, and so the default, sets `mix_pool: parts` with `mix_pool_divisors: {bass: [1],
+default: [1, 2]}`. The charted parts' on-grid onsets join the whole-song pool at every tier,
+the bass's on beats only (track H's `mix_b_beats`; the human: "All tiers now, trim later").
+- `split_lattice_pool` keeps the lattice's pool.
+- `split_mix_parts` is `win_mix`.
+- `split_mix_bass_beats` is retired.
+
+Rule 1 held on Tier A.
+
+### What clip 5 lost (seconds 4 to 8 of the file)
+
+The file's seconds 4 to 8 are song seconds 11.9 to 15.9, in the window's first pass (expert).
+Against `win_mix` as heard there, the default has 26 of the 30 positions and adds none:
+- **3 bass 8ths: the trim.** One is a position only the bass offers. The other two are drum
+  8ths. Without the bass event their positions rank lower (the phrase's layer bonus was the
+  bass's), and the tier's budget goes elsewhere.
+- **1 guitar 8th: the guitar's onset gap** (`onset_gap_keep: confidence`). The group kept the
+  guitar's off-grid onset 23 ms later on the same 8th (confidence 0.83 against 0.74). The
+  whole-song pool takes on-grid events only, so the group never reached it.
+- **The vocals keeping the first onset** change nothing in this stretch.
+- **Re-keying:** 12 of the 26 shared positions are on other keys. The keys rule lays lanes over
+  the whole chart, so a note removed anywhere can move its neighbours' keys.
+
+### What separates the stray bass 8ths
+
+On the 51 BMS train songs, with the bass's 8ths in the pool (`split_mix_parts`):
+- **They are real onsets on the grid, not mis-gridded ones.** None of the 81 far ones has its
+  raw or refined time within 50 ms of a keysound.
+- **No per-event feature separates them.** Confidence, strength, the mix's spectral flux and a
+  drum on the same beat do not.
+- **Per song, the bass's density between beats does.** Chosen bass 8ths within 50 ms of a
+  keysound, by the song's bass candidates between beats per beat:
+
+  | bass 8ths per beat | songs | chosen 8ths | within 50 ms |
+  |---|---|---|---|
+  | 0.1 or less | 10 | 31 | 1.000 |
+  | 0.1 to 0.2 | 4 | 21 | 0.857 |
+  | 0.2 to 0.4 | 12 | 148 | 0.912 |
+  | 0.4 to 0.6 | 6 | 66 | 0.894 |
+  | over 0.6 | 6 | 146 | 0.801 |
+
+  A bass playing most 8ths is a pulse the drums already carry. One playing few is
+  syncopating, and its 8ths were the keysounds'. The clips' basses play 0.081 (clip 5),
+  0.091 (clip 6) and 0.018 (clip 7) per beat. The song with most strays plays 0.93.
+- **Caveat for the gate.** In that song most bass 8ths sit on drum positions (86 %), at a
+  median spectral-flux rank of 0.95 in the mix. The far ones are likely audible onsets inside
+  long BGM keysounds, which the truth gives one attack. The gate counts them false.
+- **Easy and normal lose on positions only the parts offer** (no lattice event there). For
+  those, the part's note confidence does predict precision: 0.966 / 0.988 / 0.990 at 10 / 20 /
+  50 ms with confidence 0.9 or more, 0.82 / 0.86 / 0.88 under 0.6.
+
+### The rule (split_v1 0.14.0, heuristic_v1 1.5.0: `af4933c`, `49ac9b9`)
+
+Four rule 7 settings, off by default (without them the charts are 0.13.2's):
+- **`mix_pool_offbeat_max`** (per part): a part with more candidates between beats than that
+  share of the song's beats joins on beats alone. The report gives each test
+  (`mix_pool.offbeat`).
+- **`mix_pool_offbeat_tiers`**: the tiers that take a kept part's 8ths. The others set those
+  events aside (heuristic_v1's `part_offbeat: false`). They skip a position that only those
+  events offer, and rank a shared one by its other events.
+- **`mix_pool_gap_grid`**: a rule-13 group kept off the grid joins the pool through its most
+  confident on-grid member. That is an existing event at its own grid position: no time is
+  created or moved.
+- **`mix_pool_tier_confidence`** (per tier): a position only the parts offer is taken only when
+  a part's event there has at least that confidence (heuristic_v1's `part_min_confidence`, on
+  events marked `from_part`).
+
+`split_pool_sparse` is `split` plus:
+- `mix_pool_divisors: [1, 2]`;
+- `mix_pool_offbeat_max: {bass: 0.1}`;
+- `mix_pool_offbeat_tiers: [hard, expert]`;
+- `mix_pool_gap_grid: true`;
+- `mix_pool_tier_confidence: {easy: 0.9, normal: 0.8}`.
+
+The default is unchanged.
+
+### BMS keysound precision per tier (51 train songs)
+
+Minus `split` without the pool (`nopool`), paired by song, with 95 % bootstrap intervals (H's
+scorecard; the replays in scratch `c30/ks_eval.py` agree to the fourth decimal). The gate is
+−0.001 at 10, 20 and 50 ms, point estimate. "candidate" is `split_pool_sparse`.
+
+| tier | variant | 5 ms | 10 ms | 20 ms | 50 ms |
+|---|---|---|---|---|---|
+| all | `split` | −0.0028 [−0.007, +0.001] | −0.0001 [−0.003, +0.003] | −0.0008 [−0.003, +0.001] | −0.0006 [−0.003, +0.001] |
+| all | candidate | −0.0022 [−0.006, +0.002] | +0.0004 [−0.002, +0.003] | −0.0001 [−0.002, +0.001] | −0.0001 [−0.001, +0.001] |
+| easy | `split` | −0.0045 [−0.009, −0.001] | −0.0023 [−0.005, +0.001] | −0.0026 [−0.005, −0.000] | −0.0013 [−0.003, +0.000] |
+| easy | candidate | −0.0029 [−0.006, +0.000] | −0.0010 [−0.003, +0.001] | −0.0009 [−0.002, −0.000] | −0.0005 [−0.001, +0.000] |
+| normal | `split` | −0.0064 [−0.011, −0.002] | −0.0024 [−0.005, +0.000] | −0.0028 [−0.005, −0.001] | −0.0019 [−0.004, −0.000] |
+| normal | candidate | −0.0047 [−0.010, −0.001] | −0.0007 [−0.003, +0.002] | −0.0009 [−0.002, +0.000] | −0.0008 [−0.002, −0.000] |
+| hard | `split` | −0.0008 [−0.005, +0.004] | +0.0016 [−0.002, +0.006] | +0.0005 [−0.002, +0.004] | +0.0006 [−0.002, +0.004] |
+| hard | candidate | −0.0013 [−0.006, +0.004] | +0.0010 [−0.002, +0.005] | +0.0002 [−0.002, +0.004] | +0.0006 [−0.002, +0.004] |
+| expert | `split` | +0.0007 [−0.003, +0.005] | +0.0028 [−0.000, +0.006] | +0.0015 [−0.001, +0.004] | +0.0003 [−0.002, +0.002] |
+| expert | candidate | +0.0003 [−0.004, +0.005] | +0.0022 [−0.001, +0.006] | +0.0013 [−0.001, +0.004] | +0.0003 [−0.002, +0.003] |
+
+`split_pool_sparse`'s worst gated cell is easy at 10 ms, −0.00095. `split` fails easy and
+normal at all three tolerances. The 5 ms column is not gated; easy and normal lose 0.003 to
+0.005 there.
+
+What each setting does (replays, the tiers that move):
+- **Without the floors:** easy −0.0024 / −0.0029 / −0.0015 and normal −0.0026 / −0.0030 /
+  −0.0020 at 10 / 20 / 50 ms (fails, as `split`).
+- **Normal's floor:** 0.9 gives +0.0006 / −0.0003 / −0.0003; 0.8 gives −0.0007 / −0.0009 /
+  −0.0008; 0.75 fails at 20 ms (−0.0011), and 0.7 and 0.6 fail.
+- **Easy's floor:** at 0.95 easy is within 0.0001, but closeness drops (below).
+- **The sparse bass's 8ths in every tier:** easy fails at 10 ms (−0.0018). One song's easy tier
+  takes 3 of them and loses 0.044 at 10 ms (none is beyond 50 ms).
+- **`mix_pool_gap_grid`:** hard and expert move by 0.0001 or less.
+
+### Closeness on every train song (H's scorecard)
+
+BMS 51, osu! 60, StepMania 33 songs, `--no-parts`. Closeness F1 at 50 ms (density pairing),
+candidate minus `split`, by floors:
+
+| floors (easy / normal) | BMS | osu! | StepMania | mean |
+|---|---|---|---|---|
+| no floor | +0.0012 [+0.000, +0.002] | +0.0018 [+0.001, +0.003] | +0.0006 [+0.000, +0.001] | +0.0012 |
+| 0.9 / 0.9 | +0.0003 [−0.003, +0.004] | +0.0014 [+0.000, +0.003] | −0.0034 [−0.009, +0.001] | −0.0006 |
+| **0.9 / 0.8** | +0.0013 [−0.001, +0.004] | +0.0018 [+0.001, +0.003] | −0.0015 [−0.004, +0.001] | +0.0005 |
+| 0.95 / 0.8 | −0.0006 [−0.005, +0.004] | +0.0017 [+0.001, +0.003] | −0.0042 [−0.009, −0.000] | −0.0010 |
+
+Only 0.9 / 0.8 meets the keysound gate and gains closeness on the mean of the three sets. Its
+gain is small, and StepMania loses 0.0015 (the interval includes zero). Against `nopool` it
+gains +0.039 (BMS), +0.042 (osu!) and +0.026 (StepMania); `split` gains +0.038, +0.041 and
++0.028.
+
+The chosen candidate against `split`, other keys:
+
+| key | BMS | osu! | StepMania |
+|---|---|---|---|
+| closeness F1 5 ms (density) | +0.0020 [+0.000, +0.005] | +0.0009 [+0.000, +0.002] | −0.0009 [−0.003, +0.001] |
+| closeness F1 10 ms (density) | +0.0013 [−0.001, +0.004] | +0.0009 [+0.000, +0.002] | −0.0009 [−0.003, +0.001] |
+| closeness F1 20 ms (density) | +0.0014 [−0.001, +0.004] | +0.0014 [+0.001, +0.002] | −0.0014 [−0.004, +0.001] |
+| closeness F1 50 ms (density) | +0.0013 [−0.001, +0.004] | +0.0018 [+0.001, +0.003] | −0.0015 [−0.004, +0.001] |
+| closeness F1 50 ms (name) | −0.0004 [−0.002, +0.001] | −0.0003 [−0.004, +0.002] | −0.0028 [−0.006, +0.000] |
+| ladder_ratio_easy | −0.0024 [−0.005, −0.000] | −0.0063 [−0.022, +0.002] | −0.0304 [−0.065, −0.004] |
+| ladder_ratio_normal | −0.0229 [−0.033, −0.015] | −0.0151 [−0.022, −0.009] | −0.0255 [−0.042, −0.011] |
+| ladder_ratio_hard | +0.0035 [+0.001, +0.006] | +0.0045 [+0.003, +0.007] | +0.0035 [+0.001, +0.008] |
+| ladder_ratio_expert | +0.0026 [+0.001, +0.004] | +0.0039 [+0.002, +0.006] | +0.0032 [+0.001, +0.007] |
+| difficulty headline (sr_1lane band) | +0.0001 [+0.000, +0.000] | −0.0028 [−0.005, −0.001] | −0.0040 [−0.011, +0.002] |
+| musicality headline | −0.0057 [−0.012, −0.001] | −0.0156 [−0.025, −0.008] | −0.0015 [−0.013, +0.012] |
+| overall (equal weights) | −0.0011 [−0.002, −0.000] | −0.0033 [−0.005, −0.002] | −0.0013 [−0.005, +0.003] |
+
+- **No gate is lost**, against `split` or `nopool`, on any set.
+- **Hard and expert are denser** (+0.003 to +0.005 of the human's density): the bass's 8ths
+  and the guitar groups.
+- **Easy and normal are sparser** (normal −0.015 to −0.026): the floors.
+- **The musicality headline loses** 0.006 (BMS) and 0.016 (osu!), and the overall equal-weight
+  headline 0.001 and 0.003. Without the floors both are flat or up, so the floors cost them.
+
+### The clips
+
+Positions / keys / chords in the window:
+
+| clip | `win_mix` (heard) | default (`split`) | `split_pool_sparse` |
+|---|---|---|---|
+| 5 expert | 93 / 132 / 32 | 85 / 124 / 32 | 93 / 132 / 32 |
+| 6 expert | 77 / 113 / 28 | 77 / 113 / 28 | 77 / 113 / 28 |
+| 7 hard | 70 / 91 / 18 | 69 / 90 / 19 | 70 / 91 / 18 |
+
+- **Clip 5:** every heard onset is back and none is added; 6 of the 93 are on other keys
+  than heard. Against the default, 8 onsets are added: bass 5, guitar 2, vocals 1.
+- **Clip 6:** identical to the heard one and to the default.
+- **Clip 7:** identical to the heard one: its clicks match `winner_pool`'s sample for sample.
+  Against the default, 1 bass onset is added and 9 positions re-keyed.
+
+The renders, beside the old files in `shared/cache/ear_check/2026-12-12/osu_pool/`:
+- `5_expert/candidate_pool_sparse.flac`;
+- `7_hard/candidate_pool_sparse.flac`.
+
+Each comes with its `clicks_only_candidate_pool_sparse.flac`. They use the same loud settings
+as before (music −15 dB, 35 ms bursts at −3 dBFS, −1 dBFS peak, the window played twice). The
+click peaks are −2.86 and −2.95 dBFS, and the music peaks −14.86 and −14.95 dBFS.
+
+What the human should hear (file seconds; the second pass repeats 15 s later):
+- **Clip 5 against `candidate_mix_b_beats` (the default):**
+  - seconds 5 to 8 get 4 more onsets: bass and guitar 8ths at 5, bass at 6 and 7;
+  - more at 8, 9, 10 and 13 (bass, guitar, vocal, bass).
+- **Clip 5 against `winner_pool` (as heard):** the same onsets. Six are on other keys: two
+  near second 2, one near 3, two near 9 and one near 11.
+- **Clip 7 against `candidate_mix_b_beats`:** one more bass onset near second 3. It is
+  `winner_pool` again.
+
+### Rule 1 on Tier A
+
+`split_pool_sparse` against `split` at `49ac9b9` (scratch `v9/bench.sh`, `TASK=c30c`):
+- **`tier_a`:** every key identical.
+- **`tier_a_808`:** every key identical. Both fail the set's timing p99 gate (3.78 ms), as
+  part 1's `split` did.
+- **`tier_a_struct`:** only easy and normal move. They lose 0.17 notes per item (the floors).
+  Precision at 5, 10, 20 and 50 ms, the timing keys and every gate are unchanged; no part
+  chart moves.
+  - pacing_corr: easy 0.9691 to 0.9675;
+  - repeat_consistency: 0.9474 to 0.9485;
+  - density_err: easy 0.0109 to 0.0116.
+
+### Easy on `0f4818be`
+
+The pool does not take easy above its target: easy is at 1.85 nps without the pool and 1.89
+with it (target 1.875). The pool widens the song's span instead.
+- The lattice's events cover 35.8 s of the 60 s, and the parts' cover 59.3 s.
+- Each tier's target count grows with the span: easy goes from 66 to 112 onsets.
+
+The density against the human's (0.69 to 1.18 times) is a question for the tier targets,
+not the pool. With the easy floor, the added easy notes are true ones: precision is 1.000 at
+every tolerance, against 0.965 for `split`.
 
 ## Version 12: would the human hear the candidates? (C29, 2026-12-12)
 
