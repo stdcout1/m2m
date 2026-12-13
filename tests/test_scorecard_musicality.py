@@ -374,7 +374,8 @@ def _real_songs(n_songs: int = 3):
     work = {}
     for line in (WORK / "runs.jsonl").read_text().splitlines():
         r = json.loads(line)
-        if r.get("ok") and r["item"] in index:
+        # Train songs only: the held-out songs' runs are cached too, and no test reads them.
+        if r.get("ok") and r["item"] in index and index[r["item"]]["split"] == "train":
             work[r["item"]] = Path(r["work"])
     out = []
     for item in sorted(work):

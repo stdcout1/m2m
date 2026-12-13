@@ -237,3 +237,14 @@ of them. Each was checked for terms, then deduplicated against every song we hol
     checkout's `search-0cccb0b8/`.
   - The other 26 were moved to `shared/datasets/osu/search-0cccb0b8/` (129 MB).
   - None of the 26 has the audio or title of a song in another set.
+- **StepMania 5's MP3 reader** (the timing rule for StepMania charts over MP3s; H14,
+  docs/DECISIONS.md 2026-12-13):
+  - Source: `src/RageSoundReader_MP3.cpp` of github.com/stepmania/stepmania, branch `5_1-new`.
+    It was read once, as one request to raw.githubusercontent.com, on 2026-12-13.
+  - What it does:
+    - `handle_first_frame()` returns early for an "Info" tag, so the frame is decoded as audio.
+      The comment says this matches DWI/BASS, which "outputs a frame of silence".
+    - It skips a "Xing" tag frame.
+    - It reads no LAME encoder delay or padding.
+    - Its position count starts at zero on the first decoded frame.
+  - Used by `m2m.human.simfile.stepmania_mp3_lead`.

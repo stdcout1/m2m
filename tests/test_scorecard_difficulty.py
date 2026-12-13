@@ -304,7 +304,8 @@ def real():
     for line in (WORK / "runs.jsonl").read_text().splitlines():
         r = json.loads(line)
         chart = WORK / Path(r.get("work", "")).name / "chart.json"
-        if r.get("ok") and r["item"] in index and chart.exists():
+        # Train songs only: no test reads a held-out song's run.
+        if r.get("ok") and index.get(r["item"], {}).get("split") == "train" and chart.exists():
             doc = _read(chart)
             item = index[r["item"]]
             hdoc = _read(SM / item["human"])

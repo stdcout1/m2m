@@ -25,6 +25,13 @@ SERENITY_TERMS = (
 )
 
 
+def _sm_lead(charts: list) -> dict:
+    """case.json's record of StepMania's MP3 lead (`simfile.stepmania_mp3_lead`), if the song's
+    charts were moved by one; nothing for other audio."""
+    lead = charts[0].meta.get("stepmania_mp3_lead") if charts else None
+    return {"stepmania_mp3_lead": lead} if lead else {}
+
+
 def serenity_sm_songs(raw: Path, modes: tuple[str, ...] = ("dance-single",)) -> list[dict]:
     songs = []
     for ssc in sorted(raw.rglob("*.ssc")):
@@ -69,7 +76,11 @@ def build_serenity_sm(
             song_offset=lags[s["key"]],
             terms=SERENITY_TERMS,
             inputs={s["ssc"].name: sha256_file(s["ssc"]), s["audio"].name: sha256_file(s["audio"])},
-            extra={"decode": meta["audio"]["source"], "modes": list(modes)},
+            extra={
+                "decode": meta["audio"]["source"],
+                "modes": list(modes),
+                **_sm_lead(s["charts"]),
+            },
         )
     build.write_index(
         out,
@@ -1225,7 +1236,12 @@ def add_serenity_sm(
             song_offset=lag,
             terms=terms,
             inputs={s["ssc"].name: sha256_file(s["ssc"]), s["audio"].name: sha256_file(s["audio"])},
-            extra={"decode": meta["audio"]["source"], "modes": list(modes), "origin": source},
+            extra={
+                "decode": meta["audio"]["source"],
+                "modes": list(modes),
+                "origin": source,
+                **_sm_lead(s["charts"]),
+            },
         )
         if _drop_duplicate(out, iid, case, known, log):
             continue

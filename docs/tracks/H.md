@@ -2,6 +2,116 @@
 
 Status, 2026-12-13. The track's brief: `tracks/H-human-charts.md`.
 
+## H14: the confirmatory run (the first look at the fresh songs)
+
+**Verdict: `split_pool_sparse` goes into the default.** By the fixed rule (docs/DECISIONS.md,
+2026-12-13), no gate is lost by its margin on any of the four sets.
+
+- The sets: Clone Hero 30, StepMania 33, BMS 60 and osu!mania 4K 12 held-out songs. Their
+  runs are all cached with profile `v3_layered`, and all ok.
+- The scorecard used `default,split_pool_sparse` on each set's held-out songs, all at
+  `09ee742`. Then `search_table.py confirm FILES --margins scripts/track_h/margins_h13.json`.
+- Tables: `shared/results/H/h14_confirm.md`.
+- The fresh songs have now been looked at once.
+
+### Gates against their margins
+
+Candidate minus default, paired by song, with a 95 % interval. A gate is lost when the interval's
+bound passes its margin.
+
+| gate (margin) | Clone Hero (30) | StepMania (33) | BMS (60) | osu! (12) |
+|---|---|---|---|---|
+| keysound precision 10 ms (lower ≥ −0.005) | – | – | +0.003 [+0.001, +0.005] | – |
+| keysound timing p95 (upper ≤ +1.0 ms) | – | – | −0.205 [−0.490, −0.025] | – |
+| flam rate (upper ≤ +0.1) | −0.000 [−0.000, +0.000] | −0.000 [−0.001, −0.000] | −0.002 [−0.004, −0.000] | −0.001 [−0.002, +0.000] |
+| gap violations a minute (upper ≤ +0.25) | 0 | 0 | 0 | 0 |
+| hard limits (lower ≥ 0) | 0 | 0 | 0 | 0 |
+| tier order (lower ≥ −0.10) | – | +0.000 [+0.000, +0.000] | +0.033 [+0.000, +0.083] | +0.083 [+0.000, +0.250] |
+
+No gate comes near its margin. Clone Hero has no whole-song ladder. No gate was lost, so no
+songs or tiers carry a loss.
+
+### Reported, not gated
+
+**Closeness F1, by density pairing:**
+
+| set | 5 ms | 10 ms | 20 ms | 50 ms |
+|---|---|---|---|---|
+| StepMania | +0.000 [−0.001, +0.001] | +0.000 [−0.001, +0.001] | +0.000 [−0.001, +0.001] | **+0.002 [+0.001, +0.004]** |
+| BMS | −0.000 [−0.002, +0.001] | −0.001 [−0.002, +0.001] | −0.001 [−0.002, +0.001] | −0.000 [−0.002, +0.001] |
+| osu! | +0.003 [−0.001, +0.007] | +0.002 [−0.001, +0.007] | +0.003 [−0.000, +0.007] | +0.003 [−0.000, +0.007] |
+
+- The default's F1 at 5 ms is 0.52 (StepMania), 0.53 (BMS) and 0.59 (osu!). StepMania's 0.52
+  is on a level with BMS, which is a sign that the MP3 fix below put the pack in sync.
+- Clone Hero's closeness is per instrument: bass, drums, guitar, piano and vocals. Each is
+  exactly unchanged at every tolerance, because the candidate changes only the whole-song
+  charts.
+
+**Headlines:**
+
+| set | difficulty | musicality | overall |
+|---|---|---|---|
+| Clone Hero | +0.001 [−0.002, +0.005] | −0.000 [−0.001, +0.000] | +0.000 [−0.001, +0.001] |
+| StepMania | **+0.003 [+0.000, +0.009]** | +0.000 | **+0.001 [+0.000, +0.002]** |
+| BMS | −0.001 [−0.001, +0.000] | **−0.010 [−0.021, −0.002]** | −0.001 [−0.003, +0.000] |
+| osu! | +0.013 [−0.004, +0.039] | **−0.022 [−0.041, −0.005]** | −0.001 [−0.005, +0.003] |
+
+- **Musicality loses on BMS and osu!.** That headline is the band score of `coverage_gap_s`
+  and `notes_in_silence`, and the gaps grow in easy and normal only:
+  - BMS: easy +0.45 s on average over the 60 songs (longer on 16), normal +0.11 s (longer
+    on 11);
+  - osu!: easy +0.43 s over the 12 (longer on 4), normal +0.37 s (longer on 7);
+  - hard and expert are unchanged.
+
+  This is the stricter floors the human chose ("Stricter: no stray notes").
+
+**BMS keysound precision per tier** (every interval excludes zero):
+
+| tier | 10 ms | 20 ms | 50 ms |
+|---|---|---|---|
+| easy | +0.009 [+0.002, +0.018] | +0.009 [+0.003, +0.017] | +0.004 [+0.000, +0.008] |
+| normal | +0.006 [+0.002, +0.010] | +0.006 [+0.002, +0.011] | +0.004 [+0.001, +0.010] |
+| hard | −0.002 [−0.003, −0.000] | −0.001 [−0.003, −0.000] | −0.001 [−0.002, −0.000] |
+| expert | −0.002 [−0.003, −0.001] | −0.001 [−0.003, −0.000] | −0.001 [−0.002, −0.000] |
+
+- Easy and normal now gain, which they lost in H11: the floors removed the stray notes.
+- Hard and expert lose a little, from the sparse bass's 8ths, which work only there.
+
+### The StepMania MP3 reader (option (a))
+
+- **The reader:** `m2m.human.simfile` times a chart over an MP3 as StepMania 5 decodes it
+  (`stepmania_mp3_lead`, `09ee742`). The lead is ffmpeg's start trim, plus one frame where
+  ffmpeg drops a CBR "Info" header frame.
+  - It is read from the file alone. Whether ffmpeg drops the frame is seen in where its first
+    packet starts.
+  - The lead is recorded in case.json (`stepmania_mp3_lead`), for MP3 songs only.
+  - Test: synthetic MP3s (CBR with an Info frame, VBR with a Xing frame, one with no header
+    frame) and a chart over each.
+  - Source: [H/sources.md](H/sources.md).
+- **Train songs:**
+  - The 99 files of the 33 train items are unchanged (checked by hash).
+  - Main's reader and the new one give equal charts for all 33 (all Opus).
+  - Every stored note's sample, lane, kind, end and beat equals a re-write with the new
+    reader. A full re-write is not byte-identical, because the writer moved from 0.1.0 to
+    0.2.0 before H13 (human.json 0.2 adds each note's sound and attributes).
+- **The 33 held-out songs were rebuilt**, still held out. The H13 build had been neither run
+  nor scored.
+  - The measured lag, a dataset check: median **+0.05 ms**, IQR [−1.0, +1.0]. Before the fix
+    it was +50.6 ms, and the train songs measure −2.0 ms.
+  - 30 of 33 songs are within 6 ms. Three are not: −17.0, −13.9 and +17.3 ms, and they stay
+    as they are.
+  - **A correction:** H13 said 31 of 33 and two at ±17 ms, because it read only a range's
+    extremes. docs/DECISIONS.md (2026-12-13) quotes the 31.
+
+### A test fix
+
+The musicality tests on real songs ("up to 3 StepMania train songs") took the first three ok runs
+by item id, whatever the split. Once the held-out StepMania songs had runs, one of them came
+second, and check.sh failed (2 tests).
+- Now that fixture, and the difficulty and instrument tests that read runs, take train songs
+  only.
+- They use the same train songs as before, and no test reads a held-out song.
+
 ## H13: fresh held-out songs and the gate margins
 
 - **Fresh held-out songs:** Clone Hero 30 (H12), StepMania 33, BMS 60, osu!mania 4K **12**
@@ -106,8 +216,8 @@ into it with numbers only: no chart contents, and none of our charts.
 - **The prediction from each file alone:** StepMania's start is later by ffmpeg's start trim,
   plus one frame when ffmpeg drops an Info header (ffmpeg's packets equal the tag's frame
   count).
-  - 31 of 33 songs measure within 6 ms of it, median residual 0.0 ms. The other 2 are at
-    about ±17 ms.
+  - 30 of 33 songs measure within 6 ms of it, median residual 0.0 ms. The other 3 are at
+    −17.0, −13.9 and +17.3 ms. (Corrected in H14: this said 31 and 2.)
   - The one Info file at 0 ms is the one file where ffmpeg also decodes the header frame.
   - osu!'s train songs show no such split: MP3s with ffmpeg's trim at −20.8 and −24.5 ms,
     Ogg at −24.8 ms.

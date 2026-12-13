@@ -577,3 +577,54 @@ def test_midifile_pairs_note_offs_per_track_when_asked():
     assert wide != [480, 960]  # the re-strike ends track 1's note at once
     assert [d for _t, d in own] == [480, 960]
     assert own[0][0] != own[1][0]
+
+
+def _mp3(path, *args):
+    """A synthetic MP3 from ffmpeg's sine source (no pack file in the test)."""
+    import subprocess
+
+    from m2m import stage0
+
+    src = "sine=frequency=440:duration=2:sample_rate=44100"
+    cmd = [stage0.ffmpeg_bin(), "-v", "error", "-y", "-f", "lavfi", "-i", src, *args, str(path)]
+    subprocess.run(cmd, check=True)
+
+
+def _have_lame() -> bool:
+    import subprocess
+
+    from m2m import stage0
+
+    try:
+        out = subprocess.run(
+            [stage0.ffmpeg_bin(), "-hide_banner", "-encoders"], capture_output=True
+        )
+    except stage0.DecodeError:
+        return False
+    return b"libmp3lame" in out.stdout
+
+
+@pytest.mark.skipif(not _have_lame(), reason="ffmpeg without libmp3lame")
+def test_sm_over_mp3_is_timed_as_stepmania_decodes_it(tmp_path):
+    lame = ["-c:a", "libmp3lame"]
+    _mp3(tmp_path / "cbr.mp3", *lame, "-b:a", "128k", "-ac", "2")  # an Info header frame
+    _mp3(tmp_path / "vbr.mp3", *lame, "-q:a", "4")  # a Xing header frame
+    _mp3(tmp_path / "bare.mp3", *lame, "-b:a", "128k", "-write_xing", "0")  # no header frame
+    cbr = simfile.stepmania_mp3_lead(tmp_path / "cbr.mp3")
+    # LAME's delay 576 + the decoder's 529, which ffmpeg trims, and the Info frame it drops.
+    assert (cbr["ffmpeg_start_trim"], cbr["header_frame"], cbr["samples"]) == (1105, "Info", 2257)
+    assert cbr["header_dropped_by_ffmpeg"] and cbr["rate"] == 44100
+    vbr = simfile.stepmania_mp3_lead(tmp_path / "vbr.mp3")
+    assert (vbr["header_frame"], vbr["samples"]) == ("Xing", 1105)  # StepMania skips Xing too
+    bare = simfile.stepmania_mp3_lead(tmp_path / "bare.mp3")
+    assert (bare["header_frame"], bare["samples"]) == (None, 0)
+
+    for name, lead in (("cbr.mp3", F(2257, 44100)), ("vbr.mp3", F(1105, 44100)), ("song.ogg", 0)):
+        (tmp_path / "a.sm").write_text(SM.replace("#MUSIC:song.ogg;", f"#MUSIC:{name};"))
+        (c,) = simfile.read(tmp_path / "a.sm")
+        assert [n.time for n in c.notes] == [F(1, 4) - lead, F(3, 4) - lead, F(9, 4) - lead]
+        assert c.notes[2].end_time == F(1, 4) + 2 + F(1, 2) + F(1, 4) - lead
+        assert ("stepmania_mp3_lead" in c.meta) == (lead != 0)
+    (tmp_path / "a.sm").write_text(SM.replace("#MUSIC:song.ogg;", "#MUSIC:bare.mp3;"))
+    bare_sm = SM.replace("song.ogg", "bare.mp3")
+    assert simfile.read(tmp_path / "a.sm") == simfile.parse(bare_sm, file="a.sm")
