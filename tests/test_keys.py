@@ -376,10 +376,14 @@ def test_profiles_the_default_is_pattern():
         "weights": {"balance": 2.4, "one_hand": 1.2},
     }
     # split_keys_v7: the 4-key whole-song charts of before (pattern's own settings, heuristic_v1's
-    # tier targets)
+    # tier targets, the lattice's pool)
     v7 = load_profile("split_keys_v7").select.params
     assert v7 == {
-        **{k: v for k, v in params.items() if k != "heuristic"},
+        **{
+            k: v
+            for k, v in params.items()
+            if k not in ("heuristic", "mix_pool", "mix_pool_divisors")
+        },
         "keys": {"rule": "pattern"},
     }
     one = load_profile("split_one_lane")

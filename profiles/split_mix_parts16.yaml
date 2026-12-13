@@ -5,8 +5,9 @@
 # the grid time basis, so a note sounds at its grid position, never at Basic Pitch's late time.
 # Track H found the whole-song expert tier at 0.49 to 0.71 of the human charts' onsets on a pool
 # of the drum transcriber's events alone. Off by default: track H scores it (timing gate on BMS
-# keysounds).
-# Denser than split_mix_parts (the pool 1.22 to 1.35 times on track H's songs), at a cost: on
+# keysounds). Since 2026-12-12 `split` takes beats and 8ths, the bass's on beats only
+# (split_mix_parts before); this adds the other parts' 16ths.
+# Denser than beats and 8ths (the pool 1.22 to 1.35 times on track H's songs), at a cost: on
 # B's rock and the Slakh test split about 80 % of the added expert notes were true onsets, and
 # the expert tier's p99 timing error on rock rose from 7 to 19 ms.
 # The selector block repeats split's: `extends` replaces a key.
@@ -47,4 +48,4 @@ select:
     onset_gap_keep: {piano: confidence, guitar: confidence, vocals: first}
     onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
     mix_pool: parts
-    mix_pool_divisors: [1, 2, 4]
+    mix_pool_divisors: {bass: [1], default: [1, 2, 4]}
