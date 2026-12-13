@@ -50,9 +50,8 @@ def build_serenity_sm(
         decoded[s["key"]] = (pcm, sr, meta)
         lags[s["key"]] = build.song_offset_ms(pcm, sr, s["charts"])
         log(f"{s['key'][:40]:40s} {build.split_of('sm', s['key']):7s} lag {lags[s['key']]}")
-    conv = build.convention(
-        [lags[s["key"]] for s in songs if build.split_of("sm", s["key"]) == "train"]
-    )
+    conv_keys = set(build.convention_keys("sm", [s["key"] for s in songs]))
+    conv = build.convention([lags[s["key"]] for s in songs if s["key"] in conv_keys])
     log(f"convention: {conv}")
     cases = {}
     for s in songs:
@@ -260,9 +259,8 @@ def build_osu(root: Path, out: Path, cache: Path, per_genre: int, log=print) -> 
     skips = Counter(c.get("skip") for c in cands if c.get("skip"))
     log(f"osu chosen: { {g: len(v) for g, v in chosen.items()} }, skipped: {dict(skips)}")
     every = [c for v in chosen.values() for c in v]
-    conv = build.convention(
-        [c["lag"] for c in every if build.split_of("osu", c["song_key"]) == "train"]
-    )
+    conv_keys = set(build.convention_keys("osu", [c["song_key"] for c in every]))
+    conv = build.convention([c["lag"] for c in every if c["song_key"] in conv_keys])
     log(f"convention measured: {conv}")
     # The convention is frozen at the first build: a later batch must not move the excerpts
     # (and so the audio our pipeline has already separated) of the items built before it.
@@ -271,9 +269,7 @@ def build_osu(root: Path, out: Path, cache: Path, per_genre: int, log=print) -> 
         conv = {**old["convention"], "remeasured": conv}
         log(f"convention kept from the first build: {conv['offset_ms']}")
     per_genre_lag = {
-        g: build.convention(
-            [c["lag"] for c in v if build.split_of("osu", c["song_key"]) == "train"]
-        )
+        g: build.convention([c["lag"] for c in v if c["song_key"] in conv_keys])
         for g, v in chosen.items()
     }
     cases = {}
@@ -667,7 +663,8 @@ def build_bms(
             f" attack-lag {lag_attack if lag_attack is None else round(lag_attack, 2)}"
             f" missing {r.stats['names_missing']} resampled {r.stats['keysounds_resampled']}"
         )
-    measured = build.convention([v for k, v in lags.items() if build.split_of("bms", k) == "train"])
+    conv_keys = set(build.convention_keys("bms", list(lags)))
+    measured = build.convention([v for k, v in lags.items() if k in conv_keys])
     build.write_index(
         out,
         BMS_DATASET,
@@ -818,6 +815,68 @@ def summary_row(c) -> dict:
     return row
 
 
+def _ch_write(
+    raw: Path, s: dict, out: Path, cache: Path, extract: Path, dataset: str, applied: float, m: dict
+) -> dict:
+    """One Clone Hero item: the stems' mix excerpt, its stems and human.json, with the
+    convention `applied`; `m` is the song's measurement (`ch_measure`)."""
+    loaded = _ch_load(raw, s, extract, cache)
+    mix, stems, gain, sr = _ch_mix(loaded)
+    iid = build.item_id("ch", s["md5"])
+    case = build.write_item(
+        out / iid,
+        dataset=dataset,
+        source="ch",
+        song_key=s["md5"],
+        pcm=mix,
+        sample_rate=sr,
+        charts=loaded["charts"],
+        offset_ms=applied,
+        song_offset=m["lag_ms"].get("song"),
+        terms=CH_TERMS,
+        inputs={s["file"]: s["sha256"]},
+        extra={
+            "chorus": {
+                k: s.get(k)
+                for k in (
+                    "md5",
+                    "chart_id",
+                    "url",
+                    "artist",
+                    "title",
+                    "album",
+                    "genre",
+                    "genre_group",
+                    "year",
+                    "charter",
+                    "drum_type",
+                    "drums_reviewed",
+                )
+            },
+            "song_ini": {
+                k: v
+                for k, v in loaded["meta"].items()
+                if k in ("delay", "pro_drums", "five_lane_drums", "sustain_cutoff_threshold")
+            },
+            "modes": list(CH_MODES),
+            "stems": {g: sorted(names) for g, names in loaded["groups"].items()},
+            "stems_left_out": sorted(
+                n for n in loaded["audio"] if Path(n).stem.lower().split("_")[0] in CH_LEFT_OUT
+            ),
+            "stem_num_samples": m["stem_num_samples"],
+            "stem_length_spread_ms": m["stem_length_spread_ms"],
+            "mix_gain": gain,
+            "part_measured_lag_ms": {k: v for k, v in m["lag_ms"].items() if k != "song"},
+            "decode": {n: d["meta"]["audio"]["source"] for n, d in loaded["decoded"].items()},
+        },
+    )
+    start, n = case["excerpt"]["start_sample"], case["excerpt"]["num_samples"]
+    (out / iid / "stems").mkdir(exist_ok=True)
+    for name, pcm in sorted(stems.items()):
+        audio_io.write_flac16(out / iid / "stems" / f"{name}.flac", pcm[start : start + n], sr)
+    return case
+
+
 def build_ch(raw: Path, out: Path, cache: Path, log=print) -> dict:
     """The Clone Hero set (tier_h_ch): per song a 60 s excerpt of the stems' mix, the true
     stems beside it, every part and difficulty in `human.json`. Two passes, one song in
@@ -841,7 +900,7 @@ def build_ch(raw: Path, out: Path, cache: Path, log=print) -> dict:
         log(
             f"{s['artist'][:20]:20s} {s['title'][:24]:24s} {build.split_of('ch', s['md5']):7s} {lag}"
         )
-    train = [s["md5"] for s in songs if build.split_of("ch", s["md5"]) == "train"]
+    train = build.convention_keys("ch", [s["md5"] for s in songs])
     conv = {
         "song": build.convention([measured[k]["lag_ms"].get("song") for k in train]),
         **{
@@ -855,62 +914,9 @@ def build_ch(raw: Path, out: Path, cache: Path, log=print) -> dict:
     applied = conv["song"]["offset_ms"]
     cases = {}
     for s in songs:
-        loaded = _ch_load(raw, s, extract, cache)
-        mix, stems, gain, sr = _ch_mix(loaded)
         m = measured[s["md5"]]
-        iid = build.item_id("ch", s["md5"])
-        case = build.write_item(
-            out / iid,
-            dataset=dataset,
-            source="ch",
-            song_key=s["md5"],
-            pcm=mix,
-            sample_rate=sr,
-            charts=loaded["charts"],
-            offset_ms=applied,
-            song_offset=m["lag_ms"].get("song"),
-            terms=CH_TERMS,
-            inputs={s["file"]: s["sha256"]},
-            extra={
-                "chorus": {
-                    k: s.get(k)
-                    for k in (
-                        "md5",
-                        "chart_id",
-                        "url",
-                        "artist",
-                        "title",
-                        "album",
-                        "genre",
-                        "genre_group",
-                        "year",
-                        "charter",
-                        "drum_type",
-                        "drums_reviewed",
-                    )
-                },
-                "song_ini": {
-                    k: v
-                    for k, v in loaded["meta"].items()
-                    if k in ("delay", "pro_drums", "five_lane_drums", "sustain_cutoff_threshold")
-                },
-                "modes": list(CH_MODES),
-                "stems": {g: sorted(names) for g, names in loaded["groups"].items()},
-                "stems_left_out": sorted(
-                    n for n in loaded["audio"] if Path(n).stem.lower().split("_")[0] in CH_LEFT_OUT
-                ),
-                "stem_num_samples": m["stem_num_samples"],
-                "stem_length_spread_ms": m["stem_length_spread_ms"],
-                "mix_gain": gain,
-                "part_measured_lag_ms": {k: v for k, v in m["lag_ms"].items() if k != "song"},
-                "decode": {n: d["meta"]["audio"]["source"] for n, d in loaded["decoded"].items()},
-            },
-        )
-        start, n = case["excerpt"]["start_sample"], case["excerpt"]["num_samples"]
-        (out / iid / "stems").mkdir(exist_ok=True)
-        for name, pcm in sorted(stems.items()):
-            audio_io.write_flac16(out / iid / "stems" / f"{name}.flac", pcm[start : start + n], sr)
-        cases[iid] = case
+        case = _ch_write(raw, s, out, cache, extract, dataset, applied, m)
+        cases[build.item_id("ch", s["md5"])] = case
     ch_excerpt_lags(out, log)
     build.write_index(
         out,
@@ -973,7 +979,7 @@ def ch_rewrite_human(raw: Path, out: Path, log=print) -> dict:
     return dict(stats)
 
 
-def ch_excerpt_lags(out: Path, log=print) -> dict:
+def ch_excerpt_lags(out: Path, log=print, items: set[str] | None = None) -> dict:
     """Per item, with the convention applied: the lag (ms; positive: the human notes are late)
     of the drum chart's onsets against `stems/drums.flac`, and of every chart's against
     `audio.flac`, over the excerpt itself. The chart's own sync where the item is scored, a
@@ -989,6 +995,8 @@ def ch_excerpt_lags(out: Path, log=print) -> dict:
 
     lags = {}
     for item in sorted(p for p in out.iterdir() if (p / "case.json").exists()):
+        if items is not None and item.name not in items:
+            continue
         human = read_json(item / "human.json")
         drums = {n[0] for c in human["charts"] if c["instrument"] == "drums" for n in c["notes"]}
         every = {n[0] for c in human["charts"] for n in c["notes"]}
@@ -1001,3 +1009,156 @@ def ch_excerpt_lags(out: Path, log=print) -> dict:
         lags[item.name] = r
         log(f"{item.name} excerpt lag {r}")
     return lags
+
+
+# ------------------------------------------------------------------------------------ #
+# split version 2 and fresh held-out songs (H12; build.split_of)
+# ------------------------------------------------------------------------------------ #
+
+SPLIT_META = {"version": 2, "registry": "src/m2m/human/splits.json"}
+
+
+def resplit(out: Path, log=print) -> Counter:
+    """Rewrite every item's split (case.json and index.json) by `build.split_of`; nothing else
+    changes. Returns the moves, as "old -> new" counts."""
+    index = read_json(out / "index.json")
+    moved: Counter = Counter()
+    for it in index["items"]:
+        path = out / it["case"] / "case.json"
+        case = read_json(path)
+        new = build.split_of(case["source"], case["song"])
+        if case["split"] != new:
+            moved[f"{case['split']} -> {new}"] += 1
+            case["split"] = new
+            write_json(path, case)
+        it["split"] = new
+    index["split"] = SPLIT_META
+    write_json(out / "index.json", index)
+    log(f"{out.name}: {len(index['items'])} items, moved {dict(moved)}")
+    return moved
+
+
+def _known_pcm(out: Path, index: dict) -> dict[str, str]:
+    """Every item's full-song PCM hash: a new song with the same audio is a duplicate."""
+    return {
+        read_json(out / it["case"] / "case.json")["source_pcm_sha256"]: it["id"]
+        for it in index["items"]
+    }
+
+
+def _add_to_index(out: Path, index: dict, new: dict[str, dict], addition: dict) -> None:
+    """index.json with the items already there and `new` (each item's case.json from disk), the
+    set's metadata kept, and `addition` appended to its `additions`."""
+    cases = {it["id"]: read_json(out / it["case"] / "case.json") for it in index["items"]}
+    cases.update(new)
+    meta = {k: v for k, v in index.items() if k not in ("dataset", "tier", "items")}
+    meta["additions"] = [*meta.get("additions", []), addition]
+    meta["split"] = SPLIT_META
+    build.write_index(out, index["dataset"], cases, meta)
+
+
+def _drop_duplicate(out: Path, iid: str, case: dict, known: dict[str, str], log) -> bool:
+    dup = known.get(case["source_pcm_sha256"])
+    if dup is None:
+        return False
+    import shutil
+
+    shutil.rmtree(out / iid)
+    log(f"{iid}: same audio as {dup}; dropped")
+    return True
+
+
+def add_ch(raw: Path, out: Path, cache: Path, log=print) -> dict:
+    """Add the songs of a new Chorus Encore download (`raw`, with its manifest.json) to tier_h_ch
+    with the set's frozen convention. Songs already in the set, or with the same audio as one,
+    are left out. Their split is `build.split_of`'s: held out, as they are new."""
+    index = read_json(out / "index.json")
+    have = {it["id"] for it in index["items"]}
+    known = _known_pcm(out, index)
+    applied = index["convention"]["offset_ms"]
+    extract = cache.parent / "ch_extract"
+    mcache = cache.parent / "ch_measure"
+    mcache.mkdir(parents=True, exist_ok=True)
+    new: dict[str, dict] = {}
+    for s in ch_songs(raw):
+        iid = build.item_id("ch", s["md5"])
+        if iid in have or iid in new:
+            continue
+        path = mcache / f"{s['md5']}.json"
+        key = {"builder": build.BUILDER_VERSION, "reader": READER_VERSION, "sha256": s["sha256"]}
+        m = read_json(path) if path.exists() else None
+        if m is None or m.get("key") != key:
+            m = {**ch_measure(raw, s, extract, cache), "key": key}
+            write_json(path, m)
+        case = _ch_write(raw, s, out, cache, extract, index["dataset"], applied, m)
+        if _drop_duplicate(out, iid, case, known, log):
+            continue
+        known[case["source_pcm_sha256"]] = iid
+        new[iid] = case
+        log(f"{iid} {case['split']}")
+    ch_excerpt_lags(out, log, items=set(new))
+    new = {iid: read_json(out / iid / "case.json") for iid in new}
+    _add_to_index(
+        out,
+        index,
+        new,
+        {
+            "raw": raw.name,
+            "items": len(new),
+            "split": "heldout",
+            "builder_version": build.BUILDER_VERSION,
+        },
+    )
+    return new
+
+
+def add_serenity_sm(
+    raw: Path, out: Path, cache: Path, terms: str, source: str, log=print, modes=("dance-single",)
+) -> dict:
+    """Add the StepMania songs under `raw` (song folders with `.ssc` and audio) to tier_h_sm with
+    the set's frozen convention; songs already there, or with the same audio as one, are left
+    out. `terms` and `source` describe where `raw` came from."""
+    index = read_json(out / "index.json")
+    have = {it["id"] for it in index["items"]}
+    known = _known_pcm(out, index)
+    conv = index["convention"]
+    new: dict[str, dict] = {}
+    for s in serenity_sm_songs(raw, modes):
+        iid = build.item_id("sm", s["key"])
+        if iid in have or iid in new:
+            log(f"{s['key'][:40]}: already in the set")
+            continue
+        pcm, sr, meta = build.decode(s["audio"], cache)
+        lag = build.song_offset_ms(pcm, sr, s["charts"])
+        case = build.write_item(
+            out / iid,
+            dataset=index["dataset"],
+            source="sm",
+            song_key=s["key"],
+            pcm=pcm,
+            sample_rate=sr,
+            charts=s["charts"],
+            offset_ms=conv["offset_ms"],
+            song_offset=lag,
+            terms=terms,
+            inputs={s["ssc"].name: sha256_file(s["ssc"]), s["audio"].name: sha256_file(s["audio"])},
+            extra={"decode": meta["audio"]["source"], "modes": list(modes), "origin": source},
+        )
+        if _drop_duplicate(out, iid, case, known, log):
+            continue
+        known[case["source_pcm_sha256"]] = iid
+        new[iid] = case
+        log(f"{iid} {case['split']} ({len(s['charts'])} charts)")
+    _add_to_index(
+        out,
+        index,
+        new,
+        {
+            "raw": raw.name,
+            "source": source,
+            "items": len(new),
+            "split": "heldout",
+            "builder_version": build.BUILDER_VERSION,
+        },
+    )
+    return new

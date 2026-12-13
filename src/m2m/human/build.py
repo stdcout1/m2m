@@ -16,8 +16,12 @@ set's *train* songs: per song, the lag that best aligns the human onsets with th
 onset envelope (stage 6's, bias removed: its peaks are attack starts), and c the median over
 songs. Positive c moves the human notes later. Its interval is a bootstrap over songs.
 
-**Split.** Each song is train or held out by a hash of its source and name (30 % held out),
-fixed before any result is seen.
+**Split.** Version 1 (2026-12-11): each song train or held out by a hash of its source and
+name (30 % held out), fixed before any result was seen. Version 2 (2026-12-13, docs/DECISIONS.md:
+the held-out songs had been looked at twice): `splits.json` lists the item ids of every song
+built under version 1, all train now; a song not listed is held out from the moment it is built.
+The conventions stay measured on version 1's train songs (`convention_keys`), so songs added
+later never move them, nor the truth of the items built before.
 
 `human.json`: `{"format": "m2m-human/0.2", "sample_rate", "num_samples", "note_fields":
 ["sample", "lane", "kind", "end_sample", "beat", "sound", "attrs"], "charts": [{"id", "mode",
@@ -38,7 +42,9 @@ indexes fields by position, so it reads both.
 
 from __future__ import annotations
 
+import functools
 import hashlib
+import json
 import tempfile
 from fractions import Fraction
 from pathlib import Path
@@ -56,9 +62,34 @@ EXCERPT_S = 60
 OFFSET_MAX_LAG_MS = 80.0
 
 
-def split_of(source: str, song_key: str) -> str:
+SPLITS = Path(__file__).with_name("splits.json")
+
+
+@functools.cache
+def splits() -> dict:
+    """The split registry (version 2): {"version", "decided", "rule", "train": {source: [item
+    ids]}}."""
+    return json.loads(SPLITS.read_text(encoding="utf-8"))
+
+
+def split_v1(source: str, song_key: str) -> str:
+    """Version 1's rule: a hash of the song, 30 % held out (the conventions' songs)."""
     h = int(hashlib.sha256(f"{source}:{song_key}".encode()).hexdigest()[:8], 16)
     return "heldout" if (h % 1000) < HELDOUT_SHARE * 1000 else "train"
+
+
+def split_of(source: str, song_key: str) -> str:
+    """Train if the registry lists the song, else held out: a new song is held out from the
+    moment it is built."""
+    train = splits()["train"].get(source, ())
+    return "train" if item_id(source, song_key) in train else "heldout"
+
+
+def convention_keys(source: str, keys: list[str]) -> list[str]:
+    """The songs a set's convention is measured on, frozen at split version 2: those that were
+    train under version 1 and are in the registry."""
+    listed = set(splits()["train"].get(source, ()))
+    return [k for k in keys if item_id(source, k) in listed and split_v1(source, k) == "train"]
 
 
 def item_id(source: str, song_key: str) -> str:
