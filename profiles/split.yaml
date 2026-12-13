@@ -69,8 +69,20 @@
 #   out, its stray notes being bass and vocal 8ths; with the bass on beats (`mix_b_beats`) the
 #   second look lost no gate (closeness at 50 ms +0.044 on osu!, +0.038 on BMS), though easy
 #   and normal still lose 0.005 to 0.006 at 10 ms. The human: "All tiers now, trim later"
-#   (docs/DECISIONS.md, 2026-12-12). split_lattice_pool keeps the pool of before,
-#   split_mix_parts is win_mix; split_mix_bass_beats, which was this, is gone.
+#   (docs/DECISIONS.md, 2026-12-12).
+# - the pool's trim: since 2026-12-13 (C30 part 2; docs/tracks/C.md "Version 13"), the bass's
+#   8ths join only in a song where the bass plays few of them (at most 0.1 candidates between
+#   beats per beat; `mix_pool_offbeat_max`), and only in hard and expert
+#   (`mix_pool_offbeat_tiers`); an onset group the gap kept off the grid joins through its most
+#   confident on-grid onset (`mix_pool_gap_grid`); easy and normal take a position only the
+#   parts offer when a part's event there has confidence 0.9 and 0.8 or more
+#   (`mix_pool_tier_confidence`). The human, on clip 5: "seconds 4 - 8 have noticabbly less
+#   notes. Fix it but dont comprimise the others"; clip 5 has every heard onset again, clips 6
+#   and 7 are as approved. On train it passes the BMS keysound gate in every tier, and track H's
+#   confirmatory run on fresh held-out songs lost no gate by its margin on any set (H14;
+#   docs/DECISIONS.md, 2026-12-13). split_pool_bass_beats keeps the pool of 2026-12-12 (the bass
+#   on beats, no floors), split_lattice_pool the pool of before, split_mix_parts is win_mix;
+#   split_pool_sparse, which this was, is gone.
 # History: split_bp_only (split_v1 0.6.1, Basic Pitch bass) until 2026-12-09; then split_bass808,
 # whose vocals (bp_attack's SuperFlux pairing) stay selectable as split_vocal_fluxpair.
 # 2026-12-11: the bass's late window (track B; split_bass_offgrid, every bass event off the grid,
@@ -139,7 +151,11 @@ select:
     onset_gap_keep: {piano: confidence, guitar: confidence, vocals: first}
     onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
     mix_pool: parts
-    mix_pool_divisors: {bass: [1], default: [1, 2]}
+    mix_pool_divisors: [1, 2]
+    mix_pool_offbeat_max: {bass: 0.1}
+    mix_pool_offbeat_tiers: [hard, expert]
+    mix_pool_gap_grid: true
+    mix_pool_tier_confidence: {easy: 0.9, normal: 0.8}
 sync_convention:
   per_instrument:
     vocals:

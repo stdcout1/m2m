@@ -21,7 +21,7 @@ from m2m.stages import make_backend
 from m2m.timebase import beat_to_fraction, fraction_to_beat
 from m2m.validate import validate
 from test_selection import SPB, run_selector
-from test_split import kick_808_events, run_split, split_doc
+from test_split import POOL_TRIM, kick_808_events, run_split, split_doc
 
 TIERS = ["easy", "normal", "hard", "expert"]
 V3 = {k: v for k, v in load_profile("v3_layered").select.params.items() if k != "mix_rule"}
@@ -328,6 +328,7 @@ def test_v3_profiles_repeat_splits_settings():
                 "heuristic",
                 "mix_pool",
                 "mix_pool_divisors",
+                *POOL_TRIM,
             )
             if k not in later and not k.startswith("onset_gap"):
                 assert cand[k] == v, (rule, k)

@@ -148,9 +148,51 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   keysound gate in every tier, where `split` fails easy and normal. Closeness F1 at 50 ms
   rises by +0.0005 on the mean of the three sets (StepMania −0.0015), and no gate is lost.
   The musicality headline drops. Section "Version 13".
+- **Version 14 (C31, 2026-12-13):** track H's confirmatory run lost no gate by its margin, so
+  `split`, and so the default, takes `split_pool_sparse`'s pool (retired into `split`).
+  `split_pool_bass_beats` keeps the pool of 2026-12-12. Rule 1 on Tier A is version 13's,
+  unchanged after the rebase. Clips 5 to 7 replay as approved, sample for sample. Section
+  "Version 14".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 14: the trimmed pool is the default (C31, 2026-12-13)
+
+Track H's confirmatory run on the fresh held-out songs (H14, `537968a`) lost no gate by its
+margin on any set, so `split_pool_sparse` goes into the default by the fixed rule
+(docs/DECISIONS.md, 2026-12-13). `f19e736`, rebased on `dcb561f`:
+- **`split`, and so the default**, sets `mix_pool_divisors: [1, 2]`, `mix_pool_offbeat_max:
+  {bass: 0.1}`, `mix_pool_offbeat_tiers: [hard, expert]`, `mix_pool_gap_grid: true` and
+  `mix_pool_tier_confidence: {easy: 0.9, normal: 0.8}` (version 13).
+- **`split_pool_bass_beats`** (rule 4) keeps the pool of 2026-12-12: the bass on beats, no
+  floors (`mix_pool_divisors: {bass: [1], default: [1, 2]}`).
+- **`split_pool_sparse` is retired** into `split`.
+- **The profiles repeating split's block take the same settings.** `split_mix_parts16` keeps
+  its other parts' 16ths over them, with the bass as `split`'s. `split_mix_parts` stays
+  `win_mix`, and `split_lattice_pool` the lattice's pool.
+
+**Rule 1 on Tier A, unchanged after the rebase** (scratch `v9/bench.sh`, `TASK=c31`):
+- **New `split` against version 13's `split_pool_sparse` runs** (`49ac9b9`): every key
+  identical on `tier_a`, `tier_a_struct` and `tier_a_808`.
+- **`split_pool_bass_beats` against version 13's `split` runs** (`af4933c`): every key
+  identical.
+- **The new `split` against `split_pool_bass_beats`** is version 13's difference:
+  - `tier_a` and `tier_a_808` are identical;
+  - on `tier_a_struct` easy and normal lose 0.17 notes per item;
+  - precision at 5, 10, 20 and 50 ms, the timing keys and every gate are unchanged, and no
+    part chart moves.
+
+  The 808 set fails its timing p99 gate (3.78 ms) under both, as before.
+
+**The clips replay as the human approved them** (scratch `c31/clips.py`). Each window under
+the new `split` (and `default`), rendered with the same code and settings:
+
+| clip | positions / keys / chords | approved file | clicks |
+|---|---|---|---|
+| 5 expert | 93 / 132 / 32 | `candidate_pool_sparse` | identical, sample for sample |
+| 6 expert | 77 / 113 / 28 | `winner_pool` | identical, sample for sample |
+| 7 hard | 70 / 91 / 18 | `winner_pool` | identical, sample for sample |
 
 ## Version 13: clip 5's seconds 4 to 8 back, the others kept (C30, 2026-12-12)
 

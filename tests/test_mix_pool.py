@@ -366,50 +366,66 @@ def test_mix_pool_is_lattice_or_parts(tmp_path):
         _run(tmp_path, "bad", mix_pool="stems")
 
 
+TRIM = (
+    "mix_pool_offbeat_max",
+    "mix_pool_offbeat_tiers",
+    "mix_pool_gap_grid",
+    "mix_pool_tier_confidence",
+)
+
+
+def _untrimmed(s: dict) -> dict:
+    return {k: v for k, v in s.items() if k not in TRIM}
+
+
 @pytest.mark.parametrize(
-    "name,over",
+    "name,over,trimmed",
     [
-        ("split_mix_parts", {"mix_pool_divisors": [1, 2]}),
-        ("split_mix_parts16", {"mix_pool_divisors": {"bass": [1], "default": [1, 2, 4]}}),
-        ("split_mix_floor03", {"mix_heuristic": {"min_confidence": 0.3}}),
-        (
-            "split_pool_sparse",
-            {
-                "mix_pool_divisors": [1, 2],
-                "mix_pool_offbeat_max": {"bass": 0.1},
-                "mix_pool_offbeat_tiers": ["hard", "expert"],
-                "mix_pool_gap_grid": True,
-                "mix_pool_tier_confidence": {"easy": 0.9, "normal": 0.8},
-            },
-        ),
+        ("split_mix_parts", {"mix_pool_divisors": [1, 2]}, False),
+        ("split_pool_bass_beats", {"mix_pool_divisors": {"bass": [1], "default": [1, 2]}}, False),
+        ("split_mix_parts16", {"mix_pool_divisors": {"bass": [1, 2], "default": [1, 2, 4]}}, True),
+        ("split_mix_floor03", {"mix_heuristic": {"min_confidence": 0.3}}, True),
     ],
 )
-def test_the_pool_profiles_are_split_with_their_option(name, over):
+def test_the_pool_profiles_are_split_with_their_option(name, over, trimmed):
+    """Each pool profile is split with its option, over split's trim (C30 part 2) or without it:
+    split_mix_parts is track H's `win_mix`, split_pool_bass_beats the pool of 2026-12-12."""
     s = load_profile("split").select.params
     assert "mix_heuristic" not in s
-    assert load_profile(name).select.params == {**s, **over}
+    assert load_profile(name).select.params == {**(s if trimmed else _untrimmed(s)), **over}
 
 
 def test_the_default_pool_takes_the_parts():
     """Since 2026-12-12 split, and so the default, lets the charted parts' onsets on beats and
-    8ths join the whole-song pool, the bass's on beats only (the human, on clips 5 to 7: "make
-    it the default", then "All tiers now, trim later"; track H's `mix_b_beats`, C30).
-    split_lattice_pool keeps the pool of before, split_mix_parts (`win_mix`) takes the bass's
-    8ths too; split_mix_bass_beats, which this was, is gone. The whole-song-only profile is
-    heuristic_v1 alone, with no parts to pool."""
+    8ths join the whole-song pool (the human, on clips 5 to 7: "make it the default", then "All
+    tiers now, trim later"; track H's `mix_b_beats`, C30). Since 2026-12-13 it is trimmed (C30
+    part 2, split_pool_sparse; the human on clip 5: "Fix it but dont comprimise the others";
+    track H's confirmatory run, H14): the bass's 8ths only where the bass has at most 0.1 per
+    beat, in hard and expert; onset groups kept off the grid through their on-grid onset;
+    confidence floors 0.9 and 0.8 in easy and normal at positions only the parts offer.
+    split_pool_bass_beats keeps the pool of 2026-12-12, split_lattice_pool the pool of before,
+    split_mix_parts (`win_mix`) every bass 8th; split_mix_bass_beats and split_pool_sparse are
+    gone. The whole-song-only profile is heuristic_v1 alone, with no parts to pool."""
     from m2m import cli
     from m2m.stages import make_backend
 
     s = load_profile("split").select.params
     assert s["mix_pool"] == "parts"
     b = make_backend("select", "split_v1", s).params
-    assert b["mix_pool_divisors"] == {"bass": [1], "default": [1, 2]}
+    assert b["mix_pool_divisors"] == [1, 2]
+    assert b["mix_pool_offbeat_max"] == {"bass": 0.1}
+    assert b["mix_pool_offbeat_tiers"] == ["hard", "expert"]
+    assert b["mix_pool_gap_grid"] is True
+    assert b["mix_pool_tier_confidence"] == {"easy": 0.9, "normal": 0.8}
     assert b["mix_heuristic"] == {}
     assert load_profile("default").select.params == s
     lattice = load_profile("split_lattice_pool").select.params
-    assert lattice == {k: v for k, v in s.items() if k not in ("mix_pool", "mix_pool_divisors")}
+    assert lattice == {
+        k: v for k, v in _untrimmed(s).items() if k not in ("mix_pool", "mix_pool_divisors")
+    }
     assert make_backend("select", "split_v1", lattice).params["mix_pool"] == "lattice"
-    with pytest.raises(FileNotFoundError):
-        load_profile("split_mix_bass_beats")
+    for gone in ("split_mix_bass_beats", "split_pool_sparse"):
+        with pytest.raises(FileNotFoundError):
+            load_profile(gone)
     whole = load_profile(cli.WHOLE_SONG_PROFILE).select
     assert whole.backend == "heuristic_v1" and "mix_pool" not in whole.params

@@ -37,7 +37,13 @@ WINNER_TIERS = [
 GAPS = {"piano": 35, "guitar": 35, "vocals": 35}
 SAME_POSITION = {"piano": "keep", "guitar": "merge", "vocals": "merge"}
 GAP_KEEP = {"piano": "confidence", "guitar": "confidence", "vocals": "first"}  # since C28
-POOL_DIVISORS = {"bass": [1], "default": [1, 2]}  # since C30
+POOL_DIVISORS = [1, 2]  # since C30 part 2 (2026-12-13; part 1: {"bass": [1], "default": [1, 2]})
+POOL_TRIM = {  # since C30 part 2 (split_pool_sparse, docs/tracks/C.md "Version 13")
+    "mix_pool_offbeat_max": {"bass": 0.1},
+    "mix_pool_offbeat_tiers": ["hard", "expert"],
+    "mix_pool_gap_grid": True,
+    "mix_pool_tier_confidence": {"easy": 0.9, "normal": 0.8},
+}
 WINNER_KEYS = {
     "rule": "pattern",
     "chord_share": {"easy": 0.17, "normal": 0.32, "hard": 0.43, "expert": 0.45},
@@ -593,10 +599,13 @@ def test_split_profile_is_bp_only_with_bass_808s():
     assert params.pop("onset_gap_ms") == GAPS
     assert params.pop("onset_gap_keep") == GAP_KEEP
     assert params.pop("onset_gap_same_position") == SAME_POSITION
-    # Since 2026-12-12 the parts' onsets on beats and 8ths in the whole-song pool, the bass's
-    # on beats only (track C, split_v1 rule 7); split_lattice_pool keeps the pool of before.
+    # Since 2026-12-12 the parts' onsets on beats and 8ths in the whole-song pool (track C,
+    # split_v1 rule 7), trimmed since 2026-12-13 (a sparse bass's 8ths in hard and expert, gap
+    # groups on the grid, floors in easy and normal); split_pool_bass_beats keeps the pool of
+    # 2026-12-12, split_lattice_pool the pool of before.
     assert params.pop("mix_pool") == "parts"
     assert params.pop("mix_pool_divisors") == POOL_DIVISORS
+    assert {k: params.pop(k) for k in POOL_TRIM} == POOL_TRIM
     assert params == b808.select.params and split.select.backend == b808.select.backend
     before = load_profile("split_late_floor_off")
     assert before.select.params == {
@@ -609,6 +618,7 @@ def test_split_profile_is_bp_only_with_bass_808s():
         "onset_gap_same_position": SAME_POSITION,
         "mix_pool": "parts",
         "mix_pool_divisors": POOL_DIVISORS,
+        **POOL_TRIM,
         "instrument_holds": {"drums": drums},
     }
     taps = load_profile("split_ridden_taps")
@@ -1053,6 +1063,7 @@ def test_split_hold_candidates_keep_splits_settings(name):
         "onset_gap_same_position",
         "mix_pool",
         "mix_pool_divisors",
+        *POOL_TRIM,
     )
     rest = {k: v for k, v in cand["params"].items() if k not in holds}
     assert rest == {k: v for k, v in base["params"].items() if k not in holds}
