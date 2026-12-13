@@ -1295,6 +1295,31 @@ Fixed before any fresh held-out result was read.
     and never trims LAME's encoder delay; ffmpeg does both. So a StepMania chart over an MP3 is
     timed as StepMania decodes it.
   - The rule per file comes from StepMania's source (`RageSoundReader_MP3`), not from fitting
-    songs. The pack's human notes measured +50.6 ms late before it; 31 of 33 songs fall within
-    6 ms of the prediction.
+    songs. The pack's human notes measured +50.6 ms late before it; 30 of 33 songs fall within
+    6 ms of the prediction (H13 said 31; corrected in H14: the other three are at −17.0,
+    −13.9 and +17.3 ms and stay as they are). After the fix the pack's median lag is +0.05 ms.
   - No train song is affected: all are Opus. The 33 songs are rebuilt, still held out.
+
+## Version 2: the confirmatory run: `split_pool_sparse` goes into the default (2026-12-13)
+
+Track H ran the fixed rule (H.md, H14; tables `shared/results/H/h14_confirm.md`) on the fresh
+held-out songs: Clone Hero 30, StepMania 33 (rebuilt with the MP3 reader rule), BMS 60 and
+osu!mania 4K 12. **No gate is lost by its margin on any set, so `split_pool_sparse` goes into
+the default**, as the human approved by ear.
+
+- **Gates.** None comes near its margin.
+  - BMS keysound precision at 10 ms: +0.003 [+0.001, +0.005].
+  - BMS keysound timing p95: −0.21 ms.
+  - Flam rate falls or holds on every set. Tier order holds or gains.
+- **Closeness, reported:**
+  - osu!: +0.002 to +0.003 at 5 to 50 ms (intervals touch zero).
+  - StepMania: +0.002 at 50 ms (clear), +0.000 at 5 to 20 ms.
+  - BMS: −0.001 to 0.000 (not clear).
+  - Clone Hero: unchanged (only the whole-song charts change).
+- **BMS keysound precision per tier:** easy and normal gain +0.004 to +0.009 at 10, 20 and
+  50 ms, the tiers that lost in H11. Hard and expert lose 0.001 to 0.002.
+- **The cost the human chose** ("Stricter: no stray notes"): the musicality headline falls on
+  BMS (−0.010) and osu! (−0.022), from longer loud stretches without notes in easy (+0.4 s on
+  average) and normal (+0.1 to +0.4 s). Hard and expert are unchanged.
+- The fresh songs have now been looked at once.
+- Track C puts the settings into `split` (C31), with a profile keeping today's default (rule 4).
