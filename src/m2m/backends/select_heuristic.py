@@ -33,7 +33,13 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    at least 1/max_divisor beat apart) and an optional `min_gap_ms`. Each easier tier is chosen
    the same way from the notes of the tier above, so it is a strict subset of it. A tier with
    `all` (1.4.0; m2m.backends.derive.ladder_targets' expert) takes every slot of its pool
-   within its `max_divisor`, with no pacing.
+   within its `max_divisor`, with no pacing. A tier with `part_min_confidence` (1.5.0) takes
+   a slot whose events all carry `from_part` (split_v1's whole-song pool: a part's onset where
+   the lattice has none) only when one of them is at least that confident; a tier with
+   `part_offbeat: false` sets aside the events whose `from_part` is `offbeat` (a sparse part's
+   onset between beats, split_v1's `mix_pool_offbeat_max`): it takes no slot of such events
+   alone and ranks a slot holding one by its other events (their score, and the layer bonus
+   if one is the phrase's layer).
 6. Repeats: sections of one `repeat_cluster` with the same bar count and length (track R:
    copy bar k to bar k only then) whose slots line up (Jaccard of (position, stem, class) at
    least `repeat_min_jaccard`) share one layer per phrase and one score per section-relative
@@ -203,6 +209,8 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
+        # 1.5.0: a tier's `part_min_confidence` (slots of `from_part` events alone) and
+        #        `part_offbeat` (the same charts without them);
         # 1.4.2: with `ride_lane`, a tier with no second lane (`hold_overlap: none`) absorbs
         #        by class as before (easy changes only lanes);
         # 1.4.1: `ride_lane` (a ride never holds; a drum hold absorbs the hits on its own kit
@@ -213,7 +221,7 @@ class HeuristicSelector(SelectorBackend):
         # 1.3.1: hold_absorb on drum holds only (the same charts without it);
         # 1.3.0: hold_density_floor, hold_absorb, hold_refill, per-tier hold_budget (the same
         # charts without them)
-        version="1.4.2",
+        version="1.5.0",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -336,7 +344,11 @@ class HeuristicSelector(SelectorBackend):
         for t in tiers:
             if t.get("all"):  # every eligible position (1.4.0: the ladder's expert)
                 limit = t.get("max_divisor")
-                chosen = [s for s in pool if limit is None or s.beat.denominator <= limit]
+                chosen = [
+                    s
+                    for s in pool
+                    if (limit is None or s.beat.denominator <= limit) and _part_ok(s, t)
+                ]
                 budget = {"target_notes": t["nps"] * span_s, "all": True}
             else:
                 chosen, budget = self._choose(t, pool, phrases, span_s, tm, sr)
@@ -578,12 +590,15 @@ class HeuristicSelector(SelectorBackend):
         limit = tier.get("max_divisor")
         step = Fraction(1, limit) if limit else Fraction(0)
         gap = round((tier.get("min_gap_ms") or 0) * sr / 1000.0)
-        cands = [s for s in pool if limit is None or s.beat.denominator <= limit]
+        cands = [
+            s for s in pool if (limit is None or s.beat.denominator <= limit) and _part_ok(s, tier)
+        ]
+        rank = self._tier_rank(tier, phrases)
         per_phrase: dict[int, list[Slot]] = defaultdict(list)
         for s in cands:
             per_phrase[s.phrase].append(s)
         for ph in per_phrase:
-            per_phrase[ph].sort(key=lambda s: (-s.score, s.rel, s.beat))
+            per_phrase[ph].sort(key=lambda s: (-rank(s), s.rel, s.beat))
 
         # Capacity: how many a phrase could take with no budget (gap rules only).
         capacity = {i: len(self._greedy(c, None, step, gap, [], [])) for i, c in per_phrase.items()}
@@ -602,6 +617,25 @@ class HeuristicSelector(SelectorBackend):
             "allocated": {str(k): round(v, 3) for k, v in sorted(alloc.items()) if v},
         }
         return chosen, budget
+
+    def _tier_rank(self, tier: dict, phrases: list[Phrase]):
+        """1.5.0: a slot's score as `tier` sees it: its own, or under `part_offbeat: false`,
+        for a slot holding an `offbeat` part event, its other events' best score plus the layer
+        bonus if one of them is on its phrase's layer."""
+        if tier.get("part_offbeat") is not False:
+            return lambda s: s.score
+        layer = {ph.index: ph.layer for ph in phrases}
+        bonus = self.params["layer_bonus"]
+
+        def rank(s: Slot) -> float:
+            evs = _tier_events(s, tier)
+            if len(evs) == len(s.events):
+                return s.score
+            best = max(self._event_score(e, s) for e in evs)
+            on = s.in_layer and any(e["stem"] == layer.get(s.phrase) for e in evs)
+            return best + (bonus if on else 0.0)
+
+        return rank
 
     def _counts(self, alloc: dict[int, float]) -> dict[int, int]:
         """Whole notes per phrase. `phrase` rounds each phrase's share; `total` (1.4.0) rounds
@@ -843,6 +877,8 @@ class HeuristicSelector(SelectorBackend):
         def free(s: Slot) -> bool:
             if s.beat in have or (limit is not None and s.beat.denominator > limit):
                 return False
+            if not _part_ok(s, tier):
+                return False
             if any(b < s.beat < e for b, e in spans):
                 return False
             return bool({e["id"] for e in s.events} - gone.get(s.beat, set()))
@@ -1068,6 +1104,28 @@ class HeuristicSelector(SelectorBackend):
             "budgets": budgets,
             "phrases": rows,
         }
+
+
+def _part_ok(slot: Slot, tier: dict) -> bool:
+    """1.5.0: whether `tier` may take `slot`: under `part_offbeat: false` not when its events
+    are all `offbeat` part events (the rest are the ones it sees); under
+    `part_min_confidence`, a slot with an event it sees not marked `from_part` always, one of
+    `from_part` events alone only when one of them is at least that confident."""
+    evs = _tier_events(slot, tier)
+    if not evs:
+        return False
+    floor = tier.get("part_min_confidence")
+    if floor is None or any(not e.get("from_part") for e in evs):
+        return True
+    return any(float(e["confidence"]) >= float(floor) for e in evs)
+
+
+def _tier_events(slot: Slot, tier: dict) -> list[dict]:
+    """1.5.0: the slot's events `tier` sees: under `part_offbeat: false` none marked
+    `from_part: offbeat`."""
+    if tier.get("part_offbeat") is not False:
+        return slot.events
+    return [e for e in slot.events if e.get("from_part") != "offbeat"]
 
 
 def _is_holdable(e: dict) -> bool:

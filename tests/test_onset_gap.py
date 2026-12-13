@@ -306,6 +306,7 @@ KEPT_IN_STEP = (
     "split_mix_parts",
     "split_mix_parts16",
     "split_mix_floor03",
+    "split_pool_sparse",
     "split_keys_v7",
 )
 

@@ -102,6 +102,24 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
      within 50 ms were 8ths, nearly all (139 of 146; beats 7 of 1535): bass and vocal 8ths in
      a few songs where that part's onsets between beats were spurious (docs/tracks/C.md,
      "Version 11").
+     Four more settings (0.14.0; docs/tracks/C.md, "Version 13"), off by default:
+     `mix_pool_offbeat_max`, instrument -> a share: in a song where that part's candidates
+     between beats (finer than its beat level, within its `mix_pool_divisors`) number more
+     than that share of the song's beats, the part joins on beats alone. A part that plays
+     most 8ths is a pulse the drums already carry; one that plays few is syncopating. On the
+     BMS train songs every chosen 8th of a bass under 0.1 per beat was within 50 ms of a
+     keysound; above it, 9 to 20 % per band were not (docs/tracks/C.md, "Version 13").
+     `mix_pool_offbeat_tiers`: the whole-song tiers that take a kept part's onsets between
+     beats; the others (heuristic_v1's `part_offbeat: false`) set those events aside: a
+     position they alone offer is not taken, and one they share is ranked by its other events.
+     `mix_pool_tier_confidence`, tier -> a confidence: the whole-song tier takes a position
+     only the parts offer (no lattice event there) only when a part's event there is at least
+     that confident (heuristic_v1's `part_min_confidence`, on events this rule marks
+     `from_part`).
+     `mix_pool_gap_grid`: a close group of rule 13 whose kept onset is off the grid (a part in
+     `off_grid` charts it at its measured time) cannot join the whole-song pool, which takes
+     on-grid events only; with this setting it joins through its most confident on-grid
+     member, so the group's onset is not lost to the whole song (C30: a guitar 8th of clip 5).
    - `mix_heuristic`: heuristic_v1 settings over `heuristic` for the whole-song charts only
      (a lower `min_confidence`, say); the parts' charts keep `heuristic`'s.
    `lead_chart` adds a LEAD chart set: per `lead_window_bars` window the pitched instrument
@@ -272,7 +290,10 @@ class SplitSelector(SelectorBackend):
         # 0.13.1: `onset_gap_same_position` per part (a dict); a string gives 0.13.0's charts
         # 0.13.2: `onset_gap_keep` and `mix_pool_divisors` per part (dicts); a string and a
         #        list give 0.13.1's charts
-        version="0.13.2",
+        # 0.14.0: `mix_pool_offbeat_max` (a part's onsets between beats only where it plays
+        #        few) and `mix_pool_tier_confidence` (a confidence for the positions only the
+        #        parts offer, per whole-song tier); without them the charts are 0.13.2's
+        version="0.14.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -316,6 +337,18 @@ class SplitSelector(SelectorBackend):
         # denominator in the list; None: any position on the grid): beats and 8ths
         # (0.13.2) or a dict instrument -> levels, `default` for the rest; [] leaves a part out
         "mix_pool_divisors": [1, 2],
+        # rule 7 (0.14.0), `parts`: instrument -> share of the song's beats; a part with more
+        # candidates between beats than that joins on beats alone ({}: no limit)
+        "mix_pool_offbeat_max": {},
+        # rule 7 (0.14.0), `parts`: whole-song tier -> confidence a position only the parts
+        # offer needs ({}: none)
+        "mix_pool_tier_confidence": {},
+        # rule 7 (0.14.0), `parts`: a rule-13 group kept off the grid joins through its most
+        # confident on-grid member
+        "mix_pool_gap_grid": False,
+        # rule 7 (0.14.0), `parts`: the whole-song tiers that may take a sparse part's onsets
+        # between beats (`mix_pool_offbeat_max`; None: every tier)
+        "mix_pool_offbeat_tiers": None,
         # rule 7 (0.13.0): heuristic_v1 settings over `heuristic`, the whole-song charts only
         "mix_heuristic": {},
         "lead_chart": False,
@@ -369,6 +402,18 @@ class SplitSelector(SelectorBackend):
         (equal to `_inner()` when `mix_heuristic` is empty)."""
         params = self._inner_params()
         params.update(copy.deepcopy(self.params["mix_heuristic"] or {}))
+        floors = self.params["mix_pool_tier_confidence"] or {}
+        offbeat = self.params["mix_pool_offbeat_tiers"]
+        if self.params["mix_pool"] == "parts" and (floors or offbeat is not None):  # 0.14.0
+            tiers = []
+            for t in params.get("tiers", HeuristicSelector.defaults["tiers"]):
+                t = dict(t)
+                if t["tier"] in floors:
+                    t["part_min_confidence"] = floors[t["tier"]]
+                if offbeat is not None and t["tier"] not in offbeat:
+                    t["part_offbeat"] = False
+                tiers.append(t)
+            params["tiers"] = tiers
         return HeuristicSelector(params)
 
     def _pool_levels(self, inst: str) -> set[int] | None:
@@ -389,21 +434,54 @@ class SplitSelector(SelectorBackend):
                 raise ValueError(f"onset_gap_keep: {v!r} (first, confidence or grid)")
         return rules.get(inst, "first")
 
-    def _part_candidates(self, inst: str, evs: list[dict], split_ids: set, absorbed) -> list:
+    def _part_candidates(
+        self, inst: str, evs: list[dict], split_ids: set, absorbed, beats: float = 0.0
+    ) -> tuple[list, dict | None]:
         """Rule 7, `mix_pool: parts`: the part's split-only events that its own charts could
-        choose and that sit on the grid, as taps (no `end_beat`)."""
+        choose and that sit on the grid, as taps (no `end_beat`), marked `from_part`; and,
+        under `mix_pool_offbeat_max` (0.14.0), the part's off-beat test over the song's
+        `beats`."""
         ip = self._inner(None, inst).params
         dens = self._pool_levels(inst)
-        return [
-            {k: v for k, v in e.items() if k != "end_beat"}
-            for e in evs
-            if e["id"] in split_ids
-            and e["id"] not in absorbed
-            and e["on_grid"]
-            and (dens is None or beat_to_fraction(e["beat"]).denominator in dens)
-            and e["timing_confidence"] >= ip["min_timing_confidence"]
-            and e["confidence"] >= ip["min_confidence"]
+
+        def admissible(e: dict) -> bool:
+            return (
+                e["id"] in split_ids
+                and e["on_grid"]
+                and (dens is None or beat_to_fraction(e["beat"]).denominator in dens)
+                and e["timing_confidence"] >= ip["min_timing_confidence"]
+                and e["confidence"] >= ip["min_confidence"]
+            )
+
+        chosen = [e for e in evs if e["id"] not in absorbed and admissible(e)]
+        if self.params["mix_pool_gap_grid"] and absorbed:  # 0.14.0
+            by_id = {e["id"]: e for e in evs}
+            members: dict[str, list[dict]] = {}
+            for a, k in absorbed.items():
+                if not by_id[k]["on_grid"] and admissible(by_id[a]):
+                    members.setdefault(k, []).append(by_id[a])
+            for group in members.values():
+                chosen.append(max(group, key=lambda e: (e["confidence"], -e["sample"])))
+            chosen.sort(key=lambda e: (e["sample"], e["id"]))
+        cand = [
+            {**{k: v for k, v in e.items() if k != "end_beat"}, "from_part": True} for e in chosen
         ]
+        limit = (self.params["mix_pool_offbeat_max"] or {}).get(inst)
+        if limit is None:
+            return cand, None
+        off = sum(beat_to_fraction(e["beat"]).denominator > 1 for e in cand)
+        per_beat = off / beats if beats > 0 else 0.0
+        test = {"between_beats": off, "per_beat": round(per_beat, 4), "max": float(limit)}
+        if per_beat > float(limit):
+            cand = [e for e in cand if beat_to_fraction(e["beat"]).denominator == 1]
+            test["beats_only"] = True
+        else:  # kept: marked for the tiers outside `mix_pool_offbeat_tiers`
+            cand = [
+                {**e, "from_part": "offbeat"} if beat_to_fraction(e["beat"]).denominator > 1 else e
+                for e in cand
+            ]
+            test["beats_only"] = False
+        return cand, test
 
     def _inner_params(self, tiers: list[dict] | None = None, inst: str | None = None) -> dict:
         params = copy.deepcopy(self.params["heuristic"])
@@ -588,6 +666,8 @@ class SplitSelector(SelectorBackend):
         split_ids = {e["id"] for e in inp.split_events or []}
         from_parts: dict[str, dict] = {}  # rule 7, mix_pool parts: event id -> event
         pool_rows: dict[str, int] = {}
+        offbeat_rows: dict[str, dict] = {}  # 0.14.0, mix_pool_offbeat_max
+        song_beats = float(tm.beat_exact(inp.audio.num_samples) - tm.beat_exact(0))
 
         # Stems with energy (rule 1); None when the run has no separated stems to judge.
         energy = None
@@ -632,8 +712,10 @@ class SplitSelector(SelectorBackend):
                     ),
                 }
             if mix and p["mix_pool"] == "parts" and inst != split.LEAD:
-                cand = self._part_candidates(inst, evs, split_ids, absorbed)
+                cand, test = self._part_candidates(inst, evs, split_ids, absorbed, song_beats)
                 pool_rows[inst] = len(cand)
+                if test is not None:
+                    offbeat_rows[inst] = test
                 from_parts.update((e["id"], e) for e in cand)
             kit = inst == "drums" and p["piece_charts"]
             piece_charts: list[dict] = []
@@ -671,6 +753,12 @@ class SplitSelector(SelectorBackend):
             report["mix_pool"] = {
                 "pool": "parts",
                 "events_from_parts": pool_rows,
+                **({"offbeat": offbeat_rows} if offbeat_rows else {}),
+                **(
+                    {"tier_confidence": dict(p["mix_pool_tier_confidence"])}
+                    if p["mix_pool_tier_confidence"]
+                    else {}
+                ),
                 "positions_without_a_lattice_event": len(
                     {beat_to_fraction(e["beat"]) for e in from_parts.values()} - own
                 ),
