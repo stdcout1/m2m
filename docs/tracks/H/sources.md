@@ -301,6 +301,10 @@ hold (docs/tracks/F.md).
     - BMS作成友の会 in G2R2018: the composer writes that the track samples copyrighted games.
   - Shipped programs (`oggdec.exe` and two `.bat`) were never run; archives (`.zip`, `.rar`,
     `.7z`: templates, extras) were never opened.
+  - **Left out, not by terms:** underground, 亞 神 / LostPuppet, an extraction artefact. Its
+    folder name is probably Korean, and decoding it as cp932 swallowed the Windows backslash.
+    So its 61 keysounds became files `ﾇﾐﾒ・1.wav` ... in the song folder, and none of the chart's
+    names resolves. The coordinator kept it out (2026-12-16): the pools are fixed.
 - **osu!: `search-ae4a5f36`** (the human's osu-collect download, 250 `.osz`, 1.6 GB). It was done
   when no file had changed for 30 minutes (quiet since 12:10 local time, checked at 12:41).
   - Under osu!'s rules, as before: osu! never trains the AI, no agent fetches osu! data, and

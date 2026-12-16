@@ -25,13 +25,15 @@ Status, 2026-12-16. Brief: `tracks/F-fresh-sets.md`. Sources and terms:
   `overground` and `underground` are its two divisions.
 - **Left out:**
   - by terms, 2 BMS songs (one per division);
-  - as duplicates of songs we hold: 1 StepMania, 8 BMS and 8 osu! songs.
+  - as duplicates of songs we hold: 1 StepMania, 8 BMS and 8 osu! songs;
+  - 1 BMS song by an extraction artefact (LostPuppet; the coordinator: it stays out).
 - **The lag checks pass.** Each set's new songs sit where its train songs do (median within
   0.6 ms). No set needed a cause found.
 - **Runs, cached and never read:**
   - the tempo stage alone on pool A: StepMania's 40 are done, and BMS and osu! are running
     (about 2 hours more);
-  - the full runs (`v3_layered`) are queued, pool A first. The first ones finished cleanly.
+  - the full runs (`v3_layered`) of pool A are queued, and the first ones finished cleanly.
+    **Pool B waits** until a chart decision needs it (the coordinator, 2026-12-16).
 - **Derived data:** about 5.7 GiB beyond the separations, under the 10 GB limit.
 
 ## Per set
@@ -40,7 +42,7 @@ Status, 2026-12-16. Brief: `tracks/F-fresh-sets.md`. Sources and terms:
 |---|---|---|---|---|---|---|
 | StepMania | pack "$recycle.bin", `h_fresh_sm2_raw` | 81 songs | 81 | 0 | 1 | 80 |
 | BMS, overground | `h_fresh_bms2_raw` | 74 teams, 187 songs | 72 teams | 1 song | 5 songs | 72 |
-| BMS, underground | `h_fresh_bms3_raw` | 68 teams, 171 songs | 68 teams | 1 song | 3 songs | 67 |
+| BMS, underground | `h_fresh_bms3_raw` | 68 teams, 171 songs | 68 teams | 1 song | 3 songs | 67 (1 team: extraction artefact) |
 | osu!mania 4K | `search-ae4a5f36` | 250 sets | 163 songs | 0 | 6 sets + 8 songs | 155 |
 
 - **StepMania:**
@@ -56,8 +58,11 @@ Status, 2026-12-16. Brief: `tracks/F-fresh-sets.md`. Sources and terms:
   - two songs could not be rendered, both for causes found in the files:
     - overground: one song's keysounds are 10-channel Vorbis, and stage 0 decodes to FLAC,
       which holds 8 channels at most. Its team gave its next song.
-    - underground, 亞 神 / LostPuppet: an extraction artefact (for the coordinator, below).
-      The team had no other song, so it gave none.
+    - underground, 亞 神 / LostPuppet: **left out, an extraction artefact.** A Korean folder
+      name decoded as cp932 swallowed the Windows backslash: the keysounds became files named
+      `ﾇﾐﾒ・1.wav` ... `ﾇﾐﾒ・61.wav` in the song folder, and the chart's `1.wav` ... resolve to
+      none of them. The team had no other song, so it gave none. The coordinator kept it out
+      (2026-12-16): the pools are fixed, and one song is not worth reopening them.
 - **osu!:**
   - 6 sets were already in `shared/datasets/osu/` (same beatmapset id) and stay in the main
     checkout's `search-ae4a5f36/`; the other 244 were moved to `shared/datasets/osu/`;
@@ -153,32 +158,33 @@ files.
     cache key differs, because the stems are `none`.
 - **The full runs** (`v3_layered`, as H's), into `shared/cache/track_f/work_{sm,bms,osu}/`:
   - The chain: `shared/cache/track_f/chain_f.sh`, log `shared/cache/track_f/logs/chain_f.log`.
-    It runs pool A (StepMania, BMS, osu!), then pool B.
+    It runs **pool A only** (StepMania, BMS, osu!; `POOLS`, default `A`) and stops. Each set
+    waits until no other runner works in its work root.
+  - Pool B waits until a chart decision needs it. To run it, from the main checkout's root
+    (a clean detached worktree of main, then the chain on pool B):
+
+    ```sh
+    git worktree add --detach .worktrees/track-f-runs main && (cd .worktrees/track-f-runs && scripts/worktree_setup.sh) && RUNNER=$PWD/.worktrees/track-f-runs POOLS=B setsid nohup bash shared/cache/track_f/chain_f.sh >> shared/cache/track_f/logs/chain_f.log 2>&1 < /dev/null &
+    ```
   - It runs from a detached worktree, `.worktrees/track-f-runs` at `c4aeeb8`, so tracked edits
-    here never stamp a run dirty.
+    here never stamp a run dirty. The worktree is removed when pool A's runs end.
   - One song at a time, with at least 3 GB available. The separator takes the heavy lock
     itself (no `flock` around it), and there is a 30 s yield after each separation.
   - The first StepMania runs finished ok, with complete work dirs and no empty file.
   - **Cost:** 30 minutes for the first song, most of it waiting for the lock (track A's
-    benches). At H's 6 to 11 minutes a song, 374 songs take 40 to 70 hours.
+    benches). At H's 6 to 11 minutes a song, pool A's 188 songs take 20 to 35 hours.
   - To stop it: kill `chain_f.sh` and its `run_items.py`. To resume: start the chain again;
     songs already ok are skipped.
 
 ## For the coordinator
 
-1. **One BMS song lost to extraction:** underground, 亞 神 / LostPuppet.
-   - Its 61 keysounds are files named `ﾇﾐﾒ・1.wav` ... `ﾇﾐﾒ・61.wav`, beside an empty file
-     `ﾇﾐﾒ・`.
-   - The zip most likely held `<folder>\1.wav` with a non-cp932 (probably Korean) folder name.
-     Decoding it as cp932 swallowed the backslash into a two-byte character.
-   - The chart names `1.wav` ..., so nothing resolves. The team has no other song.
-   - Re-extracting that one zip with the right code page would recover it. Its pool would then
-     need a decision, because pools are fixed once made.
-2. **The queue is long** (40 to 70 hours for both pools), and pool A comes first.
-   - Track O needs only the tempo-only runs, which are nearly done.
-   - If pool B's full runs should wait, stop the chain after pool A.
-   - Remove `.worktrees/track-f-runs` once the chain is done.
-3. **Not two events:** the brief's two BMS folders are the two divisions of G2R2018.
-4. **Contract:** no diff to `spec/` or `bench/BENCHMARK.md`.
-5. **Core code:** `pipeline.py` gains `Pipeline(until="tempo")`. It is opt-in, and runs without
-   it are unchanged. Please review it at merge.
+Decided (the coordinator, 2026-12-16):
+1. **LostPuppet stays out** (above): the pools are fixed.
+2. **The chain stops after pool A's full runs.** Pool B waits for a chart decision; the
+   command above resumes it. Pool A's full runs stay, because a new beat level changes the
+   charts, and track O's confirmation may need them.
+3. **`Pipeline(until="tempo")` is accepted** (opt-in; default runs unchanged).
+
+Still true:
+- **Not two events:** the brief's two BMS folders are the two divisions of G2R2018.
+- **Contract:** no diff to `spec/` or `bench/BENCHMARK.md`.
