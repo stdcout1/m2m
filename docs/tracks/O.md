@@ -1,11 +1,13 @@
 # Track O: the beat level (tempo octave)
 
-Status 2026-12-16, branch `track-o-tempo-octave`. Brief: `tracks/O-tempo-octave.md`.
+Status 2026-12-16, branch `track-o-tempo-octave` (rebased on `692cdbc`).
+Brief: `tracks/O-tempo-octave.md`.
 
 ## Verdict
 
 **The tempo stage now chooses the beat level** (`tempo.beat_this` 0.5.0, `m2m.tempofit` step 4b,
 on by default in every Beat This! variant; profile `level_off` keeps the tracker's level).
+**The confirmatory run on track F's pool A passes** (2 fixed, 1 broken, of 188 songs; below).
 
 - **What it does:** it doubles a tracker tempo under 95 BPM when the music and the tracker both
   count the half-beats. All four conditions must hold:
@@ -153,23 +155,47 @@ Truth tempo map against the default's, before → after, all 542 Tier B items wi
   there. The 6 train charter doubles in that range are the charters' convention, and they stay
   at the tracker's level.
 
-## Confirmatory run (track F's pool A)
+## Confirmatory run (track F's pool A): PASS
 
-**Not run yet.** I sent the rule below to the coordinator on 2026-12-16, before seeing pool A.
-It waits for the coordinator to fix it and for track F's pool A tempo runs to be cached.
+**The rule** was fixed in `docs/DECISIONS.md` (`692cdbc`) before pool A was opened:
+- **Data:** pool A (StepMania 40, BMS 70 from G2R2018, osu! 78), from F's tempo-only runs.
+- **Replay:** each fit is replayed from the cached Beat This! arrays with `level_rule: off`
+  (before) and with the default (after). The code is a `git archive` of `bffb739`, and nothing
+  was tuned after pool A was opened.
+- **Category:** the level against the charter's main BPM (within 4 %).
+- **Pass:** pooled, the songs broken are no more than the songs fixed, **and** at most 3 songs
+  are broken. Fewer than 3 doubled would make the result low-information.
 
-- **Code:** commit `bffb739`, `tempo.beat_this` 0.5.0, the default parameters above. Nothing is
-  tuned after pool A is opened.
-- **Data:** F's cached tempo runs on pool A. Each song's fit is replayed with `level_rule: off`
-  (before) and the default (after). No inference, no separation.
-- **Score:**
-  - The charter's main BPM comes from track H's readers (osu! red lines, read content-blind).
-  - Categories: same, charter double, charter half, other (within 4 %).
-  - Counts before → after for each set (StepMania, each BMS event, osu!) and each charter band
-    (< 100, 100–130, 130–160, 160–190, ≥ 190). osu! is reported in aggregate only.
-- **Pass:** pooled over pool A, the songs fixed (moved to same) are at least the songs broken
-  (moved away from same). The result for each set is reported too. If the rule doubles no song,
-  the run is uninformative.
+**Result:** all 188 songs have a tempo run and a charter BPM. The script is
+`confirm.py items|replay|score`, kept in the session scratchpad; it was dry-run on train first
+and reproduced the train table.
+
+| set | n | same | charter double | charter half | other | doubled | fixed | broken |
+|---|---|---|---|---|---|---|---|---|
+| StepMania | 40 | 38 → 38 | 2 → 2 | 0 → 0 | 0 → 0 | 0 | 0 | 0 |
+| BMS (G2R2018) | 70 | 56 → 56 | 10 → 9 | 2 → 3 | 2 → 2 | 2 | 1 | 1 |
+| osu!mania 4K | 78 | 58 → 59 | 15 → 14 | 2 → 2 | 3 → 3 | 1 | 1 | 0 |
+| **pooled** | 188 | 152 → 153 | 27 → 25 | 4 → 5 | 5 → 5 | 3 | 2 | 1 |
+
+"Same" by the charter's tempo band, before → after:
+
+| set | < 100 | 100–130 | 130–160 | 160–190 | ≥ 190 |
+|---|---|---|---|---|---|
+| StepMania | – | 11 → 11 of 11 | 13 → 13 of 14 | 13 → 13 of 14 | 1 → 1 of 1 |
+| BMS (G2R2018) | 3 → 2 of 4 | 2 → 2 of 2 | 17 → 18 of 19 | 22 → 22 of 25 | 12 → 12 of 20 |
+| osu!mania 4K | 1 → 1 of 3 | 9 → 10 of 11 | 14 → 14 of 15 | 27 → 27 of 29 | 7 → 7 of 20 |
+| **pooled** | 4 → 3 of 7 | 22 → 23 of 24 | 44 → 45 of 48 | 62 → 62 of 68 | 20 → 20 of 41 |
+
+- **Verdict: PASS.** 2 fixed and 1 broken: broken ≤ fixed, and broken ≤ 3. 3 songs were doubled,
+  so the result is not low-information by the rule, but it rests on 3 songs.
+- **The broken song** is a BMS chart under 100 BPM, read at the charter's level and doubled. The
+  2 fixed are charted at 100–160 BPM.
+- **The rule is cautious.** 13 songs are read under 95 BPM: the charters double 10 of them and
+  keep 3. The rule doubles 3 of the 13. Nothing else changes: no song above 95 BPM moves.
+- **Unchanged:** 17 charter doubles read at 95 BPM or more, and every charter half. These are
+  the open questions below.
+- **Not gated, reported later** (DECISIONS): the doubled songs' charts, default against
+  `level_off`, when F's full pool A runs are cached.
 
 ## Cost
 
@@ -252,7 +278,7 @@ both from the same separation (work dirs under `shared/cache/track_o/`; charts n
    - require the quarter-beats to beat the 1/8-beat midpoints, i.e. periodic hats rather than
      noise.
    Either needs the whole replay again, and the confirmatory rule fixed again.
-2. **Charter doubles read at 95–140 BPM** (6 Tier H train songs). The charters' convention and
-   Tier B's truth conflict there, so nothing is changed.
+2. **Charter doubles read at 95 BPM or more** (7 Tier H train songs, 17 in pool A). The charters'
+   convention and Tier B's truth conflict there, so nothing is changed.
 3. **Charter halves:** 6 Tier H train songs, and 19 Tier B items (6 of them rock). The rule never
    halves.
