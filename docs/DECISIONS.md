@@ -1356,3 +1356,33 @@ Track O (docs/tracks/O.md) makes the tempo stage choose the beat level: `tempo.b
 - **If it fails,** the coordinator takes it to the human.
 - **Not gated, reported later:** when F's pool A full runs are cached, the scorecard of the
   doubled songs' charts, default against `level_off`.
+
+## Version 2: the beat level goes into the default (2026-12-16)
+
+Track O's confirmatory run on track F's pool A **passes** the rule fixed in `692cdbc`
+(docs/tracks/O.md, "Confirmatory run"):
+- 188 songs; the rule doubles 3;
+- **2 fixed and 1 broken**, so broken ≤ fixed and broken ≤ 3;
+- no song read above 95 BPM moves.
+
+The broken song is a BMS chart under 100 BPM, read at the charter's level and doubled.
+
+So `tempo.beat_this` 0.5.0 (`m2m.tempofit` step 4b) is in the default:
+- A song read under 95 BPM is doubled when the tracker's half-beats and the hats agree.
+  `m2m run` says so and points to `--half-tempo`.
+- `tier_a_808` now passes every Tier A gate, so every Tier A set passes for the default.
+- The user's `bladee.mp3` is charted at 150 BPM, as `--double-tempo` gave before.
+- The profile `level_off` keeps the tracker's level.
+- The version bump recomputes each cached tempo stage, and the stages after it, once.
+  Separation is reused.
+
+**Open, not acted on:**
+- solo voice (sibilance reads as hats; a mix never reaches the tempo stage without drums or
+  music);
+- charter doubles read at 95–140 BPM, where the charters' convention and Tier B's truth
+  conflict;
+- charter halves (the rule never halves).
+
+The rule is cautious: of 13 pool A songs read under 95 BPM, the charters double 10, and the rule
+doubles 3. Reported later, not gated: the doubled songs' charts against `level_off` once F's
+pool A full runs are cached.
