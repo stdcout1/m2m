@@ -1,15 +1,22 @@
-"""Duplicates of the fresh held-out songs (H13) against every song we already hold.
+"""Duplicates of the fresh held-out songs (H13, F) against every song we already hold.
 
-Usage (python -I): fresh_dedupe.py sm|bms|osu [OSU_DIR]
-Writes shared/results/H/fresh/dedupe_<set>.json: the fresh songs' keys to leave out (osu!: their
-audio hashes) with the reason, and counts. Prints counts only.
+Usage (python -I): fresh_dedupe.py sm|bms [RAW] [--out FILE]
+                   fresh_dedupe.py osu OSU_DIR [--out FILE]
+RAW is a folder under shared/datasets/ (default: H13's h_fresh_sm_raw or h_fresh_bms_raw; a BMS
+raw holds one event folder, its key prefix from m2m.human.sets.BMS_EVENT_PREFIX).
+Writes FILE (default shared/results/H/fresh/dedupe_<set>.json): the fresh songs' keys to leave
+out (osu!: their audio hashes) with the reason, and counts. Prints counts only.
 
 What we already hold: every song of the raw folders behind the sets (OutFox Serenity, Bemuse,
-both Chorus Encore downloads, the osu! folders under shared/datasets/osu/), built or not.
+both Chorus Encore downloads, the osu! folders under shared/datasets/osu/), built or not, and
+the human's earlier fresh downloads (`FRESH_RAWS`: each one listed before RAW; all of them for
+osu!, which is checked last).
 A fresh song is left out when
 - one of its audio files has the same bytes as one of ours (SHA-256), or
 - its normalised title equals one of ours (artist or not: a common title may cost a song;
-  a duplicate across train and held out would cost the split).
+  a duplicate across train and held out would cost the split), or
+- it has the audio or title of a fresh song of the same download that comes before it in key
+  order (two copies would land in held-out pools as two songs).
 The normalisation: NFKC, case folded, bracketed parts and "feat." tails removed, punctuation
 to spaces; BMS titles also lose a trailing difficulty word ("-ANOTHER-", "[HYPER]").
 osu! files are read in code: their titles and artists are compared, never printed or written.
@@ -17,10 +24,10 @@ osu! files are read in code: their titles and artists are compared, never printe
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import re
-import sys
 import unicodedata
 from collections import Counter
 from pathlib import Path
@@ -31,6 +38,15 @@ DATA = SHARED / "datasets"
 OUT = SHARED / "results" / "H" / "fresh"
 AUDIO_EXT = (".ogg", ".mp3", ".opus", ".wav", ".flac", ".m4a")
 BMS_EXTS = (".bms", ".bme", ".bml", ".pms")
+# The human's fresh downloads, in the order they were checked: each is held when a later one is
+# checked (H13's two, then track F's batch).
+FRESH_RAWS = (
+    ("sm", "h_fresh_sm_raw"),
+    ("bms", "h_fresh_bms_raw"),
+    ("sm", "h_fresh_sm2_raw"),
+    ("bms", "h_fresh_bms2_raw"),
+    ("bms", "h_fresh_bms3_raw"),
+)
 DIFF_WORDS = (
     r"beginner|normal|hyper|another|insane|leggendaria|extra|light|basic|easy|hard|"
     r"black another|another\+?|ex|sp|dp|[57]keys?|14keys?|9keys?|pms|lr2|wav|ogg"
@@ -176,13 +192,33 @@ def held_osu(h: Held) -> None:
         h.add("osu", titles, audio)
 
 
+def held_fresh(h: Held, before: str | None) -> list[str]:
+    """The fresh downloads listed before `before` in FRESH_RAWS (all of them if None), under
+    the source name `fresh:<raw>`. Returns the raws held."""
+    held = []
+    for kind, raw in FRESH_RAWS:
+        if raw == before:
+            break
+        if not (DATA / raw).is_dir():
+            continue
+        songs = fresh_sm(DATA / raw) if kind == "sm" else fresh_bms(DATA / raw)
+        for s in songs:
+            h.add(f"fresh:{raw}", s["titles"], s["audio"])
+        held.append(raw)
+    return held
+
+
 def check(name: str, fresh: list[dict], h: Held) -> dict:
-    """fresh: [{"key", "titles", "audio"}]."""
+    """fresh: [{"key", "titles", "audio"}], checked against `h`, then against the fresh songs
+    before each in key order."""
     leave, why = {}, Counter()
     against = Counter()
-    for s in fresh:
+    own = Held()
+    for s in sorted(fresh, key=lambda s: s["key"]):
         hit_audio = [w for a in s["audio"] for w in h.audio.get(a, ())]
         hit_title = [w for t in s["titles"] if t for w in h.titles.get(t, ())]
+        own_audio = any(a in own.audio for a in s["audio"])
+        own_title = any(t and t in own.titles for t in s["titles"])
         if hit_audio:
             leave[s["key"]] = "same audio file"
             why["same audio file"] += 1
@@ -191,6 +227,14 @@ def check(name: str, fresh: list[dict], h: Held) -> dict:
             leave[s["key"]] = "same title"
             why["same title"] += 1
             against.update(set(hit_title))
+        elif own_audio or own_title:
+            reason = (
+                "same audio file in this download" if own_audio else "same title in this download"
+            )
+            leave[s["key"]] = reason
+            why[reason] += 1
+        else:
+            own.add("this download", s["titles"], s["audio"])
     return {
         "set": name,
         "fresh": len(fresh),
@@ -201,10 +245,9 @@ def check(name: str, fresh: list[dict], h: Held) -> dict:
     }
 
 
-def fresh_sm() -> list[dict]:
+def fresh_sm(raw: Path) -> list[dict]:
     from m2m.human.sets import pack_sm_songs
 
-    raw = DATA / "h_fresh_sm_raw"
     out = []
     for s in pack_sm_songs(raw):
         tags = sm_tags(s["ssc"])
@@ -218,12 +261,12 @@ def fresh_sm() -> list[dict]:
     return out
 
 
-def fresh_bms() -> list[dict]:
-    from m2m.human.sets import event_bms_songs
+def fresh_bms(raw: Path) -> list[dict]:
+    from m2m.human.sets import BMS_EVENT_PREFIX, event_bms_songs
 
-    event = next((DATA / "h_fresh_bms_raw").iterdir())
+    event = next(p for p in raw.iterdir() if p.is_dir())
     out = []
-    for s in event_bms_songs(event, "bofxv"):
+    for s in event_bms_songs(event, BMS_EVENT_PREFIX[raw.name]):
         titles = {
             norm_bms_title(bms_headers(f).get("TITLE"))
             for f in s["dir"].iterdir()
@@ -239,22 +282,33 @@ def fresh_bms() -> list[dict]:
 
 
 def main() -> None:
-    which = sys.argv[1]
+    ap = argparse.ArgumentParser()
+    ap.add_argument("set", choices=("sm", "bms", "osu"))
+    ap.add_argument(
+        "raw", nargs="?", help="sm/bms: a folder under shared/datasets; osu: the search"
+    )
+    ap.add_argument("--out", type=Path)
+    args = ap.parse_args()
+    which = args.set
+    if which == "osu" and args.raw is None:
+        ap.error("osu needs the new search folder")
+    raw = DATA / (args.raw or {"sm": "h_fresh_sm_raw", "bms": "h_fresh_bms_raw"}.get(which, ""))
     h = Held()
     held_sm(h)
     held_serenity_bms(h)
     held_bemuse(h)
     held_chorus(h)
+    held = held_fresh(h, None if which == "osu" else raw.name)
     if which != "osu":
         held_osu(h)
     if which == "sm":
-        report = check("sm", fresh_sm(), h)
+        report = check("sm", fresh_sm(raw), h)
     elif which == "bms":
-        report = check("bms", fresh_bms(), h)
+        report = check("bms", fresh_bms(raw), h)
     elif which == "osu":
         # osu!: the coordinator's rule first (set id or audio, against shared/datasets/osu: those
         # stay where they are), then titles against every set, osu! included.
-        new_dir = Path(sys.argv[2])
+        new_dir = Path(args.raw)
         old_ids, old_audio = set(), set()
         for _f, _k, ids, titles, audio in osu_sets(DATA / "osu"):
             old_ids |= ids
@@ -278,18 +332,25 @@ def main() -> None:
             "files": sorted(dup_osu),
         }
         report["osz_files"] = len(list(new_dir.glob("*.osz")))
-        # Leave out by audio hash (the builder's key), not by file name.
+        # Leave out by audio hash (the builder's key), not by file name. A copy of a song of this
+        # download with the same audio is not listed: the builder counts one audio once, and
+        # its hash would leave out the first copy too.
         left = {}
         for s in fresh:
-            if s["key"] in report["keys"]:
+            why = report["keys"].get(s["key"])
+            if why is not None and why != "same audio file in this download":
                 for a in s["audio"]:
                     left[a] = report["keys"][s["key"]]
         report["left_out_audio_sha256"] = left
         report["keys"] = sorted(report["keys"])  # file names (set id and title): kept on disk only
     else:
         raise SystemExit(f"unknown set {which}")
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"dedupe_{which}.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    if which != "osu":
+        report["raw"] = raw.name
+    report["fresh_raws_held"] = held
+    out = args.out or OUT / f"dedupe_{which}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(report, indent=1, ensure_ascii=False))
     print(
         json.dumps(
             {k: v for k, v in report.items() if k not in ("keys", "left_out_audio_sha256")}

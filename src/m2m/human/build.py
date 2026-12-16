@@ -22,6 +22,10 @@ the held-out songs had been looked at twice): `splits.json` lists the item ids o
 built under version 1, all train now; a song not listed is held out from the moment it is built.
 The conventions stay measured on version 1's train songs (`convention_keys`), so songs added
 later never move them, nor the truth of the items built before.
+Version 3 (2026-12-16, track F): train unchanged; the fresh held-out songs of H12/H13, looked at
+once in H14, are listed as `seen_once`; the human's second batch of fresh songs is split per set
+into two disjoint held-out pools (`pool_of`): A for track O's confirmatory run on the beat level,
+B for the next decision about the charts. `sets.assign_pools` fills them once a set is built.
 
 `human.json`: `{"format": "m2m-human/0.2", "sample_rate", "num_samples", "note_fields":
 ["sample", "lane", "kind", "end_sample", "beat", "sound", "attrs"], "charts": [{"id", "mode",
@@ -67,8 +71,8 @@ SPLITS = Path(__file__).with_name("splits.json")
 
 @functools.cache
 def splits() -> dict:
-    """The split registry (version 2): {"version", "decided", "rule", "train": {source: [item
-    ids]}}."""
+    """The split registry (version 3): {"version", "decided", "rule", "train": {source: [item
+    ids]}, "seen_once": {source: [item ids]}, "pools": {"A"|"B": {source: [item ids]}}, ...}."""
     return json.loads(SPLITS.read_text(encoding="utf-8"))
 
 
@@ -83,6 +87,16 @@ def split_of(source: str, song_key: str) -> str:
     moment it is built."""
     train = splits()["train"].get(source, ())
     return "train" if item_id(source, song_key) in train else "heldout"
+
+
+def pool_of(source: str, song_key: str) -> str | None:
+    """The held-out pool ("A" or "B") of a song of the second fresh batch (split version 3);
+    None for any other song."""
+    iid = item_id(source, song_key)
+    for name, by_source in splits().get("pools", {}).items():
+        if iid in by_source.get(source, ()):
+            return name
+    return None
 
 
 def convention_keys(source: str, keys: list[str]) -> list[str]:
@@ -282,6 +296,7 @@ def write_item(
         "source": source,
         "song": song_key,
         "split": split_of(source, song_key),
+        **({"pool": pool} if (pool := pool_of(source, song_key)) else {}),
         "terms": terms,
         "reader_version": READER_VERSION,
         "builder_version": BUILDER_VERSION,
@@ -310,6 +325,7 @@ def write_index(root: Path, dataset: str, cases: dict[str, dict], meta: dict) ->
             "case": k,
             "variant": "mix",
             "split": v["split"],
+            **({"pool": v["pool"]} if v.get("pool") else {}),
             "song": v["song"],
         }
         for k, v in sorted(cases.items())

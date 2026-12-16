@@ -92,7 +92,7 @@ def test_added_items_keep_the_set(registry, tmp_path):
 
 def test_the_registry():
     reg = json.loads(build.SPLITS.read_text())
-    assert reg["version"] == 2
+    assert reg["version"] == 3
     for source, ids in reg["train"].items():
         assert source in ("bms", "ch", "osu", "sm")
         assert ids == sorted(set(ids)) and all(re.fullmatch(r"[0-9a-f]{12}", i) for i in ids)

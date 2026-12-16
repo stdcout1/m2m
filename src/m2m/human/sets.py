@@ -7,6 +7,7 @@ docs/tracks/H/sources.md for each source's terms) and parses them with track H's
 from __future__ import annotations
 
 import hashlib
+import json
 from collections import Counter
 from dataclasses import replace
 from fractions import Fraction
@@ -343,7 +344,7 @@ def build_osu(
         OSU_DATASET,
         cases,
         {
-            **({"split": SPLIT_META, "additions": additions} if old else {}),
+            **({"split": split_meta(), "additions": additions} if old else {}),
             "convention": conv,
             "convention_per_genre": per_genre_lag,
             "source": "osu! ranked mania 4K, the human's download (osu-collect 0.6.1)",
@@ -1078,7 +1079,10 @@ def ch_excerpt_lags(out: Path, log=print, items: set[str] | None = None) -> dict
 # split version 2 and fresh held-out songs (H12; build.split_of)
 # ------------------------------------------------------------------------------------ #
 
-SPLIT_META = {"version": 2, "registry": "src/m2m/human/splits.json"}
+
+def split_meta() -> dict:
+    """A set index's `split`: the registry's version."""
+    return {"version": build.splits()["version"], "registry": "src/m2m/human/splits.json"}
 
 
 def resplit(out: Path, log=print) -> Counter:
@@ -1095,10 +1099,105 @@ def resplit(out: Path, log=print) -> Counter:
             case["split"] = new
             write_json(path, case)
         it["split"] = new
-    index["split"] = SPLIT_META
+    index["split"] = split_meta()
     write_json(out / "index.json", index)
     log(f"{out.name}: {len(index['items'])} items, moved {dict(moved)}")
     return moved
+
+
+POOL_USE = {
+    "A": "track O's confirmatory run on the beat level",
+    "B": "the next decision about the charts; nobody uses it before then",
+}
+
+
+def write_registry(reg: dict) -> None:
+    """splits.json as it is kept (indent 1, keys in their order, a final newline)."""
+    build.SPLITS.write_text(json.dumps(reg, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    build.splits.cache_clear()
+
+
+def start_split_v3(roots: list[Path], decided: str) -> dict:
+    """Split version 3 (track F): the registry keeps `train`, lists every song held out now as
+    `seen_once` (the fresh songs of H12/H13, looked at once in H14) and gains empty pools."""
+    reg = dict(build.splits())
+    if reg["version"] >= 3:
+        raise SystemExit("the registry is at version 3 already")
+    seen: dict[str, list[str]] = {}
+    for out in roots:
+        for it in read_json(out / "index.json")["items"]:
+            if it["split"] == "heldout":
+                seen.setdefault(read_json(out / it["case"] / "case.json")["source"], []).append(
+                    it["id"]
+                )
+    reg.update(
+        version=3,
+        decided=f"{reg['decided']}; {decided}",
+        seen_once={k: sorted(v) for k, v in sorted(seen.items())},
+        pools={name: {} for name in POOL_USE},
+        pool_rule=(
+            "the songs of each set built after version 3 began, in hash order of their item "
+            "ids: the first half (rounded up) pool A, the rest pool B (m2m.human.sets."
+            "assign_pools); pools are fixed once made"
+        ),
+        pool_use=POOL_USE,
+    )
+    write_registry(reg)
+    return reg
+
+
+def assign_pools(out: Path, log=print) -> dict[str, list[str]]:
+    """Split version 3: the set's held-out songs that are neither `seen_once` nor pooled, in
+    hash order of their item ids, the first half (rounded up) pool A and the rest pool B. The
+    registry gets them first, then each item's case.json and index.json its pool. A set is
+    pooled once: new songs in a set already pooled are refused."""
+    index = read_json(out / "index.json")
+    reg = build.splits()
+    if reg.get("version", 0) < 3:
+        raise SystemExit("split version 3 has not begun (build_sets.py split-v3)")
+    cases = {it["id"]: read_json(out / it["case"] / "case.json") for it in index["items"]}
+    sources = {c["source"] for c in cases.values()}
+    if len(sources) != 1:
+        raise SystemExit(f"{out.name}: one source expected, got {sorted(sources)}")
+    source = sources.pop()
+    seen = set(reg["seen_once"].get(source, ()))
+    pooled = {i for by_source in reg["pools"].values() for i in by_source.get(source, ())}
+    new = sorted(
+        iid
+        for iid, c in cases.items()
+        if c["split"] == "heldout" and iid not in seen and iid not in pooled
+    )
+    if new and pooled:
+        raise SystemExit(f"{out.name}: pools are fixed once made; {len(new)} new songs refused")
+    if new:
+        half = (len(new) + 1) // 2
+        reg = {**reg, "pools": {k: dict(v) for k, v in reg["pools"].items()}}
+        reg["pools"]["A"][source] = new[:half]
+        reg["pools"]["B"][source] = new[half:]
+        reg["pools"] = {k: dict(sorted(v.items())) for k, v in reg["pools"].items()}
+        write_registry(reg)
+    for iid, case in cases.items():
+        pool = build.pool_of(source, case["song"])
+        if case.get("pool") != pool:
+            if pool is None:
+                case.pop("pool")
+            else:
+                case["pool"] = pool
+            write_json(out / iid / "case.json", case)
+        for it in index["items"]:
+            if it["id"] == iid:
+                if pool is None:
+                    it.pop("pool", None)
+                else:
+                    it["pool"] = pool
+    index["split"] = split_meta()
+    write_json(out / "index.json", index)
+    got = {
+        name: [i for i in index["items"] if i.get("pool") == name and i["split"] == "heldout"]
+        for name in POOL_USE
+    }
+    log(f"{out.name}: pool A {len(got['A'])}, pool B {len(got['B'])}")
+    return {name: [i["id"] for i in v] for name, v in got.items()}
 
 
 def _known_pcm(out: Path, index: dict) -> dict[str, str]:
@@ -1116,7 +1215,7 @@ def _add_to_index(out: Path, index: dict, new: dict[str, dict], addition: dict) 
     cases.update(new)
     meta = {k: v for k, v in index.items() if k not in ("dataset", "tier", "items")}
     meta["additions"] = [*meta.get("additions", []), addition]
-    meta["split"] = SPLIT_META
+    meta["split"] = split_meta()
     build.write_index(out, index["dataset"], cases, meta)
 
 
@@ -1264,6 +1363,13 @@ def add_serenity_sm(
 
 
 BMS_SP_MODES = ("bms-5k", "bms-7k")  # the scorecard's (m2m.scorecard.run.SET_MODES)
+# The human's BMS event downloads (docs/tracks/H/sources.md): each raw folder under
+# shared/datasets holds one event folder; its songs' keys start with this prefix.
+BMS_EVENT_PREFIX = {
+    "h_fresh_bms_raw": "bofxv",  # H13: BOFXV
+    "h_fresh_bms2_raw": "g2r2018-overground",  # F: G2R2018 CLIMAX, the overground division
+    "h_fresh_bms3_raw": "g2r2018-underground",  # F: the same event, the underground division
+}
 
 
 def event_bms_songs(event: Path, prefix: str) -> list[dict]:
@@ -1283,6 +1389,17 @@ def _hash_order(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
+def _resumed_bms_item(out: Path, iid: str, key: str) -> tuple[str, dict, float | None] | None:
+    """An item an interrupted `add_bms` finished writing (`truth_render.json` is its last
+    file), by this builder and for this song: (item id, case, measured lag); else None."""
+    if not (out / iid / "truth_render.json").exists() or not (out / iid / "case.json").exists():
+        return None
+    case = read_json(out / iid / "case.json")
+    if case.get("song") != key or case.get("builder_version") != build.BUILDER_VERSION:
+        return None
+    return iid, case, case.get("song_measured_lag_ms")
+
+
 def add_bms(
     songs: list[dict],
     out: Path,
@@ -1300,9 +1417,12 @@ def add_bms(
     a single-play chart that passes the render check (`BMS_INCLUDE_MIN`). Songs in `exclude`
     (terms, duplicates) are skipped. Each song renders from a temporary keysound cache under
     `tmp_root`, deleted after the song, so the set grows by its items alone. Their split is
-    `build.split_of`'s: held out, as they are new."""
+    `build.split_of`'s: held out, as they are new. A song none of whose keysounds decodes
+    gives way to the team's next; an item an interrupted build finished is reused."""
     import shutil
     import tempfile
+
+    from m2m.human import render
 
     index = read_json(out / "index.json")
     have = {it["id"] for it in index["items"]}
@@ -1324,13 +1444,20 @@ def add_bms(
             if iid in have:
                 break
             tried += 1
-            tmp_root.mkdir(parents=True, exist_ok=True)
-            cache = Path(tempfile.mkdtemp(prefix="keysounds-", dir=tmp_root))
-            try:
-                res = bms_song(s["dir"], s["origin"], cache, workers=workers)
-                got = _bms_item(s, res, out, None, log) if res["parsed"] else None
-            finally:
-                shutil.rmtree(cache, ignore_errors=True)
+            got = _resumed_bms_item(out, iid, s["key"])
+            if got is not None:
+                log(f"{iid}: complete on disk from an interrupted build; reused")
+            else:
+                tmp_root.mkdir(parents=True, exist_ok=True)
+                cache = Path(tempfile.mkdtemp(prefix="keysounds-", dir=tmp_root))
+                try:
+                    res = bms_song(s["dir"], s["origin"], cache, workers=workers)
+                    got = _bms_item(s, res, out, None, log) if res["parsed"] else None
+                except render.NoKeysounds:
+                    log(f"{iid}: no keysound decodes; next song")
+                    got = None
+                finally:
+                    shutil.rmtree(cache, ignore_errors=True)
             if got is None:
                 continue
             iid, case, _lag = got

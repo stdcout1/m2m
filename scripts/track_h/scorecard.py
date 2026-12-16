@@ -1,6 +1,6 @@
 """Score a Tier H set with the scorecard (m2m.scorecard.run) and write one results file.
 
-Usage: scorecard.py SET_DIR WORK_ROOT [--split train|heldout|all] [--variants a,b,...]
+Usage: scorecard.py SET_DIR WORK_ROOT [--split train|heldout|all] [--pool A|B] [--variants a,b,...]
                     [--items N] [--no-parts] [--out shared/results/H/scorecard] [--profile P]
                     [--spec SEARCH.json] [--families closeness,difficulty,...]
 
@@ -34,6 +34,7 @@ def main() -> None:
     ap.add_argument("set_dir", type=Path)
     ap.add_argument("work_root", type=Path)
     ap.add_argument("--split", default="train")
+    ap.add_argument("--pool", choices=("A", "B"), help="a held-out pool of split version 3")
     ap.add_argument("--variants", default=DEFAULT_VARIANTS)
     ap.add_argument("--items", type=int, default=0)
     ap.add_argument("--no-parts", action="store_true")
@@ -66,6 +67,8 @@ def main() -> None:
     items = [
         i for i in index["items"] if i["id"] in runs and (a.split == "all" or i["split"] == a.split)
     ]
+    if a.pool:
+        items = [i for i in items if i.get("pool") == a.pool]
     if a.ids:
         keep = set(a.ids.read_text().split())
         items = [i for i in items if i["id"] in keep]

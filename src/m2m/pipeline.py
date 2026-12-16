@@ -303,8 +303,15 @@ class Pipeline:
         force: bool = False,
         truth: Path | None = None,
         log=None,
+        until: str | None = None,
     ):
+        if until not in (None, "tempo"):
+            raise ValueError(f"until: only 'tempo' is supported, not {until!r}")
         self.profile = profile
+        # "tempo": stop after the tempo stage (stage 0, stems, tempo; nothing written beyond
+        # their caches). The returned RunResult has no chart: chart_path and validation_path
+        # are None and chart is empty.
+        self.until = until
         self.work_root = Path(work_root)
         self.force = force
         self.truth_path = Path(truth) if truth else None
@@ -489,6 +496,8 @@ class Pipeline:
         if self.profile.tempo_scale != "1":  # the user's beat level; anchor samples unchanged
             inp.tempo_map = tempo_level.scale_tempo_map(inp.tempo_map, self.profile.tempo_scale)
             k_tempo = sha256_json({"tempo": k_tempo, "tempo_scale": self.profile.tempo_scale})
+        if self.until == "tempo":
+            return RunResult(song_id, work, None, None, {}, True, [], dict(self.timings))
 
         # Stage 3: event detectors
         candidates: list[dict] = []
