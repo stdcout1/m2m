@@ -30,8 +30,8 @@ Status, 2026-12-16. Brief: `tracks/F-fresh-sets.md`. Sources and terms:
 - **The lag checks pass.** Each set's new songs sit where its train songs do (median within
   0.6 ms). No set needed a cause found.
 - **Runs, cached and never read:**
-  - the tempo stage alone on pool A: StepMania's 40 are done, and BMS and osu! are running
-    (about 2 hours more);
+  - the tempo stage alone on pool A: **all 188 cached and ok** (StepMania 40, BMS 70,
+    osu! 78), for track O;
   - the full runs (`v3_layered`) of pool A are queued, and the first ones finished cleanly.
     **Pool B waits** until a chart decision needs it (the coordinator, 2026-12-16).
 - **Derived data:** about 5.7 GiB beyond the separations, under the 10 GB limit.
@@ -105,7 +105,7 @@ set; never applied). This is not a result of our charts.
 | StepMania decoded audio (cache, `cache/track_h/decoded`) | 1,573 |
 | BMS items | 1,003 |
 | osu! items | 1,173 |
-| tempo-only runs, pool A (`cache/track_f/tempo_*`; when done) | about 1,400 |
+| tempo-only runs, pool A (`cache/track_f/tempo_*`) | 1,353 |
 | **total** | **about 5,700** |
 
 - Temporary caches were deleted after each build:
@@ -151,9 +151,9 @@ files.
 - **The tempo stage alone, pool A**
   (`run_items.py ... --split heldout --pool A --until tempo`), into
   `shared/cache/track_f/tempo_{sm,bms,osu}/`:
-  - StepMania 40 of 40 ok, about 15 to 20 s a song;
-  - BMS 70 and osu! 78 are running (at 18:40 UTC: BMS 10 and osu! 11 ok, no failure). They
-    run detached: `shared/cache/track_f/tempo_f.sh`, log `logs/tempo_f.log`.
+  - **all 188 ok** (StepMania 40, BMS 70, osu! 78; finished 20:13 UTC), labelled
+    `v3_layered@tempo`, none stamped dirty, no empty file; 12 to 40 s a song;
+  - BMS and osu! ran detached: `shared/cache/track_f/tempo_f.sh`, log `logs/tempo_f.log`.
   - Beat This! reads the mix in this profile, so these maps equal the full runs'. Only the
     cache key differs, because the stems are `none`.
 - **The full runs** (`v3_layered`, as H's), into `shared/cache/track_f/work_{sm,bms,osu}/`:
@@ -170,9 +170,13 @@ files.
     here never stamp a run dirty. The worktree is removed when pool A's runs end.
   - One song at a time, with at least 3 GB available. The separator takes the heavy lock
     itself (no `flock` around it), and there is a 30 s yield after each separation.
-  - The first StepMania runs finished ok, with complete work dirs and no empty file.
-  - **Cost:** 30 minutes for the first song, most of it waiting for the lock (track A's
-    benches). At H's 6 to 11 minutes a song, pool A's 188 songs take 20 to 35 hours.
+  - At 20:15 UTC, StepMania 8 of 40 ok, with complete work dirs and no empty file.
+  - **Cost:** about 17 minutes a song so far, most of it waiting for the heavy lock (track
+    A's benches); pool A's 188 songs then take about 50 hours. With the lock free, H's 6 to
+    11 minutes a song would make it 20 to 35.
+  - The chain was restarted for pool A only at 18:45 UTC; the StepMania run already going
+    finished its songs under the old chain. That run writes to `chain_f.log` at its own
+    offset, so it overwrote the restarted chain's first line.
   - To stop it: kill `chain_f.sh` and its `run_items.py`. To resume: start the chain again;
     songs already ok are skipped.
 
