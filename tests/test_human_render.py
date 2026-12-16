@@ -323,6 +323,52 @@ def test_add_bms_one_song_per_team_in_hash_order(song_dir, tmp_path, monkeypatch
         assert not any((tmp_path / "ks").iterdir())  # the keysound caches are gone
 
 
+def test_add_bms_skips_a_song_without_keysounds_and_resumes(song_dir, tmp_path, monkeypatch):
+    # Track F: a song none of whose keysounds decodes gives way to its team's next song (it
+    # stopped the G2R2018 build), and a rerun reuses an item an interrupted build finished.
+    import shutil
+
+    from m2m.human import build
+    from m2m.jsonio import write_json
+
+    monkeypatch.setattr(build, "splits", lambda: {"version": 2, "train": {}})
+    event = tmp_path / "event"
+    for song, m2 in (("one", "00000001"), ("two", "00010000")):
+        d = event / "Team" / song
+        d.mkdir(parents=True)
+        for f in song_dir.iterdir():
+            shutil.copy(f, d / f.name)
+        (d / "a.bms").write_text(chart_text(m2) + "#00211:" + "01" * 24 + "\n")
+    songs = sets.event_bms_songs(event, "ev")
+    first, second = sorted(songs, key=lambda s: sets._hash_order(s["key"]))
+    for f in first["dir"].glob("*.wav"):
+        f.write_bytes(b"not audio at all" * 16)
+    out = tmp_path / "tier_h_bms"
+    empty = {"dataset": "tier_h_bms@0.1.0", "tier": "H", "convention": {}, "items": []}
+    write_json(out / "index.json", empty)
+
+    def add():
+        return sets.add_bms(
+            songs, out, tmp_path / "ks", "t", "ev", 5, log=lambda *a: None, workers=1
+        )
+
+    new = add()
+    assert [c["song"] for c in new.values()] == [second["key"]]
+    # An interrupted build: the item is on disk, the index never got it. The rerun renders
+    # nothing for it.
+    write_json(out / "index.json", empty)
+    real = sets.bms_song
+
+    def no_render(d, *a, **k):
+        assert d != second["dir"], "a finished item was rendered again"
+        return real(d, *a, **k)
+
+    monkeypatch.setattr(sets, "bms_song", no_render)
+    again = add()
+    assert {k: c["song"] for k, c in again.items()} == {k: c["song"] for k, c in new.items()}
+    assert [i["song"] for i in read_json(out / "index.json")["items"]] == [second["key"]]
+
+
 def test_build_bms_item_with_an_undecodable_keysound(song_dir, tmp_path):
     # A keysound file that exists but is not audio: silent, as a missing one, never a KeyError.
     (song_dir / "broken.ogg").write_bytes(b"OggS not really an ogg file" * 8)

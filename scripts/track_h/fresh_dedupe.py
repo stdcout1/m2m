@@ -288,11 +288,11 @@ def main() -> None:
         "raw", nargs="?", help="sm/bms: a folder under shared/datasets; osu: the search"
     )
     ap.add_argument("--out", type=Path)
-    a = ap.parse_args()
-    which = a.set
-    if which == "osu" and a.raw is None:
+    args = ap.parse_args()
+    which = args.set
+    if which == "osu" and args.raw is None:
         ap.error("osu needs the new search folder")
-    raw = DATA / (a.raw or {"sm": "h_fresh_sm_raw", "bms": "h_fresh_bms_raw"}.get(which, ""))
+    raw = DATA / (args.raw or {"sm": "h_fresh_sm_raw", "bms": "h_fresh_bms_raw"}.get(which, ""))
     h = Held()
     held_sm(h)
     held_serenity_bms(h)
@@ -308,7 +308,7 @@ def main() -> None:
     elif which == "osu":
         # osu!: the coordinator's rule first (set id or audio, against shared/datasets/osu: those
         # stay where they are), then titles against every set, osu! included.
-        new_dir = Path(a.raw)
+        new_dir = Path(args.raw)
         old_ids, old_audio = set(), set()
         for _f, _k, ids, titles, audio in osu_sets(DATA / "osu"):
             old_ids |= ids
@@ -332,10 +332,13 @@ def main() -> None:
             "files": sorted(dup_osu),
         }
         report["osz_files"] = len(list(new_dir.glob("*.osz")))
-        # Leave out by audio hash (the builder's key), not by file name.
+        # Leave out by audio hash (the builder's key), not by file name. A copy of a song of this
+        # download with the same audio is not listed: the builder counts one audio once, and
+        # its hash would leave out the first copy too.
         left = {}
         for s in fresh:
-            if s["key"] in report["keys"]:
+            why = report["keys"].get(s["key"])
+            if why is not None and why != "same audio file in this download":
                 for a in s["audio"]:
                     left[a] = report["keys"][s["key"]]
         report["left_out_audio_sha256"] = left
@@ -345,7 +348,7 @@ def main() -> None:
     if which != "osu":
         report["raw"] = raw.name
     report["fresh_raws_held"] = held
-    out = a.out or OUT / f"dedupe_{which}.json"
+    out = args.out or OUT / f"dedupe_{which}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=1, ensure_ascii=False))
     print(

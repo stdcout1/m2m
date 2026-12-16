@@ -138,14 +138,26 @@ def main() -> None:
         left = dedupe_report("osu", 4)["left_out_audio_sha256"]
         # Earlier fresh folders keep their quotas, so the items built from them stay chosen.
         quota = {**index.get("quota", {}), folder: n}
-        sets.build_osu(
-            SHARED / "datasets" / "osu",
-            out,
-            SHARED / "cache" / "track_h" / "osu",
-            per_genre,
-            quota=quota,
-            exclude_audio=frozenset(left),
-        )
+        # The audio cache keeps what it held before (the earlier folders' songs); the entries
+        # this build adds are removed afterwards (track F: about 25 MB a song, and a fresh
+        # search may bring hundreds), as bms-add's keysound caches are.
+        cache = SHARED / "cache" / "track_h" / "osu"
+        before = {p for p in cache.rglob("*") if p.is_file()}
+        try:
+            sets.build_osu(
+                SHARED / "datasets" / "osu",
+                out,
+                cache,
+                per_genre,
+                quota=quota,
+                exclude_audio=frozenset(left),
+            )
+        finally:
+            added = [p for p in cache.rglob("*") if p.is_file() and p not in before]
+            mb = sum(p.stat().st_size for p in added) / 2**20
+            for p in added:
+                p.unlink()
+            print(f"audio cache: {len(added)} new files ({mb:.0f} MiB) removed")
     elif which == "resplit":
         for name in ("sm", "bms", "ch", "osu"):
             sets.resplit(SHARED / "datasets" / f"tier_h_{name}")

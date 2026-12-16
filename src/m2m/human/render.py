@@ -104,6 +104,10 @@ def _resolve(written: str, lookup) -> tuple[str | None, str]:
     return None, "missing"
 
 
+class NoKeysounds(ValueError):
+    """A chart none of whose keysounds decodes: there is nothing to render."""
+
+
 class FolderKeysounds:
     """Keysounds as files in a song folder (BMS packages, OutFox Serenity)."""
 
@@ -331,7 +335,7 @@ def render(
     rates = Counter(sr for _, sr, _ in decoded.values())
     chans = Counter(int(p.shape[1]) for p, _, _ in decoded.values())
     if not rates:
-        raise ValueError("no keysound could be decoded")
+        raise NoKeysounds("no keysound could be decoded")
     rate = max(rates, key=lambda r: (rates[r], r))
     out_ch = min(2, max(chans))
     stats["keysounds_empty"] = sum(1 for p, _, _ in decoded.values() if p.shape[0] == 0)

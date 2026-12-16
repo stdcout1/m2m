@@ -1389,6 +1389,17 @@ def _hash_order(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
+def _resumed_bms_item(out: Path, iid: str, key: str) -> tuple[str, dict, float | None] | None:
+    """An item an interrupted `add_bms` finished writing (`truth_render.json` is its last
+    file), by this builder and for this song: (item id, case, measured lag); else None."""
+    if not (out / iid / "truth_render.json").exists() or not (out / iid / "case.json").exists():
+        return None
+    case = read_json(out / iid / "case.json")
+    if case.get("song") != key or case.get("builder_version") != build.BUILDER_VERSION:
+        return None
+    return iid, case, case.get("song_measured_lag_ms")
+
+
 def add_bms(
     songs: list[dict],
     out: Path,
@@ -1406,9 +1417,12 @@ def add_bms(
     a single-play chart that passes the render check (`BMS_INCLUDE_MIN`). Songs in `exclude`
     (terms, duplicates) are skipped. Each song renders from a temporary keysound cache under
     `tmp_root`, deleted after the song, so the set grows by its items alone. Their split is
-    `build.split_of`'s: held out, as they are new."""
+    `build.split_of`'s: held out, as they are new. A song none of whose keysounds decodes
+    gives way to the team's next; an item an interrupted build finished is reused."""
     import shutil
     import tempfile
+
+    from m2m.human import render
 
     index = read_json(out / "index.json")
     have = {it["id"] for it in index["items"]}
@@ -1430,13 +1444,20 @@ def add_bms(
             if iid in have:
                 break
             tried += 1
-            tmp_root.mkdir(parents=True, exist_ok=True)
-            cache = Path(tempfile.mkdtemp(prefix="keysounds-", dir=tmp_root))
-            try:
-                res = bms_song(s["dir"], s["origin"], cache, workers=workers)
-                got = _bms_item(s, res, out, None, log) if res["parsed"] else None
-            finally:
-                shutil.rmtree(cache, ignore_errors=True)
+            got = _resumed_bms_item(out, iid, s["key"])
+            if got is not None:
+                log(f"{iid}: complete on disk from an interrupted build; reused")
+            else:
+                tmp_root.mkdir(parents=True, exist_ok=True)
+                cache = Path(tempfile.mkdtemp(prefix="keysounds-", dir=tmp_root))
+                try:
+                    res = bms_song(s["dir"], s["origin"], cache, workers=workers)
+                    got = _bms_item(s, res, out, None, log) if res["parsed"] else None
+                except render.NoKeysounds:
+                    log(f"{iid}: no keysound decodes; next song")
+                    got = None
+                finally:
+                    shutil.rmtree(cache, ignore_errors=True)
             if got is None:
                 continue
             iid, case, _lag = got

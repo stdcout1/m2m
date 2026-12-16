@@ -301,3 +301,14 @@ hold (docs/tracks/F.md).
     - BMS作成友の会 in G2R2018: the composer writes that the track samples copyrighted games.
   - Shipped programs (`oggdec.exe` and two `.bat`) were never run; archives (`.zip`, `.rar`,
     `.7z`: templates, extras) were never opened.
+- **osu!: `search-ae4a5f36`** (the human's osu-collect download, 250 `.osz`, 1.6 GB). It was done
+  when no file had changed for 30 minutes (quiet since 12:10 local time, checked at 12:41).
+  - Under osu!'s rules, as before: osu! never trains the AI, no agent fetches osu! data, and
+    map contents stay out of every agent's context (counts only; no titles were printed).
+  - By the coordinator's rule, 6 sets were already in `shared/datasets/osu/` (same beatmapset
+    id; none by audio alone). They stay in the main checkout's `search-ae4a5f36/`, beside the
+    older `search-0cccb0b8/` leftovers.
+  - The other 244 were moved to `shared/datasets/osu/search-ae4a5f36/` (1.5 GB).
+  - Left out at the build by audio hash: 5 with the title of a song we hold (H13's StepMania
+    pack 2, osu! 2, Bemuse 1) and 4 with the title of an earlier set of the same download. 2
+    more are copies of an earlier set's audio; the builder counts one audio once.
