@@ -1,6 +1,6 @@
 {
   "model_id": "tempo.beat_this",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "bias_ms": -3.945578,
   "bias_samples_at_44100": -174,
   "n": 255,
@@ -32,5 +32,5 @@
     "variant": "flac"
   },
   "method": "median signed error (backend minus truth), pairs matched within 50 ms, no bias applied",
-  "created_utc": "2026-12-08T00:48:43Z"
+  "created_utc": "2026-12-16T16:28:40Z"
 }
