@@ -16,6 +16,10 @@ The baseline's steps 2 to 7, shared by every track-T tempo backend:
    nine-or-null sync fingerprint: instead of measuring a chart's bias, find the grid that
    makes the fingerprint sharpest).
 4. `snap_bpm`: integer, then half-integer BPM hypotheses, kept when they are not worse.
+4b. `level_evidence`, `level_decision` (track O): a slow tracker tempo is doubled when the
+   music and the tracker both count the half-beats (`double_segments`: every measured beat
+   keeps its time, a new beat falls halfway between). Metre, downbeat and beat 0 are then
+   voted at the chosen level.
 5. `vote_meter`: beats per bar and downbeat phase from per-beat downbeat evidence (model
    downbeat probabilities and, optionally, a loudness accent).
 6. `first_downbeat`: beat 0 is the first downbeat at or after the music's first onset.
@@ -612,6 +616,131 @@ def snap_bpm(seg: Segment, env: Envelope, sr: int, p: dict, ks=None) -> Segment:
 
 
 # ------------------------------------------------------------------------------------ #
+# 4b. Beat level (track O, docs/tracks/O.md)
+# ------------------------------------------------------------------------------------ #
+
+LEVEL_DEFAULTS: dict = {
+    "level_rule": "double_slow",  # double_slow | off (the tracker's level, as before 0.5.0)
+    "level_max_bpm": 95.0,  # a tracker tempo under this may be doubled; none above
+    # the tracker counts the half-beats: its beat logit there, this quantile over the song...
+    "level_half_quantile": 90.0,
+    "level_half_logit": -8.0,  # ...is above this (sigmoid 3.4e-4; a sure "no beat" is -11)
+    # the music plays the half-beat's own half: hi-hat band onset strength at the quarter-beats
+    # over that at the beats (medians over the song) above this
+    "level_hat_ratio": 0.6,
+    "level_hat_band_hz": [6000.0, 16000.0],
+    "level_min_onsets_per_beat": 1.0,  # and onsets at all (a soft pad's quarter-beats are noise)
+}
+
+
+def segments_bpm(segs: list[Segment], sr: int) -> float:
+    """The tempo covering most of the fit: the duration-weighted median segment BPM."""
+    rows = sorted((s.bpm(sr), max(s.k1 - s.k0, 1) * s.period) for s in segs)
+    total, acc = sum(w for _, w in rows), 0.0
+    for bpm, w in rows:
+        acc += w
+        if 2 * acc >= total:
+            return bpm
+    return rows[-1][0]
+
+
+def _bpm_text(x: float) -> str:
+    return f"{x:.3f}".rstrip("0").rstrip(".")
+
+
+def double_segments(segs: list[Segment]) -> list[Segment]:
+    """The same grid at twice the beat rate: beat index k becomes 2k and the period halves, so
+    every measured beat keeps its time and a new beat falls halfway between two of them (as
+    `m2m run --double-tempo` does to a finished map)."""
+    return [
+        Segment(
+            2 * s.k0,
+            2 * s.k1,
+            2 * s.kc,
+            s.tc,
+            s.period / 2,
+            s.score,
+            None if s.bpm_exact is None else 2 * s.bpm_exact,
+            {**s.info, "level": "doubled"},
+        )
+        for s in segs
+    ]
+
+
+def _frame_max(values: np.ndarray, frames: np.ndarray, half_width: int) -> np.ndarray:
+    """Max of `values` within +-half_width frames of each (rounded) frame; -inf outside."""
+    v = np.asarray(values, dtype=np.float64)
+    out = np.full(len(frames), -np.inf)
+    for i, c in enumerate(np.round(np.asarray(frames, dtype=np.float64)).astype(int)):
+        a, b = max(0, c - half_width), min(len(v), c + half_width + 1)
+        if b > a:
+            out[i] = v[a:b].max()
+    return out
+
+
+def onset_rate(env: Envelope, sr: int, n_samples: int) -> float:
+    """Onsets per second: local maxima (+-30 ms) of the envelope smoothed by 3 ms, above
+    twice its median."""
+    ms = sr / 1000.0
+    v = gaussian_filter1d(env.values, max(3.0 * ms / env.hop, 1e-3))
+    size = 2 * int(round(30.0 * ms / env.hop)) + 1
+    peaks = (v == maximum_filter1d(v, size)) & (v > 2.0 * np.median(v) + 1e-9)
+    return float(peaks.sum() / (n_samples / sr))
+
+
+def level_evidence(
+    segs: list[Segment],
+    sr: int,
+    n_samples: int,
+    beat_logits: np.ndarray,
+    fps: float,
+    env: Envelope,
+    hat_env: Envelope,
+    p: dict,
+) -> dict:
+    """What the beat-level rule reads, on the slow grid's beats (k), half-beats (k + 1/2) and
+    quarter-beats (k + 1/4), every one inside the audio:
+    - half_logit: the tracker's beat logit (max within one frame) at the half-beats, the
+      `level_half_quantile` over the song;
+    - hat_ratio: median peak (+-15 ms) of the hi-hat band envelope at the quarter-beats over
+      its median at the beats;
+    - onsets_per_beat: `onset_rate` of the full-band envelope per slow beat."""
+    bpm = segments_bpm(segs, sr)
+    k_lo, k_hi = beat_range(segs, n_samples)
+    ks = np.arange(k_lo, k_hi).astype(np.float64)  # each one's half-beat is inside the audio
+    t0, t2, t4 = grid_time(segs, ks), grid_time(segs, ks + 0.5), grid_time(segs, ks + 0.25)
+    half = _frame_max(beat_logits, t2 / sr * fps, 1)
+    w = int(round(15.0 * sr / 1000.0 / hat_env.hop))
+    hat0 = _frame_max(hat_env.values, hat_env.frame_of(t0), w)
+    hat4 = _frame_max(hat_env.values, hat_env.frame_of(t4), w)
+    inside = np.isfinite(half) & np.isfinite(hat0) & np.isfinite(hat4)
+    if inside.sum() < 8:
+        return {"tracker_bpm": bpm, "beats": int(inside.sum())}
+    half, hat0, hat4 = half[inside], hat0[inside], hat4[inside]
+    return {
+        "tracker_bpm": bpm,
+        "beats": int(inside.sum()),
+        "half_logit": float(np.percentile(half, p["level_half_quantile"])),
+        "hat_ratio": float(np.median(hat4) / max(float(np.median(hat0)), 1e-9)),
+        "onsets_per_beat": onset_rate(env, sr, n_samples) * 60.0 / bpm,
+    }
+
+
+def level_decision(ev: dict, p: dict) -> int:
+    """2 (double the tracker's level) or 1, from `level_evidence` and the rule's thresholds."""
+    if p["level_rule"] not in ("off", "double_slow"):
+        raise ValueError(f"unknown level_rule {p['level_rule']!r} (double_slow or off)")
+    if p["level_rule"] == "off" or ev["tracker_bpm"] >= p["level_max_bpm"] or ev["beats"] < 8:
+        return 1
+    ok = (
+        ev["half_logit"] > p["level_half_logit"]
+        and ev["hat_ratio"] > p["level_hat_ratio"]
+        and ev["onsets_per_beat"] >= p["level_min_onsets_per_beat"]
+    )
+    return 2 if ok else 1
+
+
+# ------------------------------------------------------------------------------------ #
 # 5. Metre and downbeat phase
 # ------------------------------------------------------------------------------------ #
 
@@ -1122,10 +1251,13 @@ def fit_tempo_map(
     downbeat_prob=None,
     loud: Envelope | None = None,
     extra_evidence: list | None = None,
+    level=None,
 ) -> tuple[dict, dict]:
     """Detector beats (samples) -> (diagnostics, tempo_map). `downbeat_prob(times)` gives the
     model's downbeat probability at grid times; `loud` enables the accent evidence;
-    `extra_evidence` is a list of (weight, f(times) -> per-beat values in [0, 1])."""
+    `extra_evidence` is a list of (weight, f(times) -> per-beat values in [0, 1]).
+    `level(segments) -> (factor, info)` chooses the beat level of a piecewise-constant fit
+    (step 4b): at factor 2 the segments are doubled before the metre vote."""
     ms = sr / 1000.0
     beat_t = np.sort(np.asarray(beat_t, dtype=np.float64))
     idx, keep = index_beats(beat_t)
@@ -1155,6 +1287,21 @@ def fit_tempo_map(
     drift, drift_shifts = envelope_drift_ms(segs, env, sr, k_lo0, k_hi0, p)
     fit.holds, fit.reason = piecewise_holds(segs, fit, sr, p, drift)
     lsq = _lsq_for(segs, fit)
+    level_info, level_warnings, doubled = None, [], False
+    if level is not None:
+        if fit.holds:
+            factor, level_info = level(segs)
+        else:  # a per-bar map follows the detector's own beats: its level stays
+            factor, level_info = 1, {"factor": 1, "reason": "no piecewise-constant fit"}
+        if factor == 2:
+            tracker_bpm = segments_bpm(segs, sr)
+            segs, lsq, doubled = double_segments(segs), double_segments(lsq), True
+            level_warnings.append(
+                f"beat level: twice the tracker's {_bpm_text(tracker_bpm)} BPM (the music and the "
+                "tracker count the half-beats); --half-tempo gives the tracker's level"
+            )
+        elif factor != 1:
+            raise ValueError(f"beat level factor {factor} (1 or 2)")
 
     k_lo, k_hi = beat_range(segs, n_samples, p["start_lead_ms"] * sr / 1000.0)
     ks = np.arange(k_lo, k_hi + 1)
@@ -1163,7 +1310,14 @@ def fit_tempo_map(
     if downbeat_prob is not None:
         evidence.append((1.0, np.asarray(downbeat_prob(times), dtype=np.float64)))
     if loud is not None and p["accent_weight"] > 0:
-        evidence.append((p["accent_weight"], accent_for_vote(loud, times, sr, p)))
+        if doubled:  # accents among the tracker's beats (the even ones), as
+            # at its level; against the new half-beats every one of them would stand out
+            acc = np.zeros(len(ks))
+            even = ks % 2 == 0
+            acc[even] = accent_for_vote(loud, times[even], sr, p)
+        else:
+            acc = accent_for_vote(loud, times, sr, p)
+        evidence.append((p["accent_weight"], acc))
     for w, f in extra_evidence or []:
         evidence.append((w, np.asarray(f(times), dtype=np.float64)))
     if not evidence:
@@ -1178,7 +1332,7 @@ def fit_tempo_map(
         k_first = first_onset_beat(ks, strength, p["onset_rel_threshold"])
     k_beat0 = first_downbeat(k_first, bpb, phase)
 
-    warnings = []
+    warnings = list(level_warnings)
     if len(segs) > 1:
         warnings.append(f"{len(segs) - 1} tempo change(s)")
     if meter["margin"] < 0.1:
@@ -1223,6 +1377,7 @@ def fit_tempo_map(
             }
             for s, lq in zip(segs, lsq, strict=True)
         ],
+        "level": level_info,
         "meter": {kk: v for kk, v in meter.items() if kk != "candidates"},
         "meter_candidates": meter["candidates"],
         "beat_range": [int(k_lo), int(k_hi)],

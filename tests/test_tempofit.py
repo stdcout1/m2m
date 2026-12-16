@@ -335,3 +335,91 @@ def test_bar_line_lookup_marks_beats_near_a_bar_line():
     f = bar_line_lookup(np.array([1.0, 3.0]), SR)
     t = np.array([0.5, 0.98, 1.05, 2.0, 3.02]) * SR
     assert f(t).tolist() == [0.0, 1.0, 0.0, 0.0, 1.0]
+
+
+# ------------------------------------------------------------------------------------ #
+# Beat level (track O): step 4b
+# ------------------------------------------------------------------------------------ #
+
+
+def test_double_segments_keeps_every_measured_beat_and_halves_the_period():
+    s = tempofit.Segment(0, 63, 31.5, 1000.0 + 31.5 * 35280.0, 35280.0, 1.0, Fraction(75))
+    (d,) = tempofit.double_segments([s])
+    assert (d.k0, d.k1, d.bpm_exact) == (0, 126, Fraction(150))
+    k = np.arange(64)
+    assert np.allclose(d.time(2 * k), s.time(k))
+    assert np.allclose(d.time(2 * k + 1), s.time(k + 0.5))
+    assert tempofit.segments_bpm([s], SR) == pytest.approx(75.0)
+
+
+def _level_fit(level):
+    x, times, period = click_track("75", 40, lead_s=0.5)
+    beats = times + np.random.default_rng(2).normal(0, 30, len(times))
+    env = tempofit.flux_envelope(x, SR)
+    loud = tempofit.loudness_db(x, SR)
+    p = {**tempofit.FIT_DEFAULTS, "accent_weight": 1.5, "accent_margin_db": 3.0}
+    diag, tm = tempofit.fit_tempo_map(beats, SR, len(x), env, p, loud=loud, level=level)
+    return diag, tm, times
+
+
+def test_a_doubled_level_keeps_the_measured_beats_and_votes_the_bar_again():
+    diag0, tm0, times = _level_fit(lambda segs: (1, {"factor": 1}))
+    diag2, tm2, _ = _level_fit(lambda segs: (2, {"factor": 2}))
+    T0, T2 = TempoMap(tm0["anchors"]), TempoMap(tm2["anchors"])
+    assert T0.segment_bpm(0, SR) == 75 and T2.segment_bpm(0, SR) == 150
+    assert tm2["warnings"][0].startswith("beat level: twice the tracker's 75 BPM")
+    assert diag2["level"] == {"factor": 2}
+    # beat 0 on the first click at both levels, every click a beat of the doubled map
+    assert T2.grid_sample(Fraction(0)) == T0.grid_sample(Fraction(0))
+    for b in range(30):
+        assert abs(T2.grid_sample(Fraction(2 * b)) - T0.grid_sample(Fraction(b))) <= 1
+    # the accent every 4 clicks is every 8 beats of the doubled map: still 4/4, on its bar lines
+    assert tm2["time_signatures"][0]["numerator"] == 4
+    assert abs(T2.grid_sample(Fraction(8)) - times[4]) < 0.006 * SR
+
+
+def _level_audio(hats_per_beat: int, bpm: float = 75.0, n_beats: int = 40, sr=SR):
+    """Kick on every beat, a hi-hat (high-passed noise burst) `hats_per_beat` times a beat."""
+    period = 60.0 * sr / bpm
+    x = np.zeros(int((n_beats + 1) * period))
+    m = int(0.03 * sr)
+    t = np.arange(m) / sr
+    kick = np.sin(2 * np.pi * 60.0 * t) * np.exp(-t / 0.02)
+    noise = np.diff(np.random.default_rng(3).normal(0, 1, m + 1)) * np.exp(-t / 0.004)
+    for k in range(n_beats):
+        s = int(round(0.5 * sr + k * period))
+        x[s : s + m] += kick
+        for j in range(hats_per_beat):
+            h = int(round(s + j * period / hats_per_beat))
+            x[h : h + m] += 0.3 * noise
+    seg = tempofit.Segment(0, n_beats - 1, 0.0, 0.5 * sr, period)
+    return x, seg
+
+
+@pytest.mark.parametrize(
+    ("hats", "half_logit", "bpm", "doubled"),
+    [
+        (4, -5.0, 75.0, True),  # trap read at half: hats on the slow 16ths, the tracker hesitates
+        (1, -5.0, 75.0, False),  # hats on the beat only: a slow song
+        (4, -11.0, 75.0, False),  # the tracker is sure the half-beats are not beats
+        (4, -5.0, 100.0, False),  # not slow
+    ],
+)
+def test_level_decision_needs_slow_tempo_hats_and_the_tracker(hats, half_logit, bpm, doubled):
+    x, seg = _level_audio(hats, bpm)
+    fps = 50.0
+    logits = np.full(int(len(x) / SR * fps) + 1, -12.0)
+    beat_frames = np.round((seg.tc + np.arange(40) * seg.period) / SR * fps).astype(int)
+    half_frames = np.round((seg.tc + (np.arange(40) + 0.5) * seg.period) / SR * fps).astype(int)
+    logits[beat_frames[beat_frames < len(logits)]] = 8.0
+    logits[half_frames[half_frames < len(logits)]] = half_logit
+    env = tempofit.flux_envelope(x, SR)
+    hat = tempofit.flux_envelope(x, SR, band_hz=(6000.0, 16000.0))
+    p = dict(tempofit.LEVEL_DEFAULTS)
+    ev = tempofit.level_evidence([seg], SR, len(x), logits, fps, env, hat, p)
+    assert ev["half_logit"] == pytest.approx(half_logit)
+    assert ev["tracker_bpm"] == pytest.approx(bpm)
+    assert (tempofit.level_decision(ev, p) == 2) == doubled
+    assert tempofit.level_decision(ev, {**p, "level_rule": "off"}) == 1
+    with pytest.raises(ValueError, match="level_rule"):
+        tempofit.level_decision(ev, {**p, "level_rule": "always"})

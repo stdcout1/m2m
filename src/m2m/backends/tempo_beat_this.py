@@ -219,6 +219,7 @@ def envelope_signal(inp: StageInputs, source: str) -> tuple[np.ndarray, str]:
 
 BT_DEFAULTS = {
     **tempofit.FIT_DEFAULTS,
+    **tempofit.LEVEL_DEFAULTS,  # the beat level (track O, since 0.5.0)
     "accent_weight": 1.5,
     "accent_margin_db": 3.0,
     "checkpoint": "final0",
@@ -241,73 +242,101 @@ class _BeatThisBase(TempoBackend):
 
     def estimate(self, inp: StageInputs, out_dir: Path) -> tuple[dict, dict]:
         p = self.params
-        sr, n = inp.audio.sample_rate, inp.audio.num_samples
         src = p["tracker_source"]
         audio_path = inp.stems[src] if src != "mix" and src in inp.stems else inp.audio.path
         tracker_on = "mix" if audio_path == inp.audio.path else src
         res = run_worker(Path(audio_path), out_dir, p)
-        arr = res["arrays"]
-        fps = float(arr["fps"])
-        if p["peaks"] == "minimal":
-            beats_s = arr["minimal_beats_s"]
-        elif p["peaks"] == "subframe":
-            beats_s = subframe_peaks(arr["beat_logits"], fps)
-        elif p["peaks"] == "dbn":
-            if "dbn_beats_s" not in arr:
-                raise RuntimeError(
-                    f"DBN unavailable in the beat_this env: {res['meta']['dbn_error']}"
-                )
-            beats_s = arr["dbn_beats_s"]
-        else:
-            raise ValueError(f"unknown peaks mode {p['peaks']!r}")
-        if p["downbeats"] == "model":
-            downbeat_prob = downbeat_lookup(arr["downbeat_logits"], sr, fps)
-            downbeats_s = arr["minimal_downbeats_s"]
-        elif p["downbeats"] == "dbn":
-            if "dbn_downbeats_s" not in arr:
-                raise RuntimeError(
-                    f"DBN unavailable in the beat_this env: {res['meta']['dbn_error']}"
-                )
-            downbeat_prob = bar_line_lookup(arr["dbn_downbeats_s"], sr)
-            downbeats_s = arr["dbn_downbeats_s"]
-        else:
-            raise ValueError(f"unknown downbeats mode {p['downbeats']!r}")
-        x, env_on = envelope_signal(inp, p["envelope_source"])
-        env = tempofit.flux_envelope(x, sr, p["envelope_hop_ms"], p["envelope_win_ms"])
-        loud = tempofit.loudness_db(inp.audio.mono(), sr)
-        fit_p = {k: p[k] for k in tempofit.FIT_DEFAULTS}
-        diag, tm = tempofit.fit_tempo_map(
-            np.asarray(beats_s) * sr,
-            sr,
-            n,
-            env,
-            fit_p,
-            downbeat_prob=downbeat_prob,
-            loud=loud,
-        )
         meta = {k: v for k, v in res["meta"].items() if k not in ("seconds", "peak_rss_mb")}
-        raw = {
-            "tracker": {
-                "model": f"beat_this {p['checkpoint']}",
-                "input": tracker_on,
-                "peaks": p["peaks"],
-                "downbeats": p["downbeats"],
-                **meta,
-            },
-            "envelope": {
-                "kind": "spectral_flux",
-                "input": env_on,
-                "hop_ms": p["envelope_hop_ms"],
-                "win_ms": p["envelope_win_ms"],
-            },
-            "beats_s": [float(b) for b in beats_s],
-            "downbeats_s": [float(b) for b in downbeats_s],
-            "fit": diag,
-        }
-        return plain(raw), tm
+        return fit_arrays(res["arrays"], inp, p, tracker_on, meta)
 
 
-def _info(name: str, version: str = "0.4.0", notes: str = "") -> BackendInfo:
+def level_fn(arr: dict, inp: StageInputs, p: dict, env_mix):
+    """The beat-level step for tempofit.fit_tempo_map (step 4b): reads the tracker's beat
+    logits at the half-beats and the mixture's hi-hat band (computed only for a slow tempo)."""
+    sr, n = inp.audio.sample_rate, inp.audio.num_samples
+
+    def choose(segs):
+        bpm = tempofit.segments_bpm(segs, sr)
+        info = {"rule": p["level_rule"], "tracker_bpm": bpm}
+        if p["level_rule"] == "off" or bpm >= p["level_max_bpm"]:
+            factor = tempofit.level_decision({"tracker_bpm": bpm, "beats": 0}, p)
+            return factor, {**info, "factor": factor}
+        x = inp.audio.mono()
+        env = env_mix if env_mix is not None else tempofit.flux_envelope(x, sr)
+        hat = tempofit.flux_envelope(x, sr, band_hz=tuple(p["level_hat_band_hz"]))
+        ev = tempofit.level_evidence(
+            segs, sr, n, np.asarray(arr["beat_logits"]), float(arr["fps"]), env, hat, p
+        )
+        factor = tempofit.level_decision(ev, p)
+        return factor, {**info, **ev, "factor": factor}
+
+    return choose
+
+
+def fit_arrays(arr: dict, inp: StageInputs, p: dict, tracker_on: str, meta: dict):
+    """The tempo map from the worker's arrays (beat and downbeat logits, peaks): everything after
+    inference, so a cached stage can be replayed with other fit settings."""
+    sr, n = inp.audio.sample_rate, inp.audio.num_samples
+    fps = float(arr["fps"])
+    if p["peaks"] == "minimal":
+        beats_s = arr["minimal_beats_s"]
+    elif p["peaks"] == "subframe":
+        beats_s = subframe_peaks(arr["beat_logits"], fps)
+    elif p["peaks"] == "dbn":
+        if "dbn_beats_s" not in arr:
+            raise RuntimeError(f"DBN unavailable in the beat_this env: {meta.get('dbn_error')}")
+        beats_s = arr["dbn_beats_s"]
+    else:
+        raise ValueError(f"unknown peaks mode {p['peaks']!r}")
+    if p["downbeats"] == "model":
+        downbeat_prob = downbeat_lookup(arr["downbeat_logits"], sr, fps)
+        downbeats_s = arr["minimal_downbeats_s"]
+    elif p["downbeats"] == "dbn":
+        if "dbn_downbeats_s" not in arr:
+            raise RuntimeError(f"DBN unavailable in the beat_this env: {meta.get('dbn_error')}")
+        downbeat_prob = bar_line_lookup(arr["dbn_downbeats_s"], sr)
+        downbeats_s = arr["dbn_downbeats_s"]
+    else:
+        raise ValueError(f"unknown downbeats mode {p['downbeats']!r}")
+    x, env_on = envelope_signal(inp, p["envelope_source"])
+    env = tempofit.flux_envelope(x, sr, p["envelope_hop_ms"], p["envelope_win_ms"])
+    loud = tempofit.loudness_db(inp.audio.mono(), sr)
+    fit_p = {k: p[k] for k in tempofit.FIT_DEFAULTS}
+    level_p = {k: p[k] for k in tempofit.LEVEL_DEFAULTS}
+    same = (p["envelope_hop_ms"], p["envelope_win_ms"]) == (1.0, 11.6)
+    mix_env = env if env_on == "mix" and same else None  # else level_fn computes its own
+    diag, tm = tempofit.fit_tempo_map(
+        np.asarray(beats_s) * sr,
+        sr,
+        n,
+        env,
+        fit_p,
+        downbeat_prob=downbeat_prob,
+        loud=loud,
+        level=level_fn(arr, inp, level_p, mix_env),
+    )
+    raw = {
+        "tracker": {
+            "model": f"beat_this {p['checkpoint']}",
+            "input": tracker_on,
+            "peaks": p["peaks"],
+            "downbeats": p["downbeats"],
+            **meta,
+        },
+        "envelope": {
+            "kind": "spectral_flux",
+            "input": env_on,
+            "hop_ms": p["envelope_hop_ms"],
+            "win_ms": p["envelope_win_ms"],
+        },
+        "beats_s": [float(b) for b in beats_s],
+        "downbeats_s": [float(b) for b in downbeats_s],
+        "fit": diag,
+    }
+    return plain(raw), tm
+
+
+def _info(name: str, version: str = "0.5.0", notes: str = "") -> BackendInfo:
     return BackendInfo(
         name=name,
         version=version,

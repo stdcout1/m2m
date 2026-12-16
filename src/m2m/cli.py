@@ -236,6 +236,12 @@ def _tempo_report(chart: dict, profile) -> tuple[list[str], bool]:
             f"{tl.bpm_text(bpm / float(scale))}{conf_text}{flag}"
         ], False
     lines = [f"  tempo: {tl.bpm_text(bpm)} BPM{segs} detected{conf_text}"]
+    if tl.chosen_double(tm):  # the tempo stage doubled the tracker's level (track O)
+        lines[0] += (
+            f", twice the tracker's {tl.bpm_text(bpm / 2)} (beat level rule). If the beat you "
+            f"hear is {tl.bpm_text(bpm / 2)} BPM, rerun with --half-tempo"
+        )
+        return lines, False
     chk = tl.level_check(tm, sr)
     if chk is None:
         return lines, False
