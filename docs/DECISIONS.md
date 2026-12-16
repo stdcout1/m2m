@@ -1386,3 +1386,51 @@ So `tempo.beat_this` 0.5.0 (`m2m.tempofit` step 4b) is in the default:
 The rule is cautious: of 13 pool A songs read under 95 BPM, the charters double 10, and the rule
 doubles 3. Reported later, not gated: the doubled songs' charts against `level_off` once F's
 pool A full runs are cached.
+
+## Version 2: version 1 acceptance re-checked (2026-12-16, `a7f548d`)
+
+Track A re-checked `handoff.md`'s nine acceptance items against today's default
+(docs/tracks/A.md; results under `shared/results/A/`). **All nine pass**, with these gaps stated:
+- `permissive_only` cannot reach the default's drum timing.
+- Some weights are unverified or non-commercial, which is fine for the human's private game and
+  recorded in provenance.
+
+Since the beat level (track O), every Tier A set passes, `tier_a_808` included. A second run is
+byte-identical apart from the timestamp. check.sh passes.
+
+The Phase 2 facts still hold for today's default (A.md, section 5):
+- **Separation precedes timing for drums.** On `tier_b_egmd_mix` (32 songs), default minus
+  `no_separation`: F1 at 5 ms +0.077 to +0.114, at 10 ms +0.013 to +0.041, ties at 20 and
+  50 ms and p95. That is a larger lead than Phase 2's. With tight drum truth, the default leads
+  at 5 ms on 9 of 10 Tier B sets.
+- **Pitched notes are now eligible.** This replaces "no pitched-note backend is yet eligible".
+  - Bass passes the per-instrument Tier A gate on all four sets.
+  - Guitar, piano and vocals ship ungated, as rule 1 allows.
+  - The default's split-only pitched notes score 0.466 / 0.647 / 0.656 / 0.663 at 5 / 10 / 20 /
+    50 ms (p95 7.5 ms), against Phase 2's `modular_full` at 0.147 / 0.522 / 0.642 / 0.656.
+- **The winners per stage** (the default `split`):
+  - stems: `bs_roformer_sw`;
+  - tempo: `beat_this` 0.5.0 with the beat-level rule;
+  - events: `adtof_mix` for drums, and split-only `bp_attack` and `vocal_bp_periodic`;
+  - lattice: `stem_band` drum timing, `lattice.bass808` 0.5.0, `lattice.ring` 0.4.0;
+  - structure: `bars_selfsim` 0.4.1;
+  - selection: `split_v1` 0.14.0, with the whole song on `heuristic_v1` 1.5.0, osu! targets,
+    4-key `pattern` lanes and the trimmed parts pool.
+
+  A.md, section 5(b), has the table with where each was decided.
+- **Modular against end to end:** still better on every measure, at lower cost.
+  - On the same 12 items, F1 at 10 ms: 0.747 / 0.705 against `e2e_reference`'s 0.612 / 0.495.
+  - Timing p95: 1.44 / 1.18 ms against 8.73 / 10.31 ms.
+  - Gates pass where the reference fails.
+  - Density error rose against Phase 2 (0.145 → 0.192 on the songs) because the osu! winner's
+    easy-to-hard targets are 1.25 times higher than these short synthetic songs fill. It is
+    still under half the reference's.
+
+Track A's proposals:
+- **P2 applied:** `bench/BENCHMARK.md`'s `dsp_only` row no longer names HPSS, which the profile
+  never had.
+- **P5 applied:** `handoff.md` gives Mapperatorinator's code licence as MIT.
+- **P4 (latent): fixed by track A.** `bench.profile_license_class` will cover the lattice's
+  backends and ffmpeg. No class is wrong today.
+- **P3 declined.** `no_separation` keeps its own selection, because it is a benched baseline
+  (rule 4). Only its event metrics compare with the default's; its chart metrics do not.

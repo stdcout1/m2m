@@ -276,7 +276,7 @@ on the same items as well as stage by stage. At minimum:
 
 | Profile | What it tests |
 |---|---|
-| `dsp_only` | No neural models: HPSS, spectral-flux onsets, comb-filter tempo. The floor. |
+| `dsp_only` | No neural models: spectral-flux onsets on the mixture, comb-filter tempo. The floor. |
 | `no_separation` | Neural tracker and transcribers on the mixture only. |
 | `modular_full` | Separation, neural tracker, transcribers, refinement, structure. The report's recommendation. |
 | `permissive_only` | Best chain using only permissively licensed code and weights. |

@@ -402,7 +402,7 @@ everything else as a lead, and confirm entry points against the installed versio
 | `basic-pitch` | Pitched notes from single-instrument audio | `from basic_pitch.inference import predict`; returns `(model_output, midi_data, note_events)`. Resamples to 22050 Hz mono. Lists Python 3.7 to 3.11. Apache-2.0. | Layout of each note event; hop size. |
 | SongFormer | Section labels and boundaries | Python 3.10; depends on MuQ and MusicFM as submodules; outputs start time and label per line; labels `intro, verse, chorus, bridge, inst, outro, silence, pre-chorus`. Code CC BY 4.0. | Weight licence. The research notes say MuQ weights are non-commercial. |
 | `madmom` | DBN decoding, classic onset detectors | Not rechecked today. The research notes say code BSD, models CC BY-NC-SA, last release 2018. | Whether it installs on current Python; expect to need the repository head. |
-| Mapperatorinator | End-to-end osu! generator, the reference for track C | Not rechecked today. The notes say v32 weights are MIT and no evaluation is published; code licence unverified. | Install, inference command, output handling. |
+| Mapperatorinator | End-to-end osu! generator, the reference for track C | Not rechecked today. The notes say v32 weights are MIT and no evaluation is published. Code licence MIT, from the repository's LICENSE at `d31a634` (read 2026-12-07; `src/m2m/backends/e2e_mapperatorinator.py`). | Install, inference command, output handling. |
 | workmux | Parallel worktrees, agent status | `.workmux.yaml` keys, `workmux add` flags and the status hooks, against the 0.1.286 source. | Behaviour on the human's installed version. |
 
 Licences that matter (from the research notes; reconfirm before relying on them):
