@@ -248,3 +248,56 @@ of them. Each was checked for terms, then deduplicated against every song we hol
     - It reads no LAME encoder delay or padding.
     - Its position count starts at zero on the first decoded frame.
   - Used by `m2m.human.simfile.stepmania_mp3_lead`.
+
+## 2026-12-16: the human's second batch (track F)
+
+The human downloaded one StepMania pack, one BMS event in two folders and one osu! search. The
+coordinator extracted them (no absolute paths, no `..`, no links; Japanese names as cp932). No
+agent fetched any of them. Track F checked the terms, then deduplicated against every song we
+hold (docs/tracks/F.md).
+
+- **Deduplication** (`scripts/track_h/fresh_dedupe.py RAW --out ...`, reports in
+  `shared/results/F/fresh/`): H13's rule, plus H13's fresh downloads as held songs. Each
+  download of this batch is held for the ones checked after it (`FRESH_RAWS`), and a song with
+  the audio or title of an earlier song of its own download is left out too.
+- **StepMania: the pack "$recycle.bin"** (`h_fresh_sm2_raw`, 463 MB).
+  - 81 song folders, each with an `.ssc` and Ogg audio; 79 also carry an `.sm`. Beside them,
+    `pack.ini` and a banner.
+  - No readme or licence file. `pack.ini` sets `SyncOffset=NULL`, so the pack is in null sync,
+    not ITG's 9 ms. The music is copyrighted by its artists: local research only.
+  - The reader takes the `.ssc`, as StepMania 5 does. Where both exist, the `.sm` gives the
+    same notes within 0.02 ms (rounded BPMs); only edit charts differ.
+  - No MP3, so the MP3 reader rule (H14) does not apply.
+- **BMS: GO BACK 2 YOUR ROOTS 2018 CLIMAX (G2R2018)**, the BOF series' event of 2018. The
+  readmes name it ("Event : GO BACK 2 YOUR ROOTS 2018 Climax", "bmsoffighters.net/g2r2018/").
+  - The two folders are its two divisions: `h_fresh_bms2_raw/overground/` (75 team folders,
+    12.9 GB) and `h_fresh_bms3_raw/underground/` (68, 12 GB). One team's readme signs
+    "(overground軍)".
+  - The venue refuses agents, but the human may download from it (H13).
+  - No event-level readme. One readme's name was shortened by the extractor
+    (`_renamed_by_extractor.tsv`), a `.txt`; no chart or sound was renamed.
+- **Terms, BMS.** Every text file was searched for terms words, and each hit was read in
+  context: 123 files in 56 overground teams, and 98 files plus one PDF in 50 underground teams.
+  - The words: 禁, 無断, 転載, 再配布, 二次, 許可, 許諾, 商用, 営利, 著作, 権利, 利用, 使用, 規約,
+    ライセンス, AI, 学習, 研究, 解析, and prohibit, forbid, permission, licence, copyright,
+    redistribute, commercial, research, train, rights, terms, use.
+  - The PDF (`__readme_sweetdreams.pdf`) holds credits and lyrics only.
+  - 19 overground and 18 underground teams have no text file.
+  - **Left out, two songs** (`BMS_EVENTS` in `scripts/track_h/build_sets.py`):
+    - overground, 【急募】蝙蝠先生の連絡先, `[Yosk!]windsambaland`: the readme allows play
+      videos, unmodified redistribution and difference charts, then "上記以外の内容で楽曲、
+      およびBGAを使用したい場合は必ずYosk!へ連絡をください。" (for any other use of the music
+      or BGA, contact Yosk!). Our use is not in the list.
+    - underground, Abyssal Frontier, `requiem_sakamiya`: "※このBMSのデータをBMSの範囲外で使用
+      する事を禁じます。" (using this BMS's data outside BMS is prohibited), the wording that
+      left a BOFXV team out. The clause is in that song's readme, about "this BMS", so the
+      team's other songs stay eligible.
+  - **Flagged, kept** (nothing against local research use):
+    - NU FACE: CC BY-NC 3.0;
+    - 111234567hsteam (54cm): "お金が絡むことはやめてください。" (nothing involving money);
+    - 猫箱喫茶店 (BACO): redistribution prohibited;
+    - Ponytail Records: "※商用での無断転載は禁止です。" (as in BOFXV);
+    - 馬☆鹿: commercial use by inquiry;
+    - BMS作成友の会 in G2R2018: the composer writes that the track samples copyrighted games.
+  - Shipped programs (`oggdec.exe` and two `.bat`) were never run; archives (`.zip`, `.rar`,
+    `.7z`: templates, extras) were never opened.

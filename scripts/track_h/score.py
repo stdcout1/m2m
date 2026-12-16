@@ -1,6 +1,6 @@
 """Score selection variants against a Tier H set (track H; m2m.human.score).
 
-Usage: score.py SET_DIR WORK_ROOT [--split train] [--variants default,layered,...]
+Usage: score.py SET_DIR WORK_ROOT [--split train] [--pool A|B] [--variants default,layered,...]
                 [--modes dance-single] [--out shared/results/H]
 
 Needs each item already run once in WORK_ROOT (scripts/track_h/run_items.py); every variant
@@ -56,6 +56,7 @@ def main() -> None:
     ap.add_argument("set_dir", type=Path)
     ap.add_argument("work_root", type=Path)
     ap.add_argument("--split", default="train")
+    ap.add_argument("--pool", choices=("A", "B"), help="a held-out pool of split version 3")
     ap.add_argument("--variants", default=",".join(score.VARIANTS))
     ap.add_argument("--modes", default="dance-single")
     ap.add_argument("--out", type=Path, default=Path("shared/results/H"))
@@ -69,6 +70,8 @@ def main() -> None:
     items = [
         i for i in index["items"] if (a.split == "all" or i["split"] == a.split) and i["id"] in runs
     ]
+    if a.pool:
+        items = [i for i in items if i.get("pool") == a.pool]
     variants = a.variants.split(",")
     modes = tuple(m for m in a.modes.split(",") if m)
     rows = []
