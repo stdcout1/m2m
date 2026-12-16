@@ -29,7 +29,8 @@ Status, 2026-12-16. Brief: `tracks/F-fresh-sets.md`. Sources and terms:
 - **The lag checks pass.** Each set's new songs sit where its train songs do (median within
   0.6 ms). No set needed a cause found.
 - **Runs, cached and never read:**
-  - the tempo stage alone on pool A: StepMania's 40 are done, and BMS and osu! are running;
+  - the tempo stage alone on pool A: StepMania's 40 are done, and BMS and osu! are running
+    (about 2 hours more);
   - the full runs (`v3_layered`) are queued, pool A first. The first ones finished cleanly.
 - **Derived data:** about 5.7 GiB beyond the separations, under the 10 GB limit.
 
@@ -146,7 +147,8 @@ files.
   (`run_items.py ... --split heldout --pool A --until tempo`), into
   `shared/cache/track_f/tempo_{sm,bms,osu}/`:
   - StepMania 40 of 40 ok, about 15 to 20 s a song;
-  - BMS 70 and osu! 78 are running.
+  - BMS 70 and osu! 78 are running (at 18:40 UTC: BMS 10 and osu! 11 ok, no failure). They
+    run detached: `shared/cache/track_f/tempo_f.sh`, log `logs/tempo_f.log`.
   - Beat This! reads the mix in this profile, so these maps equal the full runs'. Only the
     cache key differs, because the stems are `none`.
 - **The full runs** (`v3_layered`, as H's), into `shared/cache/track_f/work_{sm,bms,osu}/`:
