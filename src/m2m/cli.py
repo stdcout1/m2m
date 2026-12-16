@@ -869,7 +869,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--dataset", help="default shared/datasets/tier_a")
     b.add_argument("--variants", help="flac,mp3_128,mp3_320 (default all)")
     b.add_argument("--cases", help="comma-separated case ids (default all)")
-    b.add_argument("--track", default="P", choices=["T", "S", "E", "R", "C", "P", "O"])
+    b.add_argument("--track", default="P", choices=["T", "S", "E", "R", "C", "P"])
     b.add_argument("--variant", help="result name (default: the profile name)")
     b.add_argument("--oracle", help="stages fed from ground truth: stems,tempo,events,structure")
     b.add_argument("--results", help="default shared/results")
