@@ -14,6 +14,12 @@ confidence under 0.5 alone catches 1 of the 3, with 25 false alarms in 84; a tem
 catches all 3 (11 false alarms, among them real songs at 66 to 80 BPM in Harmonix); either,
 all 3 (31). A false alarm costs one line of advice and a rerun of about 15 s with the
 separation cached, so both conditions warn.
+
+Since tempo.beat_this 0.5.0 the tempo stage chooses the level itself (track O, docs/tracks/O.md;
+m2m.tempofit step 4b): a tracker tempo under 95 BPM is doubled when the tracker's beat logits
+rise at the half-beats and the hi-hat band plays the quarter-beats. The map then says so in a
+warning (`chosen_double`), the CLI names `--half-tempo` to undo it, and `level_check` is not
+asked. Both 808 songs and bladee.mp3 are doubled; on Tier A nothing else is.
 """
 
 from __future__ import annotations
@@ -83,6 +89,15 @@ def level_check(tempo_map: dict, sample_rate: int) -> dict | None:
         return None
     first = Fraction(1, 2) if bpm > FAST_BPM else Fraction(2)
     return {"bpm": bpm, "confidence": conf, "reasons": reasons, "first": first}
+
+
+DOUBLED_PREFIX = "beat level: twice the tracker's"  # m2m.tempofit's warning (track O)
+
+
+def chosen_double(tempo_map: dict) -> bool:
+    """Whether the tempo stage chose twice its tracker's level (tempo.beat_this 0.5.0, step 4b
+    of m2m.tempofit); its tempo map says so in a warning."""
+    return any(w.startswith(DOUBLED_PREFIX) for w in tempo_map.get("warnings", []))
 
 
 def bpm_text(x: float) -> str:

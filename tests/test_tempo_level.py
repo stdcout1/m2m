@@ -71,3 +71,10 @@ def test_tempo_scale_in_profiles():
     assert p.config_sha256() != base.config_sha256()
     with pytest.raises(ValueError, match="detected tempo"):
         with_overrides(base, bpm="150", tempo_scale="2")
+
+
+def test_chosen_double_reads_the_tempo_stage_warning():
+    tm = tmap(150)
+    assert not tl.chosen_double(tm)
+    tm["warnings"] = ["beat level: twice the tracker's 75 BPM (the music and the tracker count"]
+    assert tl.chosen_double(tm)

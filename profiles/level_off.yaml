@@ -1,0 +1,11 @@
+# The default with the tracker's own beat level (track O, docs/tracks/O.md): tempo.beat_this
+# 0.5.0 with `level_rule: off`, the tempo maps of before (beat_this 0.4.0). Since 0.5.0 the
+# tempo stage doubles a tracker tempo under 95 BPM when the music and the tracker both count the
+# half-beats (m2m.tempofit, step 4b); `m2m run --half-tempo` undoes it for one song.
+name: level_off
+extends: default
+description: the default with the tracker's own beat level (no doubling rule).
+tempo:
+  backend: beat_this
+  params:
+    level_rule: "off"
