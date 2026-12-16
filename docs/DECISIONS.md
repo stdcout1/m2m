@@ -1323,3 +1323,36 @@ the default**, as the human approved by ear.
   average) and normal (+0.1 to +0.4 s). Hard and expert are unchanged.
 - The fresh songs have now been looked at once.
 - Track C puts the settings into `split` (C31), with a profile keeping today's default (rule 4).
+
+## Version 2: the beat level's confirmatory rule (2026-12-16)
+
+Track O (docs/tracks/O.md) makes the tempo stage choose the beat level: `tempo.beat_this`
+0.5.0, `m2m.tempofit` step 4b.
+- **The rule:** a tracker tempo under 95 BPM is doubled when all four tests hold: the beat
+  logit at the half-beats, hi-hat onsets at the quarter-beats, onset density, and the tempo
+  itself.
+- **Doubling:** every measured beat keeps its sample, and a new beat falls exactly halfway, as
+  `--double-tempo` does. Calibration is unchanged.
+- **The evidence before the confirmatory run:**
+  - Tier A: every gate holds, and `tier_a_808` goes from fail to pass (6 → 10 items).
+  - Tier H train: 5 fixed and 0 broken.
+  - Tier B mixes: 2 fixed and 1 broken.
+  - bladee's charts equal the old `--double-tempo`'s.
+  - The known weakness: solo voice. Sibilance reads as hats, and 2 of 40 a cappella items
+    break.
+
+**The confirmatory rule, fixed before track F's pool A is opened:**
+- **Data:** pool A (StepMania 40, BMS 70 from G2R2018, osu! 78), from F's tempo-only runs.
+  Each fit is replayed with `level_rule: off` (before) and with the default (after), at
+  commit `bffb739`. Nothing is tuned after pool A is opened.
+- **Category:** the level against the charter's main BPM (within 4 %): same, charter double,
+  charter half or other. osu! is aggregated only.
+- **Pass:** pooled over pool A, both must hold:
+  - the songs broken (moved away from "same") are no more than the songs fixed;
+  - **at most 3 songs are broken** (about 1.6 % of 188).
+
+  Each set and tempo band is reported. If fewer than 3 songs are doubled, the result is
+  reported as low-information, but the two conditions still decide.
+- **If it fails,** the coordinator takes it to the human.
+- **Not gated, reported later:** when F's pool A full runs are cached, the scorecard of the
+  doubled songs' charts, default against `level_off`.
