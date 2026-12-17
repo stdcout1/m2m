@@ -120,6 +120,16 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
      `off_grid` charts it at its measured time) cannot join the whole-song pool, which takes
      on-grid events only; with this setting it joins through its most confident on-grid
      member, so the group's onset is not lost to the whole song (C30: a guitar 8th of clip 5).
+     `mix_pool_fill` (0.15.0), tier -> {gap_s, divisors, min_confidence, lattice}: after the
+     holds, the whole-song tier takes the tier above's positions in each stretch without a
+     note longer than `gap_s` seconds, longest stretch first, until none is left or none has
+     a position (heuristic_v1's `part_fill`). A position only the parts offer qualifies at the
+     grid levels `divisors` ([1]: beats) with `min_confidence`, below the tier's floor; with
+     `lattice: false` the fill takes only those. The floors kept stray part onsets out of
+     easy and normal but left their parts-only passages empty (track H's H14: the musicality
+     headline fell); the fill takes back their beats there. Only positions of the tier above
+     join, after its holds: the tiers stay subsets, no other tier changes, and no time moves
+     (docs/tracks/C.md, "Version 15").
    - `mix_heuristic`: heuristic_v1 settings over `heuristic` for the whole-song charts only
      (a lower `min_confidence`, say); the parts' charts keep `heuristic`'s.
    `lead_chart` adds a LEAD chart set: per `lead_window_bars` window the pitched instrument
@@ -293,7 +303,9 @@ class SplitSelector(SelectorBackend):
         # 0.14.0: `mix_pool_offbeat_max` (a part's onsets between beats only where it plays
         #        few) and `mix_pool_tier_confidence` (a confidence for the positions only the
         #        parts offer, per whole-song tier); without them the charts are 0.13.2's
-        version="0.14.0",
+        # 0.15.0: `mix_pool_fill` (a whole-song tier fills its long stretches from the tier
+        #        above, heuristic_v1's `part_fill`); without it the charts are 0.14.0's
+        version="0.15.0",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",
@@ -349,6 +361,11 @@ class SplitSelector(SelectorBackend):
         # rule 7 (0.14.0), `parts`: the whole-song tiers that may take a sparse part's onsets
         # between beats (`mix_pool_offbeat_max`; None: every tier)
         "mix_pool_offbeat_tiers": None,
+        # rule 7 (0.15.0), `parts`: whole-song tier -> {gap_s, divisors, min_confidence}: the
+        # tier takes the tier above's slots in its stretches longer than gap_s, a position only
+        # the parts offer at those grid levels and confidence (heuristic_v1's `part_fill`; {}:
+        # none)
+        "mix_pool_fill": {},
         # rule 7 (0.13.0): heuristic_v1 settings over `heuristic`, the whole-song charts only
         "mix_heuristic": {},
         "lead_chart": False,
@@ -404,14 +421,17 @@ class SplitSelector(SelectorBackend):
         params.update(copy.deepcopy(self.params["mix_heuristic"] or {}))
         floors = self.params["mix_pool_tier_confidence"] or {}
         offbeat = self.params["mix_pool_offbeat_tiers"]
-        if self.params["mix_pool"] == "parts" and (floors or offbeat is not None):  # 0.14.0
-            tiers = []
+        fill = self.params["mix_pool_fill"] or {}
+        if self.params["mix_pool"] == "parts" and (floors or offbeat is not None or fill):
+            tiers = []  # 0.14.0, 0.15.0
             for t in params.get("tiers", HeuristicSelector.defaults["tiers"]):
                 t = dict(t)
                 if t["tier"] in floors:
                     t["part_min_confidence"] = floors[t["tier"]]
                 if offbeat is not None and t["tier"] not in offbeat:
                     t["part_offbeat"] = False
+                if fill.get(t["tier"]):
+                    t["part_fill"] = dict(fill[t["tier"]])
                 tiers.append(t)
             params["tiers"] = tiers
         return HeuristicSelector(params)
