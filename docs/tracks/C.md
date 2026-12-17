@@ -514,6 +514,50 @@ What to listen for:
 Keys are assigned per chart, so some unchanged positions changed lane (3, 8 and 5 in the
 window). Judge timing and density, not the pan.
 
+### The human on the clips; clip 3 over the bass stem (2026-12-16)
+
+The human approved by ear (DECISIONS, `dcb60ff`):
+- clip 1: "Yes, on the music";
+- clip 2: "Good for easy";
+- overall: "Yes, go ahead".
+
+On clip 3: "Some feel stray because you cant really tell the bass in this. Maybe when merged
+this will be better."
+
+**The bass-stem render** (scratch `c32/bass3.py`): `3_osu_normal/bass_default.flac` and
+`3_osu_normal/bass_candidate.flac`.
+- The same clicks as clip 3, over the song's cached bass stem alone (`bs_roformer_sw`,
+  sample-aligned to the canonical audio).
+- The bass sits at −18 dBFS window RMS (−2.9 dB of gain), and the file peaks at −1 dBFS.
+- Clicks over bass are 1.6 dB at the median (broadband); the clicks are at 700 to 2000 Hz,
+  above the bass.
+- The clicks-only files are unchanged: re-rendered, they are identical sample for sample.
+- `3_osu_normal/bass.json` holds the numbers.
+
+**The three added positions against the bass stem.** Columns:
+- *Joined through*: the event at the position that passes the fill's filter (confidence 0.65,
+  within 6 ms of the grid).
+- *Flux*: the nearest onset of the bass stem by `events.flux`'s detector at its defaults,
+  with its calibrated bias (−16.0 ms) removed. It is independent of the bass part's events.
+  The strength is relative to the stem's strongest onset in the song.
+- *Bass event*: the bass part's own Basic Pitch onset.
+
+| at (s in loop) | joined through | nearest bass onset, flux | strength | bass event (Basic Pitch) | bass level, 100 ms after vs before |
+|---|---|---|---|---|---|
+| 0.5 | guitar (0.75, −0.7 ms) | +10.5 ms | 0.21 | +6.5 ms, confidence 0.57 | +2.1 dB |
+| 2.5 | bass (0.71, +5.0 ms) | +6.2 ms | 0.30 | +5.0 ms, confidence 0.71 | −0.4 dB |
+| 5.5 | vocals (0.68, −3.2 ms) | +12.5 ms | 0.11 | +8.3 ms, confidence 0.76 | +27.5 dB |
+
+- **Every added position has a bass onset 5 to 13 ms after the click,** by both detectors.
+  Without the flux bias removed, the flux onsets would sit 3.5 to 9.8 ms before the click.
+- **Two of the three are not bass-only:**
+  - 0.5 s joined through a guitar onset within 0.7 ms of the click;
+  - 5.5 s through a vocal onset within 3.2 ms, where the bass enters from silence (+27.5 dB).
+- **2.5 s is the bass alone.** It is a note change with no rise in level (flux strength 0.30),
+  the one most likely to sound stray in the full mix.
+- **For reference,** the default's own bass onset in the window (3.75 s, with the drums) has a
+  weaker flux onset (strength 0.05, 22 ms away).
+
 ### Proposed confirmatory rule (for the coordinator to fix in DECISIONS before pool A is read)
 
 **Candidate:** `split_pool_fill` as of `00220e8` (split_v1 0.15.1, heuristic_v1 1.6.1, the
