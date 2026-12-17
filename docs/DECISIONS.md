@@ -1543,3 +1543,26 @@ current files cleaned.**
   the docs still resolve.
 - Track N does the cleaning. The coordinator greps main again before the push, and no new text
   may name the human's songs.
+
+## Version 2: the easy and normal fill fails its confirmatory run; opt-in for now (2026-12-17)
+
+Track C ran the fixed rule (`52cc3b8`) on pool A (C.md, version 15; frozen code `00220e8`,
+run at `434e448`, which differs only in C.md; rebased as `eb72f1b`).
+- **Result: it fails condition 3.** BMS easy keysound precision at 10 ms: −0.0032 [−0.0060,
+  −0.0009], below the −0.005 bound.
+- **Everything else passes:**
+  - normal: −0.0016 [−0.0027, −0.0006];
+  - identity on all 188 songs;
+  - H13's six gates;
+  - osu!'s musicality headline: +0.045 [+0.035, +0.055].
+- **Where the losses come from:** on pool A, one added normal onset in five misses a keysound by
+  more than 10 ms, and three BMS songs carry half of easy's loss. Pool A's charts have now been
+  read once.
+
+**The human's choice: "Opt-in, push, retry stricter".**
+- `split_pool_fill` merges as an opt-in profile, and `split` (the default) is unchanged.
+- The GitHub push goes ahead now.
+- Track C tries a stricter fill next:
+  - It tunes on train, `seen_once` and pool A, which has now been read once.
+  - Its confirmatory rule is fixed before **pool B**, the last fresh set, is opened. Pool B is
+    the next chart decision, and its full runs come first (track F).
