@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 
+import numpy as np
 import pytest
 
 from m2m import split
@@ -347,6 +348,51 @@ def test_gap_grid_lets_a_group_kept_off_the_grid_join(tmp_path):
     charts, named = run("with", mix_pool_gap_grid=True)
     assert named & ids
     assert _parts(charts) == _parts(without)
+
+
+def test_fill_takes_the_tier_above_in_long_stretches(tmp_path):
+    """`mix_pool_fill` (0.15.0; heuristic_v1 1.6.0 `part_fill`): where only the parts play and
+    the floors leave easy and normal empty, each tier takes the tier above's positions until no
+    stretch without a note is longer than its `gap_s`; a position only the parts offer only on
+    a beat and at `min_confidence`. It only adds positions of the tier above, so the tiers stay
+    subsets; hard, expert and the parts' charts do not change, and no time moves."""
+    assert SplitSelector.defaults["mix_pool_fill"] == {}
+    drums, parts = layers()
+    drums = [e for e in drums if not 16 <= beat_to_fraction(e["beat"]) < 32]  # parts alone
+    by_id = {e["id"]: e for e in [*drums, *parts]}
+    lattice = {beat_to_fraction(e["beat"]) for e in drums}
+    tm = TempoMap(tempo_map()["anchors"])
+    floors = {"easy": 1.01, "normal": 1.01}
+
+    def run(name, **over):
+        params = {**PARAMS, "mix_pool": "parts", "mix_pool_tier_confidence": floors, **over}
+        return run_split(tmp_path / name, drums, params, split_events=parts)[0]
+
+    def hole(chart):
+        return {b for b in _beats(chart, by_id) if 16 <= b < 32}
+
+    before = run("floors")
+    gaps = {"easy": 2.0, "normal": 1.5}
+    after = run("fill", mix_pool_fill={t: {"gap_s": g} for t, g in gaps.items()})
+    wb, wa = _whole(before), _whole(after)
+    for tier in ("hard", "expert"):
+        assert wa[tier] == wb[tier], tier
+    assert _parts(after) == _parts(before)
+    assert _beats(wa["easy"], by_id) <= _beats(wa["normal"], by_id) <= _beats(wa["hard"], by_id)
+    for tier, g in gaps.items():
+        got, old = _beats(wa[tier], by_id), _beats(wb[tier], by_id)
+        assert old <= got and not hole(wb[tier]) and hole(wa[tier]), tier
+        assert {b.denominator for b in got - old - lattice} == {1}, tier
+        times = sorted(tm.grid_sample(b) for b in got if 15 <= b <= 32)
+        assert max(np.diff(times)) <= g * SR, tier
+        for n in wa[tier]["notes"]:  # every note an event's own position
+            e = by_id[n["event"]]
+            assert e["sample"] == tm.grid_sample(beat_to_fraction(e["beat"]))
+    # a position only the parts offer needs `min_confidence`: here none qualifies
+    strict = run(
+        "strict", mix_pool_fill={t: {"gap_s": g, "min_confidence": 1.01} for t, g in gaps.items()}
+    )
+    assert all(not hole(_whole(strict)[t]) for t in gaps)
 
 
 def test_mix_heuristic_changes_the_whole_song_charts_only(runs, tmp_path):
