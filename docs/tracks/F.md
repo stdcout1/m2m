@@ -32,8 +32,8 @@ Status, 2026-12-16. Brief: `tracks/F-fresh-sets.md`. Sources and terms:
 - **Runs, cached and never read:**
   - the tempo stage alone on pool A: **all 188 cached and ok** (StepMania 40, BMS 70,
     osu! 78), for track O;
-  - the full runs (`v3_layered`) of pool A: **paused** with StepMania's 21 of 40 done, at
-    `tempo.beat_this` 0.4.0. Resume at main (0.5.0) with `REDO=1` (the command below).
+  - the full runs (`v3_layered`) of pool A: **resumed** at main (`2b266c4`, `tempo.beat_this`
+    0.5.0) with `REDO=1` on 2026-12-16 at 23:52 UTC, after a pause; status below.
     **Pool B waits** until a chart decision needs it (the coordinator, 2026-12-16).
 - **Derived data:** about 5.7 GiB beyond the separations, under the 10 GB limit.
 
@@ -157,8 +157,16 @@ files.
   - BMS and osu! ran detached: `shared/cache/track_f/tempo_f.sh`, log `logs/tempo_f.log`.
   - Beat This! reads the mix in this profile, so these maps equal the full runs'. Only the
     cache key differs, because the stems are `none`.
+- **Status, 2026-12-17 00:07 UTC: resumed and clean.**
+  - The chain started at 23:52 UTC from a fresh `.worktrees/track-f-runs` at `2b266c4`
+    (clean), with `POOLS=A REDO=1`.
+  - The 21 StepMania songs from 0.4.0 are redone, all ok at 0.5.0: 21 s a song (median),
+    separation reused, complete work dirs.
+  - The first new song is ok: separated in 6.4 minutes with the lock free.
+  - Pool A's other 166 songs take about 19 hours at that pace. Pool B waits.
 - **The full runs** (`v3_layered`, as H's), into `shared/cache/track_f/work_{sm,bms,osu}/`:
-  **paused** (the coordinator, 2026-12-16: they slow track A's benches through the heavy lock).
+  paused from 22:28 to 23:52 UTC on 2026-12-16 (the coordinator: they slowed track A's
+  benches through the heavy lock). The pause:
   - **Where it stopped:** 22:28 UTC, in the runner's pause after a song. StepMania has 21 of
     pool A's 40 ok; BMS and osu! never started (no work dir).
   - **Clean:** no process is left, and `.worktrees/track-f-runs` is removed. All 21 work dirs
@@ -217,8 +225,8 @@ Decided (the coordinator, 2026-12-16):
 2. **The chain stops after pool A's full runs.** Pool B waits for a chart decision; the
    command above, with `POOLS=B`, runs it.
 3. **`Pipeline(until="tempo")` is accepted** (opt-in; default runs unchanged).
-4. **Pool A's full runs are paused** until track A's benches are done, and the coordinator
-   says when to resume. Track O's confirmatory run passed on the tempo-only runs; the full
+4. **Pool A's full runs were paused** until track A's benches were done, and resumed when the
+   coordinator said (2026-12-16, 23:52 UTC). Track O's confirmatory run passed on the tempo-only runs; the full
    runs now serve DECISIONS' later `level_off` report. They resume at main's tempo version,
    with the 21 songs cached at 0.4.0 redone (above).
 
