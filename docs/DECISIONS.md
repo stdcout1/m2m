@@ -1534,3 +1534,12 @@ change it". Push it once the current work is clear.
 - nixpkgs' cached `python3` is 3.14, against `requires-python <3.12`.
 - uv2nix compiles nothing and uses the checkout's own versions, so a packaged run can equal the
   checkout's byte for byte (invariant 5).
+
+**History and privacy** (the human's choice, 2026-12-17): **the full history goes up, with the
+current files cleaned.**
+- In every tracked file, the human's own songs are named neutrally ("user song 1", …), and
+  third parties' email addresses copied from papers and dataset pages are removed.
+- Old commits keep them, as they keep the author's name and address, so commit ids cited in
+  the docs still resolve.
+- Track N does the cleaning. The coordinator greps main again before the push, and no new text
+  may name the human's songs.
