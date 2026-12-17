@@ -1502,3 +1502,27 @@ If any condition fails, the decision goes back to the human.
   not block the run.
 - **Overall:** "Yes, go ahead". The confirmatory run on pool A proceeds by the rule above once
   track F's runs are cached.
+
+## Publishing: a Nix package, the docs, hardened specs, MIT (2026-12-16)
+
+The human: "package this in nix. Provide a usage for which an Agent or human can learn how to
+use it, a readme.md and then push it to https://github.com/stdcout1/m2m.git", and "provide a
+hardended spec of the format. ensure the format has a version number in case we want to
+change it". Push it once the current work is clear.
+
+**The work** is track N's (brief `tracks/N-nix-package.md`):
+- the flake's `m2m` package and app;
+- an idempotent `m2m setup` for the heavy backends' environments and weights, which stay out
+  of the Nix closure;
+- `README.md` and `docs/USAGE.md`;
+- both formats hardened, with their versioning rules stated first.
+
+**The rules for publishing:**
+- The code's licence is **MIT**, the human's choice.
+- Model weights are not in the repository. `m2m setup` fetches them, each under its own licence,
+  and prints it. ADTOF's weights are CC-BY-NC-SA-4.0.
+- The coordinator's audit of 2026-12-16 found none of these in the tree or the history (567
+  commits): no audio, chart, archive or weight file, no token or private key, and no osu! map
+  content.
+- Only the coordinator pushes: `main`, after track C's confirmatory run is settled and track
+  N is merged, with the audit repeated.
