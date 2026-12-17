@@ -73,6 +73,18 @@ class Weight:
 
 
 @dataclass(frozen=True)
+class SourcePackage:
+    """A package PyPI has no wheel of for CPython 3.11 on Linux: installed from a wheel in
+    $M2M_WHEELS (the Nix package builds it), else built from its pinned sdist by uv (which
+    needs a C compiler)."""
+
+    name: str
+    version: str
+    sdist_sha256: str
+    license: str
+
+
+@dataclass(frozen=True)
 class Env:
     name: str  # <shared>/envs/<name>
     purpose: str
@@ -81,6 +93,7 @@ class Env:
     check: str  # Python run in the environment to prove it works
     weights: tuple[Weight, ...] = ()
     notes: tuple[str, ...] = ()
+    from_source: tuple[SourcePackage, ...] = ()
 
     @property
     def dir(self) -> Path:
@@ -105,11 +118,22 @@ ENVS: dict[str, Env] = {
         name="audio-separator",
         purpose="stem separation (stems.bs_roformer_sw, the default's BS-RoFormer SW)",
         download_bytes=404_787_888,
-        packages="audio-separator 0.49.1 (MIT), torch 2.15.0+cpu (BSD-3-Clause), onnxruntime (MIT)",
-        check="from audio_separator.separator import Separator",
+        packages="audio-separator 0.49.1 (MIT), torch 2.15.0+cpu (BSD-3-Clause), onnxruntime "
+        "(MIT), diffq 0.2.4 (CC-BY-NC-4.0: non-commercial)",
+        # what Separator.separate_numpy imports on every separation, Demucs's diffq included
+        check="from audio_separator.separator import Separator\n"
+        "from audio_separator.separator.architectures.demucs_separator import DemucsSeparator",
+        from_source=(
+            SourcePackage(
+                name="diffq",
+                version="0.2.4",
+                sdist_sha256="049064861e974ebf00d0badab8b324c775037371419eda3150985b9d477b5bd2",
+                license="CC-BY-NC-4.0",
+            ),
+        ),
         notes=(
-            "diffq (Demucs only) is left out: PyPI has no wheel for it. stems.htdemucs_ft "
-            "needs it: install it into the environment by hand (it compiles C).",
+            "diffq has no wheel for Python 3.11 on PyPI: the Nix package builds one; elsewhere "
+            "uv builds it from its pinned source (a C compiler is needed).",
         ),
     ),
     "beat_this": Env(
@@ -478,6 +502,48 @@ def _run(cmd: list[str], what: str) -> None:
         raise SetupError(f"{what} failed (exit {r.returncode}): {' '.join(cmd)}")
 
 
+def _installed(env: Env, name: str, version: str) -> bool:
+    site = env.dir / "lib" / "python3.11" / "site-packages"
+    return (site / f"{name}-{version}.dist-info").is_dir()
+
+
+def install_from_source(env: Env, pkg: SourcePackage, out=print) -> None:
+    """A packaged wheel from $M2M_WHEELS, else uv's build of the pinned sdist."""
+    if _installed(env, pkg.name, pkg.version):
+        return
+    uv = _uv()
+    wheels = os.environ.get("M2M_WHEELS")
+    found = sorted(Path(wheels).glob(f"{pkg.name}-{pkg.version}-cp311-*.whl")) if wheels else []
+    if found:
+        out(f"envs/{env.name}: installing {pkg.name} {pkg.version} from {found[0]}")
+        _run(
+            [uv, "pip", "install", "--python", str(env.python), "--no-deps", str(found[0])],
+            f"installing {pkg.name}",
+        )
+        return
+    out(f"envs/{env.name}: building {pkg.name} {pkg.version} from its source (needs a C compiler)")
+    with tempfile.TemporaryDirectory(prefix="m2m-setup-") as tmp:
+        req = Path(tmp) / "requirements.txt"
+        req.write_text(f"{pkg.name}=={pkg.version} --hash=sha256:{pkg.sdist_sha256}\n")
+        _run(
+            [
+                uv,
+                "pip",
+                "install",
+                "--python",
+                str(env.python),
+                "--no-deps",
+                "--require-hashes",
+                "--no-binary",
+                pkg.name,
+                "-r",
+                str(req),
+                *INDEX_ARGS,
+            ],
+            f"building {pkg.name} (a C compiler is needed; the Nix package ships the wheel)",
+        )
+
+
 def adtof_source(weights_from: Path | None) -> str:
     """ADTOF-pytorch's source: a clone at <weights-from>/models/adtof-pytorch (the checkout
     keeps one), else the pinned commit's archive."""
@@ -508,6 +574,8 @@ def setup_env(env: Env, weights_from: Path | None, out=print) -> None:
         ],
         f"installing envs/{env.name}",
     )
+    for pkg in env.from_source:
+        install_from_source(env, pkg, out)
     if env.name == "adtof":
         w = env.weights[0]
         if weight_state(w, verify=True) != "present":

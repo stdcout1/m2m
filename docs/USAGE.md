@@ -49,6 +49,10 @@ m2m backends --check    # confirm: exit 0 when everything is in place
   Torch is the CPU build.
 - **How much.** About 1.6 GB of wheels and 0.8 GB of weights, 3.1 GB on disk. uv's cache
   (`~/.cache/uv`) serves wheels it already holds; the dry run says how many.
+- **One package is built.** diffq 0.2.4, which the separator imports, has no wheel for
+  Python 3.11 on PyPI. The Nix package builds it (one small C extension, in seconds) and
+  setup installs that wheel; elsewhere setup builds it from its pinned source, which needs a
+  C compiler.
 - **Idempotent.** Run it again at any time: an environment is brought back to its lock, and a
   weight with the right checksum is kept. It never removes a package.
 - **Local weights.** `--weights-from DIR` takes the weights from another shared directory (a
@@ -305,16 +309,25 @@ only the stages whose code changed.
 
 ## Memory and time
 
-Measured on the development machine (16 threads, 15 GB of memory, no GPU), default profile:
+Measured on the development machine (x86_64, 16 threads, 15 GB of memory, no GPU) with the
+default profile, from an empty shared directory (docs/tracks/N.md):
 
-| Step | Time | Peak memory |
+| Step | Wall time | Peak memory |
 |---|---|---|
-| `m2m setup`, wheels from uv's cache, weights linked | MEASURE | |
-| `m2m run`, a 28 s song, first run | MEASURE | MEASURE |
-| `m2m run`, the same song again (cached) | MEASURE | |
+| `m2m setup`, wheels from uv's cache and weights linked (`--weights-from`) | 33 s | |
+| `m2m run`, a 28 s song, first run | 433 s, of which 386 s separation | 2.4 GiB |
+| `m2m run`, the same song again (every stage cached) | 5 s | 0.4 GiB |
 
-The separation dominates, and grows with the song's length: plan on a few minutes per song on
-CPU. A machine with less than 8 GB of memory should run one song at a time.
+- **The separation dominates.** Over 400 separations on this machine it took 6.2 times the
+  song's length (median; 5.3 at best, 11 at the 90th percentile when other work loads the
+  CPU). A 3-minute song takes about 20 minutes. It uses 6 threads.
+- **Memory.** A run needs about 3 GB free; the separation holds the six stems of the whole song
+  in memory, so a long song needs more. Runs on one machine separate one at a time (the lock in
+  [For agents](#for-agents)); the other stages take seconds.
+- **Disk.** The environments and weights take 3.1 GB; each song's work directory keeps its
+  stems (six FLACs).
+- `m2m setup` downloads about 1.6 GB of wheels and 0.8 GB of weights when nothing is cached
+  (`--dry-run` gives the exact figure for your cache).
 
 ## For agents
 
@@ -327,9 +340,10 @@ CPU. A machine with less than 8 GB of memory should run one song at a time.
   --dry-run` measures what is missing before any download.
 - **Reproducible.** The same song, profile and m2m version give the same chart, apart from
   `created_utc`; set `M2M_CREATED_UTC` to pin it too.
-- **Long runs.** A song takes minutes. Run one at a time on machines with little memory; the
-  separation takes a lock (`$M2M_SHARED/cache/heavy.lock`) so that concurrent runs separate one
-  after another. Never wrap `m2m` in `flock` on that lock yourself: it would deadlock.
+- **Long runs.** A song takes about 6 times its length. Run one at a time on machines with
+  little memory. The separation takes a lock (`$M2M_SHARED/cache/heavy.lock`), so concurrent
+  runs separate one after another. Never wrap `m2m` in `flock` on that lock yourself: it would
+  deadlock.
 - **The beat level.** When `m2m run` warns that the beat level may be wrong, rerun with the flag
   it names; do not edit the chart's times.
 - **Times are samples.** Every time is an integer sample index into `out/audio.flac`. Never time
