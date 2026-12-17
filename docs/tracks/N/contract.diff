@@ -12,7 +12,7 @@ index 71f5cce..2dee718 100644
  
  A note's time is an integer sample index into `audio.flac`, and its musical position an exact
 diff --git a/handoff.md b/handoff.md
-index 65088b7..62415c8 100644
+index 0c373cd..3f45ea1 100644
 --- a/handoff.md
 +++ b/handoff.md
 @@ -11,7 +11,7 @@ Build a command-line tool that takes one MP3 and writes a rhythm-game chart:

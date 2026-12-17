@@ -193,8 +193,8 @@ spec side. The branch holds everything else.
   (40 files); no map's notes or `core_sha256` move.
 
 **Checked against existing charts:**
-- Applied to a fresh worktree at 01389cb (the branch, rebased on main, before this report's
-  last edit), `pytest spec tests` passes: 893 passed, 15 skipped. The skips are track H's
+- Applied to a fresh worktree at fbd53ba (the branch on main 2920554, names cleaned),
+  `pytest spec tests` passes: 895 passed, 15 skipped. The skips are track H's
   absent sets, and `piece_melody`-only tests. The example validates with `--strict`, and ruff
   passes.
 - All 5,736 charts on the machine pass the new reading rules: the fixtures, the shared
@@ -328,5 +328,4 @@ the songs):
 - `scripts/check.sh` on the branch rebased on main (2920554), with the names and addresses
   cleaned: exit status 0 (contract unchanged, example chart, lint, calibration, tests: 881
   passed, 2 skipped).
-- `nix flake check` passed before the cleaning (853 passed, 28 skipped in the `tests` check);
-  see the last commit for the run after it.
+- `nix flake check` at fbd53ba: passes (`tests`: 855 passed, 28 skipped; `cli` passes).
