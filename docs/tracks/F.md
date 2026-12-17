@@ -168,8 +168,18 @@ files.
   | BMS | 70 | 70 | 0 | 70 | 45 | 1,680 MiB |
   | osu! | 78 | 78 | 0 | 78 | 28 | 2,330 MiB |
 
-  - Complete: 8 stage manifests and a `chart.json` in every work dir, no output missing, no
-    work dir without an ok row; every tempo stage at `tempo.beat_this` 0.5.0.
+  - Complete, by structural counts:
+    - every work dir holds the same 8 cached stages: stems, tempo, three event backends,
+      lattice, structure, charts;
+    - all 5,106 declared outputs match the sha256 in their stage's manifest (the check the
+      pipeline makes before it reuses a cache), so no file is partial;
+    - no output is missing, no file sits beside a manifest unlisted, and no manifest is
+      unreadable;
+    - every work dir has an ok row and the same three top-level files;
+    - every tempo stage is at `tempo.beat_this` 0.5.0.
+  - **None stamped dirty:** read from each `chart.json`, only `provenance.pipeline`'s
+    `git_sha` and profile. All 188 carry `2b266c4` and `v3_layered`, the 21 redone songs
+    included.
   - The empty files are candidate lists whose manifests hold the empty file's hash: the
     vocal stage's `vocal_bp_periodic/candidates.jsonl` (79) and, on 3 osu! songs, the drum
     stage's `adtof_mix/candidates.jsonl`. No other file is empty.
