@@ -32,8 +32,10 @@ Status, 2026-12-16. Brief: `tracks/F-fresh-sets.md`. Sources and terms:
 - **Runs, cached and never read:**
   - the tempo stage alone on pool A: **all 188 cached and ok** (StepMania 40, BMS 70,
     osu! 78), for track O;
-  - the full runs (`v3_layered`) of pool A: **resumed** at main (`2b266c4`, `tempo.beat_this`
-    0.5.0) with `REDO=1` on 2026-12-16 at 23:52 UTC, after a pause; status below.
+  - the full runs (`v3_layered`) of pool A: **all 188 cached and ok**, at main (`2b266c4`,
+    `tempo.beat_this` 0.5.0), finished 2026-12-17 at 19:30 UTC. Pool A is also the
+    confirmatory set for track C's easy and normal fix (DECISIONS `983a5bb`): nobody scores or
+    reads its charts before C's run, the 3 doubled songs included.
     **Pool B waits** until a chart decision needs it (the coordinator, 2026-12-16).
 - **Derived data:** about 5.7 GiB beyond the separations, under the 10 GB limit.
 
@@ -112,7 +114,7 @@ set; never applied). This is not a result of our charts.
 - Temporary caches were deleted after each build:
   - BMS keysounds: one temporary cache per song, as in H13;
   - osu! audio: `osu-add` now removes the cache entries it adds (465 files, 3,763 MiB).
-- The full runs' work dirs (about 29 MB a song, about 11 GB for all 374) are the separations.
+- The full runs' work dirs are the separations: pool A's 188 hold 5.0 GiB (27 MB a song).
 - Also moved, not derived: 1.5 GB of osu! downloads into `shared/datasets/osu/search-ae4a5f36/`.
 
 ## Tools changed (with tests)
@@ -157,13 +159,24 @@ files.
   - BMS and osu! ran detached: `shared/cache/track_f/tempo_f.sh`, log `logs/tempo_f.log`.
   - Beat This! reads the mix in this profile, so these maps equal the full runs'. Only the
     cache key differs, because the stems are `none`.
-- **Status, 2026-12-17 00:07 UTC: resumed and clean.**
-  - The chain started at 23:52 UTC from a fresh `.worktrees/track-f-runs` at `2b266c4`
-    (clean), with `POOLS=A REDO=1`.
-  - The 21 StepMania songs from 0.4.0 are redone, all ok at 0.5.0: 21 s a song (median),
-    separation reused, complete work dirs.
-  - The first new song is ok: separated in 6.4 minutes with the lock free.
-  - Pool A's other 166 songs take about 19 hours at that pace. Pool B waits.
+- **Status, 2026-12-17 19:30 UTC: pool A's full runs are done** (counts only; no chart read or
+  scored, per DECISIONS `983a5bb`):
+
+  | set | pool A | ok | failed | work dirs complete | empty files (all declared outputs) | size |
+  |---|---|---|---|---|---|---|
+  | StepMania | 40 | 40 | 0 | 40 | 9 | 1,056 MiB |
+  | BMS | 70 | 70 | 0 | 70 | 45 | 1,680 MiB |
+  | osu! | 78 | 78 | 0 | 78 | 28 | 2,330 MiB |
+
+  - Complete: 8 stage manifests and a `chart.json` in every work dir, no output missing, no
+    work dir without an ok row; every tempo stage at `tempo.beat_this` 0.5.0.
+  - The empty files are candidate lists whose manifests hold the empty file's hash: the
+    vocal stage's `vocal_bp_periodic/candidates.jsonl` (79) and, on 3 osu! songs, the drum
+    stage's `adtof_mix/candidates.jsonl`. No other file is empty.
+  - The chain ran from 2026-12-16 23:52 UTC (`POOLS=A REDO=1`, a fresh detached worktree at
+    `2b266c4`): StepMania until 02:41, BMS until 10:48, osu! until 19:29, each rc 0. The 21
+    StepMania songs from 0.4.0 were redone at 0.5.0 with their separations reused.
+  - No process is left, and `.worktrees/track-f-runs` is removed. Pool B waits.
 - **The full runs** (`v3_layered`, as H's), into `shared/cache/track_f/work_{sm,bms,osu}/`:
   paused from 22:28 to 23:52 UTC on 2026-12-16 (the coordinator: they slowed track A's
   benches through the heavy lock). The pause:
