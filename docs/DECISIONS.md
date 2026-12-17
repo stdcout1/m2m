@@ -1492,3 +1492,13 @@ Track C's candidate is `split_pool_fill` (C.md, version 15; split_v1 0.15.1, heu
    `coverage_gap_s` per tier.
 
 If any condition fails, the decision goes back to the human.
+
+**The human's ear** (2026-12-16, clips in `shared/cache/ear_check/2026-12-16/easy_normal_fill/`):
+- **Clip 1** (easy, guitar): "Yes, on the music".
+- **Clip 2** (easy, drums, 3 beats filling a 1 s hole): "Good for easy".
+- **Clip 3** (normal, bass): "Some feel stray because you cant really tell the bass in this.
+  Maybe when merged this will be better." The bass is hard to hear under the mix, so this is
+  not a rejection. Track C renders clip 3 over the bass stem alone, for a later listen; it does
+  not block the run.
+- **Overall:** "Yes, go ahead". The confirmatory run on pool A proceeds by the rule above once
+  track F's runs are cached.
