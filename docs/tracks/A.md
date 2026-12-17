@@ -47,7 +47,7 @@ No non-determinism or other bug in my lane turned up, so this branch changes no 
   one lane, the targets before the osu! winner, no long notes. Its event metrics compare with
   the default's; its chart metrics (density, pacing, tiers) do not. To make them comparable,
   give it the default's whole-song selection.
-- **P4. `bench.profile_license_class`** (latent) covers stems, tempo, events, structure and
+- **P4. `bench.profile_license_class`** (latent; fixed, see "P4, fixed" at the end) covered stems, tempo, events, structure and
   select. It leaves out the lattice's backends (`lattice.refine`, `lattice.bass808` with Basic
   Pitch, `lattice.ring`) and ffmpeg.
   - No class is wrong today: all are permissive.
@@ -408,3 +408,33 @@ baseline bench (`permissive_only` on Harmonix), at load average about 1.
 
 The two skips are by design: a parametrised case marked "piece_melody only"
 (`tests/test_keys.py:294`). No test is skipped for a missing environment.
+
+## P4, fixed (after the merge, on `2b266c4`)
+
+- **The change:** `bench.profile_backends` lists everything a run records in
+  `provenance.models`, except merged duplicate events, whose licences are their parts'.
+  `profile_license_class` takes a result's class and component list from it, for both
+  `m2m bench` and `structeval`. It adds:
+  - the lattice's refinement rule, plus `lattice.bass808` and `lattice.ring` where switched on;
+  - the selector's inner backends (`split_v1` runs `heuristic_v1`), the same gap;
+  - ffmpeg, whose (L)GPL licence counts as `permissive` (DECISIONS, "Licences"); any other
+    licence counts as `unverified`.
+
+  The change is in `bench.py` alone, which feeds no cache key. `lattice.py` and `stage0.py`
+  do: editing them would invalidate every work dir.
+- **Tests** (`tests/test_bench_license.py`; all six fail on the old code):
+  - the component list equals a real run's provenance: the default and `permissive_only`,
+    with every analysis stage from ground truth;
+  - a non-commercial refinement rule, 808 backend or ring backend makes the class
+    `non_commercial`, but only while that backend is switched on;
+  - an unknown ffmpeg licence makes it `unverified`.
+- **No class changes today.**
+  - Every component the walk adds is permissive today: all four refinement rules,
+    `lattice.bass808`, `lattice.ring`, `heuristic_v1`, and ffmpeg 9.0.2 (GPL-3.0-or-later).
+  - The old and new functions agree on all 164 profiles, under each of the 16 combinations
+    of oracle stages.
+  - All 1248 results in `shared/results/` whose profile still loads keep their recorded class.
+  - The other files there:
+    - 46 name profiles that no longer exist;
+    - 116 are track S's separator evaluations, which `sepeval.py` classes by itself;
+    - 843 are not bench results.

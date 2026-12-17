@@ -21,34 +21,75 @@ from pathlib import Path
 
 import numpy as np
 
-from m2m import chartmetrics, metrics
+from m2m import chartmetrics, lattice, metrics, ring, stage0, sustain
 from m2m.jsonio import read_json, utc_now, write_json
 from m2m.paths import results_dir, shared_dir, tier_a_dir
 from m2m.pipeline import Pipeline, git_sha, load_profile, with_overrides
-from m2m.stages import LICENSE_CLASSES, make_backend
+from m2m.stages import LICENSE_CLASSES, BackendInfo, make_backend
 from m2m.synth import items_sha256
 from m2m.validate import result_errors
 
 GATES = {"offset_abs_ms": 3.0, "bpm_abs_err": 0.01, "timing_p99_ms": 12.0}
 
+# The licences stage0.ffmpeg_license() reports. Each allows commercial use, and the classes
+# concern use, not copyleft, so the decoder is `permissive` (DECISIONS, "Licences":
+# `permissive_only` holds ffmpeg under GPL-3.0-or-later). Any other licence is `unverified`.
+FFMPEG_PERMISSIVE = frozenset(
+    {"GPL-2.0-or-later", "GPL-3.0-or-later", "LGPL-2.1-or-later", "LGPL-3.0-or-later"}
+)
+
+
+def profile_backends(profile) -> list[tuple[str, BackendInfo]]:
+    """(model id, metadata) of everything a run of the profile records in provenance.models,
+    but for merged duplicate events (`a+b`, whose licences are their parts').
+
+    In the pipeline's order: the stage 0 decoder (this machine's ffmpeg, the one a decode's
+    cache key names); stems, tempo and events; the lattice's refinement rule, its 808 notes
+    (`sustain.bass_events`) and ring-outs (`ring`) where switched on; structure; the selector
+    and the backends it runs inside (`inner_backends`). Keep it in step with Pipeline.run:
+    tests/test_bench_license.py compares it with a run's provenance.
+    """
+    lic = stage0.ffmpeg_license()
+    found = {
+        "audio.ffmpeg": BackendInfo(
+            name="FFmpeg",
+            version=stage0.ffmpeg_version().removeprefix("ffmpeg "),
+            role="decoder (stage 0)",
+            license=lic,
+            license_class="permissive" if lic in FFMPEG_PERMISSIVE else "unverified",
+        )
+    }
+
+    def add(stage: str, spec):
+        b = make_backend(stage, spec.backend, spec.params, spec.name)
+        found.setdefault(b.model_id, b.info)
+        return b
+
+    add("stems", profile.stems)
+    add("tempo", profile.tempo)
+    for e in profile.events:
+        add("events", e)
+    cfg = profile.lattice
+    found.setdefault(lattice.refine_model_id(cfg), lattice.refine_info(cfg))
+    if (cfg.get("sustain") or {}).get("bass_events"):
+        found.setdefault(sustain.BASS_MODEL_ID, sustain.BASS_INFO)
+    if cfg.get("ring"):
+        found.setdefault(ring.MODEL_ID, ring.INFO)
+    add("structure", profile.structure)
+    for inner in add("select", profile.select).inner_backends():
+        found.setdefault(inner.model_id, inner.info)
+    return list(found.items())
+
 
 def profile_license_class(profile) -> tuple[str, list[dict], bool]:
-    """Most restrictive licence class, the component list, and whether any backend has weights."""
-    specs = [
-        ("stems", profile.stems),
-        ("tempo", profile.tempo),
-        *[("events", e) for e in profile.events],
-        ("structure", profile.structure),
-        ("select", profile.select),
+    """Most restrictive licence class, the component list, and whether any backend has weights,
+    over every component a run records (profile_backends)."""
+    parts = profile_backends(profile)
+    worst = max(LICENSE_CLASSES.index(info.license_class) for _, info in parts)
+    components = [
+        {"name": mid, "version": info.version, "license": info.license} for mid, info in parts
     ]
-    worst, components, weights = 0, [], False
-    for stage, spec in specs:
-        b = make_backend(stage, spec.backend, spec.params, spec.name)
-        worst = max(worst, LICENSE_CLASSES.index(b.info.license_class))
-        components.append(
-            {"name": b.model_id, "version": b.info.version, "license": b.info.license}
-        )
-        weights = weights or b.info.weights_sha256 is not None
+    weights = any(info.weights_sha256 is not None for _, info in parts)
     return LICENSE_CLASSES[worst], components, weights
 
 
