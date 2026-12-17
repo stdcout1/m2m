@@ -736,7 +736,7 @@
  },
  "pool_rule": "the songs of each set built after version 3 began, in hash order of their item ids: the first half (rounded up) pool A, the rest pool B (m2m.human.sets.assign_pools); pools are fixed once made",
  "pool_use": {
-  "A": "track O's confirmatory run on the beat level",
+  "A": "track O's confirmatory run on the beat level (tempo only); then track C's confirmatory run on easy and normal's fill (split_pool_fill, C32), under the rule fixed in docs/DECISIONS.md before it",
   "B": "the next decision about the charts; nobody uses it before then"
  }
 }

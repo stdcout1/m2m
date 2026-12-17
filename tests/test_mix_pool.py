@@ -351,7 +351,7 @@ def test_gap_grid_lets_a_group_kept_off_the_grid_join(tmp_path):
 
 
 def test_fill_takes_the_tier_above_in_long_stretches(tmp_path):
-    """`mix_pool_fill` (0.15.0; heuristic_v1 1.6.0 `part_fill`): where only the parts play and
+    """`mix_pool_fill` (0.15.1; heuristic_v1 1.6.1 `part_fill`): where only the parts play and
     the floors leave easy and normal empty, each tier takes the tier above's positions until no
     stretch without a note is longer than its `gap_s`; a position only the parts offer only on
     a beat and at `min_confidence`. It only adds positions of the tier above, so the tiers stay
@@ -395,6 +395,27 @@ def test_fill_takes_the_tier_above_in_long_stretches(tmp_path):
     assert all(not hole(_whole(strict)[t]) for t in gaps)
 
 
+def test_the_fill_splits_its_stretch():
+    """heuristic_v1 1.6.1: `part_fill` takes the best-ranked slot of the stretch's middle half,
+    or with none there the one nearest its middle, not the best-ranked anywhere: 1.6.0 walked
+    along the stretch's best-ranked end, four notes in a 2.4 s hole where two would do."""
+    from m2m.backends.select_heuristic import Slot, _middle
+
+    def slot(x):
+        return Slot(beat=Fraction(x), sample=x * 1000, events=[])
+
+    inside = [slot(x) for x in (1, 4, 5, 6, 9)]
+
+    def rank(s):
+        return s.sample
+
+    # the stretch (0, 10000): the middle half is 2500..7500, the best-ranked there is 6
+    assert _middle(inside, 0, 10000, rank).sample == 6000
+    # none in the middle half: the nearest the middle, whatever its rank; the earlier of two
+    assert _middle([slot(1), slot(8)], 0, 10000, rank).sample == 8000
+    assert _middle([slot(1), slot(9)], 0, 10000, rank).sample == 1000
+
+
 def test_mix_heuristic_changes_the_whole_song_charts_only(runs, tmp_path):
     """`mix_heuristic` goes over `heuristic` for the whole-song charts alone: a floor above
     every event's confidence empties them; the parts' charts stay; provenance records it."""
@@ -431,11 +452,22 @@ def _untrimmed(s: dict) -> dict:
         ("split_pool_bass_beats", {"mix_pool_divisors": {"bass": [1], "default": [1, 2]}}, False),
         ("split_mix_parts16", {"mix_pool_divisors": {"bass": [1, 2], "default": [1, 2, 4]}}, True),
         ("split_mix_floor03", {"mix_heuristic": {"min_confidence": 0.3}}, True),
+        (
+            "split_pool_fill",
+            {
+                "mix_pool_fill": {
+                    "easy": {"gap_s": 1.0, "min_confidence": 0.65, "max_residual_ms": 6},
+                    "normal": {"gap_s": 0.75, "min_confidence": 0.65, "max_residual_ms": 6},
+                }
+            },
+            True,
+        ),
     ],
 )
 def test_the_pool_profiles_are_split_with_their_option(name, over, trimmed):
     """Each pool profile is split with its option, over split's trim (C30 part 2) or without it:
-    split_mix_parts is track H's `win_mix`, split_pool_bass_beats the pool of 2026-12-12."""
+    split_mix_parts is track H's `win_mix`, split_pool_bass_beats the pool of 2026-12-12,
+    split_pool_fill C32's candidate (easy and normal fill their long stretches)."""
     s = load_profile("split").select.params
     assert "mix_heuristic" not in s
     assert load_profile(name).select.params == {**(s if trimmed else _untrimmed(s)), **over}
