@@ -1452,3 +1452,43 @@ It tunes on train and `seen_once`.
 - Pool A's full runs are already running (track F, about a day).
 - Pool B stays untouched for the next chart decision after this one.
 - The rule is fixed here before the run. The human judges clips first.
+
+## Version 2: the easy and normal fill's confirmatory rule (2026-12-16)
+
+Track C's candidate is `split_pool_fill` (C.md, version 15; split_v1 0.15.1, heuristic_v1
+1.6.1, frozen at `00220e8`).
+- **What it does:** after the holds, easy and normal take the tier above's positions in loud
+  stretches longer than 1.0 s (easy) and 0.75 s (normal).
+- **Which positions qualify:** a position only the parts offer must be on a beat, at least 0.65
+  confident, and measured within 6 ms of its grid time.
+- **On train and `seen_once`:**
+  - no gate is lost;
+  - easy and normal's BMS keysound precision at 10 ms stays within 0.001;
+  - hard and expert are note for note the default's, and the approved clips 5 to 7 are
+    sample-identical;
+  - osu!'s musicality headline: +0.045 on train, +0.007 on `seen_once`;
+  - BMS and StepMania: no clear gain. Their loss follows normal's gaps, which only the stray
+    notes the floors keep out could fill.
+  - Easy gets denser: +0.11 to +0.20 onsets a second.
+
+**The confirmatory rule, fixed before pool A is opened**, as track C proposed:
+- **Order:** the human hears the clips first
+  (`shared/cache/ear_check/2026-12-16/easy_normal_fill/`). Pool A is read only after the
+  human's approval and after track F's runs are cached.
+- **Data and tools:** pool A (BMS 70, osu! 78, StepMania 40). Track H's scorecard with `--pool A
+  --spec shared/results/C/search_specs/c32_candidate.json --no-parts --families
+  timing,closeness,difficulty,playability,musicality`, then `search_table.py confirm --margins
+  scripts/track_h/margins_h13.json`. Nothing is tuned after pool A is opened.
+
+**Pass if all of these hold:**
+1. **Identity, read first:** on every pool A song, hard and expert and every part chart equal
+   the default's note for note. One difference fails.
+2. **H13's six gates,** with their margins unchanged, on every set.
+3. **Stray notes:** BMS keysound precision at 10 ms, easy and normal each, has its paired
+   lower bound at or above −0.005. The point estimates are reported against the brief's 0.001.
+4. **The gain:** osu!'s musicality headline has its paired 95 % lower bound above 0. BMS and
+   StepMania lose nothing (lower bound at or above −0.005).
+5. **Reported, not gated:** the ladder, easy's onset ratio, the difficulty headline, and
+   `coverage_gap_s` per tier.
+
+If any condition fails, the decision goes back to the human.
