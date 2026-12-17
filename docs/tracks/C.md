@@ -337,6 +337,19 @@ onset rate and length; this describes the result and changes no verdict.
   - or try a stricter fill. That would need a fresh set to confirm it, and pool B is the only
     one left.
 
+**Rebased onto main** (`babfff5`) after the run, with no conflict. The commits got new names:
+
+| before the rebase | after |
+|---|---|
+| `5cd2b7f` (the option) | `a212a12` |
+| `00220e8` (frozen; DECISIONS `52cc3b8` names it) | `eb72f1b` |
+| `d73d5e8` | `2ffee78` |
+| `434e448` (the scorecards' stamp) | `155f7d0` |
+
+The rebase changes no chart. On main's code, `default` and `split_pool_fill`, replayed on 12
+train songs (four per set; track H's cached runs), give all 368 charts note for note as at
+`00220e8` (`c32/rebase_dump.py`). The branch adds no name of the human's songs.
+
 ### Where the gaps come from (train and `seen_once`, replays)
 
 For each song (249) and each tier, I replayed the default and the default without the floors
