@@ -24,13 +24,16 @@ What the reference says, and what it does not:
 - No intensity values: the human ranked nothing beyond the high points.
 
 The audio stays in shared/datasets/user_songs/ (never copied, committed or uploaded); the
-index points at it.
+index points at it. Songs are keyed `user_song_<n>`: m2m.user_songs maps a key to its file and
+to the name its cache files carry (a local file git ignores; tracked files never name a song).
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
+from m2m import user_songs
 from m2m.jsonio import read_json, write_json
 from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat
 
@@ -38,10 +41,10 @@ VERSION = "0.1.0"
 TOLERANCE_S = 0.25  # the questions quoted times to 0.1 s; a bar here is 3.2 s
 
 REFS = {
-    "bladee": {
-        "audio": "../user_songs/bladee.mp3",
-        "tempo_map": "shared/cache/track_r/tierc/bladee.tempo_map.beat_this.json",
-        "tempo_map_source": "track T, beat_this on bladee.mp3 (75 BPM), as used for the questions",
+    "user_song_1": {
+        # the audio from m2m.user_songs; {token} is the name the song's cache files carry
+        "tempo_map": "shared/cache/track_r/tierc/{token}.tempo_map.beat_this.json",
+        "tempo_map_source": "track T, beat_this on user song 1 (75 BPM), as used for the questions",
         "answered": "2026-12-07, docs/DECISIONS.md on main at 3a19981",
         "boundaries_s": [26.0, 38.8, 51.6, 58.0, 90.0, 128.4, 134.8],
         "rejected_s": [150.8],
@@ -128,8 +131,8 @@ def generate(out: Path, repo_root: Path) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     items = []
     for case, ref in REFS.items():
-        audio_path = (out / ref["audio"]).resolve()
-        tempo_map = read_json(repo_root / ref["tempo_map"])
+        audio_path = user_songs.audio(case).resolve()
+        tempo_map = read_json(repo_root / ref["tempo_map"].format(token=user_songs.token(case)))
         tempo_map = tempo_map.get("tempo_map", tempo_map)
         # The canonical length, from stage 0 itself (the decode is deleted afterwards).
         tmp = Path(tempfile.mkdtemp(dir=out))
@@ -144,7 +147,7 @@ def generate(out: Path, repo_root: Path) -> dict:
                 "id": f"{case}/mp3",
                 "case": case,
                 "variant": "mp3",
-                "file": ref["audio"],
+                "file": os.path.relpath(audio_path, out.resolve()),
                 "truth": f"{case}/truth.structure.json",
                 "kind": "song_structure_reference",
             }

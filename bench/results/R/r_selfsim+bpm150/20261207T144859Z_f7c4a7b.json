@@ -9,7 +9,7 @@
     "name": "tier_c_struct@0.1.0/songs",
     "tier": "C",
     "n_items": 1,
-    "items_sha256": "121cca55e9bbb8d9361246eaa25e3fffd4a0bca940d3c6bb0d8169859f6e3acf"
+    "items_sha256": "9a331348013e71cc438479e1aae9845c3af1ea20ca0fa066c75df755325e752a"
   },
   "metrics": {
     "boundary_p_bar0": 0.875,

@@ -280,7 +280,7 @@ Primary metric: `timing_p95_ms` (lower is better).
 | 7 | r_selfsim+oracle_tempo | - | - | - | - | - | - | - | - | - | - | - | - | 5.186 | permissive | f7c4a7b | R/r_selfsim+oracle_tempo/20261207T145934Z_f7c4a7b.json |
 | 8 | r_phase0+oracle_tempo | - | - | - | - | - | - | - | - | - | - | - | - | 5.38 | permissive | 2f3df3f | R/r_phase0+oracle_tempo/20261207T112921Z_2f3df3f.json |
 
-## Track R: tier_c_struct@0.1.0/songs (tier C, 1 items, items 121cca55e9bb)
+## Track R: tier_c_struct@0.1.0/songs (tier C, 1 items, items 9a331348013e)
 
 | # | variant | gates | offset_err_ms | bpm_abs_err | grid_err_ms_p95 | grid_err_t_ms_p95 | timing_p95_ms | f1_5ms | f1_10ms | f1_20ms | f1_50ms | density_err | subset_consistency | s per audio min | licence | git | file |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|

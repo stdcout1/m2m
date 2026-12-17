@@ -31,7 +31,7 @@ decisions table and the questions at the end. What was decided since, with the n
 - **Phases 0 to 3 are done.** Tracks T, S, R were merged and their worktrees removed.
 - **The default profile** separates the stems (BS-RoFormer), charts drums from ADTOF hits
   timed on the drum stem, and uses the 808s as long notes. Human chart reviews are in
-  `docs/tier_c/bladee.md`.
+  `docs/tier_c/user_song_1.md`.
 - **Split charts.** The default writes per-instrument charts (`drums.easy` ...
   `vocals.expert`) beside the whole-song charts, since 2026-12-10 (the human said yes).
   `--profile holds_kick808_absorb_osu` gives whole-song charts alone, on one lane, without
@@ -171,8 +171,13 @@ runs it. Profiles are how whole pipelines are compared; the required set is in
 
 Model backends run in their own environments under `shared/envs/<name>`, outside the core
 venv (never `uv sync` for them). `m2m run` checks the profile's environments before it
-decodes anything; if one is missing it names it, prints this section's pointer and stops
-(exit 2). Weights download on first use (the separator's into `shared/models/audio-separator/`,
+decodes anything; if one is missing it names it, points to `m2m setup` and stops (exit 2).
+
+Since track N, `m2m setup [--profile P] [--dry-run]` creates them (`src/m2m/envsetup.py`):
+each from its hash-pinned lock, `src/m2m/envs/locks/<name>.txt` (the versions below, frozen
+2026-12-16), and fetches the weights with their checksums; `m2m backends --check` says what is
+missing. The commands below are how the environments were first made, kept for reference.
+Weights download on first use otherwise (the separator's into `shared/models/audio-separator/`,
 Beat This!'s checkpoint into `shared/models/beat_this/`); Basic Pitch's model ships with its
 package. The default profile needs four, created once per machine from the checkout's root:
 
@@ -436,7 +441,7 @@ None of these block Phase 0. Defaults are in the decisions table.
 2. What hardware runs this (GPU model and memory, or CPU only)? *Answered: CPU only.*
 3. Can you put 10 to 20 of your own MP3s in `shared/datasets/user_songs/`, ideally
    with human charts (`.osu`, `.sm`) for some? They become the real test set. *One song
-   so far (`bladee.mp3`); 2026-12-10: GigaMIDI (rock MIDI, CC BY-NC); the human will supply
+   so far (`user song 1`); 2026-12-10: GigaMIDI (rock MIDI, CC BY-NC); the human will supply
    recordings of a 35-song rock shortlist (`shared/datasets/gigamidi/rock_shortlist.json`).*
 4. Which genres matter most? Structure labels trained on pop fail on electronic music.
    *Answered 2026-12-10: all of trap and rap, electronic, pop, rock and band; rock and band

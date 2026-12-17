@@ -3,7 +3,9 @@ reader conformance (docs/formats/m2m-beatmap.md)."""
 
 from __future__ import annotations
 
+import hashlib
 import json
+import shutil
 from collections import defaultdict
 from fractions import Fraction
 from pathlib import Path
@@ -154,6 +156,14 @@ REASONS = {
     "pitch": r"pitch frame",
     "link": r"link to",
     "sync": r"sync point of part",
+    # format 1.2
+    "encoding": r"byte order mark|not UTF-8|unpaired surrogate|appears twice",
+    "number": r"not a JSON number|not a finite number|outside \+-\(2\^53 - 1\)",
+    "limit": r"over the limit|nested deeper than",
+    "order": r"out of order",
+    "beat": r"not in canonical form",
+    "duplicate": r"duplicate map id",
+    "symlink": r"leaves the package through a symbolic link",
 }
 
 
@@ -179,6 +189,7 @@ def test_conformance_cases_with_the_reference_loader():
                 assert core_sha256(raw) == want["core_sha256"], (case["id"], mid)
                 assert bm.lane_count == want["lane_count"]
             assert pkg.song()["format"] == "m2m-beatmap"
+            assert pkg.audio_path is None or pkg.audio_path.is_file()
             if "links" in case:  # format 1.1
                 assert pkg.check_links() == case["links"], case["id"]
                 for part, want in case["pitch"].items():
@@ -199,6 +210,8 @@ def test_conformance_cases_with_the_reference_loader():
             with pytest.raises(BeatmapError, match=REASONS[case["reason"]]):
                 if case["stage"] == "map":
                     pkg.load_map(case["map"])
+                elif case["stage"] == "audio":
+                    pkg.audio_path  # noqa: B018 (the property checks the audio's sha256)
                 elif case["stage"] == "pitch":
                     pkg.load_pitch(case["part"])
                 else:
@@ -452,3 +465,60 @@ def test_whole_song_charts_without_lanes_get_one_lane():
     for m in maps:
         assert m["lanes"] == {"count": 1, "scheme": "single", "names": ["full"]}
         assert {n["lane"] for n in m["notes"]} == {0}
+
+
+def test_limits_too_large_for_fixtures(tmp_path, monkeypatch):
+    """Format 1.2's limits on a document's bytes and on notes per map (the conformance cases
+    cover the string and nesting limits): checked with the limits lowered."""
+    from m2m.beatmap import loader
+
+    pkg_dir = tmp_path / "pkg"
+    shutil.copytree(FIXTURES / "example" / "package", pkg_dir)
+    pkg = load_package(pkg_dir)
+    size = (pkg_dir / "maps" / "full.hard.json").stat().st_size
+    monkeypatch.setattr(loader, "MAX_DOCUMENT_BYTES", size - 1)
+    with pytest.raises(BeatmapError, match=f"{size} bytes, over the limit of {size - 1}"):
+        pkg.load_map("full.hard")
+    monkeypatch.setattr(loader, "MAX_DOCUMENT_BYTES", size)
+    notes = len(pkg.load_map("full.hard").notes)
+    monkeypatch.setattr(loader, "MAX_NOTES", notes - 1)
+    with pytest.raises(BeatmapError, match=f"{notes} notes, over the limit of {notes - 1}"):
+        pkg.load_map("full.hard")
+
+
+def test_audio_checksum_verified_before_use(tmp_path):
+    from m2m.beatmap import loader
+
+    pkg_dir = tmp_path / "pkg"
+    shutil.copytree(FIXTURES / "example" / "package", pkg_dir)
+    m = read_json(pkg_dir / "manifest.json")
+    data = b"bytes standing in for audio"
+    sha = hashlib.sha256(data).hexdigest()
+    m["audio"].update(file="audio.wav", sha256=sha)
+    m["files"].append({"file": "audio.wav", "sha256": sha, "bytes": len(data)})
+    (pkg_dir / "manifest.json").write_text(json.dumps(m), encoding="utf-8")
+    (pkg_dir / "audio.wav").write_bytes(data)
+    assert load_package(pkg_dir).audio_path == (pkg_dir / "audio.wav").resolve()
+    (pkg_dir / "audio.wav").write_bytes(data + b"!")
+    with pytest.raises(BeatmapError, match="sha256 does not match"):
+        load_package(pkg_dir).audio_path  # noqa: B018
+    assert load_package(pkg_dir, verify=False).audio_path is not None
+    (pkg_dir / "audio.wav").unlink()
+    (pkg_dir / "audio.wav").symlink_to(tmp_path / "elsewhere.wav")
+    (tmp_path / "elsewhere.wav").write_bytes(data)
+    with pytest.raises(BeatmapError, match="symbolic link"):
+        load_package(pkg_dir).audio_path  # noqa: B018
+    assert loader.MAX_DOCUMENT_BYTES == 64 * 2**20
+
+
+def test_exporter_refuses_to_break_the_limits(monkeypatch, tmp_path):
+    from m2m.beatmap import loader
+    from m2m.beatmap.export import ExportError, check_document
+
+    doc = {"document": "map", "notes": [{"t": 1}, {"t": 2}]}
+    check_document(json.dumps(doc).encode(), doc, "m.json")
+    monkeypatch.setattr(loader, "MAX_NOTES", 1)
+    with pytest.raises(ExportError, match="2 notes, over the limit of 1"):
+        check_document(json.dumps(doc).encode(), doc, "m.json")
+    with pytest.raises(ExportError, match="byte order mark"):
+        check_document(b"\xef\xbb\xbf{}", {}, "m.json")

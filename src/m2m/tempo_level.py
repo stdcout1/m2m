@@ -1,5 +1,5 @@
 """Beat level: the user's quick fix when a tracker counts the beat at another level than the
-listener hears (bladee.mp3: 75 BPM detected, 150 heard). docs/DECISIONS.md, "Version 2: beat
+listener hears (user song 1: 75 BPM detected, 150 heard). docs/DECISIONS.md, "Version 2: beat
 level".
 
 `scale_tempo_map` renumbers a detected tempo map's beats by 2 (`m2m run --double-tempo`) or
@@ -9,7 +9,7 @@ stays, so doubling halves the bar in time and halving doubles it; bar lines stay
 
 `level_check` says when to suggest it. Measured on every song with a true tempo that the
 default's tracker (beat_this) has run on: 84 at the right level and 3 at half of it
-(tier_a_808's sine_150 and limited_150, and bladee.mp3; all 150 BPM read as 75). A tempo
+(tier_a_808's sine_150 and limited_150, and user song 1; all 150 BPM read as 75). A tempo
 confidence under 0.5 alone catches 1 of the 3, with 25 false alarms in 84; a tempo under 90 BPM
 catches all 3 (11 false alarms, among them real songs at 66 to 80 BPM in Harmonix); either,
 all 3 (31). A false alarm costs one line of advice and a rerun of about 15 s with the
@@ -19,7 +19,7 @@ Since tempo.beat_this 0.5.0 the tempo stage chooses the level itself (track O, d
 m2m.tempofit step 4b): a tracker tempo under 95 BPM is doubled when the tracker's beat logits
 rise at the half-beats and the hi-hat band plays the quarter-beats. The map then says so in a
 warning (`chosen_double`), the CLI names `--half-tempo` to undo it, and `level_check` is not
-asked. Both 808 songs and bladee.mp3 are doubled; on Tier A nothing else is.
+asked. Both 808 songs and user song 1 are doubled; on Tier A nothing else is.
 """
 
 from __future__ import annotations

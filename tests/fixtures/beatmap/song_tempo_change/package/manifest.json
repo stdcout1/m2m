@@ -1,6 +1,6 @@
 {
   "format": "m2m-beatmap",
-  "format_version": "1.1.0",
+  "format_version": "1.2.0",
   "document": "manifest",
   "song": {
     "title": "Tier A song_tempo_change",
@@ -182,7 +182,7 @@
     {
       "id": "full.easy",
       "file": "maps/full.easy.json",
-      "sha256": "ff5f85287fd1911a4b534dea98a453c20952e845b7952d390454846ed0f4ab73",
+      "sha256": "24535a3d6fddbeb7d6f14e267f5f3e6030b308cf1db5b51151cf91fb88800b94",
       "part": "full",
       "piece": null,
       "tier": "easy",
@@ -202,7 +202,7 @@
     {
       "id": "full.normal",
       "file": "maps/full.normal.json",
-      "sha256": "4e6eb8e1e46df12167646fd3ddd560ca24fd974f77a93343dd7e54ecb6197871",
+      "sha256": "03b3052dd8c58d6735044e0593e29fbc994d2fbb40ac73fc9b632fdabf4680ed",
       "part": "full",
       "piece": null,
       "tier": "normal",
@@ -222,7 +222,7 @@
     {
       "id": "full.hard",
       "file": "maps/full.hard.json",
-      "sha256": "04ba78c254536d5492ea1fe671fe80bc17a068e94a96959a8f322e6af5a162f6",
+      "sha256": "99edd428c2b1d60e7387a54ba59e4d09bf873a4d51e1e24dbb00926d68e20bc5",
       "part": "full",
       "piece": null,
       "tier": "hard",
@@ -242,7 +242,7 @@
     {
       "id": "full.expert",
       "file": "maps/full.expert.json",
-      "sha256": "705248aadae5e9aa0b81c773fd5a25908f98014c733d3ed6bd6543f5989c9db2",
+      "sha256": "9dfa62d138b5a03ce24b9b103d672521f62a8aa4b1f1b3d9593732419e46c752",
       "part": "full",
       "piece": null,
       "tier": "expert",
@@ -262,7 +262,7 @@
     {
       "id": "drums.easy",
       "file": "maps/drums.easy.json",
-      "sha256": "54746cb4bda1cf9c6ae92a4a8eb0fa6fa4549384f89fc785769e34ba18bb35f8",
+      "sha256": "4f8aeecd3ed127a65545c1b89058cf5dcb66005e36997346dcf6f2738a3608ca",
       "part": "drums",
       "piece": null,
       "tier": "easy",
@@ -282,7 +282,7 @@
     {
       "id": "drums.normal",
       "file": "maps/drums.normal.json",
-      "sha256": "8e32cafaabc1c9930523c5a30a2a95c7d0f93222ea77d0052474ad785c5b62dc",
+      "sha256": "1d090e5ee1867c5520eb2088cc61917ef463d60a4433398e825154d1f72fec90",
       "part": "drums",
       "piece": null,
       "tier": "normal",
@@ -302,7 +302,7 @@
     {
       "id": "drums.hard",
       "file": "maps/drums.hard.json",
-      "sha256": "0991f5dab929d09761a52d83f44337b0aabeee3b052e67a72a499f7ea3d9a730",
+      "sha256": "56f93fc21f3f526afee9d611746fa70d672fd254898a08d96b5e81a596a4baa8",
       "part": "drums",
       "piece": null,
       "tier": "hard",
@@ -322,7 +322,7 @@
     {
       "id": "drums.expert",
       "file": "maps/drums.expert.json",
-      "sha256": "8e38703bd2f267f62414a8c2a53dab9cf6311cef54a56491604ae11da666d369",
+      "sha256": "65ea386c50cfe1da4ff6ba6d0e1ad32168f5b0544c09ad039078a226c3d76b94",
       "part": "drums",
       "piece": null,
       "tier": "expert",
@@ -342,7 +342,7 @@
     {
       "id": "drums.kick.easy",
       "file": "maps/drums.kick.easy.json",
-      "sha256": "fb2b060350a8225bbb357af651e95000ec4d8087d3c57e5b5368076d65600b8d",
+      "sha256": "fd16386ee17361928b7c86b606411ca37f64a045831de808e0f481413f714277",
       "part": "drums",
       "piece": "kick",
       "tier": "easy",
@@ -362,7 +362,7 @@
     {
       "id": "drums.kick.normal",
       "file": "maps/drums.kick.normal.json",
-      "sha256": "02edbf8d20563b67bb5d8ee20694782fcbb6bdacee28c1ef1d59a4fce3cec89e",
+      "sha256": "19bfe82b3e8346c6e360db66175c980f7fcfac1d9a05b2942efd3e5372015217",
       "part": "drums",
       "piece": "kick",
       "tier": "normal",
@@ -382,7 +382,7 @@
     {
       "id": "drums.kick.hard",
       "file": "maps/drums.kick.hard.json",
-      "sha256": "1d9eed34912fb96d1224a814d255bfa004734a21b166b6f53b74b5fe75483f38",
+      "sha256": "dbb8d193df28f1802226b2ad15121d81c75b36e0b14c890d1ecaafb44f3a1269",
       "part": "drums",
       "piece": "kick",
       "tier": "hard",
@@ -402,7 +402,7 @@
     {
       "id": "drums.kick.expert",
       "file": "maps/drums.kick.expert.json",
-      "sha256": "c0bd38caf984defe82de5ecdd4cceac49f0682867b66a711ac5709ef2194a449",
+      "sha256": "10a9d1c60979a92f969cc9a9ebcad7ddce5b72f08e80a5286d5fe4b510ca73be",
       "part": "drums",
       "piece": "kick",
       "tier": "expert",
@@ -422,7 +422,7 @@
     {
       "id": "drums.snare.easy",
       "file": "maps/drums.snare.easy.json",
-      "sha256": "c81db4da8fc4df5e5eaa9d0accdb1c8787f233eacde6fea27fcabb3700ff1094",
+      "sha256": "e601156bd8501cbe6639083cf771a5f02518aae738f15f1560538222ce0013c5",
       "part": "drums",
       "piece": "snare",
       "tier": "easy",
@@ -442,7 +442,7 @@
     {
       "id": "drums.snare.normal",
       "file": "maps/drums.snare.normal.json",
-      "sha256": "0e2405a963293f75461441117356c65b59f7971ebdb54bf57038a665b1402b65",
+      "sha256": "eee50a18c80c37fc6f6a35acf7e074444b14a726888194f4af886fb7df20c54b",
       "part": "drums",
       "piece": "snare",
       "tier": "normal",
@@ -462,7 +462,7 @@
     {
       "id": "drums.snare.hard",
       "file": "maps/drums.snare.hard.json",
-      "sha256": "83a82b129c2fe728a6a88fc51c0605d556222cb2ce6e7b6067b37ab3b3814f04",
+      "sha256": "a3bc4e908e9a9afea034bbe31c286ebb3ac4077196fda1de2de2f20319055411",
       "part": "drums",
       "piece": "snare",
       "tier": "hard",
@@ -482,7 +482,7 @@
     {
       "id": "drums.snare.expert",
       "file": "maps/drums.snare.expert.json",
-      "sha256": "a04537f7e7053e84d71ea4075cf6aa001a241cf93e47ca49b38f5c29d9848bdf",
+      "sha256": "b70a12c32d5e0580a86616e11ecb7e2bcbafb777ce185e6f7862da2404153d6b",
       "part": "drums",
       "piece": "snare",
       "tier": "expert",
@@ -502,7 +502,7 @@
     {
       "id": "drums.hihat.easy",
       "file": "maps/drums.hihat.easy.json",
-      "sha256": "58b2596dbbdff28a9c501f399311b833b40406425187633b65d72d35cf8cbb7a",
+      "sha256": "07bcf187f9e3d7c5033fd1b9d3ac556631dc07523233cf89c185e31ff3046e08",
       "part": "drums",
       "piece": "hihat",
       "tier": "easy",
@@ -522,7 +522,7 @@
     {
       "id": "drums.hihat.normal",
       "file": "maps/drums.hihat.normal.json",
-      "sha256": "721b75393a84d86422f209c8192f61060be6f244bc6195a8a4b3a07695dcdb88",
+      "sha256": "581fe8652826526af361d31c19570fdda709adf824264043181ce6b55979cc5f",
       "part": "drums",
       "piece": "hihat",
       "tier": "normal",
@@ -542,7 +542,7 @@
     {
       "id": "drums.hihat.hard",
       "file": "maps/drums.hihat.hard.json",
-      "sha256": "10e25e55fda30432272a57f080e608af1011ebf94b8d2a8a4f7c16fbfef7969c",
+      "sha256": "538ca7e176c0b91abb39c952e3c0529b7552878c91792e92c352caa04a5722a6",
       "part": "drums",
       "piece": "hihat",
       "tier": "hard",
@@ -562,7 +562,7 @@
     {
       "id": "drums.hihat.expert",
       "file": "maps/drums.hihat.expert.json",
-      "sha256": "870481a3f95fa01b82973d8e549cbb8bd80f019a5a505dcc9b7f032c711340ae",
+      "sha256": "284c9c0077c1c96444c5a9ecc19404dbc78ff290a9782b2fa9ef209cc4dd85ec",
       "part": "drums",
       "piece": "hihat",
       "tier": "expert",
@@ -582,7 +582,7 @@
     {
       "id": "bass.easy",
       "file": "maps/bass.easy.json",
-      "sha256": "a43683ca38fd68c59b31ce5e9a419310a5514c0583edb45325617f1fc1946019",
+      "sha256": "cb9e26d5a938f22429abf67263a3e37008638cfecd1a92f3345a9766f81059d3",
       "part": "bass",
       "piece": null,
       "tier": "easy",
@@ -602,7 +602,7 @@
     {
       "id": "bass.normal",
       "file": "maps/bass.normal.json",
-      "sha256": "c8c762948bb289ca9f668da889fc0e8a2c8f224cc4e308e994903c543133d04d",
+      "sha256": "7237cc1536f1807797aa4a6ea466b8717e7e37f76eaf15c15f12e7fc6c1615f0",
       "part": "bass",
       "piece": null,
       "tier": "normal",
@@ -622,7 +622,7 @@
     {
       "id": "bass.hard",
       "file": "maps/bass.hard.json",
-      "sha256": "7c1719b29261ce09fe71584a0619f1439f7b20957ac3e62b0efc7b8bf678c4fd",
+      "sha256": "0af66f9d4c5d53428fda9b940088a6bda00bd7e70f0c2112ef0d4fa23cc7992a",
       "part": "bass",
       "piece": null,
       "tier": "hard",
@@ -644,7 +644,7 @@
     {
       "id": "bass.expert",
       "file": "maps/bass.expert.json",
-      "sha256": "8446a51753757d000d60b2cc8e94bd9c03265c1db3fe3aa5a176d094119fb206",
+      "sha256": "0fe6c404ffb850c34b12c600ea57f44512976eb4c957b946ae369c19442dfc1a",
       "part": "bass",
       "piece": null,
       "tier": "expert",
@@ -674,31 +674,31 @@
   "pitch": [],
   "stems": [],
   "files": [
-    {"file": "song.json", "sha256": "06296caf16e5603478339b1249233766f7238712b4e19edc85839b345bacef5c", "bytes": 8992},
-    {"file": "maps/full.easy.json", "sha256": "ff5f85287fd1911a4b534dea98a453c20952e845b7952d390454846ed0f4ab73", "bytes": 14670},
-    {"file": "maps/full.normal.json", "sha256": "4e6eb8e1e46df12167646fd3ddd560ca24fd974f77a93343dd7e54ecb6197871", "bytes": 27628},
-    {"file": "maps/full.hard.json", "sha256": "04ba78c254536d5492ea1fe671fe80bc17a068e94a96959a8f322e6af5a162f6", "bytes": 44098},
-    {"file": "maps/full.expert.json", "sha256": "705248aadae5e9aa0b81c773fd5a25908f98014c733d3ed6bd6543f5989c9db2", "bytes": 47734},
-    {"file": "maps/drums.easy.json", "sha256": "54746cb4bda1cf9c6ae92a4a8eb0fa6fa4549384f89fc785769e34ba18bb35f8", "bytes": 13769},
-    {"file": "maps/drums.normal.json", "sha256": "8e32cafaabc1c9930523c5a30a2a95c7d0f93222ea77d0052474ad785c5b62dc", "bytes": 35207},
-    {"file": "maps/drums.hard.json", "sha256": "0991f5dab929d09761a52d83f44337b0aabeee3b052e67a72a499f7ea3d9a730", "bytes": 45247},
-    {"file": "maps/drums.expert.json", "sha256": "8e38703bd2f267f62414a8c2a53dab9cf6311cef54a56491604ae11da666d369", "bytes": 57573},
-    {"file": "maps/drums.kick.easy.json", "sha256": "fb2b060350a8225bbb357af651e95000ec4d8087d3c57e5b5368076d65600b8d", "bytes": 6156},
-    {"file": "maps/drums.kick.normal.json", "sha256": "02edbf8d20563b67bb5d8ee20694782fcbb6bdacee28c1ef1d59a4fce3cec89e", "bytes": 12073},
-    {"file": "maps/drums.kick.hard.json", "sha256": "1d9eed34912fb96d1224a814d255bfa004734a21b166b6f53b74b5fe75483f38", "bytes": 12067},
-    {"file": "maps/drums.kick.expert.json", "sha256": "c0bd38caf984defe82de5ecdd4cceac49f0682867b66a711ac5709ef2194a449", "bytes": 12073},
-    {"file": "maps/drums.snare.easy.json", "sha256": "c81db4da8fc4df5e5eaa9d0accdb1c8787f233eacde6fea27fcabb3700ff1094", "bytes": 8324},
-    {"file": "maps/drums.snare.normal.json", "sha256": "0e2405a963293f75461441117356c65b59f7971ebdb54bf57038a665b1402b65", "bytes": 8045},
-    {"file": "maps/drums.snare.hard.json", "sha256": "83a82b129c2fe728a6a88fc51c0605d556222cb2ce6e7b6067b37ab3b3814f04", "bytes": 8669},
-    {"file": "maps/drums.snare.expert.json", "sha256": "a04537f7e7053e84d71ea4075cf6aa001a241cf93e47ca49b38f5c29d9848bdf", "bytes": 8675},
-    {"file": "maps/drums.hihat.easy.json", "sha256": "58b2596dbbdff28a9c501f399311b833b40406425187633b65d72d35cf8cbb7a", "bytes": 1099},
-    {"file": "maps/drums.hihat.normal.json", "sha256": "721b75393a84d86422f209c8192f61060be6f244bc6195a8a4b3a07695dcdb88", "bytes": 16914},
-    {"file": "maps/drums.hihat.hard.json", "sha256": "10e25e55fda30432272a57f080e608af1011ebf94b8d2a8a4f7c16fbfef7969c", "bytes": 26327},
-    {"file": "maps/drums.hihat.expert.json", "sha256": "870481a3f95fa01b82973d8e549cbb8bd80f019a5a505dcc9b7f032c711340ae", "bytes": 38641},
-    {"file": "maps/bass.easy.json", "sha256": "a43683ca38fd68c59b31ce5e9a419310a5514c0583edb45325617f1fc1946019", "bytes": 5096},
-    {"file": "maps/bass.normal.json", "sha256": "c8c762948bb289ca9f668da889fc0e8a2c8f224cc4e308e994903c543133d04d", "bytes": 11229},
-    {"file": "maps/bass.hard.json", "sha256": "7c1719b29261ce09fe71584a0619f1439f7b20957ac3e62b0efc7b8bf678c4fd", "bytes": 22300},
-    {"file": "maps/bass.expert.json", "sha256": "8446a51753757d000d60b2cc8e94bd9c03265c1db3fe3aa5a176d094119fb206", "bytes": 30090}
+    {"file": "song.json", "sha256": "6b2f3c4c11ac7676bf5712ed28a2ea79071c6178629f820f7638a28c0092099b", "bytes": 8992},
+    {"file": "maps/full.easy.json", "sha256": "24535a3d6fddbeb7d6f14e267f5f3e6030b308cf1db5b51151cf91fb88800b94", "bytes": 14670},
+    {"file": "maps/full.normal.json", "sha256": "03b3052dd8c58d6735044e0593e29fbc994d2fbb40ac73fc9b632fdabf4680ed", "bytes": 27628},
+    {"file": "maps/full.hard.json", "sha256": "99edd428c2b1d60e7387a54ba59e4d09bf873a4d51e1e24dbb00926d68e20bc5", "bytes": 44098},
+    {"file": "maps/full.expert.json", "sha256": "9dfa62d138b5a03ce24b9b103d672521f62a8aa4b1f1b3d9593732419e46c752", "bytes": 47734},
+    {"file": "maps/drums.easy.json", "sha256": "4f8aeecd3ed127a65545c1b89058cf5dcb66005e36997346dcf6f2738a3608ca", "bytes": 13769},
+    {"file": "maps/drums.normal.json", "sha256": "1d090e5ee1867c5520eb2088cc61917ef463d60a4433398e825154d1f72fec90", "bytes": 35207},
+    {"file": "maps/drums.hard.json", "sha256": "56f93fc21f3f526afee9d611746fa70d672fd254898a08d96b5e81a596a4baa8", "bytes": 45247},
+    {"file": "maps/drums.expert.json", "sha256": "65ea386c50cfe1da4ff6ba6d0e1ad32168f5b0544c09ad039078a226c3d76b94", "bytes": 57573},
+    {"file": "maps/drums.kick.easy.json", "sha256": "fd16386ee17361928b7c86b606411ca37f64a045831de808e0f481413f714277", "bytes": 6156},
+    {"file": "maps/drums.kick.normal.json", "sha256": "19bfe82b3e8346c6e360db66175c980f7fcfac1d9a05b2942efd3e5372015217", "bytes": 12073},
+    {"file": "maps/drums.kick.hard.json", "sha256": "dbb8d193df28f1802226b2ad15121d81c75b36e0b14c890d1ecaafb44f3a1269", "bytes": 12067},
+    {"file": "maps/drums.kick.expert.json", "sha256": "10a9d1c60979a92f969cc9a9ebcad7ddce5b72f08e80a5286d5fe4b510ca73be", "bytes": 12073},
+    {"file": "maps/drums.snare.easy.json", "sha256": "e601156bd8501cbe6639083cf771a5f02518aae738f15f1560538222ce0013c5", "bytes": 8324},
+    {"file": "maps/drums.snare.normal.json", "sha256": "eee50a18c80c37fc6f6a35acf7e074444b14a726888194f4af886fb7df20c54b", "bytes": 8045},
+    {"file": "maps/drums.snare.hard.json", "sha256": "a3bc4e908e9a9afea034bbe31c286ebb3ac4077196fda1de2de2f20319055411", "bytes": 8669},
+    {"file": "maps/drums.snare.expert.json", "sha256": "b70a12c32d5e0580a86616e11ecb7e2bcbafb777ce185e6f7862da2404153d6b", "bytes": 8675},
+    {"file": "maps/drums.hihat.easy.json", "sha256": "07bcf187f9e3d7c5033fd1b9d3ac556631dc07523233cf89c185e31ff3046e08", "bytes": 1099},
+    {"file": "maps/drums.hihat.normal.json", "sha256": "581fe8652826526af361d31c19570fdda709adf824264043181ce6b55979cc5f", "bytes": 16914},
+    {"file": "maps/drums.hihat.hard.json", "sha256": "538ca7e176c0b91abb39c952e3c0529b7552878c91792e92c352caa04a5722a6", "bytes": 26327},
+    {"file": "maps/drums.hihat.expert.json", "sha256": "284c9c0077c1c96444c5a9ecc19404dbc78ff290a9782b2fa9ef209cc4dd85ec", "bytes": 38641},
+    {"file": "maps/bass.easy.json", "sha256": "cb9e26d5a938f22429abf67263a3e37008638cfecd1a92f3345a9766f81059d3", "bytes": 5096},
+    {"file": "maps/bass.normal.json", "sha256": "7237cc1536f1807797aa4a6ea466b8717e7e37f76eaf15c15f12e7fc6c1615f0", "bytes": 11229},
+    {"file": "maps/bass.hard.json", "sha256": "0af66f9d4c5d53428fda9b940088a6bda00bd7e70f0c2112ef0d4fa23cc7992a", "bytes": 22300},
+    {"file": "maps/bass.expert.json", "sha256": "0fe6c404ffb850c34b12c600ea57f44512976eb4c957b946ae369c19442dfc1a", "bytes": 30090}
   ],
   "provenance": {
     "canonical_chart": {
@@ -772,7 +772,7 @@
     },
     "exporter": {
       "name": "m2m.beatmap",
-      "version": "1.1.0"
+      "version": "1.2.0"
     }
   },
   "warnings": []

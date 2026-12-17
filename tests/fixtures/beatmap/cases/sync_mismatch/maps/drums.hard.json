@@ -1,6 +1,6 @@
 {
   "format": "m2m-beatmap",
-  "format_version": "1.1.0",
+  "format_version": "1.2.0",
   "document": "map",
   "id": "drums.hard",
   "part": "drums",

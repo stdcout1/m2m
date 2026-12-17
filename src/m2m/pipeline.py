@@ -19,6 +19,7 @@ re-run only when its key changes or an output no longer matches its hash.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import time
@@ -52,7 +53,7 @@ from m2m.jsonio import (
     write_json,
     write_jsonl,
 )
-from m2m.paths import calibration_dir, profiles_dir, repo_root
+from m2m.paths import calibration_dir, in_checkout, profiles_dir, repo_root
 from m2m.stages import STAGE_DIRS, Backend, StageInputs, load_bias, make_backend
 
 DEFAULT_PROFILE = "default"
@@ -248,6 +249,14 @@ def with_overrides(
 
 @cache
 def git_sha() -> str:
+    """The code's revision for provenance: $M2M_GIT_SHA (the Nix package sets the flake's
+    revision), else the checkout's short HEAD, `-dirty` with tracked changes. An installed
+    package outside a checkout says "unknown" rather than ask whatever git repository it
+    happens to be installed in."""
+    if env := os.environ.get("M2M_GIT_SHA"):
+        return env
+    if not in_checkout():
+        return "unknown"
     root = repo_root()
     try:
         sha = subprocess.run(

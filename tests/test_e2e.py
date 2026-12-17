@@ -397,8 +397,7 @@ def test_default_profile_is_the_phase2_decision():
 
 def test_run_names_missing_environments_before_it_starts(tmp_path, monkeypatch, dataset):
     """A fresh checkout without shared/envs/basic_pitch: `m2m run` with the default stops
-    before decoding, names the environment and says how to set it up (handoff.md, "Backend
-    environments", which must carry the same commands)."""
+    before decoding, names the environment and says how to set it up (`m2m setup`)."""
     from m2m import cli
 
     for var in ("M2M_BEAT_THIS_PYTHON", "M2M_AUDIO_SEPARATOR_PYTHON"):
@@ -417,11 +416,7 @@ def test_run_names_missing_environments_before_it_starts(tmp_path, monkeypatch, 
     assert cli.missing_environments(load_profile(cli.WHOLE_SONG_PROFILE)) == []
     text = cli.environment_help("default", missing)
     assert "shared/envs/basic_pitch/bin/python" in text and cli.WHOLE_SONG_PROFILE in text
-    handoff = " ".join((Path(__file__).parents[1] / "handoff.md").read_text().split())
-    handoff = handoff.replace(" \\ ", " ")  # shell line continuations
-    for line in text.splitlines():
-        if line.startswith("  uv "):
-            assert line.strip() in handoff, line
+    assert "m2m setup --profile default" in text
     song, work = dataset / "click_120" / "mix.320.mp3", tmp_path / "w"
     argv = ["run", str(song), "--out", str(tmp_path / "o"), "--work", str(work)]
     assert cli.main(argv) == 2 and not work.exists()

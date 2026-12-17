@@ -2,7 +2,7 @@
 
 Tier A's kick is short (a 155 to 45 Hz sweep, 180 ms decay) and a separator puts it in the
 drum stem. An 808 is a long pitched sub-bass tone, and separators put it in the bass stem:
-on bladee.mp3 BS-RoFormer's drum stem holds 27 to 93 dB less than the mixture in the kick
+on user song 1 BS-RoFormer's drum stem holds 27 to 93 dB less than the mixture in the kick
 band around every kick, so timing kicks on that band times them on noise
 (docs/tracks/S.md, "Version 2: kick timing on 808s"). This set measures that with known
 truth. Each 808 is a `kick` on the `drums` stem, its truth sample the first sample of the
@@ -11,12 +11,12 @@ moves it.
 
 Cases (16 bars each, intro 2, drop 12, outro 2; Tier A's hi-hat, snare and pad sounds):
 
-- sine_150       clean sine 808, 150 BPM (bladee's tempo), long decay
+- sine_150       clean sine 808, 150 BPM (user song 1's tempo), long decay
 - dist_140       saturated 808 (harmonics up to about 1 kHz), 140 BPM
 - click_160      808 with a short click on top (the common "punch" layer), 160 BPM
 - layered_130    a Tier A kick and a separate 808 on the bass stem (truth: bass notes) on the
                  same hits: the drum stem keeps its kick, the control case
-- limited_150    sine_150's material pushed 12 dB into a look-ahead limiter (bladee is at
+- limited_150    sine_150's material pushed 12 dB into a look-ahead limiter (user song 1 is at
                  -7 LUFS), its own seed
 
 808s are monophonic: a new one cuts the previous one (5 ms fade). Hi-hats play 8ths with

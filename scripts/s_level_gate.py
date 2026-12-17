@@ -1,7 +1,8 @@
 """Track S: the level gate's evidence (docs/tracks/S.md, "Version 2: a kick layered on an 808").
 
 For every work item with BS-RoFormer stems and ADTOF-on-the-mixture candidates (track S's
-hard-linked copies of the bench work directories, and bladee.mp3's run with `--bpm 150`):
+hard-linked copies of the bench work directories, and user song 1's run with `--bpm 150`;
+m2m.user_songs gives its work directory's name):
 
 1. tier_a_808 layered_130 (a kick on the drum stem, an 808 on the bass stem, same hits): each
    kick's error under each timing source on the separated drum stem and on the true one, and
@@ -15,7 +16,7 @@ hard-linked copies of the bench work directories, and bladee.mp3's run with `--b
    gate value. All with the band guard at -20 dB, as in the default.
 
 Errors are to the nearest truth event of the same class (synthetic sets, Tier B) or the
-nearest 16th of the 150 BPM grid (bladee), for hits with a target within 50 ms: a proxy, not
+nearest 16th of the 150 BPM grid (user song 1), for hits with a target within 50 ms: a proxy, not
 one-to-one matching (scripts/phase2_compare.py scores the profiles).
 
     python scripts/s_level_gate.py [--gate 15]
@@ -33,6 +34,7 @@ from pathlib import Path
 import numpy as np
 
 from m2m import timing_source as ts
+from m2m import user_songs
 from m2m.audio import read_pcm16
 from m2m.jsonio import read_json, read_jsonl
 from m2m.paths import shared_dir
@@ -41,7 +43,14 @@ from m2m.sepeval import write_diagnostic
 from m2m.timebase import TempoMap
 
 STEMS_KEY = "bs_roformer_sw"
-WORKS = ("cache/track_s/work", "cache/track_s/work_bladee")
+USER_SONG = "user_song_1"
+
+
+def works() -> tuple[str, ...]:
+    """The bench copies, and user song 1's own work directory (named by its token)."""
+    return ("cache/track_s/work", f"cache/track_s/work_{user_songs.token(USER_SONG)}")
+
+
 FLOOR_DB = -20.0
 GATES = (10.0, 12.0, 15.0, 20.0)
 LAYERED_SOURCES = ("detector", "stem_band", "stem_band_true", "stem", "mixture", "mixture_full")
@@ -53,8 +62,9 @@ def mono(p: Path) -> tuple[np.ndarray, int]:
 
 
 def group_of(source: str) -> str:
+    if user_songs.key_of(source) == USER_SONG:
+        return USER_SONG
     for key, name in (
-        ("user_songs/bladee", "bladee"),
         ("tier_b_egmd_mix", "tier_b"),
         ("tier_a_struct", "tier_a_struct"),
         ("tier_a_808/layered_130", "tier_a_808.layered"),
@@ -88,7 +98,7 @@ def main() -> int:
     layered = []
     bleed_db = []
     n_items = defaultdict(int)
-    for wd in WORKS:
+    for wd in works():
         for d in sorted((sh / wd).iterdir()):
             stem_dir = d / "10_stems" / STEMS_KEY
             cpath = d / "30_events" / "adtof_mix" / "candidates.jsonl"
@@ -106,7 +116,7 @@ def main() -> int:
             sep = {"drums": ts.EnvelopeBank(mono(stem_dir / "drums.flac")[0], sr, cfg)}
             true = None
             radius = cfg["window_ms"] * sr / 1000.0
-            if g == "bladee":
+            if g == USER_SONG:
                 tm = TempoMap(read_json(d / "20_tempo" / "override" / "tempo_map.json")["anchors"])
 
                 def target(x, cls, tm=tm):

@@ -29,7 +29,7 @@ notes; it never creates or moves a time (CLAUDE.md, invariant 2).
      (`prominent_measure: peak`; or the mean power), from StageInputs.stems, or without them
      the sum of its notes' strength times confidence, among the parts with notes in the
      beat; the last leader stays while it is within `switch_db` of the loudest. Its notes come
-     first. (Per bar by mean power, the vocals led 94 to 96 % of the bars of bladee and
+     first. (Per bar by mean power, the vocals led 94 to 96 % of the bars of user song 1 and
      RWC_P037, the same chart as `melody`; per beat by peak, 60 %.)
    - `pulse_changes`: the pulse, every kick and snare note, and every note where something new
      starts in its part: a sound (class and pitch) the part has not played in the previous
@@ -38,8 +38,8 @@ notes; it never creates or moves a time (CLAUDE.md, invariant 2).
    - `melody`: per bar, the vocals when they have notes in it, else the pitched part of
      `melody_parts` with the most strength times confidence there (kept unless another beats
      it by `layer_switch_margin`). Its notes come first.
-   - `pulse_lead` (version 4: the human's ear picked `pulse_changes` on bladee, `layered` on
-     RWC_P037, and "a mix" of the two on Highway to Hell): the pulse, every note of
+   - `pulse_lead` (version 4: the human's ear picked `pulse_changes` on user song 1, `layered` on
+     RWC_P037, and "a mix" of the two on user song 2): the pulse, every note of
      `pulse_classes` (kick, snare, crash), under the leader, per phrase layered's leader among
      the stems that are not drums (`lead_exclude`; no layer bonus). Both come first, and per
      phrase they take turns: the pulse has `lead_share` (half) of the first slots and the

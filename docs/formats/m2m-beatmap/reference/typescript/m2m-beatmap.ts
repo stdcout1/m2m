@@ -17,7 +17,14 @@
  * `await pkg.checkLinks()` (every derived-from link resolves) and `pkg.syncPoint(part)` (what
  * point of a sound a part's times mark: vocals may mark the vowel onset).
  *
- * Compatibility (the format's policy): a reader of major version 1 reads every 1.y document
+ * Format 1.2 makes the reader's checks explicit (docs/formats/m2m-beatmap.md, "JSON encoding",
+ * "Limits", "Security"): every document is read from bytes (UTF-8 without a byte order mark,
+ * unique member names, finite numbers, integers within 2^53 - 1, size and nesting limits), a
+ * map's notes are in time order with exact beats in canonical form, and `pkg.verifyAudio()`
+ * checks the audio's sha256 before it is played. `node.ts` refuses symbolic links that leave
+ * the package.
+ *
+ * Compatibility (the format's policy): a reader of major version 1 reads every 1.y.z document
  * and ignores fields it does not know; it refuses another major version.
  *
  * Times are returned exactly as the package wrote them: the reader never rounds, moves,
@@ -26,6 +33,23 @@
 
 export const FORMAT = "m2m-beatmap";
 export const READER_MAJOR = 1;
+const VERSION_PATTERN = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
+
+/**
+ * Format 1.2's limits: a reader refuses a document beyond any of them. Exported so tests can
+ * lower them; a conforming reader keeps these values.
+ */
+export const LIMITS = {
+  /** Bytes of one JSON document of a package. */
+  documentBytes: 64 * 2 ** 20,
+  /** Notes in one map. */
+  notes: 1_000_000,
+  /** Bytes of one string or member name, in UTF-8. */
+  stringBytes: 65_536,
+  /** Arrays and objects nested in one another. */
+  depth: 64,
+};
+const MAX_INTEGER = Number.MAX_SAFE_INTEGER; // 2^53 - 1
 
 /** The package cannot be read: wrong format, unsupported version, bad checksum, bad note. */
 export class BeatmapError extends Error {
@@ -445,9 +469,14 @@ function need(cond: boolean, where: string, message: string): asserts cond {
 
 function checkHeader(doc: unknown, document: string, where: string): asserts doc is Obj {
   need(isObject(doc) && doc.format === FORMAT, where, `not an ${FORMAT} document`);
-  const version = String(doc.format_version ?? "");
-  const major = version.split(".")[0] ?? "";
-  need(/^[0-9]+$/.test(major), where, `bad format_version ${JSON.stringify(version)}`);
+  const version = doc.format_version;
+  const match = typeof version === "string" ? VERSION_PATTERN.exec(version) : null;
+  need(
+    match !== null,
+    where,
+    `format_version ${JSON.stringify(version ?? null)} is not readable by a ${READER_MAJOR}.x reader (not MAJOR.MINOR.PATCH)`,
+  );
+  const major = match[1]!;
   need(
     Number(major) === READER_MAJOR,
     where,
@@ -461,6 +490,29 @@ function checkHeader(doc: unknown, document: string, where: string): asserts doc
 }
 
 const CORE = new Set(["time_ms", "lane", "type", "end_time_ms"]);
+
+function gcd(a: number, b: number): number {
+  while (b) [a, b] = [b, a % b];
+  return Math.abs(a);
+}
+
+/**
+ * An exact beat [whole, numerator, denominator] in canonical form: integers,
+ * 0 <= numerator < denominator, in lowest terms, denominator 1 when numerator is 0.
+ */
+export function checkBeat(beat: unknown, what: string, where: string): void {
+  need(
+    Array.isArray(beat) && beat.length === 3 && beat.every(isInt),
+    where,
+    `${what} ${JSON.stringify(beat)} is not [whole, numerator, denominator]`,
+  );
+  const [, n, d] = beat as number[];
+  need(
+    0 <= n! && n! < d! && gcd(n!, d!) === 1 && (n !== 0 || d === 1),
+    where,
+    `${what} ${JSON.stringify(beat)} is not in canonical form`,
+  );
+}
 
 /** One note: its core fields checked, every other field kept in `detail`. */
 export function parseNote(raw: unknown, where = "note"): Note {
@@ -487,6 +539,7 @@ export function parseNote(raw: unknown, where = "note"): Note {
   need(isInt(time_ms), where, `time_ms ${JSON.stringify(time_ms)} is not an integer`);
   need(isInt(lane), where, `lane ${JSON.stringify(lane)} is not an integer`);
   need(end === null || isInt(end), where, `end_time_ms ${JSON.stringify(end)} is not an integer`);
+  for (const key of ["beat", "end_beat"]) if (key in raw) checkBeat(raw[key], key, where);
   // fromEntries defines own properties, so a "__proto__" key stays data.
   const detail = Object.fromEntries(Object.entries(raw).filter(([k]) => !CORE.has(k)));
   return { time_ms, lane, type: kind, end_time_ms: end, detail: detail as NoteDetail };
@@ -504,10 +557,21 @@ export function parseMap(doc: unknown, where = "map"): Beatmap {
   const count = lanes.count;
   need(isInt(count) && count >= 1, where, `lanes.count ${JSON.stringify(count)} is not >= 1`);
   need(Array.isArray(doc.notes), where, "'notes' must be an array");
+  need(
+    doc.notes.length <= LIMITS.notes,
+    where,
+    `${doc.notes.length} notes, over the limit of ${LIMITS.notes} per map`,
+  );
   const notes = doc.notes.map((n, i) => parseNote(n, `${where} notes[${i}]`));
-  for (const n of notes) {
+  notes.forEach((n, i) => {
     need(0 <= n.lane && n.lane < count, where, `lane ${n.lane} outside 0..${count - 1}`);
-  }
+    const prev = notes[i - 1];
+    need(
+      prev === undefined || n.time_ms >= prev.time_ms,
+      `${where} notes[${i}]`,
+      `out of order: ${n.time_ms} ms after ${prev?.time_ms} ms (notes are sorted by time)`,
+    );
+  });
   const m = doc as unknown as MapDocument;
   return {
     id: m.id,
@@ -535,6 +599,19 @@ export function parseManifest(doc: unknown, where = "manifest.json"): ManifestDo
     );
   });
   const ids = new Set((doc.maps as Obj[]).map((e) => e.id as string));
+  const files = doc.files ?? [];
+  need(Array.isArray(files), where, "'files' must be an array");
+  for (const [what, names] of [
+    ["map id", (doc.maps as Obj[]).map((e) => e.id as string)],
+    ["map file", (doc.maps as Obj[]).map((e) => e.file as string)],
+    ["files[] entry", (files as Obj[]).map((f) => (isObject(f) ? f.file : f) as string)],
+  ] as const) {
+    const seen = new Set<string>();
+    for (const name of names) {
+      need(!seen.has(name), where, `duplicate ${what} ${JSON.stringify(name)}`);
+      seen.add(name);
+    }
+  }
   const band = doc.band ?? null;
   if (band !== null) {
     need(isObject(band) && Array.isArray(band.slots), where, "'band.slots' must be an array");
@@ -574,8 +651,6 @@ export function parseManifest(doc: unknown, where = "manifest.json"): ManifestDo
       `sync point of part ${JSON.stringify(row.id)} ${given} differs from the timing block's ${want}`,
     );
   }
-  const files = doc.files ?? [];
-  need(Array.isArray(files), where, "'files' must be an array");
   files.forEach((f: unknown, i) => {
     need(
       isObject(f) && typeof f.file === "string" && typeof f.sha256 === "string",
@@ -692,12 +767,112 @@ function defaultUtf8(): Utf8Decoder | null {
   const TD = (globalThis as { TextDecoder?: new (label: string, o: object) => unknown })
     .TextDecoder;
   if (!TD) return null;
-  const td = new TD("utf-8", { fatal: true }) as { decode(b: Uint8Array): string };
+  const td = new TD("utf-8", { fatal: true, ignoreBOM: true }) as {
+    decode(b: Uint8Array): string;
+  };
   return (b) => td.decode(b);
 }
 
-/** JSON from UTF-8 bytes. */
+/** Bytes of a string in UTF-8; -1 when it holds an unpaired surrogate. */
+export function utf8Length(s: string): number {
+  let n = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) n += 1;
+    else if (c < 0x800) n += 2;
+    else if (c >= 0xd800 && c <= 0xdbff) {
+      const d = s.charCodeAt(i + 1);
+      if (!(d >= 0xdc00 && d <= 0xdfff)) return -1;
+      n += 4;
+      i++;
+    } else if (c >= 0xdc00 && c <= 0xdfff) return -1;
+    else n += 3;
+  }
+  return n;
+}
+
+/**
+ * The first member name that appears twice in one object of a JSON text, or null. The text
+ * must already parse (JSON.parse keeps the last value and says nothing).
+ */
+export function duplicateMember(text: string): string | null {
+  const stack: { keys: Set<string> | null; expectKey: boolean }[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "{") stack.push({ keys: new Set(), expectKey: true });
+    else if (c === "[") stack.push({ keys: null, expectKey: false });
+    else if (c === "}" || c === "]") stack.pop();
+    else if (c === ",") {
+      const top = stack[stack.length - 1];
+      if (top?.keys) top.expectKey = true;
+    } else if (c === '"') {
+      let j = i + 1;
+      while (text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+      const top = stack[stack.length - 1];
+      if (top?.keys && top.expectKey) {
+        const name = JSON.parse(text.slice(i, j + 1)) as string;
+        if (top.keys.has(name)) return name;
+        top.keys.add(name);
+        top.expectKey = false;
+      }
+      i = j;
+    }
+  }
+  return null;
+}
+
+/**
+ * Every number finite, every integer (a number without a fraction) within 2^53 - 1, every
+ * string and member name valid Unicode of at most LIMITS.stringBytes in UTF-8, nesting at
+ * most LIMITS.depth deep (format 1.2, "JSON encoding" and "Limits").
+ */
+export function checkValues(doc: unknown, where: string): void {
+  const string = (s: string, at: string) => {
+    const size = utf8Length(s);
+    need(size >= 0, where, `${at}: string with an unpaired surrogate`);
+    need(
+      size <= LIMITS.stringBytes,
+      where,
+      `${at}: string of ${size} bytes, over the limit of ${LIMITS.stringBytes}`,
+    );
+  };
+  const stack: [unknown, string, number][] = [[doc, "/", 1]];
+  while (stack.length) {
+    const [v, at, depth] = stack.pop()!;
+    if (typeof v === "object" && v !== null) {
+      need(depth <= LIMITS.depth, where, `${at}: nested deeper than ${LIMITS.depth}`);
+      const base = at.replace(/\/$/, "");
+      for (const [k, x] of Object.entries(v)) {
+        if (!Array.isArray(v)) string(k, at);
+        stack.push([x, `${base}/${k}`, depth + 1]);
+      }
+    } else if (typeof v === "number") {
+      need(Number.isFinite(v), where, `${at}: ${v} is not a finite number`);
+      need(
+        !Number.isInteger(v) || Math.abs(v) <= MAX_INTEGER,
+        where,
+        `${at}: integer ${v} outside +-(2^53 - 1)`,
+      );
+    } else if (typeof v === "string") string(v, at);
+  }
+}
+
+/**
+ * One document of a package from its bytes, with the format's encoding rules: at most
+ * LIMITS.documentBytes, UTF-8 without a byte order mark, one JSON value, unique member names,
+ * no NaN or Infinity (JSON.parse refuses them; 1e400 parses to Infinity), and checkValues.
+ */
 export function decodeJson(bytes: Uint8Array, where: string, utf8?: Utf8Decoder): unknown {
+  need(
+    bytes.length <= LIMITS.documentBytes,
+    where,
+    `${bytes.length} bytes, over the limit of ${LIMITS.documentBytes}`,
+  );
+  need(
+    !(bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf),
+    where,
+    "starts with a byte order mark",
+  );
   const decode = utf8 ?? defaultUtf8();
   if (!decode) throw new Error("no TextDecoder in this engine: pass options.utf8");
   let text: string;
@@ -706,11 +881,16 @@ export function decodeJson(bytes: Uint8Array, where: string, utf8?: Utf8Decoder)
   } catch (e) {
     throw new BeatmapError(where, "not UTF-8", { cause: e });
   }
+  let doc: unknown;
   try {
-    return JSON.parse(text);
+    doc = JSON.parse(text);
   } catch (e) {
     throw new BeatmapError(where, `not JSON (${(e as Error).message})`, { cause: e });
   }
+  const twice = duplicateMember(text);
+  need(twice === null, where, `member name ${JSON.stringify(twice)} appears twice in one object`);
+  checkValues(doc, where);
+  return doc;
 }
 
 /**
@@ -802,8 +982,23 @@ export class Package {
     try {
       return await this.source.read(rel);
     } catch (e) {
+      if (e instanceof BeatmapError) throw e; // the source's own refusal (a symbolic link)
       throw new BeatmapError(rel, `cannot be read (${(e as Error).message})`, { cause: e });
     }
+  }
+
+  /**
+   * Format 1.2: checks the audio file's bytes against the manifest's sha256 (audio.sha256, or
+   * its files[] entry) before it is played; returns its path, or null when the package
+   * carries no audio. A source that streams large files may check the audio itself instead.
+   */
+  async verifyAudio(): Promise<string | null> {
+    const rel = this.audioFile;
+    if (rel === null) return null;
+    const bytes = await this.readBytes(rel);
+    const want = this.manifest.audio.sha256 || this.sums.get(rel);
+    if (this.verify && want) await verifySha256(bytes, want, this.options.sha256!, rel);
+    return rel;
   }
 
   /** A file's parsed JSON, its sha256 checked first when verify is on. */

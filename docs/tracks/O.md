@@ -12,7 +12,7 @@ on by default in every Beat This! variant; profile `level_off` keeps the tracker
 - **What it does:** it doubles a tracker tempo under 95 BPM when the music and the tracker both
   count the half-beats. All four conditions must hold:
 
-  | evidence (on the tracker's grid) | threshold | bladee | tier_a_808 sine / limited |
+  | evidence (on the tracker's grid) | threshold | user song 1 | tier_a_808 sine / limited |
   |---|---|---|---|
   | tracker's main tempo | < 95 BPM | 75 | 75 / 75 |
   | Beat This! beat logit at the half-beats, 90th percentile over the song | > −8 | −4.8 | −6.8 / −2.7 |
@@ -201,10 +201,10 @@ and reproduced the train table.
 
 - **The rule's own cost:** one extra band-limited flux envelope, computed only when the tracker
   reads under 95 BPM.
-  - On bladee (160 s of audio, on a machine shared with other tracks), the fit took 8.7–11.4 s
+  - On user song 1 (160 s of audio, on a machine shared with other tracks), the fit took 8.7–11.4 s
     without the rule and 15.5–16.8 s with it.
   - Above 95 BPM the rule costs nothing.
-- **bladee's tempo stage, Beat This! included:** 25.2 s before and 29.8 s after.
+- **user song 1's tempo stage, Beat This! included:** 25.2 s before and 29.8 s after.
 - **Tier A bench wall time:** dominated by the cached separation's recorded time and the
   machine's load (about 16–18). Seconds per audio minute, before (track A, 12be35a) → after:
   tier_a 455 → 504, 808 464 → 410, struct 380 → 436. That is noise in both directions, not a
@@ -212,9 +212,9 @@ and reproduced the train table.
 - **What is recomputed:** the version bump recomputes every cached tempo stage once (Beat This!
   inference and fit) and every stage after it. The separation is reused.
 
-## What changes in a chart: bladee.mp3
+## What changes in a chart: user song 1
 
-`m2m run bladee.mp3` with `level_off` (75 BPM, before) and with the default (150 BPM, after),
+`m2m run user song 1` with `level_off` (75 BPM, before) and with the default (150 BPM, after),
 both from the same separation (work dirs under `shared/cache/track_o/`; charts not copied out of
 `shared/`).
 

@@ -503,7 +503,9 @@ def test_m2m_backends_lists_and_checks_lattice_bass808(tmp_path, monkeypatch, ca
     from m2m.paths import calibration_dir
 
     cal = tmp_path / "calibration"
-    shutil.copytree(calibration_dir(), cal)
+    # contents only: an installed package's calibration is read-only (the Nix store)
+    shutil.copytree(calibration_dir(), cal, copy_function=shutil.copyfile)
+    cal.chmod(0o755)
     monkeypatch.setenv("M2M_CALIBRATION", str(cal))
     rec = json.loads((cal / "lattice.bass808.json").read_text())
 
@@ -512,17 +514,18 @@ def test_m2m_backends_lists_and_checks_lattice_bass808(tmp_path, monkeypatch, ca
     assert sustain.BASS_VERSION in row and sustain.BASS_INFO.license_class in row
     assert f"bias {rec['bias_ms']:+.3f} ms (measured" in row
     assert f"attack-start path {rec['paths']['attack']['bias_ms']:+.3f} ms" in row
-    assert cli.main(["backends", "--check"]) == 0
+    # dsp_only needs no backend environment: the check is the calibration's alone
+    assert cli.main(["backends", "--check", "--profile", "dsp_only"]) == 0
     capsys.readouterr()
 
     (cal / "lattice.bass808.json").write_text(json.dumps({**rec, "version": "0.0.0"}))
-    assert cli.main(["backends", "--check"]) == 1
+    assert cli.main(["backends", "--check", "--profile", "dsp_only"]) == 1
     err = capsys.readouterr().err
     assert "lattice.bass808: timing bias stale" in err and "calibrate_bass808.py" in err
     assert err.count("timing bias") == 1  # the registered backends stay calibrated
 
     (cal / "lattice.bass808.json").unlink()
-    assert cli.main(["backends", "--check"]) == 1
+    assert cli.main(["backends", "--check", "--profile", "dsp_only"]) == 1
     assert "lattice.bass808: timing bias missing" in capsys.readouterr().err
 
 

@@ -9,14 +9,14 @@ the result files behind each one.
 |---|---|---|---|
 | 1 | Will the game or its charts be distributed or sold? | No. The game and its charts are private, for the human's own play. | Non-commercial weights (ADTOF, madmom models, MERT, MuQ, Essentia models) may be used in the default `research` profile. They stay tagged with their licences in provenance. `permissive_only` is still built and benchmarked (acceptance item 3), but it no longer decides the default. Revisit before anything is ever shared. |
 | 2 | Hardware? | CPU only: Intel i7-1260P (16 threads), 15 GB RAM, Intel iGPU, no CUDA. | Every backend must run on CPU. Memory is the constraint on parallel work; heavy inference is serialised (tracks/_COMMON.md, rule 10). |
-| 3 | Own songs? | One so far: `shared/datasets/user_songs/bladee.mp3`, no human chart. | Tier C starts with one song and no reference chart, so `ref_f1_25ms` stays null; judge by audition. Never commit or upload the audio. |
+| 3 | Own songs? | One so far: `shared/datasets/user_songs/<user song 1>`, no human chart. | Tier C starts with one song and no reference chart, so `ref_f1_25ms` stays null; judge by audition. Never commit or upload the audio. |
 | 4 | Genres? | Not answered yet. The first song is cloud rap / electronic. | Treat pop-trained structure labels as a prior only (track R). |
 | 5 | Tiers and densities? | Not answered yet. | Placeholder tiers from tracks/C-selection-and-e2e.md stay. |
 | 6 | Slow attacks: should a note sit at the note's start or at its audible attack? (track T) | The audible attack. | Chart times follow what a player hears. On slow-attack sounds the Tier A truth (the note start) is not the target: `soft_attack` stays ungated, and its offsets (68 to 131 ms after note start on the bowed notes) are the intended behaviour, not an error. Onset refinement toward the attack is correct. A Tier A truth at the audible attack would need a perceptual attack definition; not built. |
 
 ## Tier C notes
 
-### bladee.mp3
+### user song 1
 
 48 kHz stereo MP3, 2:40, embedded cover art (ignored by stage 0). Heavily limited master:
 -7.0 LUFS integrated, true peak +0.7 dBTP (clipped), loudness range 3.8 LU.
@@ -30,16 +30,16 @@ Beat level (human, 2026-12-07): **chart it at 150 BPM**. Track T's `tempo.beat_t
 75 BPM and `dsp_comb` 150, with the same beat 0 (0.356 s); the human chose 150. For this song
 use `--bpm 150` (T's override keeps the detected beat 0 and votes metre and phase) until the
 pipeline has a beat-level preference. Bars are then half as long as on the 75 BPM map that
-track R's `bladee.mp3` boundary check used.
+track R's `user song 1` boundary check used.
 
-Track C's charts of bladee (150 BPM, `bars_selfsim` 0.4.1: 9 sections, 0.3.0 gave 23):
+Track C's charts of user song 1 (150 BPM, `bars_selfsim` 0.4.1: 9 sections, 0.3.0 gave 23):
 easy and normal meet their densities; hard and expert are short of eligible notes (3.2 and 4.0
 notes per second against 5 and 7.5) because only 59 % of the 150 BPM bar lines carry a usable
 event (the kick lands on every other bar line), and the events were drums plus Basic Pitch
 notes. Mapperatorinator chose 150 BPM by itself. Nobody has listened yet: click overlays and
-plots are in `shared/cache/track_c/bladee_*_s041/`.
+plots are in `shared/cache/track_c/user_song_1_*_s041/`.
 
-**Phase 3 (2026-12-08, the version 1 default at ef41e64): `docs/tier_c/bladee.md`.** The
+**Phase 3 (2026-12-08, the version 1 default at ef41e64): `docs/tier_c/user_song_1.md`.** The
 default charts the song from the MP3 alone (75 BPM detected; 150 with `--bpm 150`), finds all
 7 confirmed section boundaries within 0.1 s, and repeats byte for byte. Its kicks are the
 failure: the drum-stem kick refinement (`stem_band`) moves this song's 808 kicks off the beat
@@ -49,13 +49,13 @@ sit on it (0.69 ms, 86 %). Fixed below (version 2 task 1): the default at 1019e3
 Hard and expert reach about 3.1 notes per second against 5 and 7.5 (drums only).
 
 **The human's decision (2026-12-08): keep `modular_drums` as the default and fix its kick
-timing.** Version 2 task 1, given to track S (brief: rebase, find the cause on bladee, a fix a
+timing.** Version 2 task 1, given to track S (brief: rebase, find the cause on user song 1, a fix a
 profile can choose, measured against `modular_drums` on Tier A gates, Tier B drums with paired
-intervals, bladee's distance from the 150 BPM grid, and a synthetic 808 set if feasible). The
+intervals, user song 1's distance from the 150 BPM grid, and a synthetic 808 set if feasible). The
 default switches after review.
 
 **Done (700166c, default switched in 1019e34): the default is now `modular_drums_guard`.**
-Cause (track S): BS-RoFormer puts bladee's 808s in the bass stem; the drum stem's kick band
+Cause (track S): BS-RoFormer puts user song 1's 808s in the bass stem; the drum stem's kick band
 holds only bleed (median 72 dB under the mixture), so `stem_band` timed kicks on noise. Fix:
 the band guard (`timing_band_floor_db: -20`, off by default): a drum hit keeps ADTOF's time
 where the drum stem holds less than -20 dB of the mixture's power in the hit's band around it.
@@ -68,11 +68,11 @@ against `modular_drums` at one commit:
 | tier_a (33), tier_a_struct (6) | identical on every metric; gates pass |
 | Tier B drums, 32 / 26 songs | F1 5/10/20/50 0.673/0.721/0.770/0.793 vs 0.671/0.718/0.768/0.793; p95 14.82 vs 15.58 ms (interval -1.53 to 0.00); kicks identical; toms better; snare p95 +0.08 ms (0 to +0.49) |
 | tier_a_808 (track S's 808 set, 5 songs) | drums F1@5 0.959 vs 0.832, p95 2.96 vs 23.76 ms (`no_separation` 0.963, 2.94) |
-| bladee at 150 BPM | kicks from the grid median 0.69 / p95 3.86 ms (was 5.29 / 22.24); all events p95 7.12 ms (was 17.37; `no_separation` 10.92); off-grid 17 (85; 42); repeat consistency 0.917 (0.769) |
+| user song 1 at 150 BPM | kicks from the grid median 0.69 / p95 3.86 ms (was 5.29 / 22.24); all events p95 7.12 ms (was 17.37; `no_separation` 10.92); off-grid 17 (85; 42); repeat consistency 0.917 (0.769) |
 
 An agreement guard (cap the move) was rejected: on Tier B the helpful moves are 3 to 12 ms,
-the same size as the harmful ones on bladee. The 808 set's tempo gate fails for every profile
-(beat_this reads 75 BPM on the 150 BPM cases, as on bladee: track T's beat-level question),
+the same size as the harmful ones on user song 1. The 808 set's tempo gate fails for every profile
+(beat_this reads 75 BPM on the 150 BPM cases, as on user song 1: track T's beat-level question),
 so it is not used for eligibility. `modular_drums` is kept unchanged under its name, so the
 Phase 2 results keep their meaning.
 
@@ -138,13 +138,13 @@ cases), `tempo.comb` -16.1 ms but unstable (-21.2 ms at 174 BPM, probably a half
 | Track | Merged | What main gained | Status of its recommendation |
 |---|---|---|---|
 | E events | aa99678 | ADTOF, Basic Pitch and DSP onset backends; lattice `refine_rule` and `refine_classes` (defaults unchanged); Tier B from E-GMD (`tier_b_egmd@0.2.0`, per-recording offset correction). | Recommends `adtof_bp_selrefine` (drums ADTOF, notes Basic Pitch, refinement only for hi-hat, cymbal, onset, click, vocal). On the old matching it fails the Tier A gate on notes (clean-case p99 23.1 ms); ADTOF drums alone pass (4.07 ms). Not eligible under rule 1 until E's re-run on 135f62d says otherwise. No permissive drum transcriber exists yet. |
-| T tempo | 9538236 | `tempo.beat_this` (Beat This! beats, piecewise fit, envelope refinement, simple-BPM snap, backbeat-cancelled accent vote for downbeats), DBN and no-refinement challengers, `dsp_comb` (no neural model), override with partial input (`--bpm` alone votes metre and phase), `m2m.tempo_check` for songs without truth, Tier B from BabySlakh (`tier_b_babyslakh@0.2.0`). | Recommends `tempo.beat_this` (profile `t_beat_this`): all 30 gated Tier A items within 1 ms of beat 0, BPM error at most 0.00011, phase and metre right, bias −3.95 ms stable to 0.07 ms across tempos. Passes the Tier A tempo gates. Checkpoint licence unverified (allowed, item 1). On `bladee.mp3` it reads 75 BPM; `dsp_comb` and the comb read 150 with the same beat 0. `dsp_comb` is the permissive variant (octave errors on 2 of 11 cases). Not built: metre per segment (one metre per song), learned timing. |
+| T tempo | 9538236 | `tempo.beat_this` (Beat This! beats, piecewise fit, envelope refinement, simple-BPM snap, backbeat-cancelled accent vote for downbeats), DBN and no-refinement challengers, `dsp_comb` (no neural model), override with partial input (`--bpm` alone votes metre and phase), `m2m.tempo_check` for songs without truth, Tier B from BabySlakh (`tier_b_babyslakh@0.2.0`). | Recommends `tempo.beat_this` (profile `t_beat_this`): all 30 gated Tier A items within 1 ms of beat 0, BPM error at most 0.00011, phase and metre right, bias −3.95 ms stable to 0.07 ms across tempos. Passes the Tier A tempo gates. Checkpoint licence unverified (allowed, item 1). On `user song 1` it reads 75 BPM; `dsp_comb` and the comb read 150 with the same beat 0. `dsp_comb` is the permissive variant (octave errors on 2 of 11 cases). Not built: metre per segment (one metre per song), learned timing. |
 | R structure | b2226bd | `bars_selfsim` 0.3.0 (now the default structure; the Phase 0 one is `bars_phase0`), SongFormer backend, `m2m structsynth`, `structbench`, `structreview`. | Default `bars_selfsim` 0.3.0: on synthetic songs with the true tempo map, 97 to 98% of boundaries on the exact bar line and 98 to 100% of repeated bar pairs. Depends on the tempo map's bars and metre. Labels are display-only. SongFormer kept selectable (non-commercial, 6.4 GB, about 25x slower). |
 
-| S separation | 8a0429c | Separator backends `stems.bs_roformer_sw`, `stems.htdemucs_ft` (audio-separator, own env) and `stems.hpss` (with `emit`); band-aware energy flags (`m2m.stem_flags`); lattice `timing_source` (opt-in, default `None` keeps the current rule) with per-class biases (`calibration/timing_source.json`); `m2m sepeval`, `m2m egmd`; Tier B mixes from E-GMD (`tier_b_egmd_mix@0.1.1`). Stage 1 moved into `Pipeline.run_stems`; its key now includes the flags, so every profile's later stages re-run once. | Recommends `stems.bs_roformer_sw` and `timing_source: stem_band` for drums. With ADTOF's hits on Tier B's real drums, f1 at 5 ms 0.756-0.771 against 0.631 refined on the full mixture (the lattice's current rule): kicks 0.52-0.55 -> 0.77-0.85, snares 0.47 -> 0.69-0.72, p95 16.5-18.9 -> 12.0-12.2 ms; separated stems equal the true drum stem. On Tier A every source lands within 1 ms, so only real drums show it. Cost 6-7.5 min of wall time per audio minute on CPU. Bass timing unsolved (bladee: two separators' bass stems agree on 35 % of onsets). The default profile is not switched yet: that is Phase 2's end-to-end run. |
-| R structure, second merge | fcfdd08 (merge commit, so f7c4a7b and the other result commits stay on main) | `bars_selfsim` 0.4.1 (on bars under 1.75 s it counts in bar pairs when the segmentation shows back-to-back loops); Tier B from the Harmonix Set (32 songs outside SongFormDB-HX, human beats and downbeats) and SALAMI (16 songs); Tier C reference for bladee (`m2m structref`); `structbench --bpm`. | `bars_selfsim` 0.4.1 stays the default. bladee at 150 BPM: boundary F 0.93 with 9 sections (0.47 and 24 sections before 0.4.1), repeat aligned F 0.33 (1.00 on the 75 BPM map). Harmonix with true beats: boundary F 0.60 at the bar line, 0.66 within 3 s (floor 0.29 / 0.41), 1.5x the annotated sections: treat boundaries as places where density may change, not where it must. SongFormer on Tier B: 2 of 48 songs run; the rest waits for a quiet machine (6.4 GB peak). |
+| S separation | 8a0429c | Separator backends `stems.bs_roformer_sw`, `stems.htdemucs_ft` (audio-separator, own env) and `stems.hpss` (with `emit`); band-aware energy flags (`m2m.stem_flags`); lattice `timing_source` (opt-in, default `None` keeps the current rule) with per-class biases (`calibration/timing_source.json`); `m2m sepeval`, `m2m egmd`; Tier B mixes from E-GMD (`tier_b_egmd_mix@0.1.1`). Stage 1 moved into `Pipeline.run_stems`; its key now includes the flags, so every profile's later stages re-run once. | Recommends `stems.bs_roformer_sw` and `timing_source: stem_band` for drums. With ADTOF's hits on Tier B's real drums, f1 at 5 ms 0.756-0.771 against 0.631 refined on the full mixture (the lattice's current rule): kicks 0.52-0.55 -> 0.77-0.85, snares 0.47 -> 0.69-0.72, p95 16.5-18.9 -> 12.0-12.2 ms; separated stems equal the true drum stem. On Tier A every source lands within 1 ms, so only real drums show it. Cost 6-7.5 min of wall time per audio minute on CPU. Bass timing unsolved (user song 1: two separators' bass stems agree on 35 % of onsets). The default profile is not switched yet: that is Phase 2's end-to-end run. |
+| R structure, second merge | fcfdd08 (merge commit, so f7c4a7b and the other result commits stay on main) | `bars_selfsim` 0.4.1 (on bars under 1.75 s it counts in bar pairs when the segmentation shows back-to-back loops); Tier B from the Harmonix Set (32 songs outside SongFormDB-HX, human beats and downbeats) and SALAMI (16 songs); Tier C reference for user song 1 (`m2m structref`); `structbench --bpm`. | `bars_selfsim` 0.4.1 stays the default. user song 1 at 150 BPM: boundary F 0.93 with 9 sections (0.47 and 24 sections before 0.4.1), repeat aligned F 0.33 (1.00 on the 75 BPM map). Harmonix with true beats: boundary F 0.60 at the bar line, 0.66 within 3 s (floor 0.29 / 0.41), 1.5x the annotated sections: treat boundaries as places where density may change, not where it must. SongFormer on Tier B: 2 of 48 songs run; the rest waits for a quiet machine (6.4 GB peak). |
 
-| T tempo, Harmonix follow-up | 0d7aa20 | `scripts/tempo_vs_annotated_beats.py` (beats matched by time); `bench.py`: an item without a `soft` flag counts as not soft (b5e80db; Harmonix has none). Results `shared/results/T/harmonix/tempo_vs_annotated_20261207T212422Z_975683e.json`. | Unchanged: `tempo.beat_this`. On 32 Harmonix songs it and the DBN pick the annotated beat level on 32 (4 songs at 143-154 BPM, 4 at 66-80), `dsp_comb` on 27, so Harmonix does not support a general "prefer the faster level" rule: bladee keeps `--bpm 150` as a per-song override. Beat This! was trained on Harmonix, so level and bar numbers are upper bounds; timing is not affected (refinement uses the onset envelope). Timing: the maps sit +20.4 ms after the annotated beats pooled (IQR +11.4 to +27.1 ms per song), and +6.3 ms after the song's own onsets (IQR 1.4 ms); the per-song spread is the annotators' (r = 0.98 with track R's onset measure). Beats within 5 / 10 / 20 / 50 ms: raw 0.08 / 0.18 / 0.47 / 0.97, one global offset removed 0.38 / 0.64 / 0.87 / 0.99, each song's offset removed 0.88 / 0.94 / 0.97 / 0.99. Bars right on 27 of 32 (DBN 28, `dsp_comb` 10); every miss is a metre the 3-or-4 vote cannot express (6/8, alternating 4+7, one 5-beat bar, a shifted section). Metre per segment (2 to 7 beats) is now the largest measured gap on real songs. |
+| T tempo, Harmonix follow-up | 0d7aa20 | `scripts/tempo_vs_annotated_beats.py` (beats matched by time); `bench.py`: an item without a `soft` flag counts as not soft (b5e80db; Harmonix has none). Results `shared/results/T/harmonix/tempo_vs_annotated_20261207T212422Z_975683e.json`. | Unchanged: `tempo.beat_this`. On 32 Harmonix songs it and the DBN pick the annotated beat level on 32 (4 songs at 143-154 BPM, 4 at 66-80), `dsp_comb` on 27, so Harmonix does not support a general "prefer the faster level" rule: user song 1 keeps `--bpm 150` as a per-song override. Beat This! was trained on Harmonix, so level and bar numbers are upper bounds; timing is not affected (refinement uses the onset envelope). Timing: the maps sit +20.4 ms after the annotated beats pooled (IQR +11.4 to +27.1 ms per song), and +6.3 ms after the song's own onsets (IQR 1.4 ms); the per-song spread is the annotators' (r = 0.98 with track R's onset measure). Beats within 5 / 10 / 20 / 50 ms: raw 0.08 / 0.18 / 0.47 / 0.97, one global offset removed 0.38 / 0.64 / 0.87 / 0.99, each song's offset removed 0.88 / 0.94 / 0.97 / 0.99. Bars right on 27 of 32 (DBN 28, `dsp_comb` 10); every miss is a metre the 3-or-4 vote cannot express (6/8, alternating 4+7, one 5-beat bar, a shifted section). Metre per segment (2 to 7 beats) is now the largest measured gap on real songs. |
 
 | E events, second merge | 38e970b | Profiles `adtof_mix_selrefine`, `permissive_drums_selrefine`, `adtof_dsp_selrefine`; refinement rules `nearest`, `rise`, `centroid` benched on Tier B; report re-measured with the 135f62d matching (result commits mapped in docs/tracks/E.md). | **Events default: `adtof_mix_selrefine`** (ADTOF drums, refinement for hi-hat and cymbal only): Tier A gate p99 4.34 ms on all 33 items (4.17 ms with oracle stems). **Permissive: `permissive_drums_selrefine`** (gate p99 3.77 ms; needs a drum stem). `adtof_dsp_selrefine` is eligible (9.25 ms) but its notes are weak (F@50 0.41, about 6 ms late). Basic Pitch notes fail the gate in every configuration (note p99 15.9-23.5 ms), so `adtof_bp_selrefine` is not eligible and no pitched-note backend is yet. Ruling on rule 2: ranked literally on `timing_p95_ms`, `permissive_drums_selrefine` leads by 1.3 ms, but it detects fewer and easier events (no toms or cymbals, weak snares) and its F@10 interval lies wholly below the default's; p95 over different event sets is not a like-for-like lead, so it does not take the default. It is the events stage of `permissive_only`. Audible attack: E recommends the `rise` rule over `nearest` (Tier B cost at most 0.01 F and 0.4 ms); the profiles still use `nearest` until re-benched. `rise` cannot be combined with S's `timing_source`; Phase 2 benches ADTOF on the drum stem with `stem_band` against this default. |
 
@@ -152,7 +152,7 @@ cases), `tempo.comb` -16.1 ms but unstable (-21.2 ms at 174 BPM, probably a half
 
 The human's answers to track R (2026-12-07):
 
-- **`bladee.mp3` by ear.** Section changes at 0:26, 0:38.8, 0:51.6, 0:58, 1:30, 2:08.4 and
+- **`user song 1` by ear.** Section changes at 0:26, 0:38.8, 0:51.6, 0:58, 1:30, 2:08.4 and
   2:14.8: yes; 2:30.8: not really. 0:00-0:26 and 0:58-1:30 are the same part; so are
   0:38.8-0:51.6 and 2:14.8-2:30.8. The high point is both 1:30-2:08 and 0:00-0:26. Against
   this, `bars_selfsim` 0.3.0 on track T's 75 BPM map has 7 of 8 boundaries right and both
@@ -181,7 +181,7 @@ All but `dsp_only` and `e2e_reference` use structure `bars_selfsim` and selector
 | Merge | Commit | What | Decision |
 |---|---|---|---|
 | T tempo, Phase 2 fix | 54089cb | `tempofit`: the local period also counts intervals of 2 to 4 periods and ignores double detections; a slip check re-indexes a segment one beat off its neighbours' common tempo when that lowers the penalised misfit. `beat_this` 0.4.0, `dsp_comb` 0.3.0, all nine recalibrated (biases unchanged). | Found by the coordinator running `beat_this` on track R's structured songs: on `trap` (constant 145 BPM) the map inserted a 150.3 BPM segment (51.9 to 63.5 s, one beat inserted), so every later bar line was a beat late and the BPM gate failed (5.34). Cause: trap's hi-hat rolls read as double beats, and the local period read a 4-beat gap as 5. After the fix: `tier_a_struct` passes every gate (grid_hit 1.000 at every tolerance, was 0.875 / 0.902 / 0.902 / 0.903); `tier_a` maps identical on all 33 items; Harmonix 26 of 32 maps unchanged, one spurious 93.4 BPM tail removed (0142), level 32 of 32 and bars 27 of 32 as before. |
-| R structure, SongFormer on Tier B | ca99c44 (report only) | SongFormer + bar snap (`songformer_snap`, profile `r_songformer`) and the hybrid on 32 Harmonix songs and 16 SALAMI recordings; peak memory per song (VmHWM, 37 songs). | **Default structure stays `bars_selfsim` 0.4.1 for version 1; SongFormer is the leading candidate for version 2.** On real songs SongFormer leads beyond the interval: Harmonix boundary F within 3 s 0.80 [0.76, 0.85] against 0.66 [0.61, 0.70], label accuracy 0.77 against 0.39, 1.13x the annotated sections against 1.50x; SALAMI 0.62 against 0.48 (second annotator 0.74). It loses on the synthetic structured songs (0.77 against 0.95) and on the human's own annotated song, `bladee.mp3` (4 of 7 confirmed boundaries against 7 of 7; repeat-aligned F 0.20 against 1.00). Not the default yet because peak memory is about 2.69 GiB per audio minute minus 0.5 (13 GiB at 5:20, about 15.6 GiB at 6 minutes, on a 15.3 GiB machine), so `m2m run` on an arbitrary MP3 (acceptance 1) would fail on long songs; and the one Tier C song points the other way. To switch: a length guard that falls back to `bars_selfsim` by duration (deterministic, not by free memory), and a few more of the human's songs annotated by ear. |
+| R structure, SongFormer on Tier B | ca99c44 (report only) | SongFormer + bar snap (`songformer_snap`, profile `r_songformer`) and the hybrid on 32 Harmonix songs and 16 SALAMI recordings; peak memory per song (VmHWM, 37 songs). | **Default structure stays `bars_selfsim` 0.4.1 for version 1; SongFormer is the leading candidate for version 2.** On real songs SongFormer leads beyond the interval: Harmonix boundary F within 3 s 0.80 [0.76, 0.85] against 0.66 [0.61, 0.70], label accuracy 0.77 against 0.39, 1.13x the annotated sections against 1.50x; SALAMI 0.62 against 0.48 (second annotator 0.74). It loses on the synthetic structured songs (0.77 against 0.95) and on the human's own annotated song, `user song 1` (4 of 7 confirmed boundaries against 7 of 7; repeat-aligned F 0.20 against 1.00). Not the default yet because peak memory is about 2.69 GiB per audio minute minus 0.5 (13 GiB at 5:20, about 15.6 GiB at 6 minutes, on a 15.3 GiB machine), so `m2m run` on an arbitrary MP3 (acceptance 1) would fail on long songs; and the one Tier C song points the other way. To switch: a length guard that falls back to `bars_selfsim` by duration (deterministic, not by free memory), and a few more of the human's songs annotated by ear. |
 | S separation, version 2 task 1 | 700166c | Band guard in `m2m.timing_source` and the lattice (`timing_band_floor_db`); profile `modular_drums_guard`; `m2m synth808` and `tier_a_808@0.1.0` (five trap-style songs: clean, saturated, clicky, limited 808s, and a layered control); `scripts/s_band_guard.py`, `scripts/s_compare_classes.py`. | **Default: `modular_drums_guard`** (Phase 3, below). Open (track S): in the layered control, where the drum stem keeps a real kick under an 808, `stem_band` is worse than the detector (kicks within 5 ms 0.81 against 0.92) and the guard does not fire. |
 | S separation, version 2 task 2 | 8e327b5 | Level gate in `m2m.timing_source` and the lattice (`timing_level_gate_db`, off by default); profile `modular_drums_guard_gate`; `scripts/s_level_gate.py`. | **Default: `modular_drums_guard_gate`** (fd3e4f9; "Version 2: the layered kick", below). |
 | E events, version 2 long notes | a41b28e | `m2m.sustain` (lattice key `sustain`, opt-in): a kick that starts a sound in the bass stem carries its measured length; `events_sustain` backends (Basic Pitch, envelope, pYIN voice); five `long_*` profiles; `scripts/track_e/long_notes.py`. | **Winner `long_kick808`** (in the default since cbbd498). |
@@ -356,7 +356,7 @@ biases measured on Tier A still hold. It fires on at most 3 % of separated drum 
 | Tier B cymbals F1@5 | 0.704 | 0.704 (-0.003 to 0: one cymbal in a flagged song) |
 | `layered_130` kicks F1@5, p95 (`no_separation` 0.889, 4.67 ms) | 0.788, 10.95 ms | **0.909, 3.69 ms** |
 | 808 set drums F1@5, p95 | 0.959, 2.96 ms | 0.964, 2.82 ms |
-| bladee at 150 BPM, all events residual p95 / p99 | 7.12 / 17.57 ms | **6.76 / 16.57 ms** (kicks, snares identical) |
+| user song 1 at 150 BPM, all events residual p95 / p99 | 7.12 / 17.57 ms | **6.76 / 16.57 ms** (kicks, snares identical) |
 
 On real kits the gate also fires on the true stems (2.8 % of Tier B kicks, 3.4 % of snares)
 and improves them: there it keeps the maximum on the loud hit, off a quieter onset just before
@@ -380,8 +380,8 @@ B, docs/tracks/C.md "Version 2: long notes" and "Step 2"); the format already ha
 - **Part B, holds.** On true events `replace` (in easy a hold replaces the taps inside it when
   it scores higher) gives the most held time of the single-lane styles with hold precision
   1.00. On E's detected lengths, with easy's minimum at 2 beats, the four sets get 9 easy
-  holds, none right: bladee's 808s are dotted quarters (174 of 239 last 1.5 beats).
-- **The human's decision, by ear** (bladee's easy tier with 3 holds against 144): "the 808s
+  holds, none right: user song 1's 808s are dotted quarters (174 of 239 last 1.5 beats).
+- **The human's decision, by ear** (user song 1's easy tier with 3 holds against 144): "the 808s
   are exactly what the longs are". **Default since cbbd498: `holds_kick808_replace_easy1p5`**
   (modular_drums_guard_gate's drums, E's kick sustain, `replace` with minimum 1.5 / 1.5 / 1 / 1
   beats).
@@ -392,7 +392,7 @@ B, docs/tracks/C.md "Version 2: long notes" and "Step 2"); the format already ha
 | taps against the previous default | identical | identical | 1 tap replaced; pacing 0.933 vs 0.950 | 48.8 vs 48.9 notes per song |
 
 Gates, note precision, subset consistency, repeat consistency and events F1 are unchanged on
-every set. On bladee: easy 144 holds (88 s held), normal 37, hard 46, expert 45, every one a
+every set. On user song 1: easy 144 holds (88 s held), normal 37, hard 46, expert 45, every one a
 kick's 808. **Known error:** where a kick sits over staccato bass (E-GMD, `waltz`) its measured
 length runs past the bass note, so its holds are wrong (E-GMD: 7 easy holds in 32 songs, about
 1 hard hold per song); track E is fixing it. Vocal holds would need a sound-based confidence
@@ -406,9 +406,9 @@ kick, or 20 dB below the 808's peak (the ring-out convention E and C agreed; a
 reasoned choice, not measured). Every hold of the default on the four sets is right at 0.2.0
 (86 holds; 80 of 164 at 0.1.0): E-GMD's wrong holds are gone, the 808 set's easy holds are 24 of
 24 right, and the taps are unchanged on every set. On the 808 set the p95 end error of a
-beat-or-longer 808 falls from 344 to 9 ms. On bladee (150 BPM) the easy tier holds 142 (144
+beat-or-longer 808 falls from 344 to 9 ms. On user song 1 (150 BPM) the easy tier holds 142 (144
 before): two holds go where the 808 changes note without a kick, and the outro's 5-beat hold
-(four retriggered 808s) becomes 1.5 beats (docs/tier_c/bladee.md). Open: trap's 2-beat 808s
+(four retriggered 808s) becomes 1.5 beats (docs/tier_c/user_song_1.md). Open: trap's 2-beat 808s
 measure 1 beat when a second kick falls inside, and whether a hold may run through a heard kick
 is for the ear (E's `next_hit_needs_onset`, off, would need its own benchmark).
 
@@ -455,9 +455,9 @@ tables in docs/tracks/SPLIT/tables.md, research with sources in docs/tracks/SPLI
 
 - **Shipped: `--profile split`** (split_v1 0.6.1, 56f94de). `split_bp_attack_mixed` without
   "other": drums, bass, guitar, piano and vocals, each skipped when its stems are flagged empty
-  (bladee: drums, bass, vocals). Basic Pitch's events are `split_only`: the lattice builds them
+  (user song 1: drums, bass, vocals). Basic Pitch's events are `split_only`: the lattice builds them
   as a second layer, so the file's whole-song charts and the default's events are the default
-  profile's byte for byte (bladee, Tier A, the 808 set; checked by the coordinator on bladee).
+  profile's byte for byte (user song 1, Tier A, the 808 set; checked by the coordinator on user song 1).
   The whole-song gate passes again (p99 2.17 / 2.54 ms). Drums and bass pass the per-instrument
   gate; guitar, piano and vocals ship ungated.
 - **The default writes split charts** (the human: "yes", 2026-12-10; track C, 9f1d958..5ab6968).
@@ -479,14 +479,14 @@ tables in docs/tracks/SPLIT/tables.md, research with sources in docs/tracks/SPLI
   the 808 set gets a bass chart (F1@10 0.757, p95 1.1 ms, pitch exact on 219 of 220, every bass
   hold right); trap's right bass holds 34 -> 52 of 80. Cost: Slakh's long non-808 bass notes
   are held a little less in easy and normal (right holds 68 -> 62 and 106 -> 96; wrong ones
-  16 -> 13 each), where a kick's bleed into the bass stem cuts a note. Bladee's bass chart: 63 /
+  16 -> 13 each), where a kick's bleed into the bass stem cuts a note. User song 1's bass chart: 63 /
   107 / 160 / 228 notes (19 / 22 / 33 / 51 before), holding 135 of the default's 142 easy 808s in
   expert. Open: unmerged notes carry the kick's confidence (19 % of the 808 set's fall under the
   0.5 floor); the 808 set both calibrates and evaluates the two biases. `m2m backends --check`
   covers `lattice.bass808` (7eb309e).
 - **Holds in split charts.** Every split profile extends the default (808 lengths, holds
   from 1.5 beats in easy). The drums' easy tier takes the default's easy target (1.5 per
-  second), so it holds the default's easy 808s: 142 of 142 on bladee, all of them on Tier A and
+  second), so it holds the default's easy 808s: 142 of 142 on user song 1, all of them on Tier A and
   the 808 set, 87 of 91 on Slakh (one separated song keeps 2 of 6). Pinning normal at 3.0 as
   well would keep those 4, but brings normal within 5 % of expert on 9 of 20 songs (2 now);
   not done. Bass 808s: the next bullet.
@@ -501,13 +501,13 @@ try to double/half it." Beat-level detection is not changed; the user chooses.
   multiply the detected tempo map's beat positions by 2 or 1/2. Anchor samples are kept, so
   no time is created or moved; the numerator stays (bars halve or double in time, bar lines
   on beat 0's). The separation and the tempo stage are reused; events onwards recompute
-  (34 s on bladee.mp3). On bladee, `--double-tempo` gives the same chart as `--bpm 150`.
+  (34 s on user song 1). On user song 1, `--double-tempo` gives the same chart as `--bpm 150`.
   `--bpm` and `--tempo-map` remain for any other tempo.
 - `m2m run` prints the tempo on every run, and a beat-level warning naming both flags (with
   the BPM each gives) when the tempo confidence is under 0.5 or the tempo is under 90 or over
   180 BPM. Measured on all 87 songs with a true tempo that beat_this has run on (tier_a,
-  tier_a_struct, tier_a_808, tier_b_egmd_mix, Harmonix, bladee): 3 are at the wrong level
-  (tier_a_808 sine_150 and limited_150, bladee; all 150 read as 75).
+  tier_a_struct, tier_a_808, tier_b_egmd_mix, Harmonix, user song 1): 3 are at the wrong level
+  (tier_a_808 sine_150 and limited_150, user song 1; all 150 read as 75).
 
 | Warning when | Wrong level caught | False alarms (84 at the right level) | Harmonix false alarms (32) |
 |---|---|---|---|
@@ -536,7 +536,7 @@ docs/tracks/G.md; format docs/formats/m2m-beatmap.md, guide docs/formats/m2m-bea
   rational beat beside each note. This is the only quantisation (invariant 4): over 123,299
   exported times the largest error is 0.500 ms, 100 % within 5/10/20/50 ms.
 - **Drum-piece maps filter the kit map** (variant A). Against per-piece selection (B): A
-  partitions the kit map and keeps every hold; B lost bladee's snare and kept 49 of its 142 easy
+  partitions the kit map and keeps every hold; B lost user song 1's snare and kept 49 of its 142 easy
   808 holds, and 9 to 13 % of its notes were outside the same tier's kit map. B is a selection,
   so it would need canonical piece charts: G's contract diff
   (docs/tracks/G/piece-charts-contract.diff) is not applied.
@@ -575,11 +575,11 @@ kicks inside them") and docs/tracks/C.md ("Version 2: taps inside a long note").
   Density floors and refill lost (density error and hold precision worse). The charts of before
   stay selectable: `split_no_absorb`, `holds_kick808_replace_easy1p5`; the whole-song-only
   profile without Basic Pitch is now `holds_kick808_absorb`.
-- **Bladee (150 BPM):** the whole-song charts and every chart but drums are unchanged; drums
+- **User song 1 (150 BPM):** the whole-song charts and every chart but drums are unchanged; drums
   normal / hard / expert hold 160 / 178 / 178 (99 / 63 / 44 before), every new hold a kick tap
   that now holds its 808 for 1 to 1.5 beats. Selection is repeatable across Python hash seeds.
 - **Open:** 6 of trap's 24 tied sounds are still cut at 1.5 beats by the shape-change rule at
-  the join (E); 121 of bladee's 202 kick-ended 808s end at a same-pitch kick, which E reads as
+  the join (E); 121 of user song 1's 202 kick-ended 808s end at a same-pitch kick, which E reads as
   re-struck 808s (the human's ear can confirm).
 
 ## Version 2: larger split benchmarks (2026-12-10)
@@ -628,7 +628,7 @@ The human: "yes" to full-rate Slakh and RWC-P. Track SPLIT, docs/tracks/SPLIT.md
 ## Version 2: the human's game design (2026-12-10)
 
 Answers to the coordinator's questions, with listening clips in
-`shared/cache/ear_check/2026-12-10/` (bladee's bass stem; RWC_P037, a live band, drums expert).
+`shared/cache/ear_check/2026-12-10/` (user song 1's bass stem; RWC_P037, a live band, drums expert).
 
 - **Play: band and single player are both first-class** ("band but also singles as well. they
   are both first class"). Several players each take a part at once, each at their own tier, so
@@ -637,7 +637,7 @@ Answers to the coordinator's questions, with listening clips in
 - **Vocals: the player picks the input**, a microphone (pitch and timing judged, so the vocal
   map needs pitch lines and phrases) or buttons (lane notes, as now). Both are needed.
 - **Tiers: four, a wider spread, the same steps for every part.** Easy about 1 note per second,
-  expert every note one can hear, hard clearly between. (On bladee today whole-song hard and
+  expert every note one can hear, hard clearly between. (On user song 1 today whole-song hard and
   expert differ by 4 notes.)
 - **Long notes: the release is judged loosely** (about 100 ms or a fraction of a beat). Ends
   need a benchmark at loose tolerances beside the 5/10/20/50 ms report.
@@ -693,7 +693,7 @@ B f8d13f3 (conflict in `splitmetrics.LOOSE_SOURCES`: the union). check.sh: 415 t
     truth goes from 0.154/0.260/0.357/0.441 to 0.483/0.521/0.548/0.571. It ties
     `vocal_voicing` on both keys and wins on cost.
   - **The old vocals stay selectable** as `split_vocal_fluxpair`.
-  - **Bladee (150 BPM):** vocals expert 716 to 606 notes. Bass notes move a little, because
+  - **User song 1 (150 BPM):** vocals expert 716 to 606 notes. Bass notes move a little, because
     vocal events also feed the lattice's bar-feel vote and the selector's song span (V's 8.2;
     fixing those couplings is open). Drums and the whole-song charts are unchanged.
   - **No vocal gate yet:** a p99 under 12 ms would exclude every variant.
@@ -705,7 +705,7 @@ B f8d13f3 (conflict in `splitmetrics.LOOSE_SOURCES`: the union). check.sh: 415 t
       `perceptual_attack` (vowel onset).
 - **Drum lengths (track E; docs/tracks/E.md, "Version 2").**
   - **Kick lengths only from an 808** (`m2m.sustain` 0.4.0, default).
-    - What it keeps: 227/227 on the 808 set and 239/239 on bladee.
+    - What it keeps: 227/227 on the 808 set and 239/239 on user song 1.
     - What it drops: Slakh electric bass 42 of 2,665 kept, RWC-P live bass guitar 12 of 746.
     - RWC_P037's 2.26 s kick hold is gone.
     - Synth basses fail the test like bass guitars. Whether they should hold is open for the
@@ -756,9 +756,9 @@ Clips: `shared/cache/ear_check/2026-12-11/` (whole_song_rule/, crash_long_notes/
 12 s windows where track C's four rules differ most; the drum clips are expert drums in split mode.
 
 - **Whole-song rule ("most significant").** The human chose a different rule for each song:
-  - bladee (trap): `pulse_changes`;
+  - user song 1 (trap): `pulse_changes`;
   - RWC_P037 (live band with a singer): `layered`;
-  - Highway to Hell (track B's rock render, no vocal): "mix of 1 and 3", that is `layered`
+  - User song 2 (track B's rock render, no vocal): "mix of 1 and 3", that is `layered`
     and `pulse_changes` together.
 
   Neither `prominent` nor `melody` was picked. The next step is track C's: one rule that
@@ -1337,7 +1337,7 @@ Track O (docs/tracks/O.md) makes the tempo stage choose the beat level: `tempo.b
   - Tier A: every gate holds, and `tier_a_808` goes from fail to pass (6 → 10 items).
   - Tier H train: 5 fixed and 0 broken.
   - Tier B mixes: 2 fixed and 1 broken.
-  - bladee's charts equal the old `--double-tempo`'s.
+  - user song 1's charts equal the old `--double-tempo`'s.
   - The known weakness: solo voice. Sibilance reads as hats, and 2 of 40 a cappella items
     break.
 
@@ -1371,7 +1371,7 @@ So `tempo.beat_this` 0.5.0 (`m2m.tempofit` step 4b) is in the default:
 - A song read under 95 BPM is doubled when the tracker's half-beats and the hats agree.
   `m2m run` says so and points to `--half-tempo`.
 - `tier_a_808` now passes every Tier A gate, so every Tier A set passes for the default.
-- The user's `bladee.mp3` is charted at 150 BPM, as `--double-tempo` gave before.
+- The user's `user song 1` is charted at 150 BPM, as `--double-tempo` gave before.
 - The profile `level_off` keeps the tracker's level.
 - The version bump recomputes each cached tempo stage, and the stages after it, once.
   Separation is reused.

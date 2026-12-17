@@ -61,7 +61,7 @@ def phrase_scale(bars: st.Bars, sr: int, params: dict) -> int:
     """Bars per phrase unit to try: 2 when the median bar is shorter than short_bar_s.
 
     The novelty kernels, the length prior and min_bars were set for bars of about 2 s.
-    On a map at a fast beat level (bladee.mp3 at 150 BPM: 1.6 s bars) the 4-bar loops
+    On a map at a fast beat level (user song 1 at 150 BPM: 1.6 s bars) the 4-bar loops
     inside a section then looked like sections. With 2 the kernels widen and the prior
     counts in bar pairs; boundaries stay on any bar line (an odd one pays the odd-length
     prior), so a phrase that starts on an odd bar is still found. BarsSelfSim.segment
@@ -80,7 +80,7 @@ def loop_runs(a: dict, cuts: list[int], params: dict) -> int:
     """Adjacent segments in the same repeat cluster: a section cut into copies of itself.
 
     Short bars alone do not mean long phrases: Tier A's song_34 (1.3 s bars) has real
-    4-bar sections, which alternate A B A B. Bladee at 150 BPM cut every 4-bar loop, and
+    4-bar sections, which alternate A B A B. User song 1 at 150 BPM cut every 4-bar loop, and
     the loops of one section cluster together, so its segments repeat back to back.
     """
     segs = [(cuts[i], cuts[i + 1]) for i in range(len(cuts) - 1)]

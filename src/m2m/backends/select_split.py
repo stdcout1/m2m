@@ -26,7 +26,7 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
    target (heuristic_v1's DEFAULT_TIERS, 1.5 per second; 0.6.0): the drums chart is the
    default's whole-song chart's material, its easy tier then mostly the default's easy
    positions, and the 808s the default holds in easy are held there too (rule 5). A busy
-   part (from 6 positions per second) keeps its relative ladder; a sparse one (bladee's
+   part (from 6 positions per second) keeps its relative ladder; a sparse one (user song 1's
    drums, 3.1) gets the default's easy and its harder tiers spread above it.
 3. Positions per tier: heuristic_v1 with those targets on the instrument's events alone
    (phrases, intensity pacing, repeats, strict subset tiers; one stem, so no layer switching).

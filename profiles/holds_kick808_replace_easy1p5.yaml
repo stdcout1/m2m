@@ -1,7 +1,7 @@
 # The default's long notes since 2026-12-09 (docs/DECISIONS.md, "Version 2: long notes"): the
 # human chose the 808s by ear ("the 808s are exactly what the longs are"). holds_kick808_replace
 # with easy's minimum hold length at 1.5 beats, the length of a dotted-quarter 808 (174 of
-# bladee's 239 measured kick lengths at 150 BPM). Made after seeing the results as a
+# user song 1's 239 measured kick lengths at 150 BPM). Made after seeing the results as a
 # diagnostic (docs/tracks/C.md, "Step 2"), then chosen by the human.
 name: holds_kick808_replace_easy1p5
 extends: holds_kick808_replace

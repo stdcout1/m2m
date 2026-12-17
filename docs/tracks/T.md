@@ -304,7 +304,7 @@ Soft (ungated) items: 1; all-item rates per variant:
   - Without the accent, the bar phase is right on only 15 of 30 Tier A items: the click
     tracks, whose model downbeat falls one beat late. It changes nothing on BabySlakh.
 
-### Tier C (bladee.mp3, no truth): `m2m.tempo_check`
+### Tier C (user song 1, no truth): `m2m.tempo_check`
 
 These runs are not result files. They use `m2m run` and the fingerprint at commit `44684cd`;
 the audio stays in `shared/`.
@@ -498,14 +498,14 @@ sets, and the default checkpoint `final0` is trained on everything except GTZAN.
 
 - **Beat This! matches the annotators across the whole range.** That includes the 4 songs
   annotated at 143 to 154 BPM and the 4 at 65.7 to 80 BPM.
-- **No support for a general level rule for bladee.** Nothing here backs a rule such as
-  "prefer the faster level near 150 BPM" (bladee: Beat This! said 75, the human chose
+- **No support for a general level rule for user song 1.** Nothing here backs a rule such as
+  "prefer the faster level near 150 BPM" (user song 1: Beat This! said 75, the human chose
   150): the model already agrees with the annotators at both ends.
   - The agreement may be learned from these very annotations.
-  - Bladee stays a per-song decision: `--bpm 150`.
+  - User song 1 stays a per-song decision: `--bpm 150`.
 - **The octave cross-check would be a warning, not a switch.** The check proposed above
   (warn when `dsp_comb` and Beat This! pick different levels) fires on 5 of these 32 songs,
-  where Beat This! is right, and it fires on bladee.
+  where Beat This! is right, and it fires on user song 1.
 
 ### Timing at the annotated level
 
@@ -606,7 +606,7 @@ No: `beat_this` stays the default.
 - **Two priorities change.**
   1. **Metre per segment, with 2 to 7 beats per bar,** is now the largest measured tempo
      gap on real songs (5 of 32). It was a BabySlakh-only issue before.
-  2. **Beat level:** keep the override for bladee and add no level rule. Add the
+  2. **Beat level:** keep the override for user song 1 and add no level rule. Add the
      `dsp_comb` disagreement as a warning.
 - **The level and bar results for Beat This! are upper bounds** (training data). An unseen
   test needs GTZAN, its held-out set, or new annotations.

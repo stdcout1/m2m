@@ -21,13 +21,13 @@ Status, 2026-12-16. Brief: `tracks/A-acceptance.md`.
 
 | # | Item | Verdict | Evidence |
 |---|---|---|---|
-| 1 | `m2m run` on an arbitrary MP3, no other input: 3 files, `--strict` | **pass** | bladee (now 150 BPM) and SALAMI 1358 |
+| 1 | `m2m run` on an arbitrary MP3, no other input: 3 files, `--strict` | **pass** | user song 1 (now 150 BPM) and SALAMI 1358 |
 | 2 | Every Tier A gate, default | **pass** (before: `tier_a_808` failed on tempo) | all four sets; per-instrument gate at every tier |
 | 3 | Tier B at 5/10/20/50 ms: default, `no_separation`, `dsp_only`, `permissive_only` | **pass, gaps stated** | 11 event sets and Harmonix, 4 profiles each, all at `a7f548d`; 3 sets on true stems for the default |
 | 4 | T, S, E: two or more variants, result files, recommendations | **pass** | all 93 cited result files exist |
 | 5 | DECISIONS: separation, winners, end to end | **conclusions hold; numbers and winners table stale** | proposal P1 |
 | 6 | `m2m audition`, any tier; a package map | **pass** | every isolated click on its note's sample |
-| 7 | Second run byte-identical but for a timestamp | **pass** | bladee and SALAMI, at both commits |
+| 7 | Second run byte-identical but for a timestamp | **pass** | user song 1 and SALAMI, at both commits |
 | 8 | Licences in provenance; `permissive_only`; `backends --check` | **pass, gap stated** | below; proposals P4, P5 |
 | 9 | `scripts/check.sh` on main | **pass** | rc 0 at `a7f548d`: 854 passed, 2 skipped (by design) |
 
@@ -65,12 +65,12 @@ with rc 0. Outputs are in `shared/cache/track_a/out_*`; the audio stays in `shar
 
 | Song | Work dir | Wall | Tempo | Charts |
 |---|---|---|---|---|
-| `user_songs/bladee.mp3` (2:40) | separation cached (phase 3, 2026-12-08) | 112 s | **150 BPM**: "twice the tracker's 75 (beat level rule) … rerun with `--half-tempo`" (before: 75 BPM) | 4 whole-song tiers; drums, bass, vocals × 4; guitar and piano skipped (no usable energy) |
+| `user_songs/<user song 1>` (2:40) | separation cached (phase 3, 2026-12-08) | 112 s | **150 BPM**: "twice the tracker's 75 (beat level rule) … rerun with `--half-tempo`" (before: 75 BPM) | 4 whole-song tiers; drums, bass, vocals × 4; guitar and piano skipped (no usable energy) |
 | `tier_b_salami/1358/source.mp3` (2:38, live) | empty (at `12be35a`); its stems reused at `a7f548d` | 68 min (the separation, under load); 127 s | 94.7 BPM, per-bar map (62 segments), confidence 0.24, beat-level warning | 4 whole-song tiers; drums, bass, guitar, vocals × 4 |
 
 - SALAMI's map is anchored per bar, and O's rule only acts on a piecewise-constant fit. Its
   `tempo_map`, events and charts at `a7f548d` equal those at `12be35a` exactly.
-- bladee at 150 BPM gets denser easy tiers, because the beat-level grid now has twice the
+- user song 1 at 150 BPM gets denser easy tiers, because the beat-level grid now has twice the
   positions: whole-song hard 734 → 893 notes, `drums.kick.easy` 111 → 208.
 
 ## 2. Tier A gates, default
@@ -335,7 +335,7 @@ items as Phase 2. The default's results are identical at both commits
 
 ## 6. `m2m audition`
 
-Rendered from bladee's run at `a7f548d` and from its exported package (`m2m export`, format
+Rendered from user song 1's run at `a7f548d` and from its exported package (`m2m export`, format
 1.1); every command returned rc 0. To check the clicks:
 - each render was made again with `--mode split --no-holds`, where the right channel holds only
   the clicks;
@@ -360,11 +360,11 @@ Each song was run twice into separate `--work` and `--out` dirs, and the two wer
 | Commit | Song | Runs | Result |
 |---|---|---|---|
 | `12be35a` | SALAMI 1358 | from an empty work dir; again with `--force` | only `provenance.created_utc` differs |
-| `12be35a` | bladee | phase 3's cached stems; `--force` from an empty dir | only `provenance.created_utc` differs |
-| `a7f548d` | bladee, SALAMI | each from the two dirs above (separations made independently, tempo onward recomputed) | only `provenance.created_utc` differs |
+| `12be35a` | user song 1 | phase 3's cached stems; `--force` from an empty dir | only `provenance.created_utc` differs |
+| `a7f548d` | user song 1, SALAMI | each from the two dirs above (separations made independently, tempo onward recomputed) | only `provenance.created_utc` differs |
 
 - **Same at every stage:** the key and every output byte, including the six stem FLACs.
-  bladee's forced separation on 2026-12-16 reproduces phase 3's of 2026-12-08 byte for byte.
+  user song 1's forced separation on 2026-12-16 reproduces phase 3's of 2026-12-08 byte for byte.
 - **The only differing files are bookkeeping, and no chart reads them:**
   - `separation.json` and `stems.json` hold the separator's timing record (wall seconds, peak
     RSS);
@@ -375,7 +375,7 @@ Each song was run twice into separate `--work` and `--out` dirs, and the two wer
 
 - **`m2m backends --check`:** rc 0 at `a7f548d`, "40 timing backends calibrated for their
   current versions".
-- **bladee's `provenance.models`:** 13 entries, each with a licence.
+- **user song 1's `provenance.models`:** 13 entries, each with a licence.
 
   | Licence | Components |
   |---|---|

@@ -1,6 +1,6 @@
 {
   "format": "m2m-beatmap",
-  "format_version": "1.1.0",
+  "format_version": "1.2.0",
   "document": "manifest",
   "song": {
     "title": "m2m-chart example",
@@ -73,7 +73,7 @@
     {
       "id": "full.easy",
       "file": "maps/full.easy.json",
-      "sha256": "b986a8b278d6106cdef8ab2942f5d67732bea67427244c45d8f17e9973a14772",
+      "sha256": "ef97fd05387e946846f870ef92d07ec464f8c5fe64be526489c6ab2ae868e64b",
       "part": "full",
       "piece": null,
       "tier": "easy",
@@ -93,7 +93,7 @@
     {
       "id": "full.hard",
       "file": "maps/full.hard.json",
-      "sha256": "1be046dbb14f13a37c1927f61963073155eea79b6ff96276ed27f90a0ef3fb85",
+      "sha256": "1a2bed1acee6d33228691f57cb0f8203080464eeab444212c7c0e0a27e901b12",
       "part": "full",
       "piece": null,
       "tier": "hard",
@@ -118,9 +118,9 @@
   "pitch": [],
   "stems": [],
   "files": [
-    {"file": "song.json", "sha256": "3871c1e6354d94fb3aa3d15ae3d00c3e81543db767e44641b0548d573d609e7f", "bytes": 7448},
-    {"file": "maps/full.easy.json", "sha256": "b986a8b278d6106cdef8ab2942f5d67732bea67427244c45d8f17e9973a14772", "bytes": 1550},
-    {"file": "maps/full.hard.json", "sha256": "1be046dbb14f13a37c1927f61963073155eea79b6ff96276ed27f90a0ef3fb85", "bytes": 2393}
+    {"file": "song.json", "sha256": "758c0a43f0994d997f2ca551159b7aed0ff7669d869200942ef5f32ab428af2c", "bytes": 7448},
+    {"file": "maps/full.easy.json", "sha256": "ef97fd05387e946846f870ef92d07ec464f8c5fe64be526489c6ab2ae868e64b", "bytes": 1550},
+    {"file": "maps/full.hard.json", "sha256": "1a2bed1acee6d33228691f57cb0f8203080464eeab444212c7c0e0a27e901b12", "bytes": 2393}
   ],
   "provenance": {
     "canonical_chart": {
@@ -168,7 +168,7 @@
     },
     "exporter": {
       "name": "m2m.beatmap",
-      "version": "1.1.0"
+      "version": "1.2.0"
     }
   },
   "warnings": []

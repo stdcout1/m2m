@@ -691,7 +691,7 @@ human's shortlist recordings into a Tier B set when they arrive in
   and decodes each with stage 0.
 - Each accepted song gets `truth.aligned_midi` events (loose) and a tempo map anchored on
   every MIDI beat. A refused song gets case.json with the reasons.
-- The builder ran end to end on a stand-in (a warped render of Highway to Hell):
+- The builder ran end to end on a stand-in (a warped render of user song 2):
   `local_corr_share` 0.995, 2,781 events, and its truth validates.
 
 ## 6. Proposed contract diffs (`bench/BENCHMARK.md`; for the coordinator on main)
@@ -1174,11 +1174,11 @@ They are in `shared/datasets/tier_b_rock_whole/` (301 MB), laid out like Tier A.
 
 | id | artist | title | length | SoundFont | truth events per part | tight / all | LMD-matched |
 |---|---|---|---|---|---|---|---|
-| `5638e191461f` | AC/DC | Highway to Hell | 187 s | GeneralUser GS | bass 219, drums 451, guitar 1,782, other 329 | 2,329 / 2,781 | yes |
+| `5638e191461f` | — | user song 2 | 187 s | GeneralUser GS | bass 219, drums 451, guitar 1,782, other 329 | 2,329 / 2,781 | yes |
 | `4f26469a547f` | Aerosmith | Walk This Way | 199 s | FluidR3 GM | bass 1,648, drums 1,248, guitar 2,078 | 4,649 / 4,974 | no |
 | `eaa5802b0cf6` | Creedence Clearwater Revival | Proud Mary | 200 s | GeneralUser GS | bass 795, drums 1,537, guitar 6,403, piano 1,080, other 821 | 10,516 / 10,636 | no |
 | `d245dc86a385` | Creedence Clearwater Revival | Fortunate Son | 133 s | GeneralUser GS | bass 426, drums 1,164, guitar 1,086, other 1,038 | 3,714 / 3,714 | no |
-| `d14a7883c655` | Pink Floyd | Another Brick in the Wall (Part 2) | 223 s | FluidR3 GM | bass 237, drums 1,459, guitar 1,863, other 185 | 3,671 / 3,744 | yes |
+| `d14a7883c655` | — | user song 3 | 223 s | FluidR3 GM | bass 237, drums 1,459, guitar 1,863, other 185 | 3,671 / 3,744 | yes |
 
 Each song holds:
 - `mix.flac`;

@@ -116,7 +116,7 @@ class Backend(ABC):
         return sorted(files)
 
     def code_sha256(self) -> str:
-        return sha256_bytes(b"".join(p.read_bytes() for p in self.code_files()))
+        return sha256_bytes(b"".join(p.read_bytes() for p in package_order(self.code_files())))
 
     def provenance(self, bias_samples: int | None) -> dict:
         record = {
@@ -135,6 +135,27 @@ class Backend(ABC):
         """Backends this one runs whose model ids its output names (a whole-song chart's
         `selector`): the pipeline records them in provenance.models too."""
         return []
+
+
+def package_order(files) -> list[Path]:
+    """Source files in a fixed order for a code hash: by their path inside the m2m package, with
+    symbolic links resolved. In a checkout every file is under src/m2m, so this is the order of
+    their absolute paths and no cache key moves. An installed package's environment links each
+    module into the store, and some paths reach the hash resolved (a runner) and some not (a
+    module's __file__): ordered by absolute path they would sort by store hashes, and the key
+    would differ between a checkout and an install, and between two builds."""
+    import m2m
+
+    root = Path(m2m.__file__).resolve().parent
+
+    def key(path: Path) -> tuple:
+        real = Path(path).resolve()
+        try:
+            return (0, real.relative_to(root))
+        except ValueError:  # not in the package: after it, by absolute path
+            return (1, real)
+
+    return sorted(files, key=key)
 
 
 class StemsBackend(Backend):

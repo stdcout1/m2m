@@ -1,15 +1,15 @@
 """Track S: the band guard's evidence (docs/tracks/S.md, "Kick timing on 808s").
 
 For every work item with BS-RoFormer stems and ADTOF-on-the-mixture candidates (the cached
-stages of `m2m bench --keep-work`, and bladee.mp3's run with `--bpm 150`):
+stages of `m2m bench --keep-work`, and user song 1's run with `--bpm 150`; m2m.user_songs):
 
 1. where each drum hit's band is: the drum stem's power in the hit's band (BANDS_HZ)
    relative to the mixture's, within +-30 ms of the detector time
-   (m2m.timing_source.band_rel_db), per dataset and class; for bladee also every stem's
+   (m2m.timing_source.band_rel_db), per dataset and class; for user song 1 also every stem's
    kick band around the kicks (which stem holds the 808);
 2. what stem_band does to the hits the guard would catch and to the others: the error of
    the detector's time and of stem_band's against the nearest truth event of the same class
-   (synthetic sets, Tier B) or the nearest 16th of the 150 BPM grid (bladee), for hits with
+   (synthetic sets, Tier B) or the nearest 16th of the 150 BPM grid (user song 1), for hits with
    a target within 50 ms. A proxy: not one-to-one matching (scripts/phase2_compare.py
    scores the profiles);
 3. for kicks, the agreement guard the coordinator suggested (keep the detector's time when
@@ -30,6 +30,7 @@ from pathlib import Path
 import numpy as np
 
 from m2m import timing_source as ts
+from m2m import user_songs
 from m2m.audio import read_pcm16
 from m2m.jsonio import read_json, read_jsonl
 from m2m.paths import shared_dir
@@ -38,6 +39,7 @@ from m2m.sepeval import write_diagnostic
 from m2m.timebase import TempoMap
 
 STEMS_KEY = "bs_roformer_sw"
+USER_SONG = "user_song_1"
 WORKS = ("cache/phase2/work", "cache/phase3/work")
 AGREE_MS = (3, 5, 8, 12)
 
@@ -48,8 +50,9 @@ def mono(p: Path) -> tuple[np.ndarray, int]:
 
 
 def group_of(source: str) -> str:
+    if user_songs.key_of(source) == USER_SONG:
+        return USER_SONG
     for key, name in (
-        ("user_songs/bladee", "bladee"),
         ("tier_b_egmd_mix", "tier_b"),
         ("tier_a_struct", "tier_a_struct"),
         ("tier_a_808", "tier_a_808"),
@@ -93,7 +96,7 @@ def main() -> int:
             mb = ts.EnvelopeBank(mix, sr, cfg)
             db = ts.EnvelopeBank(mono(stem_dir / "drums.flac")[0], sr, cfg)
             radius = cfg["window_ms"] * sr / 1000.0
-            if g == "bladee":
+            if g == USER_SONG:
                 tm = TempoMap(read_json(d / "20_tempo" / "override" / "tempo_map.json")["anchors"])
 
                 def err(x, cls, tm=tm, sr=sr):
@@ -125,7 +128,7 @@ def main() -> int:
                 band = ts.BANDS_HZ.get(ts.band_key("drums", cls))
                 r = ts.band_rel_db(db, mb, band, s, radius)
                 rel[(g, cls)].append(r)
-                if g == "bladee" and cls == "kick":
+                if g == USER_SONG and cls == "kick":
                     kick_band = ts.BANDS_HZ["kick"]
                     for name, bank in others.items():
                         placement[name].append(ts.band_rel_db(bank, mb, kick_band, s, radius))
@@ -145,7 +148,7 @@ def main() -> int:
         "floor_db": a.floor,
         "n_items": dict(n_items),
         "band_rel_db": {},
-        "bladee_kick_band_by_stem_db": {},
+        "user_song_1_kick_band_by_stem_db": {},
         "errors": {},
         "kick_guards": {},
     }
@@ -171,11 +174,12 @@ def main() -> int:
             f"{row['max']:.1f} | {row['under_floor']:.3f} |"
         )
     print(
-        "\nbladee: each RoFormer stem's kick band (20-250 Hz) around the kicks vs the mixture, dB"
+        "\nuser song 1: each RoFormer stem's kick band (20-250 Hz) around the kicks vs the "
+        "mixture, dB"
     )
     for name, v in sorted(placement.items()):
         v = np.array(v)
-        doc["bladee_kick_band_by_stem_db"][name] = {
+        doc["user_song_1_kick_band_by_stem_db"][name] = {
             "median": pct(v, 50),
             "p10": pct(v, 10),
             "p90": pct(v, 90),

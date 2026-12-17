@@ -24,7 +24,7 @@ bias-corrected times.
 
 **Band guard** (`band_floor_db`, off by default). A separator can leave an instrument out of
 the stem that names it: in 808-heavy songs the kick's sub-bass goes to the bass stem, and on
-bladee.mp3 the drum stem's kick band holds bleed 27 to 93 dB under the mixture's
+user song 1 the drum stem's kick band holds bleed 27 to 93 dB under the mixture's
 (docs/tracks/S.md, "Version 2: kick timing on 808s"). The envelope maximum of an empty band
 is noise, so `stem` and `stem_band` first compare the stem's power in the event's band with
 the mixture's, in the refinement window around the detector time; below `band_floor_db` the
