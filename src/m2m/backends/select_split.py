@@ -120,11 +120,13 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
      `off_grid` charts it at its measured time) cannot join the whole-song pool, which takes
      on-grid events only; with this setting it joins through its most confident on-grid
      member, so the group's onset is not lost to the whole song (C30: a guitar 8th of clip 5).
-     `mix_pool_fill` (0.15.0), tier -> {gap_s, divisors, min_confidence, lattice}: after the
-     holds, the whole-song tier takes the tier above's positions in each stretch without a
-     note longer than `gap_s` seconds, longest stretch first, until none is left or none has
-     a position (heuristic_v1's `part_fill`). A position only the parts offer qualifies at the
-     grid levels `divisors` ([1]: beats) with `min_confidence`, below the tier's floor; with
+     `mix_pool_fill` (0.15.0), tier -> {gap_s, divisors, min_confidence, max_residual_ms,
+     lattice}: after the holds, the whole-song tier takes the tier above's positions in each
+     stretch without a note longer than `gap_s` seconds, longest stretch first, the
+     best-ranked in the stretch's middle half (0.15.1), until none is left or none has a
+     position (heuristic_v1's `part_fill`). A position only the parts offer qualifies at the
+     grid levels `divisors` ([1]: beats) with `min_confidence`, measured within
+     `max_residual_ms` of its grid time, below the tier's floor; with
      `lattice: false` the fill takes only those. The floors kept stray part onsets out of
      easy and normal but left their parts-only passages empty (track H's H14: the musicality
      headline fell); the fill takes back their beats there. Only positions of the tier above
@@ -305,7 +307,9 @@ class SplitSelector(SelectorBackend):
         #        parts offer, per whole-song tier); without them the charts are 0.13.2's
         # 0.15.0: `mix_pool_fill` (a whole-song tier fills its long stretches from the tier
         #        above, heuristic_v1's `part_fill`); without it the charts are 0.14.0's
-        version="0.15.0",
+        # 0.15.1: `mix_pool_fill` takes a stretch's best-ranked position in its middle half
+        #        (heuristic_v1 1.6.1); without it the charts are 0.14.0's
+        version="0.15.1",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",

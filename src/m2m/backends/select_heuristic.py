@@ -41,9 +41,10 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    alone and ranks a slot holding one by its other events (their score, and the layer bonus
    if one is the phrase's layer). A tier with `part_fill` (1.6.0; `_fill`) takes, after the
    holds (7), the tier above's slots in its stretches without a note longer than `gap_s`
-   seconds, longest stretch first; a slot of `from_part` events alone only on the grid levels
-   `divisors` and at `min_confidence`, under the tier's `part_min_confidence`. The holds are
-   planned before it, so the other tiers do not change.
+   seconds, longest stretch first, the best-ranked slot of the stretch's middle half (1.6.1);
+   a slot of `from_part` events alone only on the grid levels `divisors` and at
+   `min_confidence`, under the tier's `part_min_confidence`. The holds are planned before it,
+   so the other tiers do not change.
 6. Repeats: sections of one `repeat_cluster` with the same bar count and length (track R:
    copy bar k to bar k only then) whose slots line up (Jaccard of (position, stem, class) at
    least `repeat_min_jaccard`) share one layer per phrase and one score per section-relative
@@ -213,6 +214,8 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
+        # 1.6.1: `part_fill` takes a stretch's best-ranked slot in its middle half (1.6.0 took
+        #        its best-ranked slot anywhere, and could walk along one end of it);
         # 1.6.0: a tier's `part_fill` (the tier above's slots in the tier's long stretches,
         #        after the holds; the same charts without it);
         # 1.5.0: a tier's `part_min_confidence` (slots of `from_part` events alone) and
@@ -227,7 +230,7 @@ class HeuristicSelector(SelectorBackend):
         # 1.3.1: hold_absorb on drum holds only (the same charts without it);
         # 1.3.0: hold_density_floor, hold_absorb, hold_refill, per-tier hold_budget (the same
         # charts without them)
-        version="1.6.0",
+        version="1.6.1",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -737,8 +740,11 @@ class HeuristicSelector(SelectorBackend):
         """1.6.0 `part_fill` ({gap_s, divisors, min_confidence}): in a stretch of the tier with
         no note longer than `gap_s` seconds (from one note's start, or its hold's end, to the
         next note's start; the audio's start and end bound the first and the last), the tier
-        takes the tier above's best slot inside it, and again, longest stretch first, until
-        every stretch is at most `gap_s` long or has no slot left. A slot of `from_part` events
+        takes one of the tier above's slots inside it, and again, longest stretch first, until
+        every stretch is at most `gap_s` long or has no slot left. The slot is the best-ranked
+        of those in the stretch's middle half, or with none there the one nearest its middle:
+        each slot then splits its stretch, so few slots close it (1.6.0's best-ranked slot
+        anywhere could walk along one end, four notes where two would do). A slot of `from_part` events
         alone (a position only the parts offer) qualifies at a grid level in `divisors` ([1]:
         beats only) with one of them at least `min_confidence` confident, below the tier's
         `part_min_confidence`, and with `max_residual_ms` measured at most that far from its
@@ -791,7 +797,7 @@ class HeuristicSelector(SelectorBackend):
                     s for s in cands if a < s.sample < b and _spaced(s, step, gap, beats, samples)
                 ]
                 if inside:
-                    best = (b - a, max(inside, key=lambda s: (rank(s), -s.sample)))
+                    best = (b - a, _middle(inside, a, b, rank))
             if best is None:
                 break
             s = best[1]
@@ -1210,6 +1216,16 @@ class HeuristicSelector(SelectorBackend):
             "budgets": budgets,
             "phrases": rows,
         }
+
+
+def _middle(inside: list, a: int, b: int, rank) -> Slot:
+    """`part_fill`'s slot in the stretch (a, b): the best-ranked in its middle half, or with
+    none there the one nearest its middle (ties: the earlier)."""
+    mid, quarter = (a + b) / 2, (b - a) / 4
+    core = [s for s in inside if abs(s.sample - mid) <= quarter]
+    if core:
+        return max(core, key=lambda s: (rank(s), -s.sample))
+    return min(inside, key=lambda s: (abs(s.sample - mid), s.sample))
 
 
 def _spaced(s: Slot, step: Fraction, gap: int, beats: list, samples: list) -> bool:
