@@ -1,0 +1,1344 @@
+diff --git a/spec/FIELDS.md b/spec/FIELDS.md
+new file mode 100644
+index 0000000..05399e1
+--- /dev/null
++++ b/spec/FIELDS.md
+@@ -0,0 +1,114 @@
++# m2m-chart field reference
++
++Every field of an `m2m-chart` 1.0 document, generated from `canonical-chart.schema.json` by `python -m m2m.schemadoc --write` (a test keeps this file and the schema in step). The meaning of each field and the rules between fields are in [FORMAT.md](FORMAT.md). Units: samples are PCM frame indices into the canonical audio from frame 0; beats are exact `[whole, numerator, denominator]` values (FORMAT.md, "Beat values"). Every integer lies within +-(2^53 - 1) (J3), every string is at most 65,536 bytes in UTF-8 (L2). Default "absent": the field has no default value, and its absence means what FORMAT.md says.
++
++## Chart document
++
++| Field | Type | Units | Range or values | Required | Nullable | Default |
++|---|---|---|---|---|---|---|
++| `format` | string |  | pattern `^m2m-chart/(0\.1\|1\.(0\|[1-9][0-9]*))$` | yes | no |  |
++| `comment` | string |  |  | no | no | absent |
++| `audio` | object |  |  | yes | no |  |
++| `audio.canonical_file` | string |  | pattern `^(?![A-Za-z]:)(?!\.{1,2}(/\|$))(?!.*/\.{1,2}(/\|$))(?!.*//)(?!.*/$)[^/\\\x00][^\\\x00]*$` | yes | no |  |
++| `audio.pcm_sha256` | string |  | pattern `^[0-9a-f]{64}$` | yes | no |  |
++| `audio.sample_rate` | integer | Hz | >= 8000 | yes | no |  |
++| `audio.channels` | integer | channels | >= 1 | yes | no |  |
++| `audio.num_samples` | integer | samples per channel | >= 1 | yes | no |  |
++| `audio.source` | object |  |  | yes | no |  |
++| `audio.source.filename` | string |  |  | yes | no |  |
++| `audio.source.sha256` | string |  | pattern `^[0-9a-f]{64}$` | yes | no |  |
++| `audio.source.codec` | string |  |  | no | no | absent |
++| `audio.source.decoder` | string |  |  | yes | no |  |
++| `audio.source.decode_command` | string |  |  | no | no | absent |
++| `sync_convention` | object |  |  | yes | no |  |
++| `sync_convention.reference` | string |  | `"onset_strength_peak"`, `"attack_start"`, `"perceptual_attack"` | yes | no |  |
++| `sync_convention.bias_ms` | number | ms |  | yes | no |  |
++| `sync_convention.note` | string |  |  | no | no | absent |
++| `sync_convention.per_instrument` | object of object |  |  | no | no | absent |
++| `sync_convention.per_instrument.<key>.reference` | string |  | `"onset_strength_peak"`, `"attack_start"`, `"perceptual_attack"` | yes | no |  |
++| `sync_convention.per_instrument.<key>.bias_ms` | number | ms |  | yes | no |  |
++| `sync_convention.per_instrument.<key>.note` | string |  |  | no | no | absent |
++| `tempo_map` | object |  |  | yes | no |  |
++| `tempo_map.kind` | string |  | `"piecewise_constant"`, `"anchored_per_bar"` | yes | no |  |
++| `tempo_map.anchors` | array of object |  | >= 2 items | yes | no |  |
++| `tempo_map.anchors[].beat` | beat `[whole, numerator, denominator]` | beats | canonical: 0 <= numerator < denominator, in lowest terms | yes | no |  |
++| `tempo_map.anchors[].sample` | integer | samples (PCM frames from sample 0) | +-9007199254740991 (2^53 - 1) | yes | no |  |
++| `tempo_map.anchors[].display_bpm` | string | beats per minute (text) |  | no | no | absent |
++| `tempo_map.time_signatures` | array of object |  | >= 1 items | yes | no |  |
++| `tempo_map.time_signatures[].beat` | beat `[whole, numerator, denominator]` | beats | canonical: 0 <= numerator < denominator, in lowest terms | yes | no |  |
++| `tempo_map.time_signatures[].numerator` | integer | beats per bar | >= 1 | yes | no |  |
++| `tempo_map.time_signatures[].denominator` | integer |  | `1`, `2`, `4`, `8`, `16` | yes | no |  |
++| `tempo_map.confidence` | number | 0 to 1 | 0 to 1 | no | no | absent |
++| `tempo_map.warnings` | array of string |  |  | no | no | absent |
++| `sections` | array of object |  |  | yes | no |  |
++| `sections[].id` | string |  | length >= 1 | yes | no |  |
++| `sections[].start_beat` | beat `[whole, numerator, denominator]` | beats | canonical: 0 <= numerator < denominator, in lowest terms | yes | no |  |
++| `sections[].end_beat` | beat `[whole, numerator, denominator]` | beats | canonical: 0 <= numerator < denominator, in lowest terms | yes | no |  |
++| `sections[].label` | string |  |  | yes | no |  |
++| `sections[].label_source` | string |  |  | no | no | absent |
++| `sections[].repeat_cluster` | string |  |  | no | yes | absent |
++| `sections[].intensity` | number | 0 to 1 | 0 to 1 | no | no | absent |
++| `sections[].confidence` | number | 0 to 1 | 0 to 1 | no | no | absent |
++| `sections[].raw_start_sample` | integer | samples (PCM frames from sample 0) | +-9007199254740991 (2^53 - 1) | no | no | absent |
++| `events` | array of object |  |  | yes | no |  |
++| `events[].id` | string |  | length >= 1 | yes | no |  |
++| `events[].sample` | integer | samples (PCM frames from sample 0) | >= 0 | yes | no |  |
++| `events[].raw_sample` | integer | samples (PCM frames from sample 0) | +-9007199254740991 (2^53 - 1) | yes | no |  |
++| `events[].beat` | beat `[whole, numerator, denominator]` | beats | canonical: 0 <= numerator < denominator, in lowest terms | yes | no |  |
++| `events[].snap_divisor` | integer | subdivisions per beat | >= 1 | yes | no |  |
++| `events[].residual_samples` | integer | samples | +-9007199254740991 (2^53 - 1) | yes | no |  |
++| `events[].on_grid` | boolean |  |  | yes | no |  |
++| `events[].duration_samples` | integer | samples | >= 0 | no | no | absent |
++| `events[].end_beat` | beat `[whole, numerator, denominator]` | beats | canonical: 0 <= numerator < denominator, in lowest terms | no | no | absent |
++| `events[].stem` | string |  | `"mix"`, `"drums"`, `"bass"`, `"vocals"`, `"other"`, `"guitar"`, `"piano"` | yes | no |  |
++| `events[].class` | string |  | length >= 1 | yes | no |  |
++| `events[].pitch_midi` | integer | MIDI note number | 0 to 127 | no | no | absent |
++| `events[].cymbal` | string |  | `"crash"`, `"ride"` | no | no | absent |
++| `events[].strength` | number | 0 to 1 | 0 to 1 | yes | no |  |
++| `events[].confidence` | number | 0 to 1 | 0 to 1 | yes | no |  |
++| `events[].timing_confidence` | number | 0 to 1 | 0 to 1 | yes | no |  |
++| `events[].timing_source` | string |  | `"mixture"`, `"stem"`, `"detector"` | yes | no |  |
++| `events[].source` | string |  |  | yes | no |  |
++| `charts` | array of object |  |  | yes | no |  |
++| `charts[].id` | string |  | length >= 1 | yes | no |  |
++| `charts[].instrument` | string |  | `"drums"`, `"bass"`, `"vocals"`, `"other"`, `"guitar"`, `"piano"`, `"lead"` | no | no | absent |
++| `charts[].piece` | string |  | `"kick"`, `"snare"`, `"hihat"`, `"ride"`, `"tom"`, `"cymbal"` | no | no | absent |
++| `charts[].lanes` | object |  |  | no | no | absent |
++| `charts[].lanes.count` | integer | count | >= 1 | yes | no |  |
++| `charts[].lanes.scheme` | string |  | length >= 1 | yes | no |  |
++| `charts[].tier` | string |  |  | yes | no |  |
++| `charts[].level` | number | selector's scale |  | yes | no |  |
++| `charts[].time_basis` | string |  | `"grid"`, `"measured"` | yes | no |  |
++| `charts[].selector` | string |  |  | yes | no |  |
++| `charts[].notes` | array of object |  |  | yes | no |  |
++| `charts[].notes[].event` | string |  |  | yes | no |  |
++| `charts[].notes[].type` | string |  | `"tap"`, `"hold"` | yes | no |  |
++| `charts[].notes[].end_beat` | beat `[whole, numerator, denominator]` | beats | canonical: 0 <= numerator < denominator, in lowest terms | no | no | absent |
++| `charts[].notes[].lane` | integer | lane index | >= 0 | yes | yes |  |
++| `charts[].notes[].merged_events` | array of string |  |  | no | no | absent |
++| `charts[].notes[].from` | object |  |  | no | no | absent |
++| `charts[].notes[].from.chart` | string |  |  | yes | no |  |
++| `charts[].notes[].from.event` | string |  |  | yes | no |  |
++| `charts[].stats` | object |  |  | no | no | absent |
++| `provenance` | object |  |  | yes | no |  |
++| `provenance.pipeline` | object |  |  | yes | no |  |
++| `provenance.pipeline.name` | string |  |  | yes | no |  |
++| `provenance.pipeline.version` | string |  |  | yes | no |  |
++| `provenance.pipeline.git_sha` | string |  |  | no | no | absent |
++| `provenance.pipeline.profile` | string |  |  | yes | no |  |
++| `provenance.pipeline.config_sha256` | string |  | pattern `^[0-9a-f]{64}$` | no | no | absent |
++| `provenance.models` | object of object |  |  | yes | no |  |
++| `provenance.models.<key>.name` | string |  |  | yes | no |  |
++| `provenance.models.<key>.version` | string |  |  | yes | no |  |
++| `provenance.models.<key>.role` | string |  |  | yes | no |  |
++| `provenance.models.<key>.license` | string |  |  | yes | no |  |
++| `provenance.models.<key>.weights_sha256` | string |  | pattern `^[0-9a-f]{64}$` | no | no | absent |
++| `provenance.models.<key>.bias_samples` | number | samples |  | no | no | absent |
++| `provenance.created_utc` | string |  |  | no | no | absent |
++| `validation` | object |  |  | no | no | absent |
++| `validation.global_offset_ms` | number | ms |  | no | no | absent |
++| `validation.residual_ms` | object |  |  | no | no | absent |
++| `validation.residual_ms.median_abs` | number |  |  | no | no | absent |
++| `validation.residual_ms.p95_abs` | number |  |  | no | no | absent |
++| `validation.residual_ms.p99_abs` | number |  |  | no | no | absent |
++| `validation.warnings` | array of string |  |  | no | no | absent |
+diff --git a/spec/FORMAT.md b/spec/FORMAT.md
+index e108955..212c78c 100644
+--- a/spec/FORMAT.md
++++ b/spec/FORMAT.md
+@@ -1,32 +1,102 @@
+-# m2m canonical chart format, version 0.1
++# m2m canonical chart format, version 1.0
+ 
+ The pipeline's only output contract. One JSON document per song, written next to the
+ canonical audio file it refers to.
+ 
+ - Structure: `canonical-chart.schema.json` (JSON Schema 2020-12).
++- Every field's type, units, range, and whether it is required or nullable: `FIELDS.md`,
++  generated from the schema.
+ - Arithmetic rules: this file, enforced by `validate_chart.py`.
+ - Worked example: `example.chart.json` (hand-built, validates).
+-- Tests that pin the contract: `test_validate_chart.py`.
++- Tests that pin the contract: `test_validate_chart.py` ("Conformance", below).
+ 
+ Status: this format is a design proposal from the research report, not an existing
+ standard. Its precedents are listed in `research/report.md`, section "Emit a superset
+ format".
+ 
+-## Design rules
+-
+-1. **Two times per event, never one.** Every event stores a measured audio time
+-   (`sample`) and an exact musical position (`beat`). Neither is derived from the other
+-   at read time. The difference is stored as `residual_samples`.
+-2. **Audio time is an integer sample index** into one canonical PCM file identified by
+-   hash. Sample 0 of that file is the origin. Seconds are `sample / sample_rate`.
+-3. **Musical time is an exact rational**, never a float.
+-4. **The tempo map is a list of anchors**, pairs of (beat, sample). Tempo is derived
+-   from anchors. No BPM number in the file is authoritative.
+-5. **Events are a lattice; charts are selections.** Stages 1 to 4 fill `events`. Stage 5
+-   writes `charts`, whose notes reference events by id. A selector never invents or
+-   moves a time.
+-6. **Quantisation happens only on export** to another game's format. This file is never
+-   quantised.
++## Conventions
++
++The key words MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED,
++MAY and OPTIONAL are to be read as described in RFC 2119 and RFC 8174 when, and only when,
++they appear in all capitals.
++
++- A **writer** is a program that produces a chart document (the pipeline's stage 5, the
++  synthetic dataset generators).
++- A **reader** is a program that consumes one (the exporter, the benchmark, a game).
++- The **validator** is `validate_chart.py`, the reference reader. `m2m validate` runs its
++  port, `src/m2m/validate.py`, which reports the same errors.
++- To **refuse** a document is to treat it as invalid: use no part of it and report why.
++
++## Versioning
++
++**Identifier.** A document names its format and version in the root member `format`:
++`m2m-chart/<major>.<minor>`, both decimal integers without leading zeros. This file
++specifies `m2m-chart/1.0`.
++
++**`m2m-chart/0.1` is 1.0.** Version 1.0 declared the content of 0.1 stable without changing
++it. A document whose `format` is `m2m-chart/0.1` is a 1.0 document, and readers MUST accept
++it as one. Writers SHOULD write `m2m-chart/1.0`; m2m's own writers keep `m2m-chart/0.1` until
++they switch together with the test fixtures, so that existing outputs stay byte-identical.
++
++**What a version change means.**
++- A **minor** version (1.0 to 1.1) only adds: an OPTIONAL member, or a value of an open
++  vocabulary (`class`, section `label`, `lanes.scheme`). Every 1.0 document is a valid 1.1
++  document, and a 1.0 reader can use a 1.1 document by ignoring what it does not know.
++- A **major** version (1.x to 2.0) is anything else: a member removed, renamed, made
++  REQUIRED or given a new meaning; a value added to a closed enumeration (`stem`, `type`,
++  `time_basis`, `timing_source`, `sync_convention.reference`); a new invariant that an
++  existing document could fail.
++- There is no patch level in the identifier. A correction of this text that changes no
++  document's validity is recorded in the changelog only.
++
++**What a reader does with `format`.**
++
++| `format` | Reader behaviour |
++|---|---|
++| `m2m-chart/1.0` or `m2m-chart/0.1` | Read it with every rule of this file. A member this file does not define is an error (the schema's objects are closed). |
++| `m2m-chart/1.<minor>`, minor above the reader's own | MUST read it. MUST ignore members it does not know, anywhere in the document, and MUST still apply every rule it knows to the members it knows. |
++| any other major (`m2m-chart/2.0`), `m2m-chart/0.<n>` other than 0.1, or anything else | MUST refuse it (rule V1). |
++
++There is no extension member in 1.0: data of another program belongs in another file. The
++free-form objects `validation` (keys other than those listed) and `charts[].stats` take
++any members.
++
++## JSON encoding
++
++A chart document is an I-JSON text (RFC 7493):
++
++- J1. It MUST be UTF-8 without a byte order mark, and one JSON value (RFC 8259). Member names
++  within an object MUST be unique, and no string or member name may hold an unpaired surrogate
++  (`"\ud800"`). Readers MUST refuse a document with a byte order mark, invalid UTF-8, a
++  repeated member name (parsers otherwise disagree on which value wins) or an unpaired
++  surrogate.
++- J2. Every number MUST be finite. `NaN`, `Infinity` and `-Infinity` are not JSON, and a
++  number too large for an IEEE 754 double (`1e400`) is not finite: readers MUST refuse them.
++- J3. Every integer MUST lie within -(2^53 - 1) to 2^53 - 1, where it is exact in an IEEE
++  754 double. As in JSON Schema, an integer is any number without a fractional part: `1.0` is
++  the integer 1. Writers SHOULD write integers without a fraction or exponent.
++- Exact values are never floats. A musical position is a rational in canonical form (Beat
++  values); a time is an integer sample index. The only floats are measurements and scores
++  (`strength`, `confidence`, `bias_ms`, `level`, `validation`), which no rule computes with.
++- The order of members within an object carries no meaning. The order of array elements
++  does where this file says so (Ordering and uniqueness).
++
++## Limits
++
++| Rule | Limit | A reader |
++|---|---|---|
++| L1 | A document is at most 256 MiB (2^28 bytes). | MUST refuse a larger one, and MAY do so without parsing it (the validator does). |
++| L2 | A string or member name is at most 65,536 bytes in UTF-8. | MUST refuse a document with a longer one. |
++| L3 | Arrays and objects nest at most 64 deep (the document itself is depth 1). | MUST refuse a deeper document. |
++| L4 | At most 1,000,000 events, and 1,000,000 notes in one chart. | MUST refuse a document with more. |
++
++- Every integer is within the range of J3. This bounds sample indices, beat numerators and
++  denominators, divisors and lanes.
++- `audio.sample_rate` is at least 8000 Hz, `audio.num_samples` at least 1, and every event's
++  `sample` lies inside the audio (I5).
++- The limits bound the memory and time a reader spends on a document from elsewhere, far
++  above what the pipeline writes: over the 5,736 charts on the development machine the longest
++  string is 573 bytes, the most events 10,636 and the most notes in a chart 2,472.
+ 
+ ## Beat values
+ 
+@@ -88,11 +158,15 @@ Section boundaries must lie on bar lines.
+ 
+ ## Fields
+ 
++`FIELDS.md` lists every field with its type, units, range or values, whether it is
++REQUIRED, whether it may be null, and its default. A field without a default that is absent
++means what its row below says.
++
+ ### `audio`
+ 
+ | Field | Meaning |
+ |---|---|
+-| `canonical_file` | Lossless file written by stage 0 (FLAC). The game must play this file, or audio that decodes to the same samples. |
++| `canonical_file` | Lossless file written by stage 0 (FLAC), relative to the chart file's directory and inside it: `/` between segments, no empty, `.` or `..` segment, no leading `/`, no backslash, NUL or drive letter (Security). `audio.flac` beside a run's chart, `00_audio/audio.flac` in a work directory. The game must play this file, or audio that decodes to the same samples. |
+ | `pcm_sha256` | SHA-256 of the PCM as interleaved signed 16-bit little-endian samples. |
+ | `sample_rate`, `channels`, `num_samples` | Of the canonical file. `num_samples` is frames per channel. |
+ | `source` | Original input: file name, hash of its bytes, codec, decoder with exact version, decode command. |
+@@ -186,10 +260,35 @@ timing bias that was measured and removed.
+ Stage 6 results. Known keys: `global_offset_ms`, `residual_ms.{median_abs,p95_abs,p99_abs}`,
+ `warnings`. Other keys are allowed.
+ 
++## Ordering and uniqueness
++
++Where order matters it is total, so two writers given the same content write the same
++arrays:
++
++| Array | Order | Unique |
++|---|---|---|
++| `tempo_map.anchors` | strictly increasing in beat and in sample (I2) | beats and samples |
++| `tempo_map.time_signatures` | strictly increasing in beat, the first at beat 0 (I3) | beats |
++| `sections` | by `start_beat`, non-overlapping (I4) | `id` |
++| `events` | by `(sample, id)` (I5) | `id` |
++| `charts` | any | `id`; `(instrument, piece, tier)` (I9) |
++| `charts[].notes` | by their event's `sample` (I9) | `(event, lane)` (I9) |
++
++Ids are compared as exact strings (no case folding or Unicode normalisation).
++
+ ## Invariants checked by `validate_chart.py`
+ 
+ | Id | Rule |
+ |---|---|
++| V1 | `format` names a version this validator reads: `m2m-chart/0.1` or `m2m-chart/1.<minor>`. |
++| J1 | UTF-8 without a byte order mark, one JSON value, unique member names (on the file's bytes); no unpaired surrogate in a string or member name. |
++| J2 | Every number is finite (no `NaN`, `Infinity`). |
++| J3 | Every integer lies within -(2^53 - 1) to 2^53 - 1. |
++| L1 | The file is at most 256 MiB. |
++| L2 | Every string and member name is at most 65,536 bytes in UTF-8. |
++| L3 | Arrays and objects nest at most 64 deep. |
++| L4 | At most 1,000,000 events, and 1,000,000 notes per chart. |
++| schema | The document matches `canonical-chart.schema.json` (with every object open to unknown members for a later 1.x). |
+ | I1 | Every beat is in canonical form. |
+ | I2 | Anchors strictly increase in beat and in sample. |
+ | I3 | First time signature is at beat 0; later ones increase and start on a bar line. |
+@@ -200,8 +299,70 @@ Stage 6 results. Known keys: `global_offset_ms`, `residual_ms.{median_abs,p95_ab
+ | I8 | `beat` is the nearest grid position at that divisor; `on_grid` agrees with the tolerance when one is given; `end_beat` is after `beat`. |
+ | I9 | Chart ids are unique; `(instrument, piece, tier)` is unique; notes reference existing events and are in time order; holds have a later `end_beat`; `(event, lane)` is unique; `selector` exists in provenance; the events of a stem's chart (`instrument` other than `lead`), merged ones included, are on that stem; a `piece` chart is a drums chart and its events, merged ones included, are of that class (a `ride` chart's: `cymbal`, each named `ride` by its `cymbal` field); lanes are below `lanes.count`; `from` names another chart of the file with exactly one note of `from.event`, which is the note's `event` or one of its `merged_events`; a derived hold comes from a hold and its `end_beat` is not after the source's; links between charts form no cycle. |
+ 
++## Error handling
++
++- A reader MUST refuse a document that breaks any MUST of this file. It MUST NOT use part
++  of a refused document (a chart, a tempo map) as if the rest were valid.
++- The validator checks in order: L1 and J1 on the bytes, then V1, then the values (J1's
++  surrogates, J2, J3, L2 to L4), then the schema, then I1 to I9. A failed layer stops the later ones, which assume it holds. Each
++  error is one line, `<rule> <JSON path>: <message>`, on stderr; the exit status is 1 when any
++  file fails and 0 when every file is valid.
++- `validation.warnings` and `tempo_map.warnings` are the writer's observations about the
++  music (low tempo confidence, off-grid events). They are not errors and never make a
++  document invalid.
++
++## Security
++
++A chart may come from elsewhere: a reader treats it as untrusted data.
++
++- `audio.canonical_file` MUST be a relative path that stays inside the chart file's
++  directory (the schema's pattern). A reader MUST resolve it against that directory only, and
++  MUST NOT open a file that resolves outside it, through a symbolic link included.
++- Before it uses the audio with the chart's times, a reader MUST verify that the decoded PCM
++  hashes to `audio.pcm_sha256`, and refuse the pair if it does not: the times are only true of
++  that PCM. `m2m export` and `m2m audition` do.
++- Text fields are data. `audio.source.decode_command` records how stage 0 decoded the input;
++  a reader MUST NOT execute it. Labels, ids and notes MUST NOT be interpreted as markup or
++  paths without escaping.
++- L1 to L4 and J3 bound the memory and time a reader needs to parse and check a document.
++
++## Conformance
++
++A reader conforms when it refuses every document the validator refuses, for the same rule.
++The validator, the schema, the example and the tests below are the conformance suite; each
++MUST of this file is pinned by a test:
++
++| Requirement | Test |
++|---|---|
++| V1, the 0.1 alias, later minors read, unknown majors refused | `test_validate_chart.py::test_version_identifiers` |
++| A later minor's unknown members ignored; its known rules still applied | `test_validate_chart.py::test_a_later_minor_is_read_without_its_new_members` |
++| A member 1.0 does not define is refused in a 1.0 document | `test_validate_chart.py::test_violations_are_caught` (`schema`) |
++| J1: byte order mark, invalid UTF-8, repeated member names, not JSON | `test_validate_chart.py::test_encoding_rules` |
++| J2: NaN, Infinity, overflow | `test_validate_chart.py::test_numbers_are_finite` |
++| J3: integer range | `test_validate_chart.py::test_integers_are_exact_in_a_double` |
++| L1: size limit | `test_validate_chart.py::test_size_limit` |
++| J1's surrogates; L2 to L4: strings, nesting, events and notes | `test_validate_chart.py::test_value_limits` |
++| `canonical_file` stays inside the chart's directory | `test_validate_chart.py::test_canonical_file_stays_inside` |
++| I1 to I9 | `test_validate_chart.py::test_violations_are_caught` and the tests after it |
++| The audio's PCM verified before use | `tests/test_chart_contract.py::test_export_refuses_audio_of_another_pcm` |
++| The port reports what the validator reports | `tests/test_timebase_port.py` |
++| `FIELDS.md` matches the schema | `tests/test_chart_contract.py::test_fields_reference_matches_the_schema` |
++
+ ## Changing the format
+ 
+-The format is the contract between parallel work streams. Change it only on `main`,
+-bump the version string, update schema, validator, example and tests together, and
+-tell every open branch to rebase.
++The format is the contract between parallel work streams. Change it only on `main`, decide
++minor or major by the rules of Versioning, bump the version string, update schema,
++validator, port, `FIELDS.md` (`python -m m2m.schemadoc --write`), example, tests and the
++changelog together, and tell every open branch to rebase.
++
++## Changelog
++
++- **1.0** (2026-12-16): the content of 0.1, declared stable; the versioning rules apply from
++  1.0 on (0.x promised nothing). New: versioning and the reader's behaviour per version; the
++  JSON encoding (J1 to J3) and the limits (L1 to L4) as validator rules; `audio.canonical_file`
++  restricted to a relative path inside the chart's directory; ordering and uniqueness in one table; error handling,
++  security and conformance sections; the field reference (`FIELDS.md`). The new rules refuse
++  only documents no m2m writer produced: of 5,733 charts in the repository's fixtures, the
++  shared datasets and the work directories, every one that 0.1 accepted passes them
++  (docs/tracks/N.md). `m2m-chart/0.1` remains a name of 1.0.
++- **0.1** (2026-12-06): first version.
+diff --git a/spec/canonical-chart.schema.json b/spec/canonical-chart.schema.json
+index 745d06d..98ec081 100644
+--- a/spec/canonical-chart.schema.json
++++ b/spec/canonical-chart.schema.json
+@@ -1,13 +1,13 @@
+ {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+-  "$id": "m2m-chart/0.1",
+-  "title": "m2m canonical chart, version 0.1",
+-  "description": "Game-agnostic chart document. Every event carries an exact audio time (integer PCM sample index) and an exact musical position (rational beat), linked by an anchored tempo map. Structural rules live here; arithmetic invariants are enforced by spec/validate_chart.py and described in spec/FORMAT.md.",
++  "$id": "m2m-chart/1.0",
++  "title": "m2m canonical chart, version 1.0",
++  "description": "Game-agnostic chart document. Every event carries an exact audio time (integer PCM sample index) and an exact musical position (rational beat), linked by an anchored tempo map. Structural rules live here; the version, encoding and arithmetic rules are enforced by spec/validate_chart.py and described in spec/FORMAT.md. This schema validates version 1.0; spec/validate_chart.py opens its objects to unknown members for a later 1.x.",
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["format", "audio", "sync_convention", "tempo_map", "sections", "events", "charts", "provenance"],
+   "properties": {
+-    "format": { "const": "m2m-chart/0.1" },
++    "format": { "description": "The format and version, m2m-chart/<major>.<minor>: 1.0, a later 1.x, or m2m-chart/0.1 (1.0 under its earlier name).", "type": "string", "pattern": "^m2m-chart/(0\\.1|1\\.(0|[1-9][0-9]*))$" },
+     "comment": { "type": "string" },
+     "audio": { "$ref": "#/$defs/audio" },
+     "sync_convention": { "$ref": "#/$defs/sync_convention" },
+@@ -39,8 +39,9 @@
+       "required": ["canonical_file", "pcm_sha256", "sample_rate", "channels", "num_samples", "source"],
+       "properties": {
+         "canonical_file": {
+-          "description": "File name of the canonical lossless audio written by stage 0, relative to the chart file. Sample 0 of this file is the time origin for every 'sample' field in the document.",
+-          "type": "string"
++          "description": "Path of the canonical lossless audio written by stage 0, relative to the chart file's directory and inside it: segments separated by '/', none empty, '.' or '..', no leading '/', no backslash, NUL or drive letter. Sample 0 of this file is the time origin for every 'sample' field in the document.",
++          "type": "string",
++          "pattern": "^(?![A-Za-z]:)(?!\\.{1,2}(/|$))(?!.*/\\.{1,2}(/|$))(?!.*//)(?!.*/$)[^/\\\\\\x00][^\\\\\\x00]*$"
+         },
+         "pcm_sha256": {
+           "description": "SHA-256 of the canonical PCM as interleaved signed 16-bit little-endian samples.",
+diff --git a/spec/test_validate_chart.py b/spec/test_validate_chart.py
+index 9e5a111..073d4ad 100644
+--- a/spec/test_validate_chart.py
++++ b/spec/test_validate_chart.py
+@@ -143,3 +143,162 @@ def test_tempo_change():
+     assert tempo.grid_sample(F(8)) == 177400
+     assert tempo.grid_sample(F(9)) == 177400 + 20671
+     assert tempo.beat_exact(177400 + 20671) == 9
++
++
++# --------------------------------------------------------------------------- #
++# Version 1.0: versioning, JSON encoding, limits (FORMAT.md, "Conformance")
++# --------------------------------------------------------------------------- #
++
++EXAMPLE_BYTES = Path(__file__).with_name("example.chart.json").read_bytes()
++
++
++def _with_format(value):
++    doc = copy.deepcopy(EXAMPLE)
++    doc["format"] = value
++    return validate(doc, strict=True, snap_tolerance_ms=TOLERANCE_MS)
++
++
++def test_version_identifiers():
++    from validate_chart import parse_format
++
++    assert parse_format("m2m-chart/1.0") == (1, 0)
++    assert parse_format("m2m-chart/0.1") == (1, 0)  # 1.0 under its earlier name
++    assert parse_format("m2m-chart/1.12") == (1, 12)
++    for bad in ("m2m-chart/1", "m2m-chart/01.0", "m2m-chart/1.01", "m2m-chart/0.2", "x/1.0", 1.0):
++        assert parse_format(bad) is None, bad
++    assert _with_format("m2m-chart/1.0") == []
++    assert _with_format("m2m-chart/0.1") == []
++    assert _with_format("m2m-chart/1.3") == []
++    for refused in ("m2m-chart/2.0", "m2m-chart/0.2", "some-other-format/1.0"):
++        errors = _with_format(refused)
++        assert len(errors) == 1 and errors[0].startswith("V1 format"), errors
++    assert validate([], strict=True)[0].startswith("V1")
++
++
++def test_a_later_minor_is_read_without_its_new_members():
++    doc = copy.deepcopy(EXAMPLE)
++    doc["format"] = "m2m-chart/1.4"
++    doc["lyrics"] = {"lines": []}
++    doc["events"][0]["new_field"] = 1
++    doc["charts"][0]["notes"][0]["new_field"] = "x"
++    assert validate(doc, strict=True, snap_tolerance_ms=TOLERANCE_MS) == []
++    doc["events"][2]["residual_samples"] = 0  # the rules it knows still hold
++    errors = validate(doc, strict=True, snap_tolerance_ms=TOLERANCE_MS)
++    assert any(e.startswith("I7") for e in errors), errors
++    doc = copy.deepcopy(EXAMPLE)
++    doc["format"] = "m2m-chart/1.0"
++    doc["lyrics"] = {"lines": []}  # in its own version, an unknown member is an error
++    assert validate(doc, strict=True)[0].startswith("schema")
++
++
++def test_encoding_rules():
++    from validate_chart import load_document, validate_bytes
++
++    assert validate_bytes(EXAMPLE_BYTES, strict=True, snap_tolerance_ms=TOLERANCE_MS) == []
++    cases = {
++        b"\xef\xbb\xbf" + EXAMPLE_BYTES: "byte order mark",
++        EXAMPLE_BYTES.replace(b'"comment": "', b'"comment": "\xff', 1): "not UTF-8",
++        EXAMPLE_BYTES.replace(b"{", b'{"format": "m2m-chart/1.0", ', 1): "duplicate member name",
++        EXAMPLE_BYTES + b"{}": "not JSON",
++    }
++    for data, reason in cases.items():
++        doc, errors = load_document(data)
++        assert doc is None and len(errors) == 1, errors
++        assert errors[0].startswith("J1") and reason in errors[0], errors
++        assert validate_bytes(data) == errors
++
++
++def test_numbers_are_finite():
++    from validate_chart import load_document
++
++    for token in (b"NaN", b"Infinity", b"-Infinity"):
++        data = EXAMPLE_BYTES.replace(b'"bias_ms": 0', b'"bias_ms": ' + token, 1)
++        assert data != EXAMPLE_BYTES
++        doc, errors = load_document(data)
++        assert doc is None and errors[0].startswith("J2"), errors
++    data = EXAMPLE_BYTES.replace(b'"bias_ms": 0', b'"bias_ms": 1e400', 1)  # parses to inf
++    doc, errors = load_document(data)
++    assert errors == []
++    assert validate(doc)[0].startswith("J2 /sync_convention/bias_ms"), validate(doc)
++    nan = copy.deepcopy(EXAMPLE)
++    nan["validation"] = {"global_offset_ms": float("nan")}  # a writer's in-memory document
++    assert validate(nan)[0].startswith("J2 /validation/global_offset_ms")
++
++
++def test_integers_are_exact_in_a_double():
++    from validate_chart import MAX_INTEGER
++
++    for value, ok in ((MAX_INTEGER, True), (MAX_INTEGER + 1, False), (-MAX_INTEGER - 1, False)):
++        doc = copy.deepcopy(EXAMPLE)
++        doc["tempo_map"]["anchors"][-1]["sample"] = value
++        errors = validate(doc)
++        assert (not any(e.startswith("J3") for e in errors)) == ok, (value, errors)
++    doc = copy.deepcopy(EXAMPLE)
++    doc["audio"]["num_samples"] = 1e20  # a float without a fraction counts as an integer
++    assert validate(doc)[0].startswith("J3 /audio/num_samples")
++
++
++def test_size_limit():
++    from validate_chart import MAX_DOCUMENT_BYTES, load_document
++
++    assert MAX_DOCUMENT_BYTES == 2**28
++    doc, errors = load_document(EXAMPLE_BYTES, max_bytes=len(EXAMPLE_BYTES) - 1)
++    assert doc is None and errors[0].startswith("L1"), errors
++    assert load_document(EXAMPLE_BYTES, max_bytes=len(EXAMPLE_BYTES))[1] == []
++
++
++def test_canonical_file_stays_inside():
++    for name in ("audio.flac", "00_audio/audio.flac", ".hidden.flac", "..flac"):
++        assert (
++            errors_after(lambda d, name=name: d["audio"].__setitem__("canonical_file", name)) == []
++        ), name
++    for name in (
++        "../audio.flac",
++        "/tmp/audio.flac",
++        "a/../audio.flac",
++        "./audio.flac",
++        "a//audio.flac",
++        "audio/",
++        "C:audio.flac",
++        "a\\audio.flac",
++        "",
++        "..",
++    ):
++        errors = errors_after(lambda d, name=name: d["audio"].__setitem__("canonical_file", name))
++        assert errors and errors[0].startswith("schema: /audio/canonical_file"), (name, errors)
++
++
++def test_value_limits(monkeypatch):
++    import validate_chart
++    from validate_chart import MAX_DEPTH, MAX_STRING_BYTES, validate_bytes
++
++    def first(doc):
++        return validate(doc, strict=True)[0]
++
++    doc = copy.deepcopy(EXAMPLE)
++    doc["comment"] = "\ud800"  # JSON's "\ud800": parsers accept it, I-JSON does not
++    assert first(doc).startswith("J1 /comment: string with an unpaired surrogate")
++    data = EXAMPLE_BYTES.replace(b'"comment": "', b'"comment": "\\ud800', 1)
++    assert validate_bytes(data)[0].startswith("J1 /comment")
++    doc = copy.deepcopy(EXAMPLE)
++    doc["comment"] = "a" * MAX_STRING_BYTES
++    assert validate(doc, strict=True, snap_tolerance_ms=TOLERANCE_MS) == []
++    doc["comment"] = "é" * (MAX_STRING_BYTES // 2 + 1)  # 2 bytes each in UTF-8
++    assert first(doc).startswith(f"L2 /comment: string of {MAX_STRING_BYTES + 2} bytes")
++    doc = copy.deepcopy(EXAMPLE)
++    doc["validation"]["nested"] = nested = []
++    for _ in range(MAX_DEPTH - 3):  # the document 1, validation 2, nested 3
++        nested.append([])
++        nested = nested[0]
++    assert validate(doc, strict=True, snap_tolerance_ms=TOLERANCE_MS) == []
++    nested.append([])
++    assert first(doc).startswith(f"L3 /validation/nested/{'0/' * (MAX_DEPTH - 3)}0: nested")
++    deep = b"[" * 100_000 + b"]" * 100_000  # deeper than Python's parser recurses
++    assert validate_bytes(deep) == [f"L3 /: nested deeper than {MAX_DEPTH}"]
++    events, notes = len(EXAMPLE["events"]), len(EXAMPLE["charts"][0]["notes"])
++    monkeypatch.setattr(validate_chart, "MAX_EVENTS", events - 1)
++    monkeypatch.setattr(validate_chart, "MAX_NOTES", notes - 1)
++    assert validate(copy.deepcopy(EXAMPLE), strict=True)[:2] == [
++        f"L4 /charts/0/notes: {notes} notes, over the limit of {notes - 1}",
++        f"L4 /events: {events} events, over the limit of {events - 1}",
++    ]
+diff --git a/spec/validate_chart.py b/spec/validate_chart.py
+index 6da913e..94100f2 100755
+--- a/spec/validate_chart.py
++++ b/spec/validate_chart.py
+@@ -1,5 +1,5 @@
+ #!/usr/bin/env python3
+-"""Validator and reference timebase for the m2m canonical chart format (m2m-chart/0.1).
++"""Validator and reference timebase for the m2m canonical chart format, version 1.0.
+ 
+ Usage:
+     python spec/validate_chart.py path/to/chart.json [more.json ...]
+@@ -8,10 +8,11 @@ Usage:
+ 
+ Exit code 0 when every file is valid, 1 otherwise. Errors go to stderr.
+ 
+-Two layers:
+-  1. Structure: spec/canonical-chart.schema.json (needs the `jsonschema` package;
++Three layers, each reported with its rule id (FORMAT.md, "Conformance"):
++  1. Reading: the version (V1), the JSON encoding (J1 to J3) and the limits (L1 to L4).
++  2. Structure: spec/canonical-chart.schema.json (needs the `jsonschema` package;
+      skipped with a notice if it is not installed, unless --strict).
+-  2. Arithmetic invariants that JSON Schema cannot express (FORMAT.md, "Invariants").
++  3. Arithmetic invariants that JSON Schema cannot express (FORMAT.md, "Invariants").
+ 
+ The functions in the "Reference timebase" block are the normative beat <-> sample
+ conversion. Port them into the pipeline unchanged (exact rational arithmetic,
+@@ -22,6 +23,8 @@ from __future__ import annotations
+ 
+ import argparse
+ import json
++import math
++import re
+ import sys
+ from fractions import Fraction
+ from math import gcd
+@@ -141,12 +144,156 @@ class BarGrid:
+         return offset.denominator == 1
+ 
+ 
++# --------------------------------------------------------------------------- #
++# Reading a document: version, JSON encoding, limits (FORMAT.md, "Versioning",
++# "JSON encoding", "Limits")
++# --------------------------------------------------------------------------- #
++
++VERSION = (1, 0)  # the format version this validator implements
++ALIASES = {"m2m-chart/0.1": (1, 0)}  # 1.0's identifier before 1.0 was declared (2026-12-16)
++MAX_INTEGER = 2**53 - 1  # I-JSON: integers exact in an IEEE 754 double
++MAX_DOCUMENT_BYTES = 256 * 2**20  # L1
++MAX_STRING_BYTES = 65_536  # L2: one string or member name, in UTF-8
++MAX_DEPTH = 64  # L3: arrays and objects nested in one another (the document is depth 1)
++MAX_EVENTS = 1_000_000  # L4
++MAX_NOTES = 1_000_000  # L4: notes in one chart
++
++
++class _DocumentError(ValueError):
++    pass
++
++
++def parse_format(value: object) -> tuple[int, int] | None:
++    """`format` -> (major, minor), or None when it names no version of this format."""
++    if not isinstance(value, str):
++        return None
++    if value in ALIASES:
++        return ALIASES[value]
++    match = re.fullmatch(r"m2m-chart/([1-9][0-9]*)\.(0|[1-9][0-9]*)", value)
++    return None if match is None else (int(match[1]), int(match[2]))
++
++
++def version_errors(doc: object) -> tuple[list[str], bool]:
++    """V1: the document names a version whose major this validator reads. Also returns whether
++    the version is a later minor, whose unknown members are ignored."""
++    if not isinstance(doc, dict):
++        return ["V1 /: a chart is a JSON object"], False
++    version = parse_format(doc.get("format"))
++    if version is None:
++        return [f"V1 format: {doc.get('format')!r} names no version of m2m-chart"], False
++    if version[0] != VERSION[0]:
++        return [
++            f"V1 format: major version {version[0]} is not supported ({VERSION[0]}.x is)"
++        ], False
++    return [], version[1] > VERSION[1]
++
++
++def value_errors(doc: object) -> list[str]:
++    """J1: no string or member name holds an unpaired surrogate. J2: every number is finite.
++    J3: every integer (a number without a fractional part, as JSON Schema counts it) lies within
++    +-(2**53 - 1). L2: strings and member names at most MAX_STRING_BYTES in UTF-8. L3: arrays
++    and objects nested at most MAX_DEPTH deep. L4: at most MAX_EVENTS events and MAX_NOTES
++    notes per chart. Sorted, so the order does not depend on the walk."""
++    errors: list[str] = []
++
++    def string(text: str, path: str) -> None:
++        try:
++            size = len(text.encode("utf-8"))
++        except UnicodeEncodeError:
++            errors.append(f"J1 {path or '/'}: string with an unpaired surrogate")
++            return
++        if size > MAX_STRING_BYTES:
++            errors.append(
++                f"L2 {path or '/'}: string of {size} bytes, over the limit of {MAX_STRING_BYTES}"
++            )
++
++    stack: list[tuple[object, str, int]] = [(doc, "", 1)]
++    while stack:
++        value, path, depth = stack.pop()
++        if isinstance(value, (dict, list)):
++            if depth > MAX_DEPTH:
++                errors.append(f"L3 {path or '/'}: nested deeper than {MAX_DEPTH}")
++                continue
++            items = value.items() if isinstance(value, dict) else enumerate(value)
++            for key, item in items:
++                if isinstance(key, str):
++                    string(key, path)
++                stack.append((item, f"{path}/{key}", depth + 1))
++        elif isinstance(value, bool) or value is None:
++            continue
++        elif isinstance(value, float) and not math.isfinite(value):
++            errors.append(f"J2 {path or '/'}: {value} is not a finite number")
++        elif isinstance(value, (int, float)) and value == int(value) and abs(value) > MAX_INTEGER:
++            errors.append(f"J3 {path or '/'}: integer {value} outside +-(2**53 - 1)")
++        elif isinstance(value, str):
++            string(value, path)
++    if isinstance(doc, dict):
++        events = doc.get("events")
++        if isinstance(events, list) and len(events) > MAX_EVENTS:
++            errors.append(f"L4 /events: {len(events)} events, over the limit of {MAX_EVENTS}")
++        charts = doc.get("charts")
++        for i, chart in enumerate(charts if isinstance(charts, list) else []):
++            notes = chart.get("notes") if isinstance(chart, dict) else None
++            if isinstance(notes, list) and len(notes) > MAX_NOTES:
++                errors.append(
++                    f"L4 /charts/{i}/notes: {len(notes)} notes, over the limit of {MAX_NOTES}"
++                )
++    return sorted(errors)
++
++
++def load_document(data: bytes, max_bytes: int = MAX_DOCUMENT_BYTES) -> tuple[object, list[str]]:
++    """A chart file's bytes -> (document, []), or (None, errors). L1: at most `max_bytes`.
++    J1: UTF-8 without a byte order mark, one JSON value, no duplicate member names.
++    J2: no NaN or Infinity (not JSON; Python's parser would accept them)."""
++    if len(data) > max_bytes:
++        return None, [f"L1 /: {len(data)} bytes, over the limit of {max_bytes}"]
++    if data.startswith(b"\xef\xbb\xbf"):
++        return None, ["J1 /: starts with a byte order mark"]
++    try:
++        text = data.decode("utf-8")
++    except UnicodeDecodeError as exc:
++        return None, [f"J1 /: not UTF-8 ({exc.reason} at byte {exc.start})"]
++
++    def members(pairs: list[tuple[str, object]]) -> dict:
++        obj: dict = {}
++        for key, value in pairs:
++            if key in obj:
++                raise _DocumentError(f"J1 /: duplicate member name {key!r}")
++            obj[key] = value
++        return obj
++
++    def constant(name: str) -> object:
++        raise _DocumentError(f"J2 /: {name} is not JSON")
++
++    try:
++        return json.loads(text, object_pairs_hook=members, parse_constant=constant), []
++    except _DocumentError as exc:
++        return None, [str(exc)]
++    except json.JSONDecodeError as exc:
++        return None, [f"J1 /: not JSON ({exc.msg} at line {exc.lineno} column {exc.colno})"]
++    except RecursionError:
++        return None, [f"L3 /: nested deeper than {MAX_DEPTH}"]
++
++
++def _open_objects(schema: object) -> object:
++    """The schema with every object open to unknown members (a later minor version's)."""
++    if isinstance(schema, dict):
++        return {
++            k: _open_objects(v)
++            for k, v in schema.items()
++            if not (k == "additionalProperties" and v is False)
++        }
++    if isinstance(schema, list):
++        return [_open_objects(v) for v in schema]
++    return schema
++
++
+ # --------------------------------------------------------------------------- #
+ # Validation
+ # --------------------------------------------------------------------------- #
+ 
+ 
+-def _schema_errors(doc: dict, strict: bool) -> list[str]:
++def _schema_errors(doc: dict, strict: bool, later_minor: bool = False) -> list[str]:
+     try:
+         import jsonschema  # type: ignore
+     except ImportError:
+@@ -158,7 +305,7 @@ def _schema_errors(doc: dict, strict: bool) -> list[str]:
+         )
+         return []
+     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+-    validator = jsonschema.Draft202012Validator(schema)
++    validator = jsonschema.Draft202012Validator(_open_objects(schema) if later_minor else schema)
+     errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
+     return [f"schema: /{'/'.join(str(p) for p in e.absolute_path)}: {e.message}" for e in errors]
+ 
+@@ -408,12 +555,26 @@ def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[
+ 
+ 
+ def validate(doc: dict, strict: bool = False, snap_tolerance_ms: float | None = None) -> list[str]:
+-    errors = _schema_errors(doc, strict)
++    errors, later_minor = version_errors(doc)
++    if errors:
++        return errors  # another format, or a major version this validator cannot read
++    errors = value_errors(doc)
++    if errors:
++        return errors  # the schema and invariants assume finite, bounded values
++    errors = _schema_errors(doc, strict, later_minor)
+     if errors:
+         return errors  # invariants assume the structure is right
+     return invariant_errors(doc, snap_tolerance_ms)
+ 
+ 
++def validate_bytes(
++    data: bytes, strict: bool = False, snap_tolerance_ms: float | None = None
++) -> list[str]:
++    """A chart file's bytes: reading (L1, J1, J2), then validate()."""
++    doc, errors = load_document(data)
++    return errors or validate(doc, strict, snap_tolerance_ms)
++
++
+ def main(argv: list[str] | None = None) -> int:
+     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+     parser.add_argument("files", nargs="+", type=Path)
+@@ -429,12 +590,12 @@ def main(argv: list[str] | None = None) -> int:
+     failed = False
+     for path in args.files:
+         try:
+-            doc = json.loads(path.read_text(encoding="utf-8"))
+-        except (OSError, json.JSONDecodeError) as exc:
++            data = path.read_bytes()
++        except OSError as exc:
+             print(f"{path}: cannot read: {exc}", file=sys.stderr)
+             failed = True
+             continue
+-        errors = validate(doc, strict=args.strict, snap_tolerance_ms=args.snap_tolerance_ms)
++        errors = validate_bytes(data, strict=args.strict, snap_tolerance_ms=args.snap_tolerance_ms)
+         if errors:
+             failed = True
+             for message in errors:
+diff --git a/src/m2m/cli.py b/src/m2m/cli.py
+index d78a186..40203f1 100644
+--- a/src/m2m/cli.py
++++ b/src/m2m/cli.py
+@@ -262,12 +262,17 @@ def _tempo_report(chart: dict, profile) -> tuple[list[str], bool]:
+ 
+ 
+ def cmd_validate(a) -> int:
+-    from m2m.validate import validate
++    from m2m.validate import validate_bytes
+ 
+     failed = False
+     for path in a.files:
+-        doc = read_json(path)
+-        errors = validate(doc, strict=True, snap_tolerance_ms=a.snap_tolerance_ms)
++        try:
++            data = Path(path).read_bytes()
++        except OSError as e:
++            print(f"{path}: cannot read: {e}", file=sys.stderr)
++            failed = True
++            continue
++        errors = validate_bytes(data, strict=True, snap_tolerance_ms=a.snap_tolerance_ms)
+         if errors:
+             failed = True
+             for e in errors:
+diff --git a/src/m2m/schemadoc.py b/src/m2m/schemadoc.py
+index c7cac38..0c809fa 100644
+--- a/src/m2m/schemadoc.py
++++ b/src/m2m/schemadoc.py
+@@ -281,6 +281,19 @@ def table(schema: dict) -> str:
+ 
+ # The generated files: (output, title, intro, [(heading, schema path)]).
+ FILES = [
++    (
++        "spec/FIELDS.md",
++        "m2m-chart field reference",
++        "Every field of an `m2m-chart` 1.0 document, generated from "
++        "`canonical-chart.schema.json` by `python -m m2m.schemadoc --write` (a test keeps this "
++        "file and the schema in step). The meaning of each field and the rules between fields "
++        "are in [FORMAT.md](FORMAT.md). Units: samples are PCM frame indices into the canonical "
++        "audio from frame 0; beats are exact `[whole, numerator, denominator]` values (FORMAT.md, "
++        '"Beat values"). Every integer lies within +-(2^53 - 1) (J3), every string is at most '
++        '65,536 bytes in UTF-8 (L2). Default "absent": the field has no default value, and its '
++        "absence means what FORMAT.md says.",
++        [("Chart document", "spec/canonical-chart.schema.json")],
++    ),
+     (
+         "docs/formats/m2m-beatmap-fields.md",
+         "m2m-beatmap field reference",
+diff --git a/src/m2m/schemas/canonical-chart.schema.json b/src/m2m/schemas/canonical-chart.schema.json
+index 745d06d..98ec081 100644
+--- a/src/m2m/schemas/canonical-chart.schema.json
++++ b/src/m2m/schemas/canonical-chart.schema.json
+@@ -1,13 +1,13 @@
+ {
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+-  "$id": "m2m-chart/0.1",
+-  "title": "m2m canonical chart, version 0.1",
+-  "description": "Game-agnostic chart document. Every event carries an exact audio time (integer PCM sample index) and an exact musical position (rational beat), linked by an anchored tempo map. Structural rules live here; arithmetic invariants are enforced by spec/validate_chart.py and described in spec/FORMAT.md.",
++  "$id": "m2m-chart/1.0",
++  "title": "m2m canonical chart, version 1.0",
++  "description": "Game-agnostic chart document. Every event carries an exact audio time (integer PCM sample index) and an exact musical position (rational beat), linked by an anchored tempo map. Structural rules live here; the version, encoding and arithmetic rules are enforced by spec/validate_chart.py and described in spec/FORMAT.md. This schema validates version 1.0; spec/validate_chart.py opens its objects to unknown members for a later 1.x.",
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["format", "audio", "sync_convention", "tempo_map", "sections", "events", "charts", "provenance"],
+   "properties": {
+-    "format": { "const": "m2m-chart/0.1" },
++    "format": { "description": "The format and version, m2m-chart/<major>.<minor>: 1.0, a later 1.x, or m2m-chart/0.1 (1.0 under its earlier name).", "type": "string", "pattern": "^m2m-chart/(0\\.1|1\\.(0|[1-9][0-9]*))$" },
+     "comment": { "type": "string" },
+     "audio": { "$ref": "#/$defs/audio" },
+     "sync_convention": { "$ref": "#/$defs/sync_convention" },
+@@ -39,8 +39,9 @@
+       "required": ["canonical_file", "pcm_sha256", "sample_rate", "channels", "num_samples", "source"],
+       "properties": {
+         "canonical_file": {
+-          "description": "File name of the canonical lossless audio written by stage 0, relative to the chart file. Sample 0 of this file is the time origin for every 'sample' field in the document.",
+-          "type": "string"
++          "description": "Path of the canonical lossless audio written by stage 0, relative to the chart file's directory and inside it: segments separated by '/', none empty, '.' or '..', no leading '/', no backslash, NUL or drive letter. Sample 0 of this file is the time origin for every 'sample' field in the document.",
++          "type": "string",
++          "pattern": "^(?![A-Za-z]:)(?!\\.{1,2}(/|$))(?!.*/\\.{1,2}(/|$))(?!.*//)(?!.*/$)[^/\\\\\\x00][^\\\\\\x00]*$"
+         },
+         "pcm_sha256": {
+           "description": "SHA-256 of the canonical PCM as interleaved signed 16-bit little-endian samples.",
+diff --git a/src/m2m/validate.py b/src/m2m/validate.py
+index 562e8a8..3ee5070 100644
+--- a/src/m2m/validate.py
++++ b/src/m2m/validate.py
+@@ -8,6 +8,8 @@ tests/test_timebase_port.py checks that the copy and the arithmetic match the sp
+ from __future__ import annotations
+ 
+ import json
++import math
++import re
+ import sys
+ from fractions import Fraction
+ from functools import cache
+@@ -20,6 +22,150 @@ from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat,
+ PIECE_CLASS = {"ride": "cymbal"}
+ 
+ 
++# --------------------------------------------------------------------------- #
++# Reading a document: version, JSON encoding, limits (FORMAT.md, "Versioning",
++# "JSON encoding", "Limits")
++# --------------------------------------------------------------------------- #
++
++VERSION = (1, 0)  # the format version this validator implements
++ALIASES = {"m2m-chart/0.1": (1, 0)}  # 1.0's identifier before 1.0 was declared (2026-12-16)
++MAX_INTEGER = 2**53 - 1  # I-JSON: integers exact in an IEEE 754 double
++MAX_DOCUMENT_BYTES = 256 * 2**20  # L1
++MAX_STRING_BYTES = 65_536  # L2: one string or member name, in UTF-8
++MAX_DEPTH = 64  # L3: arrays and objects nested in one another (the document is depth 1)
++MAX_EVENTS = 1_000_000  # L4
++MAX_NOTES = 1_000_000  # L4: notes in one chart
++
++
++class _DocumentError(ValueError):
++    pass
++
++
++def parse_format(value: object) -> tuple[int, int] | None:
++    """`format` -> (major, minor), or None when it names no version of this format."""
++    if not isinstance(value, str):
++        return None
++    if value in ALIASES:
++        return ALIASES[value]
++    match = re.fullmatch(r"m2m-chart/([1-9][0-9]*)\.(0|[1-9][0-9]*)", value)
++    return None if match is None else (int(match[1]), int(match[2]))
++
++
++def version_errors(doc: object) -> tuple[list[str], bool]:
++    """V1: the document names a version whose major this validator reads. Also returns whether
++    the version is a later minor, whose unknown members are ignored."""
++    if not isinstance(doc, dict):
++        return ["V1 /: a chart is a JSON object"], False
++    version = parse_format(doc.get("format"))
++    if version is None:
++        return [f"V1 format: {doc.get('format')!r} names no version of m2m-chart"], False
++    if version[0] != VERSION[0]:
++        return [
++            f"V1 format: major version {version[0]} is not supported ({VERSION[0]}.x is)"
++        ], False
++    return [], version[1] > VERSION[1]
++
++
++def value_errors(doc: object) -> list[str]:
++    """J1: no string or member name holds an unpaired surrogate. J2: every number is finite.
++    J3: every integer (a number without a fractional part, as JSON Schema counts it) lies within
++    +-(2**53 - 1). L2: strings and member names at most MAX_STRING_BYTES in UTF-8. L3: arrays
++    and objects nested at most MAX_DEPTH deep. L4: at most MAX_EVENTS events and MAX_NOTES
++    notes per chart. Sorted, so the order does not depend on the walk."""
++    errors: list[str] = []
++
++    def string(text: str, path: str) -> None:
++        try:
++            size = len(text.encode("utf-8"))
++        except UnicodeEncodeError:
++            errors.append(f"J1 {path or '/'}: string with an unpaired surrogate")
++            return
++        if size > MAX_STRING_BYTES:
++            errors.append(
++                f"L2 {path or '/'}: string of {size} bytes, over the limit of {MAX_STRING_BYTES}"
++            )
++
++    stack: list[tuple[object, str, int]] = [(doc, "", 1)]
++    while stack:
++        value, path, depth = stack.pop()
++        if isinstance(value, (dict, list)):
++            if depth > MAX_DEPTH:
++                errors.append(f"L3 {path or '/'}: nested deeper than {MAX_DEPTH}")
++                continue
++            items = value.items() if isinstance(value, dict) else enumerate(value)
++            for key, item in items:
++                if isinstance(key, str):
++                    string(key, path)
++                stack.append((item, f"{path}/{key}", depth + 1))
++        elif isinstance(value, bool) or value is None:
++            continue
++        elif isinstance(value, float) and not math.isfinite(value):
++            errors.append(f"J2 {path or '/'}: {value} is not a finite number")
++        elif isinstance(value, (int, float)) and value == int(value) and abs(value) > MAX_INTEGER:
++            errors.append(f"J3 {path or '/'}: integer {value} outside +-(2**53 - 1)")
++        elif isinstance(value, str):
++            string(value, path)
++    if isinstance(doc, dict):
++        events = doc.get("events")
++        if isinstance(events, list) and len(events) > MAX_EVENTS:
++            errors.append(f"L4 /events: {len(events)} events, over the limit of {MAX_EVENTS}")
++        charts = doc.get("charts")
++        for i, chart in enumerate(charts if isinstance(charts, list) else []):
++            notes = chart.get("notes") if isinstance(chart, dict) else None
++            if isinstance(notes, list) and len(notes) > MAX_NOTES:
++                errors.append(
++                    f"L4 /charts/{i}/notes: {len(notes)} notes, over the limit of {MAX_NOTES}"
++                )
++    return sorted(errors)
++
++
++def load_document(data: bytes, max_bytes: int = MAX_DOCUMENT_BYTES) -> tuple[object, list[str]]:
++    """A chart file's bytes -> (document, []), or (None, errors). L1: at most `max_bytes`.
++    J1: UTF-8 without a byte order mark, one JSON value, no duplicate member names.
++    J2: no NaN or Infinity (not JSON; Python's parser would accept them)."""
++    if len(data) > max_bytes:
++        return None, [f"L1 /: {len(data)} bytes, over the limit of {max_bytes}"]
++    if data.startswith(b"\xef\xbb\xbf"):
++        return None, ["J1 /: starts with a byte order mark"]
++    try:
++        text = data.decode("utf-8")
++    except UnicodeDecodeError as exc:
++        return None, [f"J1 /: not UTF-8 ({exc.reason} at byte {exc.start})"]
++
++    def members(pairs: list[tuple[str, object]]) -> dict:
++        obj: dict = {}
++        for key, value in pairs:
++            if key in obj:
++                raise _DocumentError(f"J1 /: duplicate member name {key!r}")
++            obj[key] = value
++        return obj
++
++    def constant(name: str) -> object:
++        raise _DocumentError(f"J2 /: {name} is not JSON")
++
++    try:
++        return json.loads(text, object_pairs_hook=members, parse_constant=constant), []
++    except _DocumentError as exc:
++        return None, [str(exc)]
++    except json.JSONDecodeError as exc:
++        return None, [f"J1 /: not JSON ({exc.msg} at line {exc.lineno} column {exc.colno})"]
++    except RecursionError:
++        return None, [f"L3 /: nested deeper than {MAX_DEPTH}"]
++
++
++def _open_objects(schema: object) -> object:
++    """The schema with every object open to unknown members (a later minor version's)."""
++    if isinstance(schema, dict):
++        return {
++            k: _open_objects(v)
++            for k, v in schema.items()
++            if not (k == "additionalProperties" and v is False)
++        }
++    if isinstance(schema, list):
++        return [_open_objects(v) for v in schema]
++    return schema
++
++
+ @cache
+ def chart_schema() -> dict:
+     text = resources.files("m2m.schemas").joinpath("canonical-chart.schema.json").read_text("utf-8")
+@@ -41,7 +187,7 @@ def result_errors(doc: dict) -> list[str]:
+     return [f"schema: /{'/'.join(str(p) for p in e.absolute_path)}: {e.message}" for e in errors]
+ 
+ 
+-def _schema_errors(doc: dict, strict: bool) -> list[str]:
++def _schema_errors(doc: dict, strict: bool, later_minor: bool = False) -> list[str]:
+     try:
+         import jsonschema  # type: ignore
+     except ImportError:
+@@ -53,7 +199,7 @@ def _schema_errors(doc: dict, strict: bool) -> list[str]:
+         )
+         return []
+     schema = chart_schema()
+-    validator = jsonschema.Draft202012Validator(schema)
++    validator = jsonschema.Draft202012Validator(_open_objects(schema) if later_minor else schema)
+     errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
+     return [f"schema: /{'/'.join(str(p) for p in e.absolute_path)}: {e.message}" for e in errors]
+ 
+@@ -303,7 +449,21 @@ def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[
+ 
+ 
+ def validate(doc: dict, strict: bool = False, snap_tolerance_ms: float | None = None) -> list[str]:
+-    errors = _schema_errors(doc, strict)
++    errors, later_minor = version_errors(doc)
++    if errors:
++        return errors  # another format, or a major version this validator cannot read
++    errors = value_errors(doc)
++    if errors:
++        return errors  # the schema and invariants assume finite, bounded values
++    errors = _schema_errors(doc, strict, later_minor)
+     if errors:
+         return errors  # invariants assume the structure is right
+     return invariant_errors(doc, snap_tolerance_ms)
++
++
++def validate_bytes(
++    data: bytes, strict: bool = False, snap_tolerance_ms: float | None = None
++) -> list[str]:
++    """A chart file's bytes: reading (L1, J1, J2), then validate()."""
++    doc, errors = load_document(data)
++    return errors or validate(doc, strict, snap_tolerance_ms)
+diff --git a/tests/test_chart_contract.py b/tests/test_chart_contract.py
+new file mode 100644
+index 0000000..69812b9
+--- /dev/null
++++ b/tests/test_chart_contract.py
+@@ -0,0 +1,61 @@
++"""The chart format 1.0's requirements that live outside the validator (spec/FORMAT.md,
++"Conformance"): readers verify the audio's PCM before use, `m2m validate` reads files with the
++validator's rules, and FIELDS.md is what the schema generates."""
++
++from __future__ import annotations
++
++import numpy as np
++import pytest
++import soundfile as sf
++
++from m2m import audio as audio_io
++from m2m import schemadoc
++from m2m.beatmap.export import ExportError, ExportOptions, export_package
++from m2m.cli import main
++from m2m.jsonio import read_json, write_json
++from m2m.paths import repo_root
++
++FIXTURE = repo_root() / "tests" / "fixtures" / "beatmap" / "song_34" / "chart.json"
++
++
++def _song(root, pcm_seed: int):
++    """The fixture chart beside synthesized audio; the chart's pcm_sha256 is seed 0's."""
++    chart = read_json(FIXTURE)
++    a = chart["audio"]
++    n, ch, sr = int(a["num_samples"]), int(a["channels"]), int(a["sample_rate"])
++
++    def pcm(seed):
++        x = np.random.default_rng(seed).standard_normal((n, ch)) * 0.1
++        return np.round(np.clip(x, -1, 1) * 32767).astype(np.int16)
++
++    root.mkdir(parents=True)
++    sf.write(str(root / a["canonical_file"]), pcm(pcm_seed), sr, format="FLAC", subtype="PCM_16")
++    a["pcm_sha256"] = audio_io.pcm_sha256(pcm(0))
++    write_json(root / "chart.json", chart)
++    return root / "chart.json"
++
++
++def test_export_refuses_audio_of_another_pcm(tmp_path):
++    good = _song(tmp_path / "good", 0)
++    export_package(good, tmp_path / "pkg_good", ExportOptions())
++    bad = _song(tmp_path / "bad", 1)
++    with pytest.raises(ExportError, match="pcm_sha256"):
++        export_package(bad, tmp_path / "pkg_bad", ExportOptions())
++
++
++def test_m2m_validate_reads_files_strictly(tmp_path, capsys):
++    example = (repo_root() / "spec" / "example.chart.json").read_bytes()
++    ok, bom = tmp_path / "ok.json", tmp_path / "bom.json"
++    ok.write_bytes(example)
++    bom.write_bytes(b"\xef\xbb\xbf" + example)
++    assert main(["validate", str(ok)]) == 0
++    assert main(["validate", str(ok), str(bom)]) == 1
++    err = capsys.readouterr().err
++    assert f"{bom}: J1 /: starts with a byte order mark" in err
++    assert main(["validate", str(tmp_path / "missing.json")]) == 1
++    assert "cannot read" in capsys.readouterr().err
++
++
++def test_fields_reference_matches_the_schema(capsys):
++    assert any(f[0] == "spec/FIELDS.md" for f in schemadoc.FILES)
++    assert schemadoc.main([]) == 0, capsys.readouterr().err
+diff --git a/tests/test_timebase_port.py b/tests/test_timebase_port.py
+index d8e6c4d..d202b2d 100644
+--- a/tests/test_timebase_port.py
++++ b/tests/test_timebase_port.py
+@@ -115,6 +115,145 @@ MUTATIONS = [
+         "from", {"chart": d["charts"][0]["id"], "event": d["charts"][0]["notes"][0]["event"]}
+     ),
+     lambda d: d["charts"][0]["notes"][0].__setitem__("from", {"chart": "nope", "event": "x"}),
++    # version 1.0: versions, numbers, the audio's path (FORMAT.md, "Versioning", "JSON encoding")
++    lambda d: d.__setitem__("format", "m2m-chart/2.0"),
++    lambda d: d.__setitem__("format", "m2m-chart/1.0"),
++    lambda d: (d.__setitem__("format", "m2m-chart/1.9"), d.__setitem__("future", 1)),
++    lambda d: d["sync_convention"].__setitem__("bias_ms", float("inf")),
++    lambda d: d["tempo_map"]["anchors"][-1].__setitem__("sample", 2**53),
++    lambda d: d["audio"].__setitem__("canonical_file", "../audio.flac"),
++    lambda d: d.__setitem__("comment", "\ud800"),
++    lambda d: d.__setitem__("comment", "x" * 65_537),
++    lambda d: d["validation"].__setitem__(
++        "deep",
++        [
++            [
++                [
++                    [
++                        [
++                            [
++                                [
++                                    [
++                                        [
++                                            [
++                                                [
++                                                    [
++                                                        [
++                                                            [
++                                                                [
++                                                                    [
++                                                                        [
++                                                                            [
++                                                                                [
++                                                                                    [
++                                                                                        [
++                                                                                            [
++                                                                                                [
++                                                                                                    [
++                                                                                                        [
++                                                                                                            [
++                                                                                                                [
++                                                                                                                    [
++                                                                                                                        [
++                                                                                                                            [
++                                                                                                                                [
++                                                                                                                                    [
++                                                                                                                                        [
++                                                                                                                                            [
++                                                                                                                                                [
++                                                                                                                                                    [
++                                                                                                                                                        [
++                                                                                                                                                            [
++                                                                                                                                                                [
++                                                                                                                                                                    [
++                                                                                                                                                                        [
++                                                                                                                                                                            [
++                                                                                                                                                                                [
++                                                                                                                                                                                    [
++                                                                                                                                                                                        [
++                                                                                                                                                                                            [
++                                                                                                                                                                                                [
++                                                                                                                                                                                                    [
++                                                                                                                                                                                                        [
++                                                                                                                                                                                                            [
++                                                                                                                                                                                                                [
++                                                                                                                                                                                                                    [
++                                                                                                                                                                                                                        [
++                                                                                                                                                                                                                            [
++                                                                                                                                                                                                                                [
++                                                                                                                                                                                                                                    [
++                                                                                                                                                                                                                                        [
++                                                                                                                                                                                                                                            [
++                                                                                                                                                                                                                                                [
++                                                                                                                                                                                                                                                    [
++                                                                                                                                                                                                                                                        [
++                                                                                                                                                                                                                                                            [
++                                                                                                                                                                                                                                                                [
++                                                                                                                                                                                                                                                                    []
++                                                                                                                                                                                                                                                                ]
++                                                                                                                                                                                                                                                            ]
++                                                                                                                                                                                                                                                        ]
++                                                                                                                                                                                                                                                    ]
++                                                                                                                                                                                                                                                ]
++                                                                                                                                                                                                                                            ]
++                                                                                                                                                                                                                                        ]
++                                                                                                                                                                                                                                    ]
++                                                                                                                                                                                                                                ]
++                                                                                                                                                                                                                            ]
++                                                                                                                                                                                                                        ]
++                                                                                                                                                                                                                    ]
++                                                                                                                                                                                                                ]
++                                                                                                                                                                                                            ]
++                                                                                                                                                                                                        ]
++                                                                                                                                                                                                    ]
++                                                                                                                                                                                                ]
++                                                                                                                                                                                            ]
++                                                                                                                                                                                        ]
++                                                                                                                                                                                    ]
++                                                                                                                                                                                ]
++                                                                                                                                                                            ]
++                                                                                                                                                                        ]
++                                                                                                                                                                    ]
++                                                                                                                                                                ]
++                                                                                                                                                            ]
++                                                                                                                                                        ]
++                                                                                                                                                    ]
++                                                                                                                                                ]
++                                                                                                                                            ]
++                                                                                                                                        ]
++                                                                                                                                    ]
++                                                                                                                                ]
++                                                                                                                            ]
++                                                                                                                        ]
++                                                                                                                    ]
++                                                                                                                ]
++                                                                                                            ]
++                                                                                                        ]
++                                                                                                    ]
++                                                                                                ]
++                                                                                            ]
++                                                                                        ]
++                                                                                    ]
++                                                                                ]
++                                                                            ]
++                                                                        ]
++                                                                    ]
++                                                                ]
++                                                            ]
++                                                        ]
++                                                    ]
++                                                ]
++                                            ]
++                                        ]
++                                    ]
++                                ]
++                            ]
++                        ]
++                    ]
++                ]
++            ]
++        ],
++    ),
+     lambda d: None,
+ ]
+ 
+@@ -126,3 +265,20 @@ def test_validator_port_reports_the_same_errors(mutate):
+     assert port.validate(doc, strict=True, snap_tolerance_ms=12) == ref.validate(
+         doc, strict=True, snap_tolerance_ms=12
+     )
++
++
++@pytest.mark.parametrize(
++    "data",
++    [
++        (ROOT / "spec/example.chart.json").read_bytes(),
++        b"\xef\xbb\xbf{}",
++        b'{"a": 1, "a": 2}',
++        b'{"a": NaN}',
++        b"\xff",
++        b"[1, 2",
++        b"[" * 100_000 + b"]" * 100_000,
++    ],
++)
++def test_port_reads_bytes_like_the_reference(data):
++    assert port.load_document(data) == ref.load_document(data)
++    assert port.validate_bytes(data, strict=True) == ref.validate_bytes(data, strict=True)
