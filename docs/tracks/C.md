@@ -153,9 +153,424 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   `split_pool_bass_beats` keeps the pool of 2026-12-12. Rule 1 on Tier A is version 13's,
   unchanged after the rebase. Clips 5 to 7 replay as approved, sample for sample. Section
   "Version 14".
+- **Version 15 (C32, 2026-12-16):** easy and normal's loud gaps. The candidate is
+  `split_pool_fill` (split_v1 0.15.1, heuristic_v1 1.6.1, `00220e8`), not the default:
+  - after the holds, easy and normal take the tier above's positions in stretches longer than
+    1.0 s and 0.75 s;
+  - a position only the parts offer joins only on a beat, at confidence 0.65, within 6 ms.
+
+  On train and seen_once:
+  - no gate is lost;
+  - easy and normal's BMS keysound precision stays within 0.001 at 10 ms;
+  - hard and expert are note for note the default's, and clips 5 to 7 are identical;
+  - easy's longest loud gap falls 0.15 to 0.50 s, and osu!'s musicality gains +0.045 on train.
+
+  On H14's songs it wins back a third of osu!'s loss and none of BMS's (normal's gaps; only
+  stray notes fill them). Easy is denser. The confirmatory rule for pool A is proposed.
+  Section "Version 15".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
+
+## Version 15: easy and normal fill their long stretches (C32, 2026-12-16)
+
+Brief: `tracks/C-easy-normal.md`. Easy and normal's loud gaps, without bringing back stray
+notes.
+
+**Candidate: `split_pool_fill`** (split_v1 0.15.1, heuristic_v1 1.6.1). Commits:
+- `5cd2b7f`: the option, `mix_pool_fill`;
+- `00220e8`: the rule as frozen, and the profile.
+
+It is not the default; the confirmatory run on pool A comes first.
+
+What it does: after the holds, easy and normal take the tier above's positions in their long
+stretches without a note. On train and seen_once:
+- **Gates:** no gate is lost on any set.
+- **Stray notes:** BMS keysound precision in easy and normal stays within 0.001 of the
+  default at 10 ms, in both groups.
+- **Hard and expert:** note for note the default's on every song.
+- **Musicality:**
+  - easy's longest loud gap falls by 0.15 to 0.50 s on every set;
+  - the osu! musicality headline gains +0.045 on train and +0.007 on seen_once;
+  - BMS and StepMania gain at most +0.002.
+
+  Against the pool without the floors (`nofloor`, H14's comparison), on H14's own songs, it
+  wins back a third of osu!'s musicality loss and none of BMS's. BMS's loss follows normal's
+  gaps, and only the stray notes the floors keep out could fill them.
+- **Cost:** easy is denser (+0.11 to +0.20 onsets a second). The ladder moves toward the human
+  charts on osu!, away from them on BMS and StepMania.
+
+Normal barely changes. Its floor-lengthened stretches seldom hold a confident, on-time part
+onset.
+
+### Where the gaps come from (train and `seen_once`, replays)
+
+For each song (249) and each tier, I replayed the default and the default without the floors
+(`nofloor`, `mix_pool_tier_confidence: {}`). I then traced the stretch holding the most loud
+time (`coverage_gap_s`) to its cause (scratch `c32/diag.py`).
+
+The longest gap, in seconds of loud time, is shown as the default against `nofloor`. The
+count is the number of songs whose gap the floors lengthen.
+
+| set | group | easy | songs | normal | songs |
+|---|---|---|---|---|---|
+| BMS | train (51) | 1.99 vs 1.84 | 10 | 1.63 vs 1.53 | 11 |
+| BMS | seen_once (60) | 2.64 vs 2.19 | 15 | 1.98 vs 1.86 | 11 |
+| osu! | train (60) | 1.64 vs 1.51 | 12 | 1.19 vs 1.01 | 22 |
+| osu! | seen_once (12) | 2.23 vs 1.79 | 4 | 1.72 vs 1.35 | 7 |
+| StepMania | train (33) | 2.23 vs 2.05 | 5 | 1.88 vs 1.81 | 6 |
+| StepMania | seen_once (33) | 1.71 vs 1.59 | 7 | 1.08 vs 0.95 | 9 |
+
+Causes of the default's longest gap, as songs out of 249:
+
+| tier | budget: the tier above has notes there | floor | empty pool | budget: only higher tiers have notes there |
+|---|---|---|---|---|
+| easy | 144 | 56 | 24 | 25 |
+| normal | 105 | 73 | 66 | 5 |
+
+- **Hard and expert's longest gaps are almost all an empty pool.** No selection closes them.
+- **The floor's stretches** (53 in easy, 66 in normal):
+  - they lie mid-song;
+  - median length is 5.2 s in easy, 2.2 s in normal;
+  - they have no lattice position on a beat or 8th in 48 of 53 (easy) and 65 of 66 (normal);
+  - the parts offer a median of 2 beats there (easy) and 1 (normal);
+  - those beats' confidence quartiles are 0.55 / 0.60 / 0.73 / 0.84 / 0.87 (easy) and
+    0.52 / 0.57 / 0.66 / 0.75 / 0.78 (normal).
+
+  These are the weak part onsets the floors keep out.
+
+**What the candidate closes** (the replays; a 0.01 s tolerance):
+
+| tier | longest gap shortened | of them, where the floors lengthened it | closed back to `nofloor` |
+|---|---|---|---|
+| easy | 141 of 249 | 24 of 52 | 12 |
+| normal | 27 of 249 | 12 of 63 | 9 |
+
+**Why the floors' gaps mostly stay open.** Of those not closed back (40 in easy, 54 in
+normal), 7 and 19 hold no part beat at 0.65. In the others, the beats fail the 6 ms residual
+or the tier above does not hold them: easy fills only from normal's positions. These two
+causes were not counted apart.
+
+### The rule (`00220e8`)
+
+`mix_pool_fill: {tier: {gap_s, divisors, min_confidence, max_residual_ms}}` (split_v1 rule 7)
+passes to heuristic_v1's `part_fill`.
+
+**How it works:**
+- It runs after the holds are planned, tier by tier, hardest first.
+- A tier with a stretch longer than `gap_s` seconds takes a position the tier above holds
+  there. A stretch runs from one note's start (or its hold's end) to the next note's start.
+- The position is the best-ranked in the stretch's middle half, or, with none there, the one
+  nearest its middle.
+- It repeats, longest stretch first, until no stretch is longer than `gap_s` or none has a
+  position left.
+
+**Which positions qualify:**
+- A lattice position qualifies as the tier's own rules take it.
+- A position only the parts offer qualifies only if all three hold:
+  - it is on a beat (`divisors` [1]);
+  - it is at least `min_confidence` confident;
+  - it is measured within `max_residual_ms` of its grid time.
+- The tier's spacing holds.
+
+**What it cannot change:**
+- **Subsets:** every position is the tier above's, so the tiers stay subsets.
+- **Other tiers:** the holds are planned before it, so no other tier changes. Easy's holds
+  pin every tier's notes at their beats, so a change to easy before the holds can move hard
+  and expert: dropping the floors did, in one BMS song.
+- **Times:** no time is created or moved.
+
+**The candidate's settings:**
+
+| tier | `gap_s` | `min_confidence` | `max_residual_ms` |
+|---|---|---|---|
+| easy | 1.0 | 0.65 | 6 |
+| normal | 0.75 | 0.65 | 6 |
+
+**Why the filter.** The first fills took the parts' beats at any confidence, and lost BMS
+precision on seen_once: easy and normal −0.004 to −0.006 at 10 ms. Those added notes matched
+a keysound within 10 ms (seen_once / train):
+
+| part-only beat | within 10 ms |
+|---|---|
+| confidence 0.5–0.6 | 0.35 / 0.71 |
+| residual 9–13 ms | 0.48 / 0.79 |
+| confidence ≥ 0.65 and residual < 6 ms | 0.88 / 0.97 |
+
+**Why the middle half.** At `5cd2b7f` the fill took the stretch's best-ranked position
+anywhere, and it could walk along one end. In one osu! easy chart it added four onsets in
+0.85 s of a 2.4 s hole. Against that rule, the middle half closes the same gaps with:
+- 7 to 10 % fewer added easy onsets;
+- the fewest 8ths: 20 to 22 % of the added onsets, against 22 to 25 % for best-ranked
+  anywhere and 27 to 31 % for nearest the middle.
+
+### What I screened (replays, 249 songs; scratch `c32/screen.py`)
+
+- **Unfiltered fills** (`gap_s` 1 to 2 s, beats or 8ths) lose BMS precision on seen_once.
+- **The filtered fill** keeps it in both groups. Easy's `gap_s` of 1.0 is the choice:
+  - 0.75 adds 1.8 times the notes for +0.008 more osu! musicality;
+  - 2.0 gains only +0.008 on osu! train (scorecard).
+- **Normal variants:**
+
+  | normal variant | seen_once BMS normal, 10 ms | gain |
+  |---|---|---|
+  | 8ths | −0.0013 | |
+  | confidence 0.55 | −0.0010 | |
+  | residual 9 ms | −0.0003 | +0.002 osu! musicality |
+
+  The 9 ms residual is left out for caution: precision falls as the residual grows (9 to
+  13 ms: 0.48 / 0.79).
+
+### The candidate on train (track H's scorecard, `--no-parts`)
+
+`search_table.py confirm --margins scripts/track_h/margins_h13.json` on the result files in
+`shared/results/C/scorecard/search/c32_candidate/` (spec `c32_candidate.json`, `00220e8`).
+Each cell: the default's mean → the candidate minus the default, paired by song, 95 %
+interval.
+
+| measure | BMS (51) | osu! (60) | StepMania (33) |
+|---|---|---|---|
+| closeness F1 5 ms | 0.462 → +0.001 [-0.000, +0.003] | 0.452 → +0.000 [+0.000, +0.001] | 0.507 → +0.000 [-0.002, +0.003] |
+| closeness F1 10 ms | 0.545 → +0.002 [-0.000, +0.003] | 0.620 → +0.000 [+0.000, +0.001] | 0.535 → +0.001 [-0.002, +0.003] |
+| closeness F1 20 ms | 0.618 → +0.002 [-0.000, +0.003] | 0.699 → +0.000 [+0.000, +0.001] | 0.575 → +0.001 [-0.002, +0.003] |
+| closeness F1 50 ms | 0.630 → +0.002 [-0.000, +0.003] | 0.719 → +0.000 [+0.000, +0.001] | 0.582 → +0.001 [-0.002, +0.003] |
+| musicality headline | 0.871 → +0.002 [-0.001, +0.007] | 0.712 → +0.045 [+0.033, +0.057] | 0.852 → +0.001 [-0.000, +0.003] |
+| coverage_gap_s easy (s) | 1.99 → -0.22 [-0.31, -0.14] | 1.64 → -0.31 [-0.43, -0.21] | 2.23 → -0.15 [-0.25, -0.07] |
+| coverage_gap_s normal (s) | 1.63 → -0.02 [-0.05, -0.00] | 1.19 → -0.05 [-0.09, -0.02] | 1.88 → -0.01 [-0.03, +0.00] |
+| onset_rate easy (/s) | 1.75 → +0.12 [+0.10, +0.15] | 1.74 → +0.12 [+0.10, +0.15] | 1.77 → +0.11 [+0.08, +0.14] |
+| onset_rate normal (/s) | 2.88 → +0.01 [+0.01, +0.02] | 2.96 → +0.02 [+0.02, +0.03] | 2.94 → +0.02 [+0.01, +0.03] |
+| ladder_log_err | 0.366 → +0.005 [+0.000, +0.010] | 0.466 → -0.011 [-0.016, -0.007] | 0.496 → +0.014 [+0.008, +0.021] |
+| difficulty headline | 0.976 → -0.000 [-0.000, +0.000] | 0.895 → +0.000 [+0.000, +0.001] | 0.936 → -0.002 [-0.003, -0.001] |
+| tier_order_ok (gate) | 0.843 → +0.000 [+0.000, +0.000] | 0.267 → +0.033 [+0.000, +0.083] | 0.879 → +0.000 [+0.000, +0.000] |
+| flam_rate (gate) | 0.064 → +0.000 [+0.000, +0.000] | 0.050 → +0.000 [+0.000, +0.000] | 0.078 → +0.000 [+0.000, +0.000] |
+| gap_violations_per_min (gate) | 0.279 → +0.000 [+0.000, +0.000] | 0.242 → +0.000 [+0.000, +0.000] | 0.250 → +0.000 [+0.000, +0.000] |
+| hard_ok (gate) | 1.000 → +0.000 [+0.000, +0.000] | 1.000 → +0.000 [+0.000, +0.000] | 1.000 → +0.000 [+0.000, +0.000] |
+| keysound_timing_p95_ms (gate) | 5.168 → +0.001 [-0.002, +0.006] | – | – |
+| keysound_precision_5ms | 0.7854 → +0.0005 [+0.0000, +0.0009] | – | – |
+| keysound_precision_10ms (gate) | 0.9116 → +0.0001 [-0.0003, +0.0005] | – | – |
+| keysound_precision_20ms | 0.9708 → -0.0002 [-0.0005, +0.0001] | – | – |
+| keysound_precision_50ms | 0.9774 → -0.0001 [-0.0003, +0.0001] | – | – |
+
+**Gates lost:** none on any set, by H13's margins or by the plain interval.
+
+### The candidate on `seen_once` (`--split heldout --ids`)
+
+Result files are in `shared/results/C/scorecard_seen_once/search/c32_candidate/`. The id
+files, `shared/results/C/search_specs/c32_seen_once_{bms,osu,sm}.txt`, hold exactly the
+seen_once ids. Each result was checked to hold those ids and no pooled song.
+
+| measure | BMS (60) | osu! (12) | StepMania (33) |
+|---|---|---|---|
+| closeness F1 5 ms | 0.531 → -0.001 [-0.003, +0.001] | 0.597 → +0.001 [+0.000, +0.003] | 0.522 → +0.000 [+0.000, +0.000] |
+| closeness F1 10 ms | 0.614 → -0.001 [-0.003, +0.001] | 0.707 → +0.001 [+0.000, +0.003] | 0.569 → +0.000 [+0.000, +0.000] |
+| closeness F1 20 ms | 0.655 → -0.001 [-0.003, +0.001] | 0.759 → +0.001 [+0.000, +0.003] | 0.605 → +0.000 [+0.000, +0.000] |
+| closeness F1 50 ms | 0.676 → -0.001 [-0.003, +0.001] | 0.779 → +0.001 [+0.000, +0.003] | 0.630 → +0.000 [+0.000, +0.000] |
+| musicality headline | 0.859 → +0.000 [+0.000, +0.001] | 0.595 → +0.007 [+0.002, +0.014] | 0.575 → +0.000 [+0.000, +0.000] |
+| coverage_gap_s easy (s) | 2.64 → -0.29 [-0.47, -0.16] | 2.23 → -0.25 [-0.39, -0.11] | 1.71 → -0.50 [-0.65, -0.36] |
+| coverage_gap_s normal (s) | 1.98 → -0.00 [-0.01, +0.00] | 1.72 → -0.02 [-0.06, +0.00] | 1.08 → -0.08 [-0.16, -0.02] |
+| onset_rate easy (/s) | 1.70 → +0.12 [+0.10, +0.14] | 1.79 → +0.14 [+0.09, +0.18] | 1.78 → +0.20 [+0.17, +0.23] |
+| onset_rate normal (/s) | 2.77 → +0.03 [+0.02, +0.03] | 3.03 → +0.02 [+0.01, +0.03] | 3.25 → +0.04 [+0.03, +0.05] |
+| ladder_log_err | 0.456 → -0.002 [-0.007, +0.003] | 0.352 → -0.015 [-0.026, -0.005] | 0.766 → +0.000 [+0.000, +0.000] |
+| difficulty headline | 0.967 → +0.000 [+0.000, +0.001] | 0.747 → +0.003 [+0.001, +0.005] | 0.899 → +0.000 [+0.000, +0.000] |
+| tier_order_ok (gate) | 0.817 → +0.000 [+0.000, +0.000] | 0.333 → +0.167 [+0.000, +0.417] | 0.939 → +0.000 [+0.000, +0.000] |
+| flam_rate (gate) | 0.189 → +0.000 [+0.000, +0.000] | 0.112 → +0.000 [+0.000, +0.000] | 0.167 → +0.000 [+0.000, +0.000] |
+| gap_violations_per_min (gate) | 0.725 → +0.000 [+0.000, +0.000] | 0.604 → +0.000 [+0.000, +0.000] | 0.591 → +0.000 [+0.000, +0.000] |
+| hard_ok (gate) | 1.000 → +0.000 [+0.000, +0.000] | 1.000 → +0.000 [+0.000, +0.000] | 1.000 → +0.000 [+0.000, +0.000] |
+| keysound_timing_p95_ms (gate) | 8.854 → +0.023 [-0.025, +0.087] | – | – |
+| keysound_precision_5ms | 0.7890 → +0.0002 [-0.0011, +0.0020] | – | – |
+| keysound_precision_10ms (gate) | 0.9141 → +0.0000 [-0.0012, +0.0017] | – | – |
+| keysound_precision_20ms | 0.9611 → -0.0005 [-0.0015, +0.0006] | – | – |
+| keysound_precision_50ms | 0.9817 → -0.0003 [-0.0012, +0.0003] | – | – |
+
+**Gates lost:** none on any set.
+
+**Why the musicality headline moves little here.** It scores each tier against the human
+charts of the same songs:
+- StepMania's seen_once songs have no human easy or normal charts, so the headline cannot
+  see those tiers.
+- osu!'s human easy band is 0.34–0.53 s (12 songs), and our easy sits far above it (2.23 s).
+- BMS's human easy band is 0.55–1.88 s.
+
+With train's human bands (the screen's proxy), seen_once gains BMS +0.001, osu! +0.029 and
+StepMania +0.004.
+
+### How much of the floors' loss is back
+
+The scorecard also ran on the default without the floors, `nofloor` (spec `c32_nofloor.json`,
+same commit, same songs): the pool H14 compared the floors against. On seen_once, H14's own
+songs, `nofloor` reproduces H14's losses exactly (BMS 0.010, osu! 0.022).
+
+Each cell: the change from the default, paired by song, 95 % interval.
+
+| set | group | measure | default | `nofloor` | candidate |
+|---|---|---|---|---|---|
+| BMS | train (51) | musicality headline | 0.871 | +0.008 [+0.002, +0.018] | +0.002 [-0.001, +0.007] |
+| BMS | train (51) | coverage_gap_s easy | 1.99 | -0.15 [-0.30, -0.04] | -0.22 [-0.31, -0.14] |
+| BMS | train (51) | coverage_gap_s normal | 1.63 | -0.09 [-0.21, -0.02] | -0.02 [-0.05, -0.00] |
+| BMS | train (51) | keysound_precision_10ms easy | 0.9155 | -0.0015 [-0.0036, +0.0003] | +0.0003 [-0.0010, +0.0017] |
+| BMS | train (51) | keysound_precision_10ms normal | 0.9214 | -0.0018 [-0.0037, -0.0004] | -0.0001 [-0.0007, +0.0005] |
+| BMS | seen_once (60) | musicality headline | 0.859 | +0.010 [+0.002, +0.021] | +0.000 [+0.000, +0.001] |
+| BMS | seen_once (60) | coverage_gap_s easy | 2.64 | -0.45 [-0.90, -0.13] | -0.29 [-0.47, -0.16] |
+| BMS | seen_once (60) | coverage_gap_s normal | 1.98 | -0.11 [-0.25, -0.02] | -0.00 [-0.01, +0.00] |
+| BMS | seen_once (60) | keysound_precision_10ms easy | 0.9354 | -0.0099 [-0.0189, -0.0027] | +0.0004 [-0.0031, +0.0059] |
+| BMS | seen_once (60) | keysound_precision_10ms normal | 0.9342 | -0.0064 [-0.0120, -0.0018] | -0.0003 [-0.0018, +0.0010] |
+| osu! | train (60) | musicality headline | 0.712 | +0.016 [+0.008, +0.026] | +0.045 [+0.033, +0.057] |
+| osu! | train (60) | coverage_gap_s easy | 1.64 | -0.13 [-0.25, -0.03] | -0.31 [-0.43, -0.21] |
+| osu! | train (60) | coverage_gap_s normal | 1.19 | -0.18 [-0.28, -0.10] | -0.05 [-0.09, -0.02] |
+| osu! | seen_once (12) | musicality headline | 0.595 | +0.022 [+0.005, +0.041] | +0.007 [+0.002, +0.014] |
+| osu! | seen_once (12) | coverage_gap_s easy | 2.23 | -0.43 [-1.08, +0.08] | -0.25 [-0.39, -0.11] |
+| osu! | seen_once (12) | coverage_gap_s normal | 1.72 | -0.37 [-0.86, -0.07] | -0.02 [-0.06, +0.00] |
+| StepMania | train (33) | musicality headline | 0.852 | +0.007 [+0.001, +0.017] | +0.001 [-0.000, +0.003] |
+| StepMania | train (33) | coverage_gap_s easy | 2.23 | -0.18 [-0.40, -0.01] | -0.15 [-0.25, -0.07] |
+| StepMania | train (33) | coverage_gap_s normal | 1.88 | -0.07 [-0.15, -0.02] | -0.01 [-0.03, +0.00] |
+| StepMania | seen_once (33) | musicality headline | 0.575 | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] |
+| StepMania | seen_once (33) | coverage_gap_s easy | 1.71 | -0.12 [-0.24, -0.01] | -0.50 [-0.65, -0.36] |
+| StepMania | seen_once (33) | coverage_gap_s normal | 1.08 | -0.14 [-0.25, -0.04] | -0.08 [-0.16, -0.02] |
+
+**Reading the table.**
+- **BMS:** a quarter of the floors' musicality loss is back on train (+0.002 of 0.008,
+  within noise), and none on seen_once.
+  - BMS's loss follows normal's gaps, which the candidate barely touches (−0.02 and −0.00 s,
+    against `nofloor`'s −0.09 and −0.11).
+  - The floors' normal stretches hold only weak or late part onsets. `nofloor` pays for them
+    with stray notes: 10 ms precision −0.010 in easy and −0.006 in normal on seen_once.
+  - The candidate pays nothing.
+- **osu!:** about a third of the loss is back on seen_once (+0.007 of 0.022), and
+  on train the candidate gains more than `nofloor` (+0.045 against +0.016).
+  `nofloor` also loses osu!'s `tier_order_ok` gate on train; the candidate loses none.
+- **StepMania:** on train, +0.001 of `nofloor`'s +0.007. On seen_once the candidate shortens
+  easy's gap more than `nofloor` (−0.50 s against −0.12 s), because it fills the budget's gaps
+  as well as the floors'. The headline cannot see StepMania's seen_once easy and normal (no
+  human charts there).
+
+The rest of the musicality loss can only be had with the stray notes the floors keep out.
+That trade is the human's to make.
+
+### Easy and normal's BMS keysound precision per tier
+
+Candidate minus default, paired by song, 95 % interval. The default's value is in brackets.
+
+| tier | group | 5 ms | 10 ms | 20 ms | 50 ms |
+|---|---|---|---|---|---|
+| easy | train (51) | +0.0020 [+0.0005, +0.0035] (0.7827) | +0.0003 [-0.0010, +0.0017] (0.9155) | -0.0004 [-0.0011, +0.0000] (0.9841) | -0.0003 [-0.0008, +0.0000] (0.9874) |
+| easy | seen_once (60) | +0.0006 [-0.0030, +0.0051] (0.8012) | +0.0004 [-0.0031, +0.0059] (0.9354) | -0.0007 [-0.0033, +0.0023] (0.9826) | -0.0006 [-0.0025, +0.0012] (0.9948) |
+| normal | train (51) | -0.0000 [-0.0007, +0.0005] (0.7899) | -0.0001 [-0.0007, +0.0005] (0.9214) | -0.0002 [-0.0009, +0.0004] (0.9824) | -0.0001 [-0.0007, +0.0005] (0.9850) |
+| normal | seen_once (60) | +0.0004 [-0.0017, +0.0028] (0.7981) | -0.0003 [-0.0018, +0.0010] (0.9342) | -0.0012 [-0.0029, +0.0001] (0.9790) | -0.0007 [-0.0022, +0.0001] (0.9932) |
+
+The limit was 0.001. At 10 ms every point estimate is within it in both groups. So is every
+other tolerance, except normal at 20 ms on seen_once (−0.0012, interval [−0.0029, +0.0001]).
+Easy gains at 5 ms on train because the added part beats are within 6 ms of their grid time.
+
+### Hard and expert unchanged
+
+- **Every train and seen_once song (249):** replays show hard and expert note for note the
+  default's (`c32/screen.py`, `hx_same`). In the scorecards, hard and expert's
+  `coverage_gap_s`, `onset_rate` and keysound precision at 5/10/20/50 ms differ by exactly 0.
+- **Tier A:** replays of C31's split bench work dirs show hard and expert identical on all
+  81 items (76 `tier_a`, 5 `tier_a_808`). Easy and normal gain notes on 56
+  (`c32/tiera.py`).
+- **Approved clips 5 to 7:** each window under `split_pool_fill` was rendered with C31's
+  code and settings (`c32/clips57.py`). The clicks match the approved files sample for
+  sample:
+
+  | clip | positions / keys / chords | approved file | clicks |
+  |---|---|---|---|
+  | 5 expert | 93 / 132 / 32 | `candidate_pool_sparse` | identical |
+  | 6 expert | 77 / 113 / 28 | `winner_pool` | identical |
+  | 7 hard | 70 / 91 / 18 | `winner_pool` | identical |
+
+### The clips (train songs only)
+
+**Location:** `shared/cache/ear_check/2026-12-16/easy_normal_fill/`; `clips.json` holds each
+clip's numbers.
+
+**What is in each clip's folder:**
+- `default.flac` and `candidate.flac`: the music with clicks;
+- `clicks_only_default.flac` and `clicks_only_candidate.flac`: the clicks alone.
+
+**How they are rendered:**
+- Each file is 24 s: an 8 s loud window played three times.
+- Clicks are 35 ms bursts at −3 dBFS, panned by lane.
+- The music sits 15 to 20 dB down, and each file peaks at −1 dBFS.
+- Clicks clear the music by 11 to 17 dB (median per 35 ms frame).
+
+The windows hold the most added onsets in loud blocks, at least 60 % loud (`c32/loudwin.py`;
+`clip_windows.py --tiers easy,normal --against default` named the same songs). Times below are
+seconds into each loop.
+
+| clip | tier | onsets, default → candidate | added at | from |
+|---|---|---|---|---|
+| `1_bms_easy` | easy | 3 → 8 | 0.5, 1.79, 2.43, 5.01, 5.66 | guitar ×4, vocals |
+| `2_osu_easy` | easy | 10 → 17 | 0.5, 1.87, 5.13, 6.5, 6.84, 7.18, 7.7 | drums (two with bass) |
+| `3_osu_normal` | normal | 7 → 10 | 0.5, 2.5, 5.5 | bass (with guitar, vocals) |
+
+What to listen for:
+- **Clip 1:** the default leaves this guitar passage almost empty. Does each new click sit
+  on a guitar or vocal attack you hear?
+- **Clip 2:** the run of beats from 6.5 s, three beats at 175 BPM filled in a 1.03 s hole.
+  Does it follow the drums, or is it too busy for easy?
+- **Clip 3:** are there bass notes where the three new clicks fall?
+
+Keys are assigned per chart, so some unchanged positions changed lane (3, 8 and 5 in the
+window). Judge timing and density, not the pan.
+
+### Proposed confirmatory rule (for the coordinator to fix in DECISIONS before pool A is read)
+
+**Candidate:** `split_pool_fill` as of `00220e8` (split_v1 0.15.1, heuristic_v1 1.6.1, the
+profile), against `default` at the same commit. Nothing is tuned after pool A is opened.
+
+**Data:** pool A (BMS 70, osu! 78, StepMania 40), from track F's full runs once they are
+cached.
+- Track H's scorecard on each set with `--pool A --spec
+  shared/results/C/search_specs/c32_candidate.json --no-parts --families
+  timing,closeness,difficulty,playability,musicality`.
+- Then `search_table.py confirm --margins scripts/track_h/margins_h13.json`.
+
+**Pass if all of the following hold:**
+1. **Identity, read first.** On every pool A song, the candidate's hard and expert
+   whole-song charts and every part chart equal the default's note for note (a replay
+   check). One difference fails.
+2. **H13's six gates,** with their margins unchanged, on every set.
+3. **Stray notes.** BMS `keysound_precision_10ms easy` and `keysound_precision_10ms normal`
+   (the `confirm` table's per-tier rows) are gated: each paired interval's lower bound at or
+   above −0.005, the whole-chart gate's margin.
+   - The point estimates are reported against the brief's 0.001 but not gated. On 60
+     seen_once songs, easy's interval at 10 ms spans [−0.0031, +0.0059], so a −0.001 bound
+     would fail from noise alone.
+4. **The musicality gain,** judged on osu! by the musicality headline, paired by song: the
+   95 % interval's lower bound above 0. osu! is where H14 lost most, and its human charts
+   have easy and normal: train +0.045 [+0.033, +0.057], seen_once +0.007 [+0.002, +0.014].
+   - BMS and StepMania: no loss, the lower bound at or above −0.005. Their gains are within
+     noise, and a set without human easy or normal charts cannot show one.
+   - Reported: `coverage_gap_s` per tier with the human bands.
+5. **Reported, not gated:** the ladder (`ladder_log_err`, easy's onset ratio) and the
+   difficulty headline: the density this adds.
+
+As DECISIONS says, the human judges the clips first.
+
+### Cost
+
+**At run time:**
+- The selector is replays only, with no inference and no new stage.
+- Selector time is 1.043 s against 1.037 s per audio minute (+0.6 %; 12 train songs, three
+  runs each).
+- Memory is unchanged.
+
+**This work** (replays, about 4 h of wall time):
+- seven screens of 249 songs, 10 to 20 minutes each, on 3 to 6 workers;
+- three rounds of scorecards, 10 to 35 minutes per group.
+
+**Pool A's run:** replays only, about 45 min for one variant on three sets.
+
+### Open
+
+- **Easy is denser.** On BMS and StepMania, easy was already above the human easy (onset
+  ratio 1.36 and 2.05), and the fill takes it further (1.47, 2.18). On osu! it comes closer
+  (0.67 to 0.72). A fill that drops the
+  tier's weakest note for each one it adds would keep the density; it was not tried.
+- **Normal's floor gaps stay.** Closing them needs the weak or late part onsets the floors
+  keep out.
+- **Contract:** no diff to `spec/` or `bench/BENCHMARK.md`.
 
 ## Version 14: the trimmed pool is the default (C31, 2026-12-13)
 
