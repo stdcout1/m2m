@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "m2m-chart/0.1",
-  "title": "m2m canonical chart, version 0.1",
-  "description": "Game-agnostic chart document. Every event carries an exact audio time (integer PCM sample index) and an exact musical position (rational beat), linked by an anchored tempo map. Structural rules live here; arithmetic invariants are enforced by spec/validate_chart.py and described in spec/FORMAT.md.",
+  "$id": "m2m-chart/1.0",
+  "title": "m2m canonical chart, version 1.0",
+  "description": "Game-agnostic chart document. Every event carries an exact audio time (integer PCM sample index) and an exact musical position (rational beat), linked by an anchored tempo map. Structural rules live here; the version, encoding and arithmetic rules are enforced by spec/validate_chart.py and described in spec/FORMAT.md. This schema validates version 1.0; spec/validate_chart.py opens its objects to unknown members for a later 1.x.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "audio", "sync_convention", "tempo_map", "sections", "events", "charts", "provenance"],
   "properties": {
-    "format": { "const": "m2m-chart/0.1" },
+    "format": { "description": "The format and version, m2m-chart/<major>.<minor>: 1.0, a later 1.x, or m2m-chart/0.1 (1.0 under its earlier name).", "type": "string", "pattern": "^m2m-chart/(0\\.1|1\\.(0|[1-9][0-9]*))$" },
     "comment": { "type": "string" },
     "audio": { "$ref": "#/$defs/audio" },
     "sync_convention": { "$ref": "#/$defs/sync_convention" },
@@ -39,8 +39,9 @@
       "required": ["canonical_file", "pcm_sha256", "sample_rate", "channels", "num_samples", "source"],
       "properties": {
         "canonical_file": {
-          "description": "File name of the canonical lossless audio written by stage 0, relative to the chart file. Sample 0 of this file is the time origin for every 'sample' field in the document.",
-          "type": "string"
+          "description": "Path of the canonical lossless audio written by stage 0, relative to the chart file's directory and inside it: segments separated by '/', none empty, '.' or '..', no leading '/', no backslash, NUL or drive letter. Sample 0 of this file is the time origin for every 'sample' field in the document.",
+          "type": "string",
+          "pattern": "^(?![A-Za-z]:)(?!\\.{1,2}(/|$))(?!.*/\\.{1,2}(/|$))(?!.*//)(?!.*/$)[^/\\\\\\x00][^\\\\\\x00]*$"
         },
         "pcm_sha256": {
           "description": "SHA-256 of the canonical PCM as interleaved signed 16-bit little-endian samples.",

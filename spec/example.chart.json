@@ -1,5 +1,5 @@
 {
-  "format": "m2m-chart/0.1",
+  "format": "m2m-chart/1.0",
   "comment": "Hand-built illustration of the format, not pipeline output. Hashes are placeholders. 150 BPM, 44.1 kHz; on_grid uses a 12 ms tolerance; the last event is deliberately off-grid.",
   "audio": {
     "canonical_file": "audio.flac",

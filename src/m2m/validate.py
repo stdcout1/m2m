@@ -8,6 +8,8 @@ tests/test_timebase_port.py checks that the copy and the arithmetic match the sp
 from __future__ import annotations
 
 import json
+import math
+import re
 import sys
 from fractions import Fraction
 from functools import cache
@@ -18,6 +20,150 @@ from m2m.timebase import BarGrid, TempoMap, beat_to_fraction, fraction_to_beat, 
 # A drum-piece chart's events are of the piece's class; the ride's are cymbal hits (track E's
 # crash/ride name for a cymbal hit; FORMAT.md, charts: piece).
 PIECE_CLASS = {"ride": "cymbal"}
+
+
+# --------------------------------------------------------------------------- #
+# Reading a document: version, JSON encoding, limits (FORMAT.md, "Versioning",
+# "JSON encoding", "Limits")
+# --------------------------------------------------------------------------- #
+
+VERSION = (1, 0)  # the format version this validator implements
+ALIASES = {"m2m-chart/0.1": (1, 0)}  # 1.0's identifier before 1.0 was declared (2026-12-16)
+MAX_INTEGER = 2**53 - 1  # I-JSON: integers exact in an IEEE 754 double
+MAX_DOCUMENT_BYTES = 256 * 2**20  # L1
+MAX_STRING_BYTES = 65_536  # L2: one string or member name, in UTF-8
+MAX_DEPTH = 64  # L3: arrays and objects nested in one another (the document is depth 1)
+MAX_EVENTS = 1_000_000  # L4
+MAX_NOTES = 1_000_000  # L4: notes in one chart
+
+
+class _DocumentError(ValueError):
+    pass
+
+
+def parse_format(value: object) -> tuple[int, int] | None:
+    """`format` -> (major, minor), or None when it names no version of this format."""
+    if not isinstance(value, str):
+        return None
+    if value in ALIASES:
+        return ALIASES[value]
+    match = re.fullmatch(r"m2m-chart/([1-9][0-9]*)\.(0|[1-9][0-9]*)", value)
+    return None if match is None else (int(match[1]), int(match[2]))
+
+
+def version_errors(doc: object) -> tuple[list[str], bool]:
+    """V1: the document names a version whose major this validator reads. Also returns whether
+    the version is a later minor, whose unknown members are ignored."""
+    if not isinstance(doc, dict):
+        return ["V1 /: a chart is a JSON object"], False
+    version = parse_format(doc.get("format"))
+    if version is None:
+        return [f"V1 format: {doc.get('format')!r} names no version of m2m-chart"], False
+    if version[0] != VERSION[0]:
+        return [
+            f"V1 format: major version {version[0]} is not supported ({VERSION[0]}.x is)"
+        ], False
+    return [], version[1] > VERSION[1]
+
+
+def value_errors(doc: object) -> list[str]:
+    """J1: no string or member name holds an unpaired surrogate. J2: every number is finite.
+    J3: every integer (a number without a fractional part, as JSON Schema counts it) lies within
+    +-(2**53 - 1). L2: strings and member names at most MAX_STRING_BYTES in UTF-8. L3: arrays
+    and objects nested at most MAX_DEPTH deep. L4: at most MAX_EVENTS events and MAX_NOTES
+    notes per chart. Sorted, so the order does not depend on the walk."""
+    errors: list[str] = []
+
+    def string(text: str, path: str) -> None:
+        try:
+            size = len(text.encode("utf-8"))
+        except UnicodeEncodeError:
+            errors.append(f"J1 {path or '/'}: string with an unpaired surrogate")
+            return
+        if size > MAX_STRING_BYTES:
+            errors.append(
+                f"L2 {path or '/'}: string of {size} bytes, over the limit of {MAX_STRING_BYTES}"
+            )
+
+    stack: list[tuple[object, str, int]] = [(doc, "", 1)]
+    while stack:
+        value, path, depth = stack.pop()
+        if isinstance(value, (dict, list)):
+            if depth > MAX_DEPTH:
+                errors.append(f"L3 {path or '/'}: nested deeper than {MAX_DEPTH}")
+                continue
+            items = value.items() if isinstance(value, dict) else enumerate(value)
+            for key, item in items:
+                if isinstance(key, str):
+                    string(key, path)
+                stack.append((item, f"{path}/{key}", depth + 1))
+        elif isinstance(value, bool) or value is None:
+            continue
+        elif isinstance(value, float) and not math.isfinite(value):
+            errors.append(f"J2 {path or '/'}: {value} is not a finite number")
+        elif isinstance(value, (int, float)) and value == int(value) and abs(value) > MAX_INTEGER:
+            errors.append(f"J3 {path or '/'}: integer {value} outside +-(2**53 - 1)")
+        elif isinstance(value, str):
+            string(value, path)
+    if isinstance(doc, dict):
+        events = doc.get("events")
+        if isinstance(events, list) and len(events) > MAX_EVENTS:
+            errors.append(f"L4 /events: {len(events)} events, over the limit of {MAX_EVENTS}")
+        charts = doc.get("charts")
+        for i, chart in enumerate(charts if isinstance(charts, list) else []):
+            notes = chart.get("notes") if isinstance(chart, dict) else None
+            if isinstance(notes, list) and len(notes) > MAX_NOTES:
+                errors.append(
+                    f"L4 /charts/{i}/notes: {len(notes)} notes, over the limit of {MAX_NOTES}"
+                )
+    return sorted(errors)
+
+
+def load_document(data: bytes, max_bytes: int = MAX_DOCUMENT_BYTES) -> tuple[object, list[str]]:
+    """A chart file's bytes -> (document, []), or (None, errors). L1: at most `max_bytes`.
+    J1: UTF-8 without a byte order mark, one JSON value, no duplicate member names.
+    J2: no NaN or Infinity (not JSON; Python's parser would accept them)."""
+    if len(data) > max_bytes:
+        return None, [f"L1 /: {len(data)} bytes, over the limit of {max_bytes}"]
+    if data.startswith(b"\xef\xbb\xbf"):
+        return None, ["J1 /: starts with a byte order mark"]
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        return None, [f"J1 /: not UTF-8 ({exc.reason} at byte {exc.start})"]
+
+    def members(pairs: list[tuple[str, object]]) -> dict:
+        obj: dict = {}
+        for key, value in pairs:
+            if key in obj:
+                raise _DocumentError(f"J1 /: duplicate member name {key!r}")
+            obj[key] = value
+        return obj
+
+    def constant(name: str) -> object:
+        raise _DocumentError(f"J2 /: {name} is not JSON")
+
+    try:
+        return json.loads(text, object_pairs_hook=members, parse_constant=constant), []
+    except _DocumentError as exc:
+        return None, [str(exc)]
+    except json.JSONDecodeError as exc:
+        return None, [f"J1 /: not JSON ({exc.msg} at line {exc.lineno} column {exc.colno})"]
+    except RecursionError:
+        return None, [f"L3 /: nested deeper than {MAX_DEPTH}"]
+
+
+def _open_objects(schema: object) -> object:
+    """The schema with every object open to unknown members (a later minor version's)."""
+    if isinstance(schema, dict):
+        return {
+            k: _open_objects(v)
+            for k, v in schema.items()
+            if not (k == "additionalProperties" and v is False)
+        }
+    if isinstance(schema, list):
+        return [_open_objects(v) for v in schema]
+    return schema
 
 
 @cache
@@ -41,7 +187,7 @@ def result_errors(doc: dict) -> list[str]:
     return [f"schema: /{'/'.join(str(p) for p in e.absolute_path)}: {e.message}" for e in errors]
 
 
-def _schema_errors(doc: dict, strict: bool) -> list[str]:
+def _schema_errors(doc: dict, strict: bool, later_minor: bool = False) -> list[str]:
     try:
         import jsonschema  # type: ignore
     except ImportError:
@@ -53,7 +199,7 @@ def _schema_errors(doc: dict, strict: bool) -> list[str]:
         )
         return []
     schema = chart_schema()
-    validator = jsonschema.Draft202012Validator(schema)
+    validator = jsonschema.Draft202012Validator(_open_objects(schema) if later_minor else schema)
     errors = sorted(validator.iter_errors(doc), key=lambda e: list(e.absolute_path))
     return [f"schema: /{'/'.join(str(p) for p in e.absolute_path)}: {e.message}" for e in errors]
 
@@ -303,7 +449,21 @@ def invariant_errors(doc: dict, snap_tolerance_ms: float | None = None) -> list[
 
 
 def validate(doc: dict, strict: bool = False, snap_tolerance_ms: float | None = None) -> list[str]:
-    errors = _schema_errors(doc, strict)
+    errors, later_minor = version_errors(doc)
+    if errors:
+        return errors  # another format, or a major version this validator cannot read
+    errors = value_errors(doc)
+    if errors:
+        return errors  # the schema and invariants assume finite, bounded values
+    errors = _schema_errors(doc, strict, later_minor)
     if errors:
         return errors  # invariants assume the structure is right
     return invariant_errors(doc, snap_tolerance_ms)
+
+
+def validate_bytes(
+    data: bytes, strict: bool = False, snap_tolerance_ms: float | None = None
+) -> list[str]:
+    """A chart file's bytes: reading (L1, J1, J2), then validate()."""
+    doc, errors = load_document(data)
+    return errors or validate(doc, strict, snap_tolerance_ms)

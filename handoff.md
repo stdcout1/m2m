@@ -11,7 +11,7 @@ Build a command-line tool that takes one MP3 and writes a rhythm-game chart:
 ```
 m2m run song.mp3 --out out/
   -> out/audio.flac        canonical audio; its sample 0 is the time origin
-  -> out/chart.json        m2m-chart/0.1 (spec/FORMAT.md)
+  -> out/chart.json        m2m-chart/1.0 (spec/FORMAT.md)
   -> out/validation.json   what was checked and how it scored
 ```
 

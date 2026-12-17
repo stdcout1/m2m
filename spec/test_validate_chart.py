@@ -143,3 +143,162 @@ def test_tempo_change():
     assert tempo.grid_sample(F(8)) == 177400
     assert tempo.grid_sample(F(9)) == 177400 + 20671
     assert tempo.beat_exact(177400 + 20671) == 9
+
+
+# --------------------------------------------------------------------------- #
+# Version 1.0: versioning, JSON encoding, limits (FORMAT.md, "Conformance")
+# --------------------------------------------------------------------------- #
+
+EXAMPLE_BYTES = Path(__file__).with_name("example.chart.json").read_bytes()
+
+
+def _with_format(value):
+    doc = copy.deepcopy(EXAMPLE)
+    doc["format"] = value
+    return validate(doc, strict=True, snap_tolerance_ms=TOLERANCE_MS)
+
+
+def test_version_identifiers():
+    from validate_chart import parse_format
+
+    assert parse_format("m2m-chart/1.0") == (1, 0)
+    assert parse_format("m2m-chart/0.1") == (1, 0)  # 1.0 under its earlier name
+    assert parse_format("m2m-chart/1.12") == (1, 12)
+    for bad in ("m2m-chart/1", "m2m-chart/01.0", "m2m-chart/1.01", "m2m-chart/0.2", "x/1.0", 1.0):
+        assert parse_format(bad) is None, bad
+    assert _with_format("m2m-chart/1.0") == []
+    assert _with_format("m2m-chart/0.1") == []
+    assert _with_format("m2m-chart/1.3") == []
+    for refused in ("m2m-chart/2.0", "m2m-chart/0.2", "some-other-format/1.0"):
+        errors = _with_format(refused)
+        assert len(errors) == 1 and errors[0].startswith("V1 format"), errors
+    assert validate([], strict=True)[0].startswith("V1")
+
+
+def test_a_later_minor_is_read_without_its_new_members():
+    doc = copy.deepcopy(EXAMPLE)
+    doc["format"] = "m2m-chart/1.4"
+    doc["lyrics"] = {"lines": []}
+    doc["events"][0]["new_field"] = 1
+    doc["charts"][0]["notes"][0]["new_field"] = "x"
+    assert validate(doc, strict=True, snap_tolerance_ms=TOLERANCE_MS) == []
+    doc["events"][2]["residual_samples"] = 0  # the rules it knows still hold
+    errors = validate(doc, strict=True, snap_tolerance_ms=TOLERANCE_MS)
+    assert any(e.startswith("I7") for e in errors), errors
+    doc = copy.deepcopy(EXAMPLE)
+    doc["format"] = "m2m-chart/1.0"
+    doc["lyrics"] = {"lines": []}  # in its own version, an unknown member is an error
+    assert validate(doc, strict=True)[0].startswith("schema")
+
+
+def test_encoding_rules():
+    from validate_chart import load_document, validate_bytes
+
+    assert validate_bytes(EXAMPLE_BYTES, strict=True, snap_tolerance_ms=TOLERANCE_MS) == []
+    cases = {
+        b"\xef\xbb\xbf" + EXAMPLE_BYTES: "byte order mark",
+        EXAMPLE_BYTES.replace(b'"comment": "', b'"comment": "\xff', 1): "not UTF-8",
+        EXAMPLE_BYTES.replace(b"{", b'{"format": "m2m-chart/1.0", ', 1): "duplicate member name",
+        EXAMPLE_BYTES + b"{}": "not JSON",
+    }
+    for data, reason in cases.items():
+        doc, errors = load_document(data)
+        assert doc is None and len(errors) == 1, errors
+        assert errors[0].startswith("J1") and reason in errors[0], errors
+        assert validate_bytes(data) == errors
+
+
+def test_numbers_are_finite():
+    from validate_chart import load_document
+
+    for token in (b"NaN", b"Infinity", b"-Infinity"):
+        data = EXAMPLE_BYTES.replace(b'"bias_ms": 0', b'"bias_ms": ' + token, 1)
+        assert data != EXAMPLE_BYTES
+        doc, errors = load_document(data)
+        assert doc is None and errors[0].startswith("J2"), errors
+    data = EXAMPLE_BYTES.replace(b'"bias_ms": 0', b'"bias_ms": 1e400', 1)  # parses to inf
+    doc, errors = load_document(data)
+    assert errors == []
+    assert validate(doc)[0].startswith("J2 /sync_convention/bias_ms"), validate(doc)
+    nan = copy.deepcopy(EXAMPLE)
+    nan["validation"] = {"global_offset_ms": float("nan")}  # a writer's in-memory document
+    assert validate(nan)[0].startswith("J2 /validation/global_offset_ms")
+
+
+def test_integers_are_exact_in_a_double():
+    from validate_chart import MAX_INTEGER
+
+    for value, ok in ((MAX_INTEGER, True), (MAX_INTEGER + 1, False), (-MAX_INTEGER - 1, False)):
+        doc = copy.deepcopy(EXAMPLE)
+        doc["tempo_map"]["anchors"][-1]["sample"] = value
+        errors = validate(doc)
+        assert (not any(e.startswith("J3") for e in errors)) == ok, (value, errors)
+    doc = copy.deepcopy(EXAMPLE)
+    doc["audio"]["num_samples"] = 1e20  # a float without a fraction counts as an integer
+    assert validate(doc)[0].startswith("J3 /audio/num_samples")
+
+
+def test_size_limit():
+    from validate_chart import MAX_DOCUMENT_BYTES, load_document
+
+    assert MAX_DOCUMENT_BYTES == 2**28
+    doc, errors = load_document(EXAMPLE_BYTES, max_bytes=len(EXAMPLE_BYTES) - 1)
+    assert doc is None and errors[0].startswith("L1"), errors
+    assert load_document(EXAMPLE_BYTES, max_bytes=len(EXAMPLE_BYTES))[1] == []
+
+
+def test_canonical_file_stays_inside():
+    for name in ("audio.flac", "00_audio/audio.flac", ".hidden.flac", "..flac"):
+        assert (
+            errors_after(lambda d, name=name: d["audio"].__setitem__("canonical_file", name)) == []
+        ), name
+    for name in (
+        "../audio.flac",
+        "/tmp/audio.flac",
+        "a/../audio.flac",
+        "./audio.flac",
+        "a//audio.flac",
+        "audio/",
+        "C:audio.flac",
+        "a\\audio.flac",
+        "",
+        "..",
+    ):
+        errors = errors_after(lambda d, name=name: d["audio"].__setitem__("canonical_file", name))
+        assert errors and errors[0].startswith("schema: /audio/canonical_file"), (name, errors)
+
+
+def test_value_limits(monkeypatch):
+    import validate_chart
+    from validate_chart import MAX_DEPTH, MAX_STRING_BYTES, validate_bytes
+
+    def first(doc):
+        return validate(doc, strict=True)[0]
+
+    doc = copy.deepcopy(EXAMPLE)
+    doc["comment"] = "\ud800"  # JSON's "\ud800": parsers accept it, I-JSON does not
+    assert first(doc).startswith("J1 /comment: string with an unpaired surrogate")
+    data = EXAMPLE_BYTES.replace(b'"comment": "', b'"comment": "\\ud800', 1)
+    assert validate_bytes(data)[0].startswith("J1 /comment")
+    doc = copy.deepcopy(EXAMPLE)
+    doc["comment"] = "a" * MAX_STRING_BYTES
+    assert validate(doc, strict=True, snap_tolerance_ms=TOLERANCE_MS) == []
+    doc["comment"] = "é" * (MAX_STRING_BYTES // 2 + 1)  # 2 bytes each in UTF-8
+    assert first(doc).startswith(f"L2 /comment: string of {MAX_STRING_BYTES + 2} bytes")
+    doc = copy.deepcopy(EXAMPLE)
+    doc["validation"]["nested"] = nested = []
+    for _ in range(MAX_DEPTH - 3):  # the document 1, validation 2, nested 3
+        nested.append([])
+        nested = nested[0]
+    assert validate(doc, strict=True, snap_tolerance_ms=TOLERANCE_MS) == []
+    nested.append([])
+    assert first(doc).startswith(f"L3 /validation/nested/{'0/' * (MAX_DEPTH - 3)}0: nested")
+    deep = b"[" * 100_000 + b"]" * 100_000  # deeper than Python's parser recurses
+    assert validate_bytes(deep) == [f"L3 /: nested deeper than {MAX_DEPTH}"]
+    events, notes = len(EXAMPLE["events"]), len(EXAMPLE["charts"][0]["notes"])
+    monkeypatch.setattr(validate_chart, "MAX_EVENTS", events - 1)
+    monkeypatch.setattr(validate_chart, "MAX_NOTES", notes - 1)
+    assert validate(copy.deepcopy(EXAMPLE), strict=True)[:2] == [
+        f"L4 /charts/0/notes: {notes} notes, over the limit of {notes - 1}",
+        f"L4 /events: {events} events, over the limit of {events - 1}",
+    ]

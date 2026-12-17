@@ -727,8 +727,8 @@
   "provenance": {
     "canonical_chart": {
       "file": "chart.json",
-      "format": "m2m-chart/0.1",
-      "sha256": "d4f62a00ed145caef95be27e7a0fadba57fcd9de7bef18fc3f4c7d809075c9c2"
+      "format": "m2m-chart/1.0",
+      "sha256": "3b26358acb2ca9b36f745ca9e56ec54dc7c16f7049805a2e1f46827686f7f2a7"
     },
     "pipeline": {
       "name": "m2m",

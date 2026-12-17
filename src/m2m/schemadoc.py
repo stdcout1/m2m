@@ -282,6 +282,19 @@ def table(schema: dict) -> str:
 # The generated files: (output, title, intro, [(heading, schema path)]).
 FILES = [
     (
+        "spec/FIELDS.md",
+        "m2m-chart field reference",
+        "Every field of an `m2m-chart` 1.0 document, generated from "
+        "`canonical-chart.schema.json` by `python -m m2m.schemadoc --write` (a test keeps this "
+        "file and the schema in step). The meaning of each field and the rules between fields "
+        "are in [FORMAT.md](FORMAT.md). Units: samples are PCM frame indices into the canonical "
+        "audio from frame 0; beats are exact `[whole, numerator, denominator]` values (FORMAT.md, "
+        '"Beat values"). Every integer lies within +-(2^53 - 1) (J3), every string is at most '
+        '65,536 bytes in UTF-8 (L2). Default "absent": the field has no default value, and its '
+        "absence means what FORMAT.md says.",
+        [("Chart document", "spec/canonical-chart.schema.json")],
+    ),
+    (
         "docs/formats/m2m-beatmap-fields.md",
         "m2m-beatmap field reference",
         "Every field of the four documents of an `m2m-beatmap` package, generated from the "

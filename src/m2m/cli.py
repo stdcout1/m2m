@@ -262,12 +262,17 @@ def _tempo_report(chart: dict, profile) -> tuple[list[str], bool]:
 
 
 def cmd_validate(a) -> int:
-    from m2m.validate import validate
+    from m2m.validate import validate_bytes
 
     failed = False
     for path in a.files:
-        doc = read_json(path)
-        errors = validate(doc, strict=True, snap_tolerance_ms=a.snap_tolerance_ms)
+        try:
+            data = Path(path).read_bytes()
+        except OSError as e:
+            print(f"{path}: cannot read: {e}", file=sys.stderr)
+            failed = True
+            continue
+        errors = validate_bytes(data, strict=True, snap_tolerance_ms=a.snap_tolerance_ms)
         if errors:
             failed = True
             for e in errors:

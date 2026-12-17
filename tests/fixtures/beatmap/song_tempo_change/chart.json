@@ -1,5 +1,5 @@
 {
-  "format": "m2m-chart/0.1",
+  "format": "m2m-chart/1.0",
   "audio": {
     "canonical_file": "audio.flac",
     "pcm_sha256": "b2e938cf3c0d4af14086e47078e31e206d54a53c3b2a06a64a8759a8503ac598",

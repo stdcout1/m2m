@@ -934,8 +934,8 @@
   "provenance": {
     "canonical_chart": {
       "file": "chart.json",
-      "format": "m2m-chart/0.1",
-      "sha256": "4f7a226cd191943a05562f5b4f8ddc7ca3d736bfbc217775c1ef031d51c24639"
+      "format": "m2m-chart/1.0",
+      "sha256": "283f99d8ee710b246d82be986123ab1f433bf5c36d2e44e6ca9caa131b2a3e3e"
     },
     "pipeline": {
       "name": "m2m",

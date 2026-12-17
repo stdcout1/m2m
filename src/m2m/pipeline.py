@@ -762,7 +762,7 @@ class Pipeline:
         self, audio_meta: dict, inp: StageInputs, charts: list[dict], canonical_file: str
     ) -> dict:
         return {
-            "format": "m2m-chart/0.1",
+            "format": "m2m-chart/1.0",
             "audio": {**audio_meta["audio"], "canonical_file": canonical_file},
             "sync_convention": self.profile.sync_convention,
             "tempo_map": inp.tempo_map,

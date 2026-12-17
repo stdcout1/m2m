@@ -164,7 +164,7 @@ docs/DECISIONS.md says why the default is what it is.
 | File | Content | Specification |
 |---|---|---|
 | `out/audio.flac` | The canonical audio, decoded once by ffmpeg. Sample 0 is the time origin of every time in the chart. | spec/FORMAT.md, "Audio" |
-| `out/chart.json` | The chart: `format` `m2m-chart/0.1`, the audio's hash, the tempo map, the sections, the timed events, and the charts (one per tier) with their notes; `provenance` records every model, version, setting and measured bias. | spec/FORMAT.md, spec/canonical-chart.schema.json |
+| `out/chart.json` | The chart: `format` `m2m-chart/1.0`, the audio's hash, the tempo map, the sections, the timed events, and the charts (one per tier) with their notes; `provenance` records every model, version, setting and measured bias. | spec/FORMAT.md, spec/canonical-chart.schema.json |
 | `out/validation.json` | The validator's errors (none in a valid chart), the warnings, and metrics per chart (density, offset, supported notes). | — |
 
 A note's time is an integer sample index into `audio.flac`, and its musical position an exact
