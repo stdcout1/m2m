@@ -2,6 +2,9 @@
 name = "m2m"
 version = "0.1.0"
 description = "MP3 in, rhythm-game chart out"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 # Python 3.11 for the core (handoff decision 10). Heavy backends live in their own
 # environments under shared/envs/ and talk to the core through files.
 requires-python = ">=3.11,<3.12"
@@ -26,11 +29,21 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.27"]  # 1.27: license expressions (PEP 639)
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/m2m"]
+
+# Installed packages (the Nix package, a wheel) carry the profiles and the chart contract's
+# reference validator, so they run outside a checkout (m2m.paths). A checkout reads its own
+# profiles/ and spec/.
+[tool.hatch.build.targets.wheel.force-include]
+"profiles" = "m2m/profiles"
+"spec/FORMAT.md" = "m2m/spec/FORMAT.md"
+"spec/canonical-chart.schema.json" = "m2m/spec/canonical-chart.schema.json"
+"spec/example.chart.json" = "m2m/spec/example.chart.json"
+"spec/validate_chart.py" = "m2m/spec/validate_chart.py"
 
 [tool.pytest.ini_options]
 testpaths = ["spec", "tests"]

@@ -55,23 +55,13 @@ def missing_environments(profile) -> list[tuple[str, str, bool]]:
 
 def environment_help(profile_name: str, missing: list[tuple[str, str, bool]]) -> str:
     """What `m2m run` prints when backend environments are missing: which, and how to set
-    them up (handoff.md, "Backend environments")."""
+    them up (`m2m setup`, m2m.envsetup)."""
     lines = [f"profile {profile_name}: backend environments missing (nothing was run):"]
     lines += [f"  {env}/bin/python, for {mid}" for env, mid, _ in missing]
     lines.append(
-        'Set them up as handoff.md, section "Backend environments", says (once per machine).'
+        f"Set them up once per machine: m2m setup --profile {profile_name} (--dry-run first "
+        "shows the download and each model's licence; docs/USAGE.md, 'Setup')."
     )
-    envs = {env for env, _, _ in missing}
-    if "shared/envs/basic_pitch" in envs:
-        lines += [
-            "Basic Pitch:",
-            "  uv venv shared/envs/basic_pitch --python 3.11",
-            "  uv pip install --python shared/envs/basic_pitch/bin/python --no-deps "
-            "basic-pitch==0.4.0",
-            '  uv pip install --python shared/envs/basic_pitch/bin/python "librosa>=0.8.0" '
-            '"mir-eval>=0.6" "pretty-midi>=0.2.9" "resampy>=0.2.2,<0.4.3" scikit-learn scipy '
-            'typing-extensions onnxruntime "setuptools<80"',
-        ]
     if all(split for _, _, split in missing):
         lines.append(
             "Only the split charts need them: --profile "
@@ -84,8 +74,22 @@ def cmd_run(a) -> int:
     from m2m.paths import default_work_dir
     from m2m.pipeline import Pipeline, load_profile, with_overrides
 
+    if not Path(a.song).is_file():
+        print(f"run: no such file: {a.song}", file=sys.stderr)
+        return 2
+    try:
+        base = load_profile(a.profile)
+    except FileNotFoundError:
+        from m2m.paths import profiles_dir
+
+        print(
+            f"run: no profile {a.profile!r}: the profiles are the .yaml files in "
+            f"{profiles_dir()} (docs/USAGE.md, 'Profiles')",
+            file=sys.stderr,
+        )
+        return 2
     profile = with_overrides(
-        load_profile(a.profile),
+        base,
         bpm=a.bpm,
         offset_ms=a.offset_ms,
         tempo_map=a.tempo_map,
@@ -629,11 +633,39 @@ def cmd_backends(a) -> int:
         if b.status != "measured":
             hint = hints.get(mid, f"m2m calibrate {mid}")
             problems.append(f"{mid}: timing bias {b.status} (run: {hint})")
+    if a.check:  # the profile's environments and weights (m2m setup creates them)
+        from m2m import envsetup
+        from m2m.paths import shared_dir
+
+        missing = envsetup.problems(envsetup.needs([a.profile], pitch=a.pitch))
+        if missing:
+            problems.append(f"profile {a.profile}: missing in {shared_dir()}:")
+            problems += [f"  {m}" for m in missing]
+            problems.append(
+                f"run: m2m setup --profile {a.profile}"
+                + (f" --pitch {a.pitch}" if a.pitch != "auto" else "")
+                + " (--dry-run first: sizes and licences)"
+            )
     for msg in problems:
         print(msg, file=sys.stderr)
     if a.check and not problems:
-        print(f"{len(timed)} timing backends calibrated for their current versions")
+        print(
+            f"{len(timed)} timing backends calibrated for their current versions; profile "
+            f"{a.profile}'s environments and weights are in place"
+        )
     return 1 if a.check and problems else 0
+
+
+def cmd_setup(a) -> int:
+    from m2m import envsetup
+
+    return envsetup.run_setup(
+        list(a.profile or ["default"]),
+        pitch=a.pitch,
+        env_names=list(_csv(a.envs)),
+        weights_from=Path(a.weights_from) if a.weights_from else None,
+        dry_run=a.dry_run,
+    )
 
 
 def cmd_sepeval(a) -> int:
@@ -959,9 +991,46 @@ def main(argv: list[str] | None = None) -> int:
     bk.add_argument(
         "--check",
         action="store_true",
-        help="fail if a timing backend has no bias measured for its current version",
+        help="fail if a timing backend has no bias measured for its current version, or if "
+        "an environment or weight the profile needs is missing",
+    )
+    bk.add_argument(
+        "--profile", default="default", help="with --check: the profile whose environments to check"
+    )
+    bk.add_argument(
+        "--pitch",
+        default="auto",
+        help="with --check: the export's pitch tracker to check too (auto, crepe, pyin, off)",
     )
     bk.set_defaults(func=cmd_backends)
+
+    st = sub.add_parser(
+        "setup",
+        help="create the backend environments a profile needs and fetch their weights",
+    )
+    st.add_argument(
+        "--profile",
+        action="append",
+        help="a profile to set up (repeatable; default: default)",
+    )
+    st.add_argument(
+        "--pitch",
+        default="auto",
+        help="the export's pitch tracker to set up too: auto (CREPE), crepe, pyin, off",
+    )
+    st.add_argument("--envs", help="also these environments, by name (comma-separated)")
+    st.add_argument(
+        "--weights-from",
+        metavar="DIR",
+        help="another shared directory to take weights from (hard links), e.g. a checkout's "
+        "shared/",
+    )
+    st.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="print what would be created and downloaded, with sizes and licences; change nothing",
+    )
+    st.set_defaults(func=cmd_setup)
 
     se = sub.add_parser("sepeval", help="track S: separator x timing-source evaluation")
     se.add_argument(

@@ -171,8 +171,13 @@ runs it. Profiles are how whole pipelines are compared; the required set is in
 
 Model backends run in their own environments under `shared/envs/<name>`, outside the core
 venv (never `uv sync` for them). `m2m run` checks the profile's environments before it
-decodes anything; if one is missing it names it, prints this section's pointer and stops
-(exit 2). Weights download on first use (the separator's into `shared/models/audio-separator/`,
+decodes anything; if one is missing it names it, points to `m2m setup` and stops (exit 2).
+
+Since track N, `m2m setup [--profile P] [--dry-run]` creates them (`src/m2m/envsetup.py`):
+each from its hash-pinned lock, `src/m2m/envs/locks/<name>.txt` (the versions below, frozen
+2026-12-16), and fetches the weights with their checksums; `m2m backends --check` says what is
+missing. The commands below are how the environments were first made, kept for reference.
+Weights download on first use otherwise (the separator's into `shared/models/audio-separator/`,
 Beat This!'s checkpoint into `shared/models/beat_this/`); Basic Pitch's model ships with its
 package. The default profile needs four, created once per machine from the checkout's root:
 
