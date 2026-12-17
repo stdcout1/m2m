@@ -1526,3 +1526,11 @@ change it". Push it once the current work is clear.
   content.
 - Only the coordinator pushes: `main`, after track C's confirmatory run is settled and track
   N is merged, with the audit repeated.
+
+**The Nix package's Python dependencies** (track N's question; the coordinator's decision):
+**uv2nix from `uv.lock`**, with PyPI's binary wheels on nixpkgs' cached `python311`.
+- nixpkgs' `python311Packages` are not in the binary cache, so every user would compile 72
+  derivations.
+- nixpkgs' cached `python3` is 3.14, against `requires-python <3.12`.
+- uv2nix compiles nothing and uses the checkout's own versions, so a packaged run can equal the
+  checkout's byte for byte (invariant 5).
