@@ -246,6 +246,11 @@ def _backend_specs(profile):
     yield "select", profile.select
 
 
+# Stems backends that never give a vocal stem, the input of the export's pitch lines: no
+# separation, and HPSS (a drum and an "other" signal). A profile using one needs no pitch tracker.
+NO_VOCAL_STEM = ("none", "hpss")
+
+
 def _weights_for(model_id: str, backend) -> tuple[Weight, ...]:
     if model_id in BACKEND_WEIGHTS:
         return BACKEND_WEIGHTS[model_id]
@@ -257,7 +262,8 @@ def _weights_for(model_id: str, backend) -> tuple[Weight, ...]:
 
 def needs(profile_names: list[str], pitch: str = "auto", env_names: list[str] = ()) -> Need:
     """The environments and weights of the profiles' backends, plus the export's pitch
-    tracker (`auto`: the default, CREPE; `off`: none)."""
+    tracker (`auto`: the default, CREPE, when a profile separates a vocal stem to track;
+    `off`: none; a tracker's name: that one)."""
     from m2m import vocal_pitch
     from m2m.pipeline import load_profile
     from m2m.stages import make_backend
@@ -276,8 +282,10 @@ def needs(profile_names: list[str], pitch: str = "auto", env_names: list[str] = 
             if w not in need.weights[model_id]:
                 need.weights[model_id].append(w)
 
+    vocal_stem = False
     for name in profile_names:
         profile = load_profile(name)
+        vocal_stem = vocal_stem or profile.stems.backend not in NO_VOCAL_STEM
         for stage, spec in _backend_specs(profile):
             b = make_backend(stage, spec.backend, spec.params, spec.name)
             env = b.info.environment
@@ -287,7 +295,10 @@ def needs(profile_names: list[str], pitch: str = "auto", env_names: list[str] = 
             ws = _weights_for(b.model_id, b)
             if ws:
                 need.weights[b.model_id] = list(ws)
-    tracker = vocal_pitch.DEFAULT_TRACKER if pitch == "auto" else pitch
+    if pitch == "auto":
+        tracker = vocal_pitch.DEFAULT_TRACKER if vocal_stem else "off"
+    else:
+        tracker = pitch
     if tracker != "off":
         env = vocal_pitch.TRACKERS[tracker].environment.removeprefix("shared/envs/")
         add_env(env, vocal_pitch.model_id(tracker))
@@ -452,10 +463,13 @@ def plan(need: Need, weights_from: Path | None, dry_run: bool, out=print) -> int
             out(f"    {w.label}; licence {w.license}; from {w.source}")
     for env, mid in need.unsupported:
         out(f"  {env}: not set up by m2m setup (for {mid}); see its backend module")
-    out(
-        f"  to download: up to {_mb(wheels)} of wheels (less what uv's cache holds), and "
-        f"{_mb(to_fetch)} of weights"
-    )
+    if wheels or to_fetch:
+        wheel_text = (
+            f"up to {_mb(wheels)} of wheels (less what uv's cache holds)" if wheels else "no wheels"
+        )
+        out(f"  to download: {wheel_text}, and {_mb(to_fetch)} of weights")
+    else:
+        out("  to download: nothing (every environment and weight is in place)")
     return to_fetch
 
 

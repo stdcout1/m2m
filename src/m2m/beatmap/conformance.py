@@ -40,9 +40,10 @@ import numpy as np
 from m2m.beatmap import FORMAT_VERSION
 from m2m.beatmap.export import ExportOptions, _write, dumps, export_package
 from m2m.jsonio import read_json
+from m2m.paths import repo_root
 from m2m.timebase import TempoMap, beat_to_fraction, fraction_to_beat
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = repo_root()  # the fixtures are the checkout's (M2M_REPO when the package is installed)
 FIXTURES = ROOT / "tests" / "fixtures" / "beatmap"
 # name -> (canonical chart relative to the repository, title)
 GOLDEN = {

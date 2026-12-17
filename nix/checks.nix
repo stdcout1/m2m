@@ -2,7 +2,7 @@
 #
 # Both run in the build sandbox: no network, no shared directory, no backend environments
 # (those are `m2m setup`'s, outside the store). Tests that need them skip themselves, as in a
-# fresh checkout; the deselected ones below are listed with the reason.
+# fresh checkout (`-rs` lists each with its reason in the build log); none is deselected.
 {
   lib,
   pkgs,
@@ -33,7 +33,10 @@ in
       ''
         ${env}
         cp -r ${root} tree && chmod -R u+w tree && cd tree
-        python -m pytest -q -p no:cacheprovider spec tests
+        # The tests read the checkout's fixtures and documents: M2M_REPO names the copied tree
+        # (paths.repo_root); the code under test is still the package's.
+        export M2M_REPO=$PWD
+        python -m pytest -q -rs -p no:cacheprovider spec tests
         touch $out
       '';
 

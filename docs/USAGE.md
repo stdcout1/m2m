@@ -40,8 +40,11 @@ m2m backends --check    # confirm: exit 0 when everything is in place
 
 - **What.** By default, the environments the default profile needs (`audio-separator`,
   `beat_this`, `adtof`, `basic_pitch`) and `crepe`, the tracker for the export's vocal pitch
-  lines. `--profile P` (repeatable) sets up other profiles; `--pitch off` leaves out `crepe`
-  (`--pitch pyin` uses Basic Pitch's environment instead); `--envs a,b` adds environments by name.
+  lines. `--profile P` (repeatable) sets up other profiles; `crepe` comes with a profile that
+  separates a vocal stem (not `no_separation` or `dsp_only`, which have none to track).
+  `--pitch off` leaves it out, `--pitch crepe` asks for it anyway (for `m2m export --stems`),
+  and `--pitch pyin` uses Basic Pitch's environment instead; `--envs a,b` adds environments by
+  name.
 - **Where.** Under the shared directory: `~/.local/share/m2m/envs/<name>` and
   `~/.local/share/m2m/models/` (`$M2M_SHARED` or `$XDG_DATA_HOME` move it).
 - **Pinned.** Each environment installs a lock with every package at the version the benchmarks
@@ -57,9 +60,10 @@ m2m backends --check    # confirm: exit 0 when everything is in place
   weight with the right checksum is kept. It never removes a package.
 - **Local weights.** `--weights-from DIR` takes the weights from another shared directory (a
   checkout's `shared/`) by hard link instead of downloading them.
-- **Licences.** The dry run prints each model's licence. The ADTOF drum weights are
-  CC-BY-NC-SA-4.0 (non-commercial); the separator's and Beat This!'s checkpoints state no
-  licence (unverified). See the README, "Licences".
+- **Licences.** The dry run prints each package's and model's licence. The ADTOF drum weights
+  are CC-BY-NC-SA-4.0 and diffq, which the separator imports, CC-BY-NC-4.0 (both
+  non-commercial); the separator's and Beat This!'s checkpoints state no licence (unverified).
+  See the README, "Licences".
 
 The dry run prints, for each environment and weight:
 
@@ -214,6 +218,9 @@ m2m audition pkg --map drums.kick.easy            # one map of a package
 m2m audition pkg --pitch vocals                   # the pitch lines sung back as a tone
 ```
 
+`--pitch` needs a package with pitch lines: a song whose vocal stem holds singing (a song
+without vocals gets none, and the command says so).
+
 It writes `audition_<tier>.flac` beside the chart (`audition_<map>.flac` in the package), or
 `--out FILE`. A hold sounds as a tone through its
 length (`--hold-db` sets its level, `--no-holds` makes holds clicks). With a package,
@@ -235,7 +242,7 @@ on stderr otherwise (exit 1). `python spec/validate_chart.py --strict FILE` is t
 ```sh
 m2m backends              # every backend: licence, measured timing bias, version
 m2m backends --check      # exit 1 if anything the default needs is missing
-m2m backends --check --profile no_separation --pitch off
+m2m backends --check --profile no_separation    # what that profile needs (no pitch tracker)
 ```
 
 `--check` fails when a timing backend's bias was not measured for its current version, or when

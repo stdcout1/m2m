@@ -107,8 +107,12 @@ def test_default_profile_needs():
     for ws in need.weights.values():
         for w in ws:
             assert re.fullmatch(r"[0-9a-f]{64}", w.sha256) and w.size > 0 and w.license
-    # no pitch tracker, a core-only profile: nothing to set up
+    # a core-only profile: nothing to set up, and no pitch tracker (no vocal stem to track)
     assert envsetup.needs(["dsp_only"], pitch="off").envs == {}
+    assert envsetup.needs(["dsp_only"]).envs == {}
+    assert set(envsetup.needs(["no_separation"]).envs) == {"beat_this", "adtof"}
+    assert "crepe" in envsetup.needs(["dsp_only"], pitch="crepe").envs
+    assert "crepe" in envsetup.needs(["dsp_only", "default"]).envs
     # pYIN runs in Basic Pitch's environment
     assert set(envsetup.needs(["dsp_only"], pitch="pyin").envs) == {"basic_pitch"}
 
@@ -219,3 +223,40 @@ def test_run_refuses_a_missing_song_or_profile(tmp_path, capsys):
     assert cli.main([*argv, "--profile", "no_such_profile"]) == 2
     assert "run: no profile 'no_such_profile'" in capsys.readouterr().err
     assert not (tmp_path / "w").exists()
+
+
+def test_code_hash_order_is_the_checkouts_and_install_independent(tmp_path, monkeypatch):
+    """Backend code hashes concatenate files in package order: in a checkout that is the sorted
+    order of their absolute paths (so no cache key moved), and it does not depend on where the
+    files are installed or on which of their paths are symbolic links."""
+    import m2m
+    from m2m.stages import REGISTRY, load_backends, package_order
+
+    load_backends()
+    seen = 0
+    from_source = paths.PACKAGE_DIR.parent.name == "src"  # an installed package sorts otherwise
+    for backends in REGISTRY.values():
+        for cls in backends.values():
+            try:
+                files = cls().code_files()
+            except Exception:  # needs parameters or an environment to construct
+                continue
+            assert package_order(files) == sorted(files) or not from_source, cls
+            seen += 1
+    assert seen > 20
+
+    # An installed package: the venv's modules are links into the package's store path, and a
+    # runner's path is resolved. Ordered by absolute path, the store hashes would decide.
+    pkg = tmp_path / "b-store" / "m2m"
+    venv = tmp_path / "a-venv" / "m2m"
+    (pkg / "envs").mkdir(parents=True)
+    venv.mkdir(parents=True)
+    for name in ("__init__.py", "audio.py", "envs/runner.py", "timebase.py"):
+        (pkg / name).write_text(name)
+    for name in ("__init__.py", "audio.py", "timebase.py"):
+        (venv / name).symlink_to(pkg / name)
+    mixed = [venv / "audio.py", venv / "timebase.py", pkg / "envs" / "runner.py"]
+    assert sorted(mixed) == mixed  # by absolute path: the runner last
+    monkeypatch.setattr(m2m, "__file__", str(venv / "__init__.py"))
+    order = [p.resolve().relative_to(pkg).as_posix() for p in package_order(mixed)]
+    assert order == ["audio.py", "envs/runner.py", "timebase.py"]  # the checkout's order

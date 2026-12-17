@@ -1000,7 +1000,8 @@ def main(argv: list[str] | None = None) -> int:
     bk.add_argument(
         "--pitch",
         default="auto",
-        help="with --check: the export's pitch tracker to check too (auto, crepe, pyin, off)",
+        help="with --check: the export's pitch tracker to check too: auto (CREPE, when the "
+        "profile separates a vocal stem), crepe, pyin, off",
     )
     bk.set_defaults(func=cmd_backends)
 
@@ -1016,7 +1017,8 @@ def main(argv: list[str] | None = None) -> int:
     st.add_argument(
         "--pitch",
         default="auto",
-        help="the export's pitch tracker to set up too: auto (CREPE), crepe, pyin, off",
+        help="the export's pitch tracker to set up too: auto (CREPE, when a profile separates "
+        "a vocal stem), crepe, pyin, off",
     )
     st.add_argument("--envs", help="also these environments, by name (comma-separated)")
     st.add_argument(
