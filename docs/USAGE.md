@@ -174,7 +174,7 @@ m2m export out/chart.json --out pkg --stems ~/.local/share/m2m/work/<song_id>/10
 m2m run song.mp3 --out out --export pkg            # the same, in one step
 ```
 
-The package (`docs/formats/m2m-beatmap.md`, format 1.1) holds:
+The package (`docs/formats/m2m-beatmap.md`, format 1.2) holds:
 - `manifest.json`: the maps with their checks, the bands (the parts a player can choose), the
   timing measurements, and the checksums of every file;
 - `song.json`: title, artist, length, tempo and sections;

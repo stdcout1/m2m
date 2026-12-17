@@ -47,7 +47,7 @@ from pathlib import Path
 import numpy as np
 
 from m2m import split
-from m2m.beatmap import EXPORTER, EXPORTER_VERSION, FORMAT, FORMAT_VERSION
+from m2m.beatmap import EXPORTER, EXPORTER_VERSION, FORMAT, FORMAT_VERSION, loader
 from m2m.beatmap.checks import (
     DEFAULT_GAP_MS,
     DEFAULT_JOINT_MS,
@@ -332,11 +332,25 @@ def dumps(obj) -> str:
 
 def _write(path: Path, doc: dict) -> tuple[str, int]:
     data = dumps(doc).encode("utf-8")
+    check_document(data, doc, path.name)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_bytes(data)
     tmp.replace(path)
     return sha256_bytes(data), len(data)
+
+
+def check_document(data: bytes, doc: dict, where: str) -> None:
+    """What a reader checks of a document's bytes (format 1.2: encoding, numbers, limits),
+    checked before it is written, so the exporter never writes a package a reader refuses."""
+    try:
+        loader.parse_json(data, where)
+        if doc.get("document") == "map" and len(doc.get("notes", [])) > loader.MAX_NOTES:
+            raise loader.BeatmapError(
+                f"{where}: {len(doc['notes'])} notes, over the limit of {loader.MAX_NOTES}"
+            )
+    except loader.BeatmapError as e:
+        raise ExportError(f"the package would break the format's limits: {e}") from e
 
 
 def _header(document: str) -> dict:

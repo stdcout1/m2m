@@ -34,7 +34,7 @@ from m2m.beatmap.audition import note_accents, note_spans
 from m2m.beatmap.loader import Package, load_package
 
 GENERATOR = "m2m.beatmap.preview"
-PREVIEW_VERSION = "1.0.0"
+PREVIEW_VERSION = "1.0.1"  # 1.0.1: escapes a map's note count in the picker (a hostile manifest)
 HERE = Path(__file__).resolve().parent
 TEMPLATE = HERE / "preview_template.html"
 SCRIPT = HERE / "preview.js"

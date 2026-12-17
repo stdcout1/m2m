@@ -22,8 +22,8 @@
     },
     "format_version": {
       "type": "string",
-      "pattern": "^1\\.[0-9]+\\.[0-9]+$",
-      "description": "Semantic version of the format. A 1.x reader reads every 1.y document (it ignores fields it does not know); a different major version is not readable."
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "description": "Semantic version of the format, MAJOR.MINOR.PATCH without leading zeros. A 1.x reader reads every 1.y.z document (it ignores fields it does not know); a different major version is not readable."
     },
     "document": {
       "const": "map",
@@ -245,7 +245,7 @@
       }
     },
     "beat": {
-      "description": "Exact musical position [whole, numerator, denominator] = whole + numerator/denominator, in canonical form (m2m-chart/0.1). Beat 0 is the first downbeat.",
+      "description": "Exact musical position [whole, numerator, denominator] = whole + numerator/denominator, in canonical form: 0 <= numerator < denominator, in lowest terms, denominator 1 when numerator is 0 (readers refuse any other form). Beat 0 is the first downbeat.",
       "type": "array",
       "prefixItems": [
         {

@@ -18,9 +18,11 @@ tools to check a package: `audition` (a map as a click overlay), `preview` (prev
 """
 
 FORMAT = "m2m-beatmap"
-FORMAT_VERSION = "1.1.0"
+FORMAT_VERSION = "1.2.0"
 EXPORTER = "m2m.beatmap"
 # 1.0.0: first version (format 1.0.0).
 # 1.1.0: format 1.1.0: pitch lines and phrases for a microphone, band slots, derived-from
 #        links, release windows; drum-piece charts exported as maps.
-EXPORTER_VERSION = "1.1.0"
+# 1.2.0: format 1.2.0: no new field; every document checked against the reader's encoding
+#        rules and limits before it is written.
+EXPORTER_VERSION = "1.2.0"

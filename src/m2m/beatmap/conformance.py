@@ -678,6 +678,124 @@ def build_sync_cases(golden: Path, out: Path) -> list[dict]:
     ]
 
 
+def _put_bytes(pkg: Path, rel: str, data: bytes) -> None:
+    """Write a file's bytes as they are (no encoding rules) and fix its manifest checksums,
+    so only the bytes' own content is wrong."""
+    path = pkg / rel
+    if path.is_symlink():
+        path.unlink()
+    path.write_bytes(data)
+    sha = hashlib.sha256(data).hexdigest()
+    m = read_json(pkg / "manifest.json")
+    for f in m.get("files", []):
+        if f["file"] == rel:
+            f["sha256"], f["bytes"] = sha, len(data)
+    for e in m["maps"]:
+        if e["file"] == rel:
+            e["sha256"] = sha
+    _write(pkg / "manifest.json", m)
+
+
+def build_encoding_cases(golden_example: Path, out: Path) -> list[dict]:
+    """Reader cases of format 1.2 (JSON encoding, limits, order, exact beats, ids, symbolic
+    links, the audio's checksum), derived from the example package. Each breaks one rule and
+    keeps every checksum right, so only that rule can refuse it."""
+    cases = []
+    rel = "maps/full.hard.json"
+    text = dumps(read_json(golden_example / rel))
+
+    def case(name: str, reason: str, stage: str, why: str, **extra) -> Path:
+        d = out / name
+        shutil.copytree(golden_example, d)
+        cases.append(
+            {
+                "id": name,
+                "package": f"cases/{name}",
+                "expect": "reject",
+                "reason": reason,
+                "stage": stage,
+                **({"map": "full.hard"} if stage == "map" else {}),
+                **extra,
+                "why": why,
+            }
+        )
+        return d
+
+    def edited(old: str, new: str) -> bytes:
+        assert text.count(old) >= 1, old
+        return text.replace(old, new, 1).encode("utf-8")
+
+    d = case("byte_order_mark", "encoding", "map", "UTF-8 without a byte order mark")
+    _put_bytes(d, rel, b"\xef\xbb\xbf" + text.encode("utf-8"))
+    d = case("not_utf8", "encoding", "map", "a document is UTF-8 (here a lone 0xFF byte)")
+    _put_bytes(d, rel, edited('"tier": "hard"', '"tier": "har~"').replace(b"har~", b"har\xff"))
+    d = case("unpaired_surrogate", "encoding", "map", "a string holds no unpaired surrogate")
+    _put_bytes(d, rel, edited('"tier": "hard"', '"tier": "hard\\ud800"'))
+    d = case(
+        "duplicate_member",
+        "encoding",
+        "manifest",
+        "member names are unique within an object (parsers disagree on which value wins)",
+    )
+    m = (d / "manifest.json").read_text(encoding="utf-8")
+    (d / "manifest.json").write_text(
+        m.replace("{", '{"document": "manifest", ', 1), encoding="utf-8"
+    )
+    d = case("nan", "number", "map", "NaN is not JSON")
+    _put_bytes(d, rel, edited('"strength": 0.95', '"strength": NaN'))
+    d = case("overflow", "number", "map", "1e400 is not a finite double")
+    _put_bytes(d, rel, edited('"strength": 0.95', '"strength": 1e400'))
+    d = case("big_integer", "number", "map", "integers lie within +-(2^53 - 1)")
+    _put_bytes(d, rel, edited('"sample": 18432', '"sample": 9007199254740993'))
+    d = case("long_string", "limit", "map", "a string is at most 65536 bytes in UTF-8")
+    _put_bytes(
+        d, rel, edited('"tier": "hard"', '"tier": "hard", "ext": {"x": "' + "a" * 65537 + '"}')
+    )
+    d = case("deep_nesting", "limit", "map", "arrays and objects nest at most 64 deep")
+    _put_bytes(
+        d,
+        rel,
+        edited('"tier": "hard"', '"tier": "hard", "ext": {"x": ' + "[" * 64 + "]" * 64 + "}"),
+    )
+    d = case("out_of_order", "order", "map", "notes are sorted by time")
+    doc = read_json(golden_example / rel)
+    doc["notes"][1], doc["notes"][2] = doc["notes"][2], doc["notes"][1]
+    _put_bytes(d, rel, dumps(doc).encode("utf-8"))
+    d = case("beat_not_canonical", "beat", "map", "exact beats are in canonical form")
+    _put_bytes(d, rel, edited('"beat": [1, 1, 2]', '"beat": [1, 2, 4]'))
+    d = case("version_malformed", "version", "manifest", "format_version is MAJOR.MINOR.PATCH")
+    m = read_json(d / "manifest.json")
+    m["format_version"] = "1.2"
+    _write(d / "manifest.json", m)
+    d = case("duplicate_map_id", "duplicate", "manifest", "map ids are unique in a package")
+    m = read_json(d / "manifest.json")
+    m["maps"][1]["id"] = m["maps"][0]["id"]
+    _write(d / "manifest.json", m)
+    d = case(
+        "symlink_escape",
+        "symlink",
+        "map",
+        "no file is read through a symbolic link leaving the package (this one names the "
+        "example package's own map, whose checksum matches)",
+    )
+    (d / rel).unlink()
+    (d / rel).symlink_to(Path("../../../example/package") / rel)
+    d = case(
+        "audio_checksum",
+        "checksum",
+        "audio",
+        "the audio's bytes are checked against the manifest before use (the bytes here are "
+        "not audio: a reader does not decode them)",
+    )
+    m = read_json(d / "manifest.json")
+    data = b"RIFF not audio, only bytes to check"
+    m["audio"].update(file="audio.wav", encoding="wav", sha256="0" * 64)
+    m["files"].append({"file": "audio.wav", "sha256": "0" * 64, "bytes": len(data)})
+    (d / "audio.wav").write_bytes(data)
+    _write(d / "manifest.json", m)
+    return cases
+
+
 def build(fixtures: Path = FIXTURES) -> dict:
     """Every golden package and case under `fixtures`, and conformance.json."""
     derived = fixtures / "derived" / "chart.json"
@@ -714,15 +832,20 @@ def build(fixtures: Path = FIXTURES) -> dict:
     cases = build_cases(fixtures / "example" / "package", fixtures / "cases")
     cases += build_derived_cases(fixtures / "derived" / "package", fixtures / "cases")
     cases += build_sync_cases(fixtures / "split_v1" / "package", fixtures / "cases")
+    cases += build_encoding_cases(fixtures / "example" / "package", fixtures / "cases")
     doc = {
         "about": "m2m-beatmap reader conformance (src/m2m/beatmap/conformance.py). A reader "
         "loads each package's manifest, then each listed map; a 1.1 reader also loads each "
         "pitch-line document ('pitch': phrases and frames per part) and checks every "
         "derived-from link ('links': how many). 'reject' cases must fail at 'stage' "
-        "(manifest, map, pitch or links), for 'reason' (version, format, checksum, hold_end, "
-        "lane, integer, note_type, path, band, pitch, link, sync). 'sync': each part's sync "
-        "point (reference, bias_ms), which a 1.1 reader returns for the part. core_sha256: SHA-256 of one line "
-        "per note, '<time_ms> <lane> <type> <end_time_ms or ->\\n'.",
+        "(manifest, map, pitch, links, or from 1.2 audio: checking the audio file's sha256), "
+        "for 'reason' (version, format, checksum, hold_end, lane, integer, note_type, path, "
+        "band, pitch, link, sync; from 1.2 encoding, number, limit, order, beat, duplicate, "
+        "symlink). 'sync': each part's sync point (reference, bias_ms), which a 1.1 reader "
+        "returns for the part. core_sha256: SHA-256 of one line per note, "
+        "'<time_ms> <lane> <type> <end_time_ms or ->\\n'. The limits on a document's size "
+        "(64 MiB) and on notes per map (1,000,000) are too large for fixtures: each reference "
+        "reader's own tests check them.",
         "format_version": FORMAT_VERSION,
         "cases": golden + cases,
     }

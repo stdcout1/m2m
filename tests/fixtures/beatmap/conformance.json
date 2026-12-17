@@ -1,6 +1,6 @@
 {
-  "about": "m2m-beatmap reader conformance (src/m2m/beatmap/conformance.py). A reader loads each package's manifest, then each listed map; a 1.1 reader also loads each pitch-line document ('pitch': phrases and frames per part) and checks every derived-from link ('links': how many). 'reject' cases must fail at 'stage' (manifest, map, pitch or links), for 'reason' (version, format, checksum, hold_end, lane, integer, note_type, path, band, pitch, link, sync). 'sync': each part's sync point (reference, bias_ms), which a 1.1 reader returns for the part. core_sha256: SHA-256 of one line per note, '<time_ms> <lane> <type> <end_time_ms or ->\\n'.",
-  "format_version": "1.1.0",
+  "about": "m2m-beatmap reader conformance (src/m2m/beatmap/conformance.py). A reader loads each package's manifest, then each listed map; a 1.1 reader also loads each pitch-line document ('pitch': phrases and frames per part) and checks every derived-from link ('links': how many). 'reject' cases must fail at 'stage' (manifest, map, pitch, links, or from 1.2 audio: checking the audio file's sha256), for 'reason' (version, format, checksum, hold_end, lane, integer, note_type, path, band, pitch, link, sync; from 1.2 encoding, number, limit, order, beat, duplicate, symlink). 'sync': each part's sync point (reference, bias_ms), which a 1.1 reader returns for the part. core_sha256: SHA-256 of one line per note, '<time_ms> <lane> <type> <end_time_ms or ->\\n'. The limits on a document's size (64 MiB) and on notes per map (1,000,000) are too large for fixtures: each reference reader's own tests check them.",
+  "format_version": "1.2.0",
   "cases": [
     {
       "id": "example",
@@ -1004,6 +1004,21 @@
     {"id": "dangling_link", "package": "cases/dangling_link", "expect": "reject", "reason": "link", "stage": "links", "why": "a derived-from link must name a note of another map (a reader that follows links)"},
     {"id": "band_unknown_map", "package": "cases/band_unknown_map", "expect": "reject", "reason": "band", "stage": "manifest", "why": "a band slot names only maps of the package"},
     {"id": "pitch_unvoiced_with_pitch", "package": "cases/pitch_unvoiced_with_pitch", "expect": "reject", "reason": "pitch", "stage": "pitch", "part": "vocals", "why": "a pitch frame has a pitch exactly when it is voiced"},
-    {"id": "sync_mismatch", "package": "cases/sync_mismatch", "expect": "reject", "reason": "sync", "stage": "manifest", "why": "a part's sync point must be the timing block's for that part"}
+    {"id": "sync_mismatch", "package": "cases/sync_mismatch", "expect": "reject", "reason": "sync", "stage": "manifest", "why": "a part's sync point must be the timing block's for that part"},
+    {"id": "byte_order_mark", "package": "cases/byte_order_mark", "expect": "reject", "reason": "encoding", "stage": "map", "map": "full.hard", "why": "UTF-8 without a byte order mark"},
+    {"id": "not_utf8", "package": "cases/not_utf8", "expect": "reject", "reason": "encoding", "stage": "map", "map": "full.hard", "why": "a document is UTF-8 (here a lone 0xFF byte)"},
+    {"id": "unpaired_surrogate", "package": "cases/unpaired_surrogate", "expect": "reject", "reason": "encoding", "stage": "map", "map": "full.hard", "why": "a string holds no unpaired surrogate"},
+    {"id": "duplicate_member", "package": "cases/duplicate_member", "expect": "reject", "reason": "encoding", "stage": "manifest", "why": "member names are unique within an object (parsers disagree on which value wins)"},
+    {"id": "nan", "package": "cases/nan", "expect": "reject", "reason": "number", "stage": "map", "map": "full.hard", "why": "NaN is not JSON"},
+    {"id": "overflow", "package": "cases/overflow", "expect": "reject", "reason": "number", "stage": "map", "map": "full.hard", "why": "1e400 is not a finite double"},
+    {"id": "big_integer", "package": "cases/big_integer", "expect": "reject", "reason": "number", "stage": "map", "map": "full.hard", "why": "integers lie within +-(2^53 - 1)"},
+    {"id": "long_string", "package": "cases/long_string", "expect": "reject", "reason": "limit", "stage": "map", "map": "full.hard", "why": "a string is at most 65536 bytes in UTF-8"},
+    {"id": "deep_nesting", "package": "cases/deep_nesting", "expect": "reject", "reason": "limit", "stage": "map", "map": "full.hard", "why": "arrays and objects nest at most 64 deep"},
+    {"id": "out_of_order", "package": "cases/out_of_order", "expect": "reject", "reason": "order", "stage": "map", "map": "full.hard", "why": "notes are sorted by time"},
+    {"id": "beat_not_canonical", "package": "cases/beat_not_canonical", "expect": "reject", "reason": "beat", "stage": "map", "map": "full.hard", "why": "exact beats are in canonical form"},
+    {"id": "version_malformed", "package": "cases/version_malformed", "expect": "reject", "reason": "version", "stage": "manifest", "why": "format_version is MAJOR.MINOR.PATCH"},
+    {"id": "duplicate_map_id", "package": "cases/duplicate_map_id", "expect": "reject", "reason": "duplicate", "stage": "manifest", "why": "map ids are unique in a package"},
+    {"id": "symlink_escape", "package": "cases/symlink_escape", "expect": "reject", "reason": "symlink", "stage": "map", "map": "full.hard", "why": "no file is read through a symbolic link leaving the package (this one names the example package's own map, whose checksum matches)"},
+    {"id": "audio_checksum", "package": "cases/audio_checksum", "expect": "reject", "reason": "checksum", "stage": "audio", "why": "the audio's bytes are checked against the manifest before use (the bytes here are not audio: a reader does not decode them)"}
   ]
 }

@@ -1,4 +1,4 @@
-# m2m-beatmap, format 1.1.0
+# m2m-beatmap, format 1.2.0
 
 The beatmap package `m2m export` writes for the human's own rhythm game: one map per
 instrument and tier, one map per drum piece and tier, and the whole song's tiers, with the
@@ -10,12 +10,121 @@ exported from it and can always be exported again.
   [`map.schema.json`](m2m-beatmap/map.schema.json), [`song.schema.json`](m2m-beatmap/song.schema.json),
   [`pitch.schema.json`](m2m-beatmap/pitch.schema.json).
   The package copies are in `src/m2m/schemas/beatmap/`; a test keeps them identical.
+- Field reference (every field's type, units, range, whether it is required or nullable, and
+  its default; generated from the schemas): [`m2m-beatmap-fields.md`](m2m-beatmap-fields.md).
 - Integration guide (scheduling, judging, holds, choosing a map): [`m2m-beatmap-integration.md`](m2m-beatmap-integration.md).
 - Reference reader: `src/m2m/beatmap/loader.py` (Python, standard library only, one file).
   TypeScript: `docs/formats/m2m-beatmap/reference/` (see its README).
 - Conformance: `tests/fixtures/beatmap/conformance.json`, golden packages exported from
   synthetic Tier A songs (`keys`: whole-song maps on 4 keys, a chord as several notes at one
-  time on different lanes), and reader cases.
+  time on different lanes), and reader cases (Conformance, below).
+
+## Conventions
+
+The key words MUST, MUST NOT, REQUIRED, SHALL, SHALL NOT, SHOULD, SHOULD NOT, RECOMMENDED,
+MAY and OPTIONAL are to be read as described in RFC 2119 and RFC 8174 when, and only when,
+they appear in all capitals. A **writer** produces a package (`m2m export`); a **reader**
+consumes one (a game, the reference readers). To **refuse** a document is to raise an error
+for it and use none of it (Error handling, below).
+
+## Versioning
+
+**Identifier and location.** Every JSON document of a package (`manifest.json`, `song.json`,
+each map, each pitch-line document) begins with three members:
+- `format`: the string `"m2m-beatmap"`;
+- `format_version`: `MAJOR.MINOR.PATCH`, decimal integers without leading zeros (semantic
+  versioning). This file specifies `1.2.0`;
+- `document`: `manifest`, `map`, `song` or, from 1.1, `pitch`.
+
+A writer MUST give every document of a package the same `format_version`.
+
+**What a version change may do.**
+- **Patch** (1.2.0 to 1.2.1): corrections to this text, the schemas' descriptions or the
+  reference readers that change no document's validity and no reader's result. Readers MUST
+  ignore the patch number.
+- **Minor** (1.1 to 1.2): new OPTIONAL fields; new values of open enumerations (check names,
+  lane schemes, parts, `end_kind`, section labels); new reader checks that refuse only
+  documents no conforming writer produced (each says so in the changelog). Every package a
+  1.y writer produced stays readable by a 1.z reader, whichever of y and z is larger.
+- **Major** (1.x to 2.0): anything else: a field removed, renamed, made REQUIRED or given
+  another meaning; a value added to a closed enumeration (note `type`, `time_basis`); a change
+  in how a time is computed.
+
+**What a reader does.**
+
+| It finds | It MUST |
+|---|---|
+| `format` other than `"m2m-beatmap"`, or the wrong `document` | refuse the document |
+| a `format_version` that is not `MAJOR.MINOR.PATCH` | refuse the document |
+| another major version (`2.0.0`) | refuse the document |
+| a later minor or patch of its own major (`1.7.0` for a 1.2 reader) | read it with every rule it knows |
+| a field it does not know, at any level | ignore it (a reader MAY keep it, as the reference readers keep a note's unknown fields in `detail`) |
+| an unknown value of an open enumeration (`lanes.scheme`, `checks[].check`, `part`, `end_kind`, section `label`) | accept it |
+| a note `type` other than `tap` or `hold` (closed in 1.x: a new type changes what the player must do) | refuse the map |
+| `ext` | ignore what it does not know |
+
+**Extensions.** Data of anyone but this format goes under `ext`, an object allowed on every
+document and note, keyed by a namespaced name (`"com.example.lighting": {...}`). The format
+never defines keys inside `ext`, so an extension never collides with a later version. `ext`
+obeys the encoding rules and limits below like every other member.
+
+**Readers never round or move a note.** A time, lane or end that is not an integer is refused,
+not rounded (`1000.0` is an integer; `1000.5` is not).
+
+The changelog is at the end of this file.
+
+## JSON encoding
+
+Every document of a package is an I-JSON text (RFC 7493). Writers MUST produce, and readers
+MUST refuse anything but:
+
+- **UTF-8 without a byte order mark**, holding one JSON value (RFC 8259). Strings hold no
+  unpaired surrogate (`"\ud800"`).
+- **Unique member names** within each object. Parsers disagree on which of two values wins,
+  so a reader that keeps the last and one that keeps the first would play different maps.
+- **Finite numbers.** `NaN` and `Infinity` are not JSON; a number that overflows a double
+  (`1e400`) is refused too.
+- **Integers within -(2^53 - 1) to 2^53 - 1**, where a double holds them exactly. As in JSON
+  Schema, an integer is any number without a fractional part: `1000.0` is the integer 1000,
+  and `9007199254740993` is refused even in a float field.
+- **Exact beats in canonical form.** A beat is `[whole, numerator, denominator]` =
+  whole + numerator/denominator, three integers with `0 <= numerator < denominator`, the
+  fraction in lowest terms, and `denominator` 1 when `numerator` is 0 (beat -0.5 is
+  `[-1, 1, 2]`): as in the canonical chart, so equal beats are equal arrays. A reader that uses
+  a beat MUST refuse one in any other form; the reference readers check every note's `beat` and
+  `end_beat`.
+
+Writers are deterministic: the same chart and options give the same bytes. Map files keep one
+note per line for readable diffs; readers MUST NOT depend on layout, member order or
+whitespace. `m2m export` checks every document against these rules and the limits below before
+it writes it (`export.check_document`).
+
+## Limits
+
+| Limit | Value | A reader |
+|---|---|---|
+| One JSON document (manifest, map, song, pitch lines) | 64 MiB (67,108,864 bytes) | MUST refuse a larger one, and SHOULD do so without reading it |
+| Notes in one map | 1,000,000 | MUST refuse a map with more |
+| One string or member name | 65,536 bytes in UTF-8 | MUST refuse a document with a longer one |
+| Arrays and objects nested in one another | 64 deep (the document itself is depth 1) | MUST refuse a deeper document |
+| Integers | +-(2^53 - 1) | JSON encoding, above |
+
+Audio and stem files are not parsed and have no limit here; a reader checks their checksums
+by streaming and MAY refuse a file larger than it can play. The limits are far above what the
+pipeline writes (the largest document of the 104 packages exported so far is 640 KB: a map of
+1,710 notes from a 187 s song) and bound the memory and time a reader spends on a package from
+elsewhere.
+
+## Ordering and uniqueness
+
+| What | Order | Unique | A reader |
+|---|---|---|---|
+| `maps[]` (manifest) | package order (parts as in `parts[]`, tiers by `difficulty_index`) | `id`, `file` | MUST refuse a repeated `id` or `file` |
+| `files[]` | any | `file` | MUST refuse a repeated `file` |
+| `notes` (map) | by exact time (`sample`), then `lane`, then `event`: `time_ms` never decreases. Notes at one `time_ms` may be in any lane order (two sounds a fraction of a ms apart). | none: a chord is several notes at one time on different lanes; two notes on one lane at one time are reported by the check `lane_overlap`, not refused | MUST refuse a map whose `time_ms` decreases |
+| `beats[]`, `timing_points[]`, `sections[]` (song) | by time | | MAY rely on the order |
+| `phrases[]` and their frames (pitch lines) | by time; frames `hop_samples` apart | | MUST refuse frames not `hop_samples` apart |
+| `parts[]`, `band.slots[]`, `pitch[]`, `stems[]` | package order | `id` / `part` | |
 
 ## The core, in ten lines
 
@@ -29,7 +138,7 @@ manifest = json.loads((pkg / "manifest.json").read_text())
 entry = next(m for m in manifest["maps"] if m["id"] == "drums.kick.easy")
 beatmap = json.loads((pkg / entry["file"]).read_text())
 audio = pkg / manifest["audio"]["file"]  # play this; time 0 is its first sample
-for n in beatmap["notes"]:  # sorted by time, then lane
+for n in beatmap["notes"]:  # sorted by time
     n["time_ms"], n["lane"], n["type"]  # int ms, int lane, "tap" or "hold"
     n.get("end_time_ms")  # holds only
 ```
@@ -52,32 +161,12 @@ A directory, not one file: the song-select screen reads only the manifest (it su
 map), a game opens only the map the player chose, each map has its own checksum, and a map can
 be read, diffed or edited alone. Zipping the directory is an optional extension (below).
 
-## Conventions
-
-**JSON.** UTF-8, objects with named fields. Writers are deterministic: the same chart and
-options give the same bytes. Map files keep one note per line for readable diffs; readers must
-not depend on layout.
-
-**Versioning.** Every document carries `format` (`"m2m-beatmap"`), `format_version` (semantic
-version) and `document` (`manifest`, `map`, `song` or, from 1.1, `pitch`).
-- A *minor* version adds optional fields or new values of open enumerations (check names, lane
-  schemes, parts). A 1.x reader reads every 1.y document.
-- A *major* version changes or removes something a reader relies on. A reader refuses a major
-  version it does not know.
-- **Readers ignore fields they do not know**, everywhere, and accept unknown values of open
-  enumerations (`lanes.scheme`, `checks[].check`, `part`, section `label`).
-- **Note `type` is closed** in 1.x: `tap` or `hold`. A new note type changes what the player
-  must do, so it needs a major version; a reader refuses any other type.
-- **Readers never round or move a note.** A time, lane or end that is not an integer is
-  refused, not rounded (`1000.0` is an integer; `1000.5` is not).
-- **Extensions** by anyone but this format go under `ext`, an object allowed on every document
-  and note, keyed by a namespaced name (`"com.example.lighting": {...}`). The format never
-  defines keys inside `ext`, so an extension can never collide with a later version.
+## Paths and ids
 
 **Paths.** Every path a manifest names (`audio.file`, `song_file`, `maps[].file`,
 `files[].file`, `stems[].file`, `pitch[].file`, `band.slots[].microphone`) is relative to the manifest, uses `/`, and has no `..`
-segment, no leading `/` and no drive letter. A reader refuses any other path, since a package
-may come from elsewhere.
+segment, no leading `/` and no drive letter. A reader MUST refuse any other path, since a
+package may come from elsewhere (Security, below).
 
 Files the manifest does not list (`preview.html`, `audition_*.flac`, a game's own) are not
 part of the package; readers ignore them. Re-exporting into a package's directory replaces
@@ -132,8 +221,8 @@ listed in `timing.sync_per_part` marks its own point, every other part `sync_ref
 each `parts[].sync` states its part's (`{reference, bias_ms, note}`). Since 2026-12-11 the
 pipeline times vocals at the vowel onset, `perceptual_attack`, where a listener hears a sung
 note start; the other parts stay `attack_start`. A whole-song or `lead` map mixes parts: each
-of its notes marks the point of its own `part` (the note field). The two statements must agree:
-a reader refuses a manifest whose `parts[].sync` differs from what `timing` says for that part.
+of its notes marks the point of its own `part` (the note field). The two statements MUST agree:
+a reader MUST refuse a manifest whose `parts[].sync` differs from what `timing` says for that part.
 A game that judges vocals against the vowel onset needs nothing more; one that shifts times
 per part reads `sync_point(part)` / `syncPoint(part)`.
 
@@ -196,7 +285,7 @@ They are suggestions; the game owns judgement.
 | `source` | `chart`: the canonical chart exported; `selector`: the backend that chose its notes; `filter`: for a drum-piece map, `{"piece": ...}`. |
 | `stats` | `notes`, `taps`, `holds`, `chords` (times with more than one note), `lanes_used`, `first_ms`, `last_ms`, `nps` (notes per second from the first to the last note, at least 1 s), `peak_nps` (most notes starting in any 1 s), `min_lane_gap_ms` (shortest start-to-start interval on one lane), `hold_ms` (total held), `density` (note starts per 1 s window: a density curve). |
 | `checks` | Playability checks that fired (below). |
-| `notes` | Sorted by time, then lane. |
+| `notes` | Sorted by exact time (`sample`), then lane, then event: `time_ms` never decreases (Ordering and uniqueness). |
 
 ### Notes
 
@@ -299,8 +388,9 @@ them.
   (`measured`): the same sound, judged on its grid time in one and its measured time in the
   other.
 - A derived hold does not outlast its source (the check `link_end` reports one that does).
-- The exporter refuses a package whose links do not resolve or form a cycle; the reference
-  readers check links with `check_links()` / `checkLinks()`.
+- The exporter refuses a package whose links do not resolve or form a cycle. A reader that
+  follows links MUST refuse a link that does not resolve, as the reference readers'
+  `check_links()` / `checkLinks()` do.
 
 Use: a band game can show which instrument a whole-song note belongs to; a kit note's piece
 note says which piece map a player of `drums.kick.*` would also see.
@@ -407,9 +497,9 @@ whatever the separator left in it. Where a backing vocal sings while the lead re
 follow the backing vocal; where two voices sing at once, the louder one, usually the lead.
 The integration guide says how to judge so that this does not punish a singer.
 
-The reference readers refuse a pitch document whose columns differ in length, whose samples
-are not `hop_samples` apart, whose times are not integers, or that has a pitch on an unvoiced
-frame (or none on a voiced one): `load_pitch()` / `loadPitch()`.
+A reader MUST refuse a pitch document whose columns differ in length, whose samples are not
+`hop_samples` apart, whose times are not integers, or that has a pitch on an unvoiced frame (or
+none on a voiced one), as the reference readers' `load_pitch()` / `loadPitch()` do.
 
 ## song.json
 
@@ -438,16 +528,8 @@ Example (`song_34`):
 ## Integrity and provenance
 
 - `manifest.files[]` lists every other file with its SHA-256; `maps[].sha256` repeats the
-  map's. The reference readers check a map's checksum when they load it.
-- Reference readers: `src/m2m/beatmap/loader.py` (Python, one file, standard library) and
-  `docs/formats/m2m-beatmap/reference/typescript/` (TypeScript, no dependencies). Both pass
-  `tests/fixtures/beatmap/conformance.json`: a reader must load every `ok` case and reproduce
-  each map's `core_sha256`, and refuse every `reject` case at its `stage` (`manifest` or
-  `map`). Each reject case names its `reason` (`version`, `format`, `checksum`, `hold_end`,
-  `lane`, `integer`, `note_type`, `path`, and from 1.1 `band`, `pitch`, `link`, `sync`). From
-  1.1 a reject case may name the stage `pitch` (loading a part's pitch lines) or `links`
-  (checking derived-from links), and an `ok` case may give the `links` a reader finds, the
-  `pitch` phrases and frames per part, and each part's `sync` point.
+  map's, and `audio.sha256` the audio's. A writer MUST list every file of the package there
+  (`m2m export` always has).
 - `audio.pcm_sha256` identifies the timebase independently of the audio encoding.
 - `provenance` leads back to the canonical chart (its SHA-256), the pipeline version and
   profile that wrote it, and every model with its licence (several are non-commercial: the
@@ -455,7 +537,85 @@ Example (`song_34`):
 - Output is deterministic: the golden packages in `tests/fixtures/beatmap/` are reproduced
   byte for byte by the tests. There is no timestamp.
 
-## Optional extensions (not in 1.1.0)
+## Error handling
+
+Every refusal is one error type (`BeatmapError` in both reference readers) whose message names
+the file and, inside a map, the note (`maps/full.hard.json notes[3]: ...`). What a refusal
+stops:
+
+| Where the error is | The reader | The game may still |
+|---|---|---|
+| `manifest.json`: encoding, limits, version, header, a path, a duplicate id, a band slot or sync point | refuses the package | nothing: no part of the package is used |
+| a map: checksum, encoding, limits, header, a note, a lane, the order | refuses that map when it loads it | list and play the other maps (song select reads only the manifest) |
+| `song.json` | refuses the song document | play maps without beat lines or sections |
+| pitch lines | refuses that part's pitch lines | play the part on buttons |
+| a derived-from link | `check_links()` refuses the package's links | play each map alone |
+| the audio's checksum | refuses the audio | play nothing: the times are only true of that audio |
+
+A reader MUST NOT play a refused map or audio, or use part of a refused document as if the rest
+were valid. Playability checks (`checks`, `warnings`) are observations of the exporter, not
+errors: they never make a document invalid. A field a reader does not use (an optional field,
+`ext`) is not checked beyond the encoding rules and limits.
+
+## Security
+
+A package may come from elsewhere: a reader treats every file of it as untrusted input.
+
+- **Paths.** A reader MUST refuse a path that is empty, absolute, has a drive letter or a
+  backslash, or has a `..` segment (Paths and ids), before it opens anything.
+- **Symbolic links.** A reader of a package on a file system MUST NOT read a file whose real
+  path, symbolic links resolved, is outside the package's directory (also resolved). A link
+  inside the package that stays inside is allowed. `m2m export` writes no links (it copies the
+  audio and stems).
+- **Sizes.** The limits above; a reader SHOULD check a document's size before reading it.
+- **Checksums before use.** A reader MUST check a file's bytes against the SHA-256 the
+  manifest gives for it (`maps[].sha256`, `audio.sha256`, `pitch[].sha256`, or its `files[]`
+  entry) before it uses the file, and refuse it on a mismatch. That covers the audio: the
+  reference readers check it in `audio_path` / `verifyAudio()`. A checksum guards against a
+  damaged or mismatched package, not against its author: a package's author can rewrite the
+  checksums too. Audio supplied separately (`--audio none`) MUST decode to
+  `audio.pcm_sha256` (`m2m audition` checks it).
+- **Text is data.** Titles, ids, labels, warnings and `ext` are shown, never executed or
+  interpreted as markup or paths without escaping. `preview.html` escapes every string it
+  shows (since preview 1.0.1, which also escapes a map's note count).
+- **A future container.** If packages are ever zipped (Optional extensions), the same path and
+  link rules apply to every entry name.
+
+## Conformance
+
+A reader conforms when it reads every `ok` case and refuses every `reject` case of
+`tests/fixtures/beatmap/conformance.json` at its `stage`. Both reference readers do: the Python
+`src/m2m/beatmap/loader.py` (`tests/test_beatmap.py`) and the TypeScript
+`docs/formats/m2m-beatmap/reference/typescript/` (`conformance.test.ts`, run by
+`tests/test_beatmap_ts.py`).
+
+- An `ok` case: load the manifest and every map, reproduce each map's `core_sha256` (SHA-256 of
+  one line per note, `"<time_ms> <lane> <type> <end_time_ms or ->\n"`), and from 1.1 the
+  `links` a reader finds, the `pitch` phrases and frames per part, and each part's `sync` point.
+- A `reject` case: fail at its `stage` (`manifest`; `map`, loading the map it names; `pitch`;
+  `links`; from 1.2 `audio`, checking the audio's checksum) for its `reason`.
+
+Every MUST of this file is pinned by a case or a test:
+
+| Requirement | Reject cases (`reason`) or test |
+|---|---|
+| Format name, `document`; another major version; a malformed `format_version` | `wrong_format` (`format`), `future_major`, `version_malformed` (`version`) |
+| A later minor read, unknown fields and `ext` ignored | `future_minor` (`ok`) |
+| Note `type` closed; times, lanes and ends integers; holds with an end; lanes in range | `unknown_note_type` (`note_type`), `fractional_time` (`integer`), `hold_without_end` (`hold_end`), `lane_out_of_range` (`lane`) |
+| UTF-8 without a byte order mark, no unpaired surrogate, unique member names | `byte_order_mark`, `not_utf8`, `unpaired_surrogate`, `duplicate_member` (`encoding`) |
+| Finite numbers; integers within 2^53 - 1 | `nan`, `overflow`, `big_integer` (`number`) |
+| String and nesting limits | `long_string`, `deep_nesting` (`limit`) |
+| Document size and notes per map (too large for fixtures) | `tests/test_beatmap.py::test_limits_too_large_for_fixtures`; the TypeScript test "limits too large for fixtures" |
+| Notes in time order | `out_of_order` (`order`) |
+| Canonical beats | `beat_not_canonical` (`beat`) |
+| Unique map ids | `duplicate_map_id` (`duplicate`) |
+| Paths stay in the package; no symbolic link out of it | `path_escape` (`path`), `symlink_escape` (`symlink`) |
+| Checksums before use: maps, the audio | `bad_checksum`, `audio_checksum` (`checksum`); `tests/test_beatmap.py::test_audio_checksum_verified_before_use` |
+| Band slots name maps; pitch-line frames; links resolve; sync points agree | `band_unknown_map` (`band`), `pitch_unvoiced_with_pitch` (`pitch`), `dangling_link` (`link`), `sync_mismatch` (`sync`) |
+| The exporter writes nothing a reader refuses | `tests/test_beatmap.py::test_exporter_refuses_to_break_the_limits`; every golden package is an `ok` case |
+| Schemas and their copies agree; the field reference matches the schemas | `tests/test_beatmap.py`, `tests/test_schemadoc.py` |
+
+## Optional extensions (not in 1.2.0)
 
 Weighed and left out for now, cheapest first; each can come as a minor version.
 
@@ -489,6 +649,32 @@ Sources: [osu! file format](https://osu.ppy.sh/wiki/osu!_File_Formats/Osu_(file_
 Rock Band Network: `docs/tracks/SPLIT/research.md`.
 
 ## Changelog
+
+- **1.2.0** (2026-12-16): no new field; the format stated so that a reader can be written from
+  this text alone. Versioning first, with patch rules and the reader's behaviour per case; RFC
+  2119 keywords; the JSON encoding, limits, ordering and uniqueness, error handling, security
+  and conformance sections; the field reference (`m2m-beatmap-fields.md`); `format_version`
+  without leading zeros in the schemas. The notes' order is stated as the exporter has always
+  written it (by exact time, then lane: 1.1 said "by time, then lane", which notes a fraction
+  of a millisecond apart do not follow). New checks a reader makes, each **minor**: it refuses
+  only documents no m2m writer produced, so every package exported since 1.0.0 still loads (all
+  104 packages on the development machine, 64 of 1.0.0 and 40 of 1.1.0, load with the 1.2
+  readers), and a 1.1 reader reads 1.2 packages:
+
+  | New reader check | 1.1 readers | Why minor |
+  |---|---|---|
+  | byte order mark refused | Python refused it ("not JSON"); TypeScript accepted it (TextDecoder drops it) | no writer wrote one; the readers now agree |
+  | repeated member names refused | both accepted (last value wins) | the exporter's JSON cannot repeat a name |
+  | unpaired surrogates refused | both accepted | the exporter encodes its text as UTF-8, which cannot carry one |
+  | `NaN`, `Infinity`, overflow refused | Python accepted `NaN`; TypeScript refused it | the exporter refuses non-finite numbers (`jsonio.rounded`) |
+  | integers beyond 2^53 - 1 refused | both accepted (TypeScript rounded them) | times and samples of real audio are below 2^43 |
+  | limits (document, notes, strings, nesting) | none | largest document written: 640 KB |
+  | `time_ms` never decreases | not checked | the exporter sorts by exact sample |
+  | canonical beats | not checked | beats come from exact fractions |
+  | unique map ids, map files and `files[]` entries | not checked (the last entry won) | ids are built from part, piece and tier |
+  | malformed `format_version` (`1.2`, `1.02.0`) | Python and TypeScript read the major only | every writer wrote `1.y.0` |
+  | symbolic links out of the package | followed | the exporter copies files |
+  | the audio's checksum before use | not checked | the exporter writes it from the copied bytes |
 
 - **1.1.0** (2026-12-11): derived-from links (`notes[].from`, `maps[].derived_from`, the check
   `link_end`), from canonical links or track C's derived charts; exported drum-piece charts,

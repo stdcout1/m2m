@@ -624,7 +624,7 @@ if (typeof document !== "undefined") (function () {
           (k.severity === "info" ? "i" : "!") + "</i>").join("");
         const title = e.id + ": " + e.notes + " notes, " + e.holds + " holds, " + e.nps + " nps (peak " + e.peak_nps + ")" +
           (checks.length ? "; " + checks.map((k) => k.check + " " + k.count).join(", ") : "");
-        html += "<td><button data-map='" + esc(e.id) + "' title='" + esc(title) + "'><b>" + e.notes + "</b> <span>" +
+        html += "<td><button data-map='" + esc(e.id) + "' title='" + esc(title) + "'><b>" + esc(e.notes) + "</b> <span>" +
           Number(e.nps).toFixed(1) + "/s</span>" + badges + "</button></td>";
       }
       html += "</tr>";

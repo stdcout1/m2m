@@ -1,13 +1,13 @@
 # m2m-beatmap field reference
 
-Every field of the four documents of an `m2m-beatmap` package, generated from the schemas in `docs/formats/m2m-beatmap/` by `python -m m2m.schemadoc --write` (a test keeps this file and the schemas in step). The meaning of each field is in [m2m-beatmap.md](m2m-beatmap.md). Units: `ms` are integer milliseconds from the first PCM frame of the audio; samples are PCM frame indices from frame 0. Beats are exact `[whole, numerator, denominator]` values. Default "absent": the field has no default value, and its absence means what m2m-beatmap.md says. `ext` objects (extensions) are allowed on every document and note and are not listed.
+Every field of the four documents of an `m2m-beatmap` package, generated from the schemas in `docs/formats/m2m-beatmap/` by `python -m m2m.schemadoc --write` (a test keeps this file and the schemas in step). The meaning of each field is in [m2m-beatmap.md](m2m-beatmap.md). Units: `ms` are integer milliseconds from the first PCM frame of the audio; samples are PCM frame indices from frame 0. Beats are exact `[whole, numerator, denominator]` values in canonical form. Every integer lies within +-(2^53 - 1), and every string is at most 65,536 bytes in UTF-8 (m2m-beatmap.md, "Limits"). Default "absent": the field has no default value, and its absence means what m2m-beatmap.md says. `ext` objects (extensions) are allowed on every document and note and are not listed.
 
 ## manifest.json (`document: manifest`)
 
 | Field | Type | Units | Range or values | Required | Nullable | Default |
 |---|---|---|---|---|---|---|
 | `format` | string |  | `"m2m-beatmap"` | yes | no |  |
-| `format_version` | string |  | pattern `^1\.[0-9]+\.[0-9]+$` | yes | no |  |
+| `format_version` | string |  | pattern `^1\.(0\|[1-9][0-9]*)\.(0\|[1-9][0-9]*)$` | yes | no |  |
 | `document` | string |  | `"manifest"` | yes | no |  |
 | `ext` | object |  | keys match `^[a-z0-9-]+(\.[a-z0-9-]+)+$` | no | no | absent |
 | `song` | object |  |  | yes | no |  |
@@ -129,7 +129,7 @@ Every field of the four documents of an `m2m-beatmap` package, generated from th
 | Field | Type | Units | Range or values | Required | Nullable | Default |
 |---|---|---|---|---|---|---|
 | `format` | string |  | `"m2m-beatmap"` | yes | no |  |
-| `format_version` | string |  | pattern `^1\.[0-9]+\.[0-9]+$` | yes | no |  |
+| `format_version` | string |  | pattern `^1\.(0\|[1-9][0-9]*)\.(0\|[1-9][0-9]*)$` | yes | no |  |
 | `document` | string |  | `"map"` | yes | no |  |
 | `ext` | object |  | keys match `^[a-z0-9-]+(\.[a-z0-9-]+)+$` | no | no | absent |
 | `id` | string |  |  | yes | no |  |
@@ -199,7 +199,7 @@ Every field of the four documents of an `m2m-beatmap` package, generated from th
 | Field | Type | Units | Range or values | Required | Nullable | Default |
 |---|---|---|---|---|---|---|
 | `format` | string |  | `"m2m-beatmap"` | yes | no |  |
-| `format_version` | string |  | pattern `^1\.[0-9]+\.[0-9]+$` | yes | no |  |
+| `format_version` | string |  | pattern `^1\.(0\|[1-9][0-9]*)\.(0\|[1-9][0-9]*)$` | yes | no |  |
 | `document` | string |  | `"song"` | yes | no |  |
 | `ext` | object |  | keys match `^[a-z0-9-]+(\.[a-z0-9-]+)+$` | no | no | absent |
 | `tempo` | object |  |  | yes | no |  |
@@ -254,7 +254,7 @@ Every field of the four documents of an `m2m-beatmap` package, generated from th
 | Field | Type | Units | Range or values | Required | Nullable | Default |
 |---|---|---|---|---|---|---|
 | `format` | string |  | `"m2m-beatmap"` | yes | no |  |
-| `format_version` | string |  | pattern `^1\.[0-9]+\.[0-9]+$` | yes | no |  |
+| `format_version` | string |  | pattern `^1\.(0\|[1-9][0-9]*)\.(0\|[1-9][0-9]*)$` | yes | no |  |
 | `document` | string |  | `"pitch"` | yes | no |  |
 | `ext` | object |  | keys match `^[a-z0-9-]+(\.[a-z0-9-]+)+$` | no | no | absent |
 | `part` | string |  |  | yes | no |  |

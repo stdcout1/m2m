@@ -15,13 +15,17 @@ import { describe, test } from "node:test";
 import {
   BeatmapError,
   coreLines,
+  decodeJson,
+  duplicateMember,
+  LIMITS,
   openPackage,
   parseMap,
   parseNote,
   READER_MAJOR,
+  utf8Length,
 } from "./m2m-beatmap.ts";
 import type { Beat, Note, PackageSource } from "./m2m-beatmap.ts";
-import { audioPath, loadPackage, sha256Hex } from "./node.ts";
+import { audioPath, loadPackage, sha256Hex, verifiedAudioPath } from "./node.ts";
 import {
   beatToRational,
   equals,
@@ -51,7 +55,7 @@ interface Case {
   expect: "ok" | "reject";
   why: string;
   reason?: string;
-  stage?: "manifest" | "map" | "pitch" | "links";
+  stage?: "manifest" | "map" | "pitch" | "links" | "audio";
   map?: string;
   part?: string;
   maps?: Record<string, ExpectedMap>;
@@ -83,6 +87,14 @@ const REASONS: Record<string, RegExp> = {
   pitch: /pitch frame/,
   link: /link to/,
   sync: /sync point of part/,
+  // format 1.2
+  encoding: /byte order mark|not UTF-8|unpaired surrogate|appears twice/,
+  number: /not JSON|not a finite number|outside \+-\(2\^53 - 1\)/,
+  limit: /over the limit|nested deeper than/,
+  order: /out of order/,
+  beat: /not in canonical form/,
+  duplicate: /duplicate map id/,
+  symlink: /leaves the package through a symbolic link/,
 };
 
 function rejectsFor(c: Case): RegExp | typeof BeatmapError {
@@ -121,6 +133,7 @@ describe("conformance.json", () => {
         }
         assert.equal((await pkg.song()).format, "m2m-beatmap");
         assert.deepEqual(await pkg.verifyFiles(), []);
+        await pkg.verifyAudio();
         if (c.links !== undefined) {
           assert.equal(await pkg.checkLinks(), c.links, "links");
           for (const [part, want] of Object.entries(c.pitch ?? {})) {
@@ -141,7 +154,9 @@ describe("conformance.json", () => {
         const step =
           c.stage === "map"
             ? pkg.loadMap(c.map!)
-            : c.stage === "pitch"
+            : c.stage === "audio"
+              ? verifiedAudioPath(root, pkg)
+              : c.stage === "pitch"
               ? pkg.loadPitch(c.part!)
               : pkg.checkLinks();
         await assert.rejects(step, rejectsFor(c));
@@ -302,7 +317,9 @@ describe("reader", () => {
     assert.throws(() => lane(-1), /lane -1/);
     assert.throws(() => parseMap({ ...map([]), format_version: "2.0.0" }), /not readable/);
     assert.doesNotThrow(() => parseMap({ ...map([]), format_version: "1.99.0" }));
-    assert.throws(() => parseMap({ ...map([]), format_version: "x.0.0" }), /bad format_version/);
+    for (const v of ["x.0.0", "1.2", "1.02.0", 1.2]) {
+      assert.throws(() => parseMap({ ...map([]), format_version: v }), /not MAJOR\.MINOR\.PATCH/);
+    }
     assert.throws(() => parseMap({ ...map([]), document: "song" }), /expected a map document/);
   });
 
@@ -369,5 +386,34 @@ describe("reader", () => {
     await assert.rejects(pkg.loadMap("evil.hard"), /leaves the package/);
     assert.throws(() => audioPath("/pkg", pkg), /leaves the package/);
     await assert.rejects(pkg.song(), /song.json: cannot be read/);
+  });
+
+  test("limits too large for fixtures: a document's bytes and notes per map", async () => {
+    const pkg = await loadPackage(join(FIXTURES, "example/package"));
+    const notes = (await pkg.loadMap("full.hard")).notes.length;
+    const saved = { ...LIMITS };
+    try {
+      LIMITS.notes = notes - 1;
+      await assert.rejects(pkg.loadMap("full.hard"), new RegExp(`${notes} notes, over the limit`));
+      LIMITS.notes = saved.notes;
+      LIMITS.documentBytes = 100;
+      await assert.rejects(pkg.loadMap("full.hard"), /bytes, over the limit of 100/);
+      assert.throws(() => decodeJson(new Uint8Array(101), "x"), /101 bytes, over the limit/);
+    } finally {
+      Object.assign(LIMITS, saved);
+    }
+  });
+
+  test("JSON encoding helpers", () => {
+    assert.equal(duplicateMember('{"a": {"b": 1, "c": [{"b": 2}]}, "b": "a"}'), null);
+    assert.equal(duplicateMember('{"a": 1, "b": {"x": "\\"a\\""}, "\\u0061": 2}'), "a");
+    assert.equal(utf8Length("aé€😀"), 1 + 2 + 3 + 4);
+    assert.equal(utf8Length("\ud800"), -1);
+    assert.equal(utf8Length("\udc00x"), -1);
+    const enc = (s: string) => new TextEncoder().encode(s);
+    assert.deepEqual(decodeJson(enc('{"a": [1, 2.5, "x"]}'), "x"), { a: [1, 2.5, "x"] });
+    assert.throws(() => decodeJson(enc("[9007199254740992]"), "x"), /outside/);
+    assert.throws(() => decodeJson(enc("[1e400]"), "x"), /not a finite number/);
+    assert.throws(() => decodeJson(enc("[NaN]"), "x"), /not JSON/);
   });
 });

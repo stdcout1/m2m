@@ -30,18 +30,21 @@ What the reader does, as the Python one: refuse another `format` or major versio
 unknown fields (they stay in `note.detail` and on the documents); check that every note has
 `type`, an integer `time_ms` and `lane`, a lane below `lanes.count`, and holds an
 `end_time_ms`; check a map's and the song's SHA-256 against the manifest when read
-(`verify: false` to skip). It never rounds, moves, drops or adds a note. Errors are
-`BeatmapError`, with `where` naming the file.
+(`verify: false` to skip). From format 1.2 it also applies the format's JSON encoding rules and
+limits to every document (UTF-8 without a byte order mark, unique member names, finite numbers,
+integers within 2^53 - 1, `LIMITS`), refuses a map whose times decrease or whose exact beats
+are not canonical, and `node.ts` refuses a symbolic link out of the package. It never rounds,
+moves, drops or adds a note. Errors are `BeatmapError`, with `where` naming the file.
 
 In Node:
 
 ```ts
-import { loadPackage, audioPath } from "./node.ts";
+import { loadPackage, verifiedAudioPath } from "./node.ts";
 
 const pkg = await loadPackage("out/pkg");                      // reads and checks manifest.json
 for (const m of pkg.maps) console.log(m.id, m.notes, m.nps);   // song select: no map opened
 const map = await pkg.loadMap(pkg.find("drums", "hard", "kick").id);  // drums.kick.hard
-const audio = audioPath("out/pkg", pkg);                       // play this; time 0 = first frame
+const audio = await verifiedAudioPath("out/pkg", pkg);         // sha256 checked; time 0 = first frame
 ```
 
 In a browser or any engine, give it a source and a SHA-256 (a bundler such as Vite or esbuild

@@ -289,9 +289,11 @@ FILES = [
         "keeps this file and the schemas in step). The meaning of each field is in "
         "[m2m-beatmap.md](m2m-beatmap.md). Units: `ms` are integer milliseconds from the first "
         "PCM frame of the audio; samples are PCM frame indices from frame 0. Beats are exact "
-        '`[whole, numerator, denominator]` values. Default "absent": the field has no default '
-        "value, and its absence means what m2m-beatmap.md says. `ext` objects (extensions) are "
-        "allowed on every document and note and are not listed.",
+        "`[whole, numerator, denominator]` values in canonical form. Every integer lies within "
+        "+-(2^53 - 1), and every string is at most 65,536 bytes in UTF-8 (m2m-beatmap.md, "
+        '"Limits"). Default "absent": the field has no default value, and its absence means '
+        "what m2m-beatmap.md says. `ext` objects (extensions) are allowed on every document and "
+        "note and are not listed.",
         [
             (
                 "manifest.json (`document: manifest`)",

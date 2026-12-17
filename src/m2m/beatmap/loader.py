@@ -18,7 +18,13 @@ Format 1.1 adds, all optional to use:
         ph.frames.time_ms, ph.frames.pitch         # pitch None where unvoiced
     pkg.check_links()                              # every derived-from link resolves
 
-Compatibility (the format's policy): a reader of major version 1 reads every 1.y document
+Format 1.2 makes the reader's checks explicit (docs/formats/m2m-beatmap.md, "JSON encoding",
+"Limits", "Security"): every document is read from bytes (UTF-8 without a byte order mark,
+unique member names, finite numbers, integers within 2^53 - 1, size and nesting limits), no
+file is read through a symbolic link leaving the package, a map's notes are in time order with
+exact beats in canonical form, and `audio_path` checks the audio's sha256 before returning it.
+
+Compatibility (the format's policy): a reader of major version 1 reads every 1.y.z document
 and ignores fields it does not know; it refuses another major version. It never rounds or
 moves a note: a time that is not an integer, a note type other than tap or hold (closed in
 1.x), a lane outside the map's lanes or a path leaving the package is refused; so is a band
@@ -30,6 +36,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -37,6 +44,13 @@ from pathlib import Path
 FORMAT = "m2m-beatmap"
 READER_MAJOR = 1
 NOTE_TYPES = ("tap", "hold")
+VERSION_PATTERN = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
+# Limits (format 1.2): a reader refuses a document beyond any of them.
+MAX_DOCUMENT_BYTES = 64 * 2**20  # one JSON document of a package
+MAX_NOTES = 1_000_000  # notes in one map
+MAX_STRING_BYTES = 65_536  # one string (or member name), in UTF-8
+MAX_DEPTH = 64  # arrays and objects nested in one another
+MAX_INTEGER = 2**53 - 1  # exact in an IEEE 754 double
 
 
 class BeatmapError(Exception):
@@ -53,6 +67,94 @@ def _int(value, what: str) -> int:
             raise BeatmapError(f"{what} {value!r} is not an integer")
         return int(value)
     return value
+
+
+def _unique_members(pairs: list) -> dict:
+    obj = {}
+    for k, v in pairs:
+        if k in obj:
+            raise BeatmapError(f"member name {k!r} appears twice in one object")
+        obj[k] = v
+    return obj
+
+
+def _no_constant(name: str):
+    raise BeatmapError(f"{name} is not a JSON number")
+
+
+def check_values(doc, where: str = "document") -> None:
+    """Every number finite, every integer (a number without a fraction) within 2^53 - 1,
+    every string and member name valid Unicode of at most MAX_STRING_BYTES in UTF-8, nesting
+    at most MAX_DEPTH deep (format 1.2, "JSON encoding" and "Limits")."""
+
+    def string(s: str, at: str) -> None:
+        try:
+            size = len(s.encode("utf-8"))
+        except UnicodeEncodeError as e:
+            raise BeatmapError(f"{where} {at}: string with an unpaired surrogate") from e
+        if size > MAX_STRING_BYTES:
+            raise BeatmapError(
+                f"{where} {at}: string of {size} bytes, over the limit of {MAX_STRING_BYTES}"
+            )
+
+    stack = [(doc, "/", 1)]
+    while stack:
+        v, at, depth = stack.pop()
+        if isinstance(v, (dict, list)):
+            if depth > MAX_DEPTH:
+                raise BeatmapError(f"{where} {at}: nested deeper than {MAX_DEPTH}")
+            items = v.items() if isinstance(v, dict) else enumerate(v)
+            for k, x in items:
+                if isinstance(k, str):
+                    string(k, at)
+                stack.append((x, f"{at.rstrip('/')}/{k}", depth + 1))
+        elif isinstance(v, bool) or v is None:
+            continue
+        elif isinstance(v, float):
+            if not math.isfinite(v):
+                raise BeatmapError(f"{where} {at}: {v} is not a finite number")
+            if v.is_integer() and abs(v) > MAX_INTEGER:
+                raise BeatmapError(f"{where} {at}: integer {v:.0f} outside +-(2^53 - 1)")
+        elif isinstance(v, int):
+            if abs(v) > MAX_INTEGER:
+                raise BeatmapError(f"{where} {at}: integer {v} outside +-(2^53 - 1)")
+        elif isinstance(v, str):
+            string(v, at)
+
+
+def parse_json(data: bytes, where: str = "document", max_bytes: int | None = None):
+    """One document of a package from its bytes, with the format's encoding rules: at most
+    max_bytes, UTF-8 without a byte order mark, one JSON value, unique member names, no NaN
+    or Infinity, and check_values."""
+    max_bytes = MAX_DOCUMENT_BYTES if max_bytes is None else max_bytes
+    if len(data) > max_bytes:
+        raise BeatmapError(f"{where}: {len(data)} bytes, over the limit of {max_bytes}")
+    if data.startswith(b"\xef\xbb\xbf"):
+        raise BeatmapError(f"{where}: starts with a byte order mark")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise BeatmapError(f"{where}: not UTF-8 ({e.reason} at byte {e.start})") from e
+    try:
+        doc = json.loads(text, object_pairs_hook=_unique_members, parse_constant=_no_constant)
+    except BeatmapError as e:
+        raise BeatmapError(f"{where}: {e}") from None
+    except json.JSONDecodeError as e:
+        raise BeatmapError(f"{where}: not JSON ({e})") from e
+    except RecursionError as e:
+        raise BeatmapError(f"{where}: nested deeper than {MAX_DEPTH}") from e
+    check_values(doc, where)
+    return doc
+
+
+def check_beat(beat, what: str) -> None:
+    """An exact beat [whole, numerator, denominator] in canonical form: integers,
+    0 <= numerator < denominator, in lowest terms, denominator 1 when numerator is 0."""
+    if not (isinstance(beat, list) and len(beat) == 3):
+        raise BeatmapError(f"{what} {beat!r} is not [whole, numerator, denominator]")
+    w, n, d = (_int(x, what) for x in beat)
+    if not (0 <= n < d and math.gcd(n, d) == 1 and (n != 0 or d == 1)):
+        raise BeatmapError(f"{what} {beat!r} is not in canonical form")
 
 
 def check_relative_path(rel: str, where: str = "manifest.json") -> str:
@@ -96,13 +198,16 @@ class Beatmap:
 
 
 def _check_header(doc: dict, document: str, where: str) -> None:
-    if doc.get("format") != FORMAT:
+    if not isinstance(doc, dict) or doc.get("format") != FORMAT:
         raise BeatmapError(f"{where}: not an {FORMAT} document")
-    version = str(doc.get("format_version", ""))
-    try:
-        major = int(version.split(".")[0])
-    except ValueError as e:
-        raise BeatmapError(f"{where}: bad format_version {version!r}") from e
+    version = doc.get("format_version")
+    match = VERSION_PATTERN.match(version) if isinstance(version, str) else None
+    if match is None:
+        raise BeatmapError(
+            f"{where}: format_version {version!r} is not readable by a {READER_MAJOR}.x reader "
+            "(not MAJOR.MINOR.PATCH)"
+        )
+    major = int(match.group(1))
     if major != READER_MAJOR:
         raise BeatmapError(
             f"{where}: format {version} is not readable by a {READER_MAJOR}.x reader"
@@ -145,6 +250,9 @@ def parse_note(raw: dict) -> Note:
         end = raw.get("end_time_ms")
         if kind == "hold" and end is None:
             raise BeatmapError(f"hold without end_time_ms at {raw.get('time_ms')}")
+        for key in ("beat", "end_beat"):
+            if key in raw:
+                check_beat(raw[key], key)
         core = ("time_ms", "lane", "type", "end_time_ms")
         return Note(
             _int(raw["time_ms"], "time_ms"),
@@ -164,15 +272,26 @@ def parse_map(doc: dict, where: str = "map") -> Beatmap:
         count = _int(lanes["count"], "lanes.count")
         if count < 1:
             raise BeatmapError(f"{where}: lanes.count {count} is not >= 1")
+        if not isinstance(doc["notes"], list):
+            raise BeatmapError(f"{where}: notes is not an array")
+        if len(doc["notes"]) > MAX_NOTES:
+            raise BeatmapError(
+                f"{where}: {len(doc['notes'])} notes, over the limit of {MAX_NOTES} per map"
+            )
         notes = []
         for i, n in enumerate(doc["notes"]):
             try:
                 notes.append(parse_note(n))
             except BeatmapError as e:
                 raise BeatmapError(f"{where} notes[{i}]: {e}") from e
-        for n in notes:
+        for i, n in enumerate(notes):
             if not 0 <= n.lane < count:
                 raise BeatmapError(f"{where}: lane {n.lane} outside 0..{count - 1}")
+            if i and n.time_ms < notes[i - 1].time_ms:
+                raise BeatmapError(
+                    f"{where} notes[{i}]: out of order: {n.time_ms} ms after "
+                    f"{notes[i - 1].time_ms} ms (notes are sorted by time)"
+                )
         return Beatmap(
             id=doc["id"],
             part=doc["part"],
@@ -258,13 +377,29 @@ def parse_pitch(doc: dict, where: str = "pitch") -> PitchLines:
         raise BeatmapError(f"{where}: malformed pitch lines ({type(e).__name__}: {e})") from e
 
 
-def _json(path: Path) -> dict:
+def _inside(root: Path, path: Path) -> Path:
+    """`path` with symbolic links resolved, refused unless it is inside `root` (also
+    resolved): a package's files never lead out of its directory."""
+    real, base = path.resolve(), root.resolve()
+    if real != base and base not in real.parents:
+        raise BeatmapError(f"{path}: leaves the package through a symbolic link")
+    return real
+
+
+def _bytes(path: Path) -> bytes:
+    """A document's bytes, refused before reading when the file is over the limit."""
+    max_bytes = MAX_DOCUMENT_BYTES
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        size = path.stat().st_size
+        if size > max_bytes:
+            raise BeatmapError(f"{path}: {size} bytes, over the limit of {max_bytes}")
+        return path.read_bytes()
     except OSError as e:
         raise BeatmapError(f"{path}: cannot be read ({e.strerror or e})") from e
-    except (UnicodeDecodeError, json.JSONDecodeError) as e:
-        raise BeatmapError(f"{path}: not JSON ({e})") from e
+
+
+def _json(path: Path) -> dict:
+    return parse_json(_bytes(path), str(path))
 
 
 class Package:
@@ -274,12 +409,23 @@ class Package:
         path = self.root / "manifest.json"
         if not path.exists():
             raise BeatmapError(f"{self.root}: no manifest.json")
+        _inside(self.root, path)
         self.manifest = _json(path)
+        self._audio_checked: Path | None = None
         _check_header(self.manifest, "manifest", str(path))
         try:
             self.maps = list(self.manifest["maps"])
             self._by_id = {m["id"]: m for m in self.maps}
-            self._sums = {f["file"]: f["sha256"] for f in self.manifest.get("files", [])}
+            files = self.manifest.get("files", [])
+            self._sums = {f["file"]: f["sha256"] for f in files}
+            for what, names in (
+                ("map id", [m["id"] for m in self.maps]),
+                ("map file", [m["file"] for m in self.maps if "file" in m]),
+                ("files[] entry", [f["file"] for f in files]),
+            ):
+                if len(set(names)) != len(names):
+                    twice = sorted({n for n in names if names.count(n) > 1})
+                    raise BeatmapError(f"{path}: duplicate {what} {twice[0]!r}")
             self.band_slots = list((self.manifest.get("band") or {}).get("slots", []))
             for slot in self.band_slots:
                 for mid in slot["maps"]:
@@ -303,20 +449,39 @@ class Package:
         except (KeyError, TypeError) as e:
             raise BeatmapError(f"{path}: malformed manifest ({type(e).__name__}: {e})") from e
 
-    def _read(self, rel: str, expected: str | None = None) -> dict:
+    def _file(self, rel: str) -> Path:
+        """A file the manifest names: a relative path, inside the package once symbolic
+        links are resolved, and present."""
         path = self.root / check_relative_path(rel)
-        if self.verify:
-            want = expected or self._sums.get(rel)
-            if not path.is_file():
-                raise BeatmapError(f"{path}: missing")
-            if want and _sha256(path) != want:
-                raise BeatmapError(f"{path}: sha256 does not match the manifest")
-        return _json(path)
+        if not path.is_file():
+            raise BeatmapError(f"{path}: missing")
+        _inside(self.root, path)
+        return path
+
+    def _read(self, rel: str, expected: str | None = None) -> dict:
+        path = self._file(rel)
+        data = _bytes(path)
+        want = expected or self._sums.get(rel)
+        if self.verify and want and hashlib.sha256(data).hexdigest() != want:
+            raise BeatmapError(f"{path}: sha256 does not match the manifest")
+        return parse_json(data, str(path))
 
     @property
     def audio_path(self) -> Path | None:
-        f = (self.manifest.get("audio") or {}).get("file")
-        return self.root / check_relative_path(f) if f else None
+        """The audio to play; None when the package carries none. With verify on (the
+        default), its bytes are checked against the manifest's sha256 first (once)."""
+        audio = self.manifest.get("audio") or {}
+        f = audio.get("file")
+        if not f:
+            return None
+        if self._audio_checked is not None:
+            return self._audio_checked
+        path = self._file(f)
+        want = audio.get("sha256") or self._sums.get(f)
+        if self.verify and want and _sha256(path) != want:
+            raise BeatmapError(f"{path}: sha256 does not match the manifest")
+        self._audio_checked = path
+        return path
 
     def _timing_sync(self, part: str) -> dict:
         t = self.manifest.get("timing") or {}
@@ -407,11 +572,11 @@ class Package:
         bad = []
         for f in self.manifest.get("files", []):
             try:
-                path = self.root / check_relative_path(f["file"])
+                path = self._file(f["file"])
             except BeatmapError:
                 bad.append(f["file"])
                 continue
-            if not path.is_file() or _sha256(path) != f["sha256"]:
+            if _sha256(path) != f["sha256"]:
                 bad.append(f["file"])
         return bad
 
