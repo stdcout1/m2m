@@ -3,7 +3,7 @@
   "variant": "r_selfsim+double_tempo",
   "items": [
     {
-      "id": "bladee/mp3",
+      "id": "user_song_1/mp3",
       "n_sections": 9,
       "labels": ["intro", "build", "drop", "build", "drop", "bridge", "build", "drop", "outro"],
       "clusters": [null, null, "A", null, "A", null, null, "A", null],

@@ -404,8 +404,8 @@ exporter makes no link of its own. (Before that, 1.1.0 inferred these links from
 derivation's rule, for charts that carried none.) The default profile derives nothing, so its
 packages have no links.
 
-On track C's charts of bladee (150 BPM) and Highway to Hell (track B's render), every derived
-note is linked under each of the four rules: 1,871 whole-song and 1,610 kit notes on bladee,
+On track C's charts of user song 1 (150 BPM) and user song 2 (track B's render), every derived
+note is linked under each of the four rules: 1,871 whole-song and 1,610 kit notes on user song 1,
 2,270 and 1,199 on the render (`docs/tracks/G.md`).
 
 ## Releases (1.1)

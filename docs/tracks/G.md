@@ -36,7 +36,7 @@ and the drum chart a derivation of the piece charts (track C builds them). Rebas
   its stem. The guide covers muting a missed part (measured below) and keeping parts in sync.
 - **Derived-from links**: `notes[].from: {map, event}`, one way, checked by the exporter and both
   readers. Track C's derived charts get them from the derivation's own rule. Every derived note
-  is linked on bladee and on Highway to Hell, under all four rules. The canonical shape is a
+  is linked on user song 1 and on user song 2, under all four rules. The canonical shape is a
   contract diff for the coordinator: `docs/tracks/G/derivation-contract.diff`. C's charts,
   converted to it, validate with no error.
 - **Releases**: every hold carries `release_window_ms: [early, late]`, the larger of 100 ms and
@@ -61,7 +61,7 @@ The coordinator's follow-up: rebase onto main with tracks E, C, V and B merged, 
   fewer than 16 notes, as the 1.0 filter does. With C's piece charts that breaks two things: the
   kit notes taken from that piece would link to nothing, and a band splitting the kit by piece
   would miss it. So when the kit is made from piece charts, every piece chart with a note is
-  exported, with a warning under 16 notes. On Highway to Hell that is the tom: 14 notes, in
+  exported, with a warning under 16 notes. On user song 2 that is the tom: 14 notes, in
   expert only, so its easier tiers are empty maps (the check `empty`).
 - **Links from C's derivation.** C's charts carry no link field, but the derivation fixes each
   note's source. A whole-song note is the note of its event in the instrument chart of the same
@@ -71,16 +71,16 @@ The coordinator's follow-up: rebase onto main with tracks E, C, V and B merged, 
     whole-song chart, from `select.split_v1`.
   - It links every such note. A note found in no source map, or in several, is an export error.
     The default profile derives nothing, so its packages have no links.
-  - Coverage, at bd6e755, `v3_<rule>` profiles, bladee at `--bpm 150` and Highway to Hell with
+  - Coverage, at bd6e755, `v3_<rule>` profiles, user song 1 at `--bpm 150` and user song 2 with
     its true stems (as C ran them), `shared/cache/track_g/v3/`:
 
     | Song | Rules | Whole-song notes linked | Kit notes linked | Links checked by the reader |
     |---|---|---|---|---|
-    | bladee (150 BPM) | layered, prominent, pulse_changes, melody | 1,871 / 1,871 each | 1,610 / 1,610 each | 3,481 each |
-    | Highway to Hell (track B's render `5638e191461f`) | the same four | 2,270 / 2,270 each | 1,199 / 1,199 each | 3,469 each |
+    | user song 1 (150 BPM) | layered, prominent, pulse_changes, melody | 1,871 / 1,871 each | 1,610 / 1,610 each | 3,481 each |
+    | User song 2 (track B's render `5638e191461f`) | the same four | 2,270 / 2,270 each | 1,199 / 1,199 each | 3,469 each |
 
-    Kit notes come from kick, snare and hi-hat on bladee, and from all five pieces on the
-    render. Whole-song notes come from drums, bass and vocals on bladee, and from drums, bass
+    Kit notes come from kick, snare and hi-hat on user song 1, and from all five pieces on the
+    render. Whole-song notes come from drums, bass and vocals on user song 1, and from drums, bass
     and guitar on the render (B's renders chart their vocal melody as `other`, which no part
     charts).
 - **The derivation contract.** I applied the diff to a copy of bd6e755's `spec/`. It applies,
@@ -112,7 +112,7 @@ The coordinator's follow-up: rebase onto main with tracks E, C, V and B merged, 
   - The guide advises not failing those holds on their release. The 1.1 fields
     `end_timing_p95_ms`, `end_timing_measured` and `end_timing_source` are replaced (1.1.0 was
     not released).
-  - On bladee (layered): the drums' 910 holds are all `kick`, and the bass's 433 are 426 `808`
+  - On user song 1 (layered): the drums' 910 holds are all `kick`, and the bass's 433 are 426 `808`
     and 7 `bass_note`. Of the whole-song chart's 150, 47 were stopped by the selector. On the
     render, no kick holds (sustain 0.4.0: no 808), 53 `bass_note` holds in the bass, and 66
     unmeasured guitar holds.
@@ -126,7 +126,7 @@ The coordinator's follow-up: rebase onto main with tracks E, C, V and B merged, 
     for `lead` too). This matters for C's derived whole-song charts, which carry vocal notes.
   - Both readers return `sync_point(part)` / `syncPoint(part)`, and refuse a manifest whose
     `parts[].sync` contradicts `timing` (reject case `sync_mismatch`, reason `sync`).
-  - On bladee, vocals map to `perceptual_attack` and full, drums and bass to `attack_start`.
+  - On user song 1, vocals map to `perceptual_attack` and full, drums and bass to `attack_start`.
 - **Conformance.** A new golden package, `split_v1`, is song_34 in split_v1's derived shape: piece
   charts in `stats.pieces`, whole-song charts from the same-tier instrument charts, and a vocals
   part marked `perceptual_attack`. It validates strictly under today's contract. The exporter
@@ -419,8 +419,8 @@ m2m audition shared/cache/track_g/v2/rwc_p048_pkg --pitch vocals --mode split
   the largest error is 0.500 ms and 100 % are within 5, 10, 20 and 50 ms.
 - **Drum-piece maps filter the kit map (variant A)**, which beat a per-piece selection (B).
   - A partitions the kit map, keeps every hold the kit chose, and never loses a piece.
-  - B gives a cleaner difficulty ladder. But it loses whole pieces (bladee's snare), keeps only
-    49 of the 142 easy 808 holds on bladee, and 9 to 13 % of its notes are not in the same
+  - B gives a cleaner difficulty ladder. But it loses whole pieces (user song 1's snare), keeps only
+    49 of the 142 easy 808 holds on user song 1, and 9 to 13 % of its notes are not in the same
     tier's kit map.
   - B is a selection, so it belongs in a selector writing canonical piece charts. It cannot be
     an exporter option without breaking invariant 2. It is kept as a replay script plus an
@@ -569,7 +569,7 @@ variant. The columns are:
 
 | Dataset | Variant | piece sets | empty maps | equal | ratio | nps easy / normal / hard / expert (median) | kick holds, easy (all) | short gaps | subset of next | in kit |
 |---|---|---|---|---|---|---|---|---|---|---|
-| bladee (150 BPM) | **A** | 3 | 0 of 12 | 4 of 9 | 0.45 | 0.18 / 1.37 / 1.37 / 1.37 | 142 of 142 (348 of 348) | 0 | 9 of 9 | 1.000 |
+| user song 1 (150 BPM) | **A** | 3 | 0 of 12 | 4 of 9 | 0.45 | 0.18 / 1.37 / 1.37 / 1.37 | 142 of 142 (348 of 348) | 0 | 9 of 9 | 1.000 |
 | | B | 2 | 0 of 8 | 0 of 6 | 0.25 | 0.54 / 0.96 / 1.50 / 2.12 | 49 of 142 (437 of 348) | 0 | 6 of 6 | 0.872 |
 | | B+pin | 2 | 0 of 8 | 3 of 6 | 0.63 | 1.05 / 1.34 / 1.71 / 2.13 | 160 of 142 (676 of 348) | 0 | 6 of 6 | 0.870 |
 | tier_a (11) | **A** | 15 | 1 of 60 | 17 of 45 | 0.46 | 0.89 / 1.41 / 1.45 / 1.45 | 0 of 0 (10 of 10) | 0 | 45 of 45 | 1.000 |
@@ -589,17 +589,17 @@ What the numbers say:
 
 - **B's ladder is better.** No two tiers are equal, and easy is a steady quarter of expert,
   where A repeats tiers in 20 to 44 % of pairs. This is A's real weakness: the kit's tiers
-  differ by adding other pieces, so one piece can be complete from `normal` up (bladee kick:
+  differ by adding other pieces, so one piece can be complete from `normal` up (user song 1 kick:
   215 notes in normal, hard and expert). Its easy tier can also be tiny or empty: the kit's easy
   tier plays snare and cymbal first and rarely the hi-hat.
-- **B loses pieces and the human's holds.** Its presence rule runs per piece, so bladee's snare
+- **B loses pieces and the human's holds.** Its presence rule runs per piece, so user song 1's snare
   (22 notes in expert) gets no maps, and Slakh loses 6 piece sets. Its kick easy tier keeps only
-  49 of the 142 808 holds the kit's easy tier plays on bladee. Its holds are its own: more in
+  49 of the 142 808 holds the kit's easy tier plays on user song 1. Its holds are its own: more in
   total, but other notes. Over all tiers, 9 to 13 % of B's notes are not in the kit map of the
   same tier, so a player who switches between the kit view and a piece view sees different
   songs.
 - **Pinning (B+pin) brings back A's flaw.** The pinned kick easy tier reaches the kick's whole
-  density, so tiers repeat again (bladee kick: 215 in every tier).
+  density, so tiers repeat again (user song 1 kick: 215 in every tier).
 - Short gaps are the same in A and B except on tier_a_struct `edm`. There A's snare expert
   plays the kit's 32nd-note snare roll (42 gaps under 60 ms), which B's lower density target
   drops. The roll is in the kit map too, and it is the expert tier's choice.
@@ -610,7 +610,7 @@ partition, every hold, every piece, the same times. It also needs no contract ch
 Two cheap mitigations of A's ladder ship with it:
 - `same_as` in the manifest names the next tier when the notes are identical (time, lane, type
   and end), so a game can show one of the two. It counts fewer equal pairs than the table above
-  (bladee pieces 2 of 9, Tier A 13 of 45, struct 15 of 54, Slakh 22 of 144, 808 5 of 30),
+  (user song 1 pieces 2 of 9, Tier A 13 of 45, struct 15 of 54, Slakh 22 of 144, 808 5 of 30),
   because the kit makes the same kick a hold in easy and a tap in expert.
 - `--min-piece-notes` (16) leaves out pieces too sparse to play alone, with a notice in the
   manifest.
@@ -631,13 +631,13 @@ would remain the default.
 
 ### Round trip (invariant 4)
 
-Exported with defaults from the current `split` charts (flac items) plus bladee at 150 BPM. A
+Exported with defaults from the current `split` charts (flac items) plus user song 1 at 150 BPM. A
 "time" is every start and end of a note plus every time in `song.json`, compared with the
 exact `sample * 1000 / sample_rate`.
 
 | Dataset | Songs | Maps | Times | Largest error | Within 5 / 10 / 20 / 50 ms |
 |---|---|---|---|---|---|
-| bladee | 1 | 28 | 9,201 | 0.500 ms | 100 % / 100 % / 100 % / 100 % |
+| user song 1 | 1 | 28 | 9,201 | 0.500 ms | 100 % / 100 % / 100 % / 100 % |
 | tier_a | 11 | 148 | 10,424 | 0.499 ms | 100 % / 100 % / 100 % / 100 % |
 | tier_a_struct | 6 | 144 | 35,504 | 0.499 ms | 100 % / 100 % / 100 % / 100 % |
 | tier_b_slakh_split | 20 | 576 | 60,938 | 0.499 ms | 100 % / 100 % / 100 % / 100 % |
@@ -658,7 +658,7 @@ Maps where each check fired (occurrences in brackets):
 
 | Dataset | Maps | empty | short_gap | note_in_hold | hold_release (info) | outside_audio |
 |---|---|---|---|---|---|---|
-| bladee | 28 | 0 | 1 (8) | 0 | 17 (954) | 0 |
+| user song 1 | 28 | 0 | 1 (8) | 0 | 17 (954) | 0 |
 | tier_a | 148 | 25 | 1 (1) | 0 | 14 (220) | 0 |
 | tier_a_struct | 144 | 1 | 8 (178) | 0 | 18 (287) | 0 |
 | tier_b_slakh_split | 576 | 5 | 22 (98) | 0 | 169 (1,042) | 25 |
@@ -669,7 +669,7 @@ Maps where each check fired (occurrences in brackets):
 
 | Dataset | Tier | gaps | < 40 ms | < 60 ms | < 100 ms | smallest |
 |---|---|---|---|---|---|---|
-| bladee | hard / expert | 949 / 1,388 | 0 / 1 | 0 / 8 | 27 / 128 | 65.8 / 33.2 ms |
+| user song 1 | hard / expert | 949 / 1,388 | 0 / 1 | 0 / 8 | 27 / 128 | 65.8 / 33.2 ms |
 | tier_a | hard / expert | 1,154 / 1,540 | 0 / 0 | 0 / 1 | 0 / 1 | 112.7 / 43.9 ms |
 | tier_a_struct | hard / expert | 3,973 / 5,421 | 0 / 1 | 0 / 53 | 20 / 221 | 87.6 / 34.4 ms |
 | tier_b_slakh_split | hard / expert | 9,725 / 16,412 | 0 / 40 | 0 / 94 | 26 / 380 | 73.0 / 11.6 ms |
@@ -785,8 +785,8 @@ PY
   done
 done
 
-# Arguments: NAME=CHART for bladee (private: results stay under shared/) and every chart.
-args="bladee=shared/cache/phase3/bladee_split_bpm150/chart.json"
+# Arguments: NAME=CHART for user song 1 (private: results stay under shared/) and every chart.
+args="user song 1=shared/cache/phase3/user_song_1_split_bpm150/chart.json"
 for d in shared/cache/track_g/charts/*/*/; do
   args="$args $(basename "$(dirname "$d")")/$(basename "$d")=$d/chart.json"
 done
@@ -820,5 +820,5 @@ m2m audition shared/cache/track_g/song_34_pkg --map drums.kick.expert   # writes
 4. **Licences.** Several models in `provenance.models` are non-commercial. This is fine for the
    human's private game, and is to be revisited before anything is shared. The package carries
    every licence.
-5. Bladee: only aggregate statistics appear here. Its package and per-song outputs stay in
+5. User song 1: only aggregate statistics appear here. Its package and per-song outputs stay in
    `shared/cache/track_g/`.

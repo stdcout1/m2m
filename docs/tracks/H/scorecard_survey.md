@@ -94,8 +94,8 @@ this survey names repo code only where it helps place an outside idea.
 - Shared base classes: `osu.Game/Rulesets/Difficulty/Skills/StrainSkill.cs` and
   `StrainDecaySkill.cs`.
 - https://github.com/ppy/osu/tree/master/osu.Game.Rulesets.Mania/Difficulty
-- Every file is headed "Copyright (c) ppy Pty Ltd <contact@ppy.sh>. Licensed under the MIT
-  Licence." The repository's `LICENCE` (https://github.com/ppy/osu/blob/master/LICENCE) is MIT:
+- Every file is headed with ppy Pty Ltd's copyright line and "Licensed under the MIT
+  Licence." (any file in the folder above). The repository's `LICENCE` (https://github.com/ppy/osu/blob/master/LICENCE) is MIT:
   "Copyright (c) 2025 ppy Pty Ltd", and "The above copyright notice and this permission notice
   shall be included in all copies or substantial portions of the Software."
 - Caveat: the game's *assets* (osu-resources) are licensed separately. Only the code matters here.
@@ -233,7 +233,8 @@ intentionally inflates or deflates the rating."
 **Source and licence.**
 - `src/Etterna/MinaCalc/` in https://github.com/etternagame/etterna: `MinaCalc.cpp` (33 KB),
   `MinaCalc.h`, `Ulbu*.h` (4K, 5K, 6K, 7K), and about 30 pattern-mod headers.
-- Repository `LICENSE`: MIT, "Copyright (c) 2016-2023 Etterna <etternadev@gmail.com>".
+- Repository `LICENSE`: MIT, copyright 2016-2023 Etterna
+  (https://github.com/etternagame/etterna/blob/master/LICENSE).
 - Last commits on the calc are dated 2026-07-21 ("reapply the egregious cj nerf pmods"), so it is
   still being retuned.
 

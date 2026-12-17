@@ -7,7 +7,7 @@ coordinator in `docs/tracks/O.md` on your branch, then stop. Keep that file shor
 
 Beat This! reads 150 BPM trap and 808 songs at 75 BPM:
 - two of the five items in `tier_a_808`, which fails its tempo gate for every profile (docs/DECISIONS.md, "track T's beat-level question");
-- the human's own `shared/datasets/user_songs/bladee.mp3`.
+- the human's own `shared/datasets/user_songs/<user song 1>`.
 
 Today `m2m run` only warns that the beat level may be wrong, and the user must pass
 `--double-tempo`. At the wrong level the lattice's grid is at half resolution, which moves every
@@ -54,7 +54,7 @@ The default chooses the beat level by itself, without losing a Tier A gate anywh
 - **The rule chosen:** its evidence on train and on Tier A.
 - **The confirmatory result:** its rule is fixed with me first.
 - **Cost.**
-- **What changes in a chart:** what bladee's charts look like at the new level, in counts only
+- **What changes in a chart:** what user song 1's charts look like at the new level, in counts only
   (notes per tier, the grid).
 
 Put the rule in the default only by my merge. Run `scripts/check.sh > log; rc=$?` before your

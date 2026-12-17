@@ -3,7 +3,7 @@
   "variant": "r_songformer_hybrid+bpm150",
   "items": [
     {
-      "id": "bladee/mp3",
+      "id": "user_song_1/mp3",
       "n_sections": 11,
       "labels": ["intro", "verse", "verse", "chorus", "chorus", "verse", "verse", "verse", "verse", "chorus", "chorus"],
       "clusters": [null, "A", "B", "B", null, "A", "A", null, null, "B", null],

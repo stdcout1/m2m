@@ -10,7 +10,8 @@ or `sub`.
 
 Groups (the label is the song's, from its dataset; no per-hit truth of "one sound" exists):
 - positives: `808set` (track S's tier_a_808, all five cases, layered_130 included: a sine 808
-  under a real kick), `bladee` (the human's song, by ear 2026-12-10: 808s with kicks);
+  under a real kick), `user_songs` (user song 1, the human's song, by ear 2026-12-10: 808s
+  with kicks; m2m.user_songs finds its runs);
 - negatives: `slakh_ebass` (tier_b_slakh_split and tier_b_slakh_test_split, bass programs 32
   to 37: electric and upright basses), `rwc_live_bass` (RWC-P songs with a live bass guitar,
   "Bs" in the RWC instrument list; RWC_P037 among them), `rwc_seq_ebass` (RWC-P sequenced
@@ -39,7 +40,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from m2m import sustain  # noqa: E402
+from m2m import sustain, user_songs  # noqa: E402
 from m2m.audio import read_pcm16  # noqa: E402
 from m2m.jsonio import read_json, utc_now, write_json  # noqa: E402
 from m2m.paths import shared_dir  # noqa: E402
@@ -50,7 +51,7 @@ WORKS = {
     "slakh_test": ["cache/split/work_slakh_test_sep"],
     "rwc_p": ["cache/split/work_rwc_p"],
 }
-POSITIVE = ("808set", "bladee")
+POSITIVE = ("808set", "user_songs")
 NEGATIVE = ("slakh_ebass", "rwc_live_bass", "rwc_seq_ebass")
 SYNTH = ("rwc_synth", "struct_synthbass")
 GROUPS = POSITIVE + NEGATIVE + SYNTH
@@ -86,8 +87,8 @@ def items(shared: Path) -> list[tuple[str, Path, str, Path | None]]:
                 )
             )
     for d, s in dirs("track_e"):
-        if "user_songs/" in s:
-            out.append(("bladee", d, "bladee", None))
+        if key := user_songs.key_of(s):
+            out.append(("user_songs", d, key, None))
         elif "tier_a_struct/" in s and s.endswith("mix.flac"):
             case = s.split("/")[-2]
             out.append(

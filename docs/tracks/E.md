@@ -1022,8 +1022,8 @@ pYIN's voiced segments give the best ends of any idea on non-drum sounds, but it
 onsets are loose: a voice `vocal_note` would not pass a 12 ms gate. Nothing on Tier A tests
 this (no item has a vocal stem with energy), so the gate rows above cannot show it.
 
-**bladee** (`m2m run ... --bpm 150`, events of a beat or more; at 150 BPM a beat is
-0.4 s). The hold overlays are `shared/cache/track_e/bladee_<profile>_bpm150/holds_split.flac`
+**user song 1** (`m2m run ... --bpm 150`, events of a beat or more; at 150 BPM a beat is
+0.4 s). The hold overlays are `shared/cache/track_e/user_song_1_<profile>_bpm150/holds_split.flac`
 (music left; right, a click at each onset and a tone held to the measured end, pitched by
 stem: bass 440 Hz, other 660, vocals 880, drums 330).
 
@@ -1065,8 +1065,8 @@ built for:
 - under the struct songs' 2-beat bass notes it finds 88 %, with 77 % of the ends within
   50 ms (signed median +1 ms);
 - it creates and moves no onset, so every gate and F1 is the default's to the digit;
-- it is what bladee has: the bass stem holds most of the energy, and an 808 starts at
-  every kick (docs/tier_c/bladee.md).
+- it is what user song 1 has: the bass stem holds most of the energy, and an 808 starts at
+  every kick (docs/tier_c/user_song_1.md).
 
 What it does not do: it gives a kick the length of whatever starts with it in the bass
 stem. Over a band's bass line that is a bass note: ends run +46 to +61 ms (the release).
@@ -1083,7 +1083,7 @@ For pads, bowed sounds and voices no idea is good enough to be a default:
   struck notes are 6–14 ms late.
 - `long_voice` has the best non-drum ends (vocal_proxy: 88 % of the vocal notes it finds
   end within the tolerance) but finds half of them, with loose onsets (p95 29 ms). On
-  bladee it holds 91 vocal phrases, 74 of them `bowed` (ungated). Whether those are the
+  user song 1 it holds 91 vocal phrases, 74 of them `bowed` (ungated). Whether those are the
   long notes the human hears is for the ear: `long_kick808_voice` is the profile to try.
 
 ### Changes outside the events stage (version 2)
@@ -1104,7 +1104,7 @@ For pads, bowed sounds and voices no idea is good enough to be a default:
 ```sh
 # Work directories: hard-linked copies of the cached work (no new separations)
 cp -al shared/cache/phase2/work shared/cache/track_e/work
-cp -al shared/cache/phase3/work shared/cache/track_e/work_bladee
+cp -al shared/cache/phase3/work shared/cache/track_e/work_user_song_1
 # Per profile P and set (tier_a; tier_a_struct, tier_a_808, tier_b_egmd_mix with --variants flac);
 # score right away, the next profile overwrites the charts:
 m2m bench --profile P --dataset shared/datasets/tier_a_struct --variants flac --track E \
@@ -1113,11 +1113,11 @@ python scripts/track_e/long_notes.py --dataset shared/datasets/tier_a_struct --v
   --work shared/cache/track_e/work --profile P --out shared/results/E/long_notes/P__tier_a_struct__SHA.json
 # Diagnostics: the profile without `min_beats: 1`; for vocal_proxy, `events: [{backend: sustain_voice}]`
 # (or sustain_bp) alone, with --oracle tempo,stems.
-# bladee (under the heavy lock):
-m2m run shared/datasets/user_songs/bladee.mp3 --bpm 150 --profile P \
-  --work shared/cache/track_e/work_bladee --out shared/cache/track_e/bladee_P_bpm150
-python scripts/track_e/long_notes.py --chart shared/cache/track_e/bladee_P_bpm150/chart.json --out ...
-python scripts/track_e/hold_overlay.py shared/cache/track_e/bladee_P_bpm150/chart.json --min-beats 1
+# user song 1 (under the heavy lock):
+m2m run shared/datasets/user_songs/<user song 1> --bpm 150 --profile P \
+  --work shared/cache/track_e/work_user_song_1 --out shared/cache/track_e/user_song_1_P_bpm150
+python scripts/track_e/long_notes.py --chart shared/cache/track_e/user_song_1_P_bpm150/chart.json --out ...
+python scripts/track_e/hold_overlay.py shared/cache/track_e/user_song_1_P_bpm150/chart.json --min-beats 1
 ```
 
 ## Part A follow-up: lengths that stop where the bass sound stops (`m2m.sustain` 0.2.0)
@@ -1136,7 +1136,7 @@ Results are at de67e18 on a clean tree, in my hard-linked work directories. The 
 then rebased onto main 5ab59dd, where de67e18 is f4e6bc5. Main had made
 `holds_kick808_replace_easy1p5` the default and merged the split track; neither touches
 `m2m.sustain`, the lattice or the scorer. The work directories are
-`shared/cache/track_e/work` and `work_bladee`. The before numbers are:
+`shared/cache/track_e/work` and `work_user_song_1`. The before numbers are:
 - C's step 2 result files (`shared/results/C/`, at 0da5117 and 78cfa1e);
 - `long_kick808`'s 0.1.0 charts, rescored by the current scorer, so that both versions face
   the same truth.
@@ -1224,7 +1224,7 @@ Tried and rejected (offline, on the lattice kicks):
     taps change: struct notes per song 151.8 → 150.5, pacing 0.975 → 0.951, precision 0.92.
   - So it stays an option, off.
 - **Thresholds.** A change threshold of 0.2 instead of 0.15 is the same on every set but
-  struct, where it catches 6 fewer same-pitch restarts; on bladee it differs by one kick.
+  struct, where it catches 6 fewer same-pitch restarts; on user song 1 it differs by one kick.
 
 ### Ring-outs: the truth and the measure (agreed with track C)
 
@@ -1356,13 +1356,13 @@ In the harder tiers only two holds change. The outro's 5-beat hold becomes 1.5 b
 1-beat hold at 0:34.2 in hard and expert drops out: a change cuts its kick to 0.75 beats.
 
 Since cbbd498 `holds_kick808_replace_easy1p5` is the default (the human's choice by ear:
-"the 808s are exactly what the longs are"). So 0.2.0 changes the default's charts. On bladee,
+"the 808s are exactly what the longs are"). So 0.2.0 changes the default's charts. On user song 1,
 two of the 144 easy holds the human heard go (0:25.8 and 1:36.2), and the outro's hold
 becomes 1.5 beats. On the four sets the default's holds are the `easy1p5` 0.2.0 rows above:
 86 holds, all right (80 of 164 at 0.1.0), and the taps are unchanged.
 
 The easy-tier audition of the fixed `easy1p5`, to compare with C's 0.1.0 one:
-`shared/cache/track_e/v2f_bladee_holds_kick808_replace_easy1p5_bpm150/audition_easy_{mix,split}.flac`.
+`shared/cache/track_e/v2f_user_song_1_holds_kick808_replace_easy1p5_bpm150/audition_easy_{mix,split}.flac`.
 
 ### What is left
 
@@ -1370,10 +1370,10 @@ The easy-tier audition of the fixed `easy1p5`, to compare with C's 0.1.0 one:
   a kick hold may run through a kick the player hears is the selector's (and the ear's)
   question. With `next_hit_needs_onset` the measure gives it, at the cost above.
 - **The ring-out convention needs the ear.** 20 dB is a reasoned choice, not a measured one.
-  Bladee's outro has no ring-out left to judge: its 808s retrigger.
+  User song 1's outro has no ring-out left to judge: its 808s retrigger.
 - **Split charts change too.** Since split_v1 0.3.0 every split profile extends the default,
   so the drums chart's kick holds carry these lengths. SPLIT.md's hold numbers (Slakh kick
-  holds 61 to 79 % right; bladee's drums chart) were made at 0.1.0. I have not rerun them.
+  holds 61 to 79 % right; user song 1's drums chart) were made at 0.1.0. I have not rerun them.
 - C's 7a991de (`decay_end_s` in `chartmetrics`) is not on main yet. Once both branches are
   merged, `long_notes.py` should import it instead of keeping its copy (they are identical
   today).
@@ -1396,11 +1396,11 @@ m2m bench --profile P --dataset shared/datasets/tier_a_808 --variants flac --tra
 python scripts/track_e/long_notes.py --dataset shared/datasets/tier_a_808 --variants flac \
   --work shared/cache/track_e/work --profile P \
   --out shared/results/E/long_notes/P__tier_a_808__SHA.json
-# bladee, under the heavy lock (only the lattice and the selection rerun):
-m2m run shared/datasets/user_songs/bladee.mp3 --bpm 150 --profile P \
-  --work shared/cache/track_e/work_bladee --out shared/cache/track_e/v2f_bladee_P_bpm150
-m2m audition shared/cache/track_e/v2f_bladee_P_bpm150/chart.json --tier easy --mode split \
-  --out shared/cache/track_e/v2f_bladee_P_bpm150/audition_easy_split.flac
+# user song 1, under the heavy lock (only the lattice and the selection rerun):
+m2m run shared/datasets/user_songs/<user song 1> --bpm 150 --profile P \
+  --work shared/cache/track_e/work_user_song_1 --out shared/cache/track_e/v2f_user_song_1_P_bpm150
+m2m audition shared/cache/track_e/v2f_user_song_1_P_bpm150/chart.json --tier easy --mode split \
+  --out shared/cache/track_e/v2f_user_song_1_P_bpm150/audition_easy_split.flac
 ```
 
 The result files are:
@@ -1417,7 +1417,7 @@ Request (coordinator, after the split track merged). The split bass chart misses
   `bp_fluxpair` +62 ms.
 - Its confidence on the 808 set's clean 808s has a median of 0.18 to 0.40, so few notes
   pass the selector's 0.5 floor.
-- On bladee the bass chart had 19 to 51 notes per tier and held 23 of the default's easy
+- On user song 1 the bass chart had 19 to 51 notes per tier and held 23 of the default's easy
   808s.
 
 Spec I9 keeps the kick out of the bass chart: a stem chart's events must be on that stem.
@@ -1436,7 +1436,7 @@ Basic Pitch's pitch and strength. Profile `split_bass808` is `split` with
 
 All results below are at d9b7112 on a clean tree. That is the branch rebased onto main
 94fbcdb, with `split` (split_v1 0.6.1) as the before. The work directories are my hard-linked
-`shared/cache/track_e/work_split808`, `work_split_a`, `work_split` and `work_split_bladee`.
+`shared/cache/track_e/work_split808`, `work_split_a`, `work_split` and `work_split_user_song_1`.
 
 ### What the bass stem gives
 
@@ -1458,7 +1458,7 @@ sample (232 808s that have a kick):
 - **The flux peak finds every 808.** Its offset is mostly a constant, which the calibration
   removes. This table was the first look, with a scratch script; the shipped settings'
   numbers are the calibration's and the bench's below.
-- **Basic Pitch is late on bladee too.** Its bass notes start a median 26.7 ms after mine
+- **Basic Pitch is late on user song 1 too.** Its bass notes start a median 26.7 ms after mine
   where the two merge (p10 −1.0 ms, p90 +36.9 ms, 173 notes).
 
 ### The rule (`m2m.sustain`, docstring "Bass events")
@@ -1545,7 +1545,7 @@ separator's shift.
 
 Each is compared with `--profile default` at d9b7112. They are identical, byte for byte, on
 all 44 Tier A items (the 11 `tier_a` cases as FLAC and both MP3s, the 6 `tier_a_struct`
-songs, the 5 cases of the 808 set) and on bladee at 150 BPM. Bladee's file holds the
+songs, the 5 cases of the 808 set) and on user song 1 at 150 BPM. User song 1's file holds the
 default's 955 events plus 2,796 split-only ones, 224 of them `lattice.bass808`. The
 whole-song gate passes on `tier_a` and `tier_a_struct` with the default's numbers (p99 2.17
 and 2.54 ms).
@@ -1627,7 +1627,7 @@ sound).
 | tier_a_struct | 346 → 346 | 0.82 → 0.85 | 0.60 → 0.82 (98) | +41 ms / 238 → 253 ms |
 | tier_a | 313 → 325 | 0.62 → 0.69 | 0.94 → 0.94 (145 → 143) | +60 → +62 ms / 259 ms |
 
-**Bladee at 150 BPM** (no truth). The bass chart, easy / normal / hard / expert:
+**User song 1 at 150 BPM** (no truth). The bass chart, easy / normal / hard / expert:
 
 | | notes | holds | default's 142 easy 808 holds also held in the bass tier |
 |---|---|---|---|
@@ -1643,12 +1643,12 @@ sound).
 - 12 kicks sit more than 5 ms off the stem's attack, and 3 have no attack.
 - Easy's 38 holds are all 1.5 beats long (expert: 165 of 186).
 - Nobody has listened to it yet. To hear it:
-  `m2m audition shared/cache/track_e/b808_bladee_split_bass808_bpm150/chart.json --tier bass.easy --mode split`.
+  `m2m audition shared/cache/track_e/b808_user_song_1_split_bass808_bpm150/chart.json --tier bass.easy --mode split`.
 
 ### What is left
 
 - **Notes below the confidence floor.** An unmerged note has the kick's confidence: 19 % of
-  the 808 set's notes (6 of 224 on bladee) fall under the selector's 0.5 floor. A
+  the 808 set's notes (6 of 224 on user song 1) fall under the selector's 0.5 floor. A
   confidence for "a kick and a stem attack agree" would lift them. That needs its own
   decision and benchmark.
 - **Slakh's easy and normal holds (above).** A bleed-proof "the stem starts a sound" test
@@ -1703,10 +1703,10 @@ python scripts/track_e/bass808_bench.py --profile P --dataset shared/datasets/ti
   --variants flac --work shared/cache/track_e/work_split --variant P
 python scripts/split_bench.py pivot A.split.json B.split.json --names split,split_bass808 [--holds --tier T]
 python scripts/split_bench.py gate A.split.json B.split.json --dataset shared/datasets/tier_a
-# bladee, under the heavy lock:
-flock "$M2M_SHARED/cache/heavy.lock" m2m run shared/datasets/user_songs/bladee.mp3 --bpm 150 \
-  --profile P --work shared/cache/track_e/work_split_bladee \
-  --out shared/cache/track_e/b808_bladee_P_bpm150
+# user song 1, under the heavy lock:
+flock "$M2M_SHARED/cache/heavy.lock" m2m run shared/datasets/user_songs/<user song 1> --bpm 150 \
+  --profile P --work shared/cache/track_e/work_split_user_song_1 \
+  --out shared/cache/track_e/b808_user_song_1_P_bpm150
 ```
 
 The result files are at d9b7112, under `shared/results/E/`; each `*.json` has a
@@ -1717,7 +1717,7 @@ The result files are at d9b7112, under `shared/results/E/`; each `*.json` has a
 - `split+oracle_tempo/`: T011441Z;
 - `split_bass808+oracle_tempo/`: T011730Z.
 
-Bladee's charts are in `shared/cache/track_e/b808_bladee_{default,split,split_bass808}_bpm150/`.
+User song 1's charts are in `shared/cache/track_e/b808_user_song_1_{default,split,split_bass808}_bpm150/`.
 
 ## Kick lengths that continue through kicks inside them (`m2m.sustain` 0.3.0)
 
@@ -1731,7 +1731,7 @@ So:
 - make "the stem starts a sound" robust to the kick's bleed into the separated bass stem;
 - say how the truth counts same-pitch notes with no gap and no onset, agreed with track C;
 - measure on tier_a, tier_a_struct, the 808 set, E-GMD, tier_b_slakh_split (bass holds) and
-  bladee at 150 BPM.
+  user song 1 at 150 BPM.
 
 ### What the bleed does
 
@@ -1893,8 +1893,8 @@ is 0.16 to 0.17, just over the 0.15 cut, with no onset and the level 2 dB under 
 start test calls all 24 joins continuous; the change cut, which looks at every frame of the
 sound, does not. See "What is left".
 
-**Bladee at 150 BPM** (`shared/cache/track_e/k030_bladee_{default,split}_bpm150`): no hold
-changes. Against `shared/cache/phase3/bladee_default_bpm150` (0.2.0) the whole-song charts
+**User song 1 at 150 BPM** (`shared/cache/track_e/k030_user_song_1_{default,split}_bpm150`): no hold
+changes. Against `shared/cache/phase3/user_song_1_default_bpm150` (0.2.0) the whole-song charts
 and events are byte for byte the same; the split charts are the same under 0.2.0's rules and
 0.3.0 (easy to expert: 142/37/45/44 whole-song holds; bass 38/71/133/186; drums
 142/99/63/44). Recomputed from the cached bass stem, the 239 kick lengths and their end
@@ -1903,7 +1903,7 @@ kicks that ends a length passes the start test by the shape change (0.24 or more
 0.31; the level rises only 1 dB, median, as the 808 before it is still loud): 81 change the
 pitch, 121 keep it (MIDI 27), so those are 808s re-struck at the same pitch, or a kick's
 bleed above anything measured on Tier A or B (bleed's shape change p95 at most 0.20). To
-judge by ear: `m2m audition shared/cache/track_e/k030_bladee_split_bpm150/chart.json --tier
+judge by ear: `m2m audition shared/cache/track_e/k030_user_song_1_split_bpm150/chart.json --tier
 bass.easy --mode split` around 0:29.2–0:29.8, 1:18.9–1:19.6 or 1:38.2–1:38.8 (a hold that
 ends on a kick at the same pitch).
 
@@ -1924,7 +1924,7 @@ grid position, and a `Snapper` built without the audio's length (the truth build
 as before. Test: `test_no_length_or_end_beat_past_the_audio` (fails on the old lattice).
 
 Rerun with `split` at 1148ec5 on the 808 set and Slakh (the only sets with such ends; struct,
-tier_a, E-GMD and bladee have none): no length and no `end_beat` past the last sample
+tier_a, E-GMD and user song 1 have none): no length and no `end_beat` past the last sample
 (103 → 0). Against the 877f0fc runs, only hold keys move:
 - the 808 set: hold time, spill and coverage only (spill falls, e.g. bass.normal
   0.022 → 0.009); every hold precision and recall is unchanged;
@@ -1952,7 +1952,7 @@ tier_a, E-GMD and bladee have none): no length and no `end_beat` past the last s
   costs nothing in the score test. C reports, from lengths taken from the truth (ties
   merged): struct easy holds per song 4.3 → 8.3, precision 1.00, recall 0.03 → 0.09. C
   reruns on main once this merges.
-- **Bladee's same-pitch ends** (121 of 202): re-struck 808s or bleed. An ear can tell; the
+- **User song 1's same-pitch ends** (121 of 202): re-struck 808s or bleed. An ear can tell; the
   times are above.
 - **The thresholds were set on the kicks they are scored on.** The benches are the
   end-to-end check; no held-out set has kicks inside held bass notes yet.
@@ -1994,10 +1994,10 @@ python scripts/track_e/long_notes.py --dataset shared/datasets/D --variants flac
   --profile V --out shared/results/E/long_notes/V__D__SHA_ties.json   # --no-ties: apart
 # C's hold metrics with ties merged, on the kept charts (k030_rescore/charts/V/D/):
 python shared/results/E/k030_rescore/rescore.py V D [--split] [--plain]
-# bladee, under the heavy lock:
-flock "$M2M_SHARED/cache/heavy.lock" m2m run shared/datasets/user_songs/bladee.mp3 --bpm 150 \
-  --profile P --work shared/cache/track_e/work_split_bladee \
-  --out shared/cache/track_e/k030_bladee_V_bpm150
+# user song 1, under the heavy lock:
+flock "$M2M_SHARED/cache/heavy.lock" m2m run shared/datasets/user_songs/<user song 1> --bpm 150 \
+  --profile P --work shared/cache/track_e/work_split_user_song_1 \
+  --out shared/cache/track_e/k030_user_song_1_V_bpm150
 ```
 
 Result files, under `shared/results/E/` (each `*.json` with a `*.split.json` beside it):
@@ -2013,13 +2013,13 @@ Result files, under `shared/results/E/` (each `*.json` with a `*.split.json` bes
   the scripts as run;
 - the end clamp at 1148ec5: `split/` 20261210T075340Z (the 808 set), T075905Z (Slakh).
 
-Bladee's charts: `shared/cache/track_e/k030_bladee_{default,default_s020,split,split_s020}_bpm150/`.
+User song 1's charts: `shared/cache/track_e/k030_user_song_1_{default,default_s020,split,split_s020}_bpm150/`.
 
 ## Version 2: drums that ring, kick lengths only from an 808, ends at a loose tolerance (`m2m.sustain` 0.4.0, `m2m.ring` 0.2.1)
 
 Request (coordinator, from the human's answers in `docs/DECISIONS.md`, "Version 2: the
 human's game design", main 6f2cf9f):
-- bladee's same-pitch 808s with kicks are "three separate hits": 0.3.0's start test stands;
+- user song 1's same-pitch 808s with kicks are "three separate hits": 0.3.0's start test stands;
 - on RWC_P037 the drums chart held the kick at 7.51 s for 2.26 s because the bass guitar
   sustains, while the crash was a tap: "the crash should be a long note, with separate lanes
   where the kicks etc are mapped";
@@ -2057,7 +2057,7 @@ lengths on each song's separated stems and applies the test. Kicks are the latti
 | Group | Songs | Kick lengths kept / 0.3.0's | Kept on true kicks | Passed by |
 |---|---|---|---|---|
 | 808 set (`tier_a_808`) | 5 | 227 / 227 | | drum 181, sub 46 (`layered_130`) |
-| bladee (the human's, 150 BPM) | 1 | 239 / 239 | (no truth) | |
+| user song 1 (the human's, 150 BPM) | 1 | 239 / 239 | (no truth) | |
 | Slakh electric bass (test split and BabySlakh) | 51 | 42 / 2665 (1.6 %) | 1 / 2526 | |
 | RWC-P live bass guitar | 14 | 12 / 746 | 0 / 682 | |
 | RWC-P sequenced electric bass | 7 | 7 / 351 | 0 / 283 | |
@@ -2353,7 +2353,7 @@ scored here are the `split` profile's charts in the work directories. Their latt
 - **No held-out set for the hi-hat minimum.** 300 ms was read off E-GMD and the Slakh test
   split, the sets it is scored on.
 - **Ears.** Neither the crash lengths nor the absence of kick lengths under bass guitars has
-  been heard by the human. A clip pair (RWC_P037 at 7.5 s with `long_ring`, and bladee) would
+  been heard by the human. A clip pair (RWC_P037 at 7.5 s with `long_ring`, and user song 1) would
   settle `lattice.ring`'s default.
 
 ### Changes outside the events stage (version 2)
@@ -2616,9 +2616,9 @@ What changed in the chart:
 - The 4.90 s crash has its length but no drums note: the selector keeps the kick at 4.88 s
   there, with or without the rule (track C's).
 
-### Bladee: no cymbals
+### User song 1: no cymbals
 
-ADTOF finds no cymbal on bladee (2.67 minutes, 0 cymbal events), so the cues have nothing to
+ADTOF finds no cymbal on user song 1 (2.67 minutes, 0 cymbal events), so the cues have nothing to
 decide: `v3_layered` and `v3_layered_crash` (with `--bpm 150`) give the same charts, note for
 note, including the 808 kick holds (65 in drums easy, 178 in expert). Version 2's `long_ring`
 had no cymbal lengths there either.
@@ -2735,7 +2735,7 @@ python scripts/track_e/ring_bench.py --dataset tier_b_rock_live --work shared/ca
 # Tier A gates and keys (rule 1 and 2):
 m2m bench --profile long_ring --keep-work shared/cache/track_e/v3/work_tier_a --reuse-work --track E --variant v3_tier_a_long_ring
 m2m bench --profile default --keep-work shared/cache/track_e/v3/work_tier_a --reuse-work --track E --variant v3_tier_a_default
-# The clips (RWC_P037 excerpt; bladee with --bpm 150):
+# The clips (RWC_P037 excerpt; user song 1 with --bpm 150):
 m2m run shared/datasets/tier_b_rwc_p_split/RWC_P037/mix.flac --profile v3_layered_crash \
   --work shared/cache/track_e/v3/work_clips --out OUT
 m2m audition OUT/chart.json --tier drums.expert --mode split --out OUT/audition_drums.expert.split.flac

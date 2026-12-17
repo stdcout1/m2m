@@ -249,40 +249,84 @@ documents no m2m writer produced. The changelog's table classifies them one by o
   the encoding helpers.
 - The chart contract's tests are in the diff (above).
 
-## Not to publish without a decision
+## Publication: the current files cleaned
 
-Reported; the coordinator's decisions follow each item.
+The human chose to push the full history with the current files cleaned (DECISIONS, 2920554).
 
-- **The human's songs are named in tracked files.**
-  - `user_songs/bladee.mp3` and other `user_songs/` paths appear in 18 tracked files:
-    `docs/DECISIONS.md`, several `tracks/*.md` and `docs/tracks/*`, scripts
-    (`s_band_guard`, `s_level_gate`, `track_e/kick808_bench`), and
-    `src/m2m/tier_b_user_rock.py` and `tierc_struct.py`.
-  - "bladee" is in 36 tracked files.
-  - `docs/formats/m2m-beatmap.md` (lines 407–408) names bladee and Highway to Hell.
-  - No audio file is tracked, and every fixture is synthetic Tier A.
-  - Left as they are until the human decides.
-- **Third parties' email addresses**, copied from papers and dataset pages, are in
-  `docs/tracks/H/scorecard_survey.md`, `docs/tracks/SPLIT/research_notes/chart_datasets_legal_audio.md`,
-  and three files under `docs/tracks/V/`. Left until the human decides.
-- **Non-commercial components:**
-  - ADTOF's weights (CC-BY-NC-SA-4.0) and diffq (CC-BY-NC-4.0) are in the default
-    pipeline.
-  - The Nix package's closure contains the diffq wheel. Serving that closure from a public
-    binary cache would distribute non-commercial code; the flake itself holds only the recipe.
-  - Decided: fine. No binary cache is served, and users build the wheel themselves. The
-    README states diffq's licence beside ADTOF's.
-- **A note in the beatmap spec** said "revisit before anything is shared" about the models'
-  licences. Done: the note now gives the facts (code MIT; the weights and diffq under their
-  own licences, fetched by `m2m setup`) and points to the README's licence section.
-- **Author identity.** The commits carry the author's name and email; the coordinator's history
-  audit covers it.
+**The human's songs have neutral names in every tracked file.**
+- **The names.** The one file in `shared/datasets/user_songs/`, and the 18 rock recordings
+  that DECISIONS says stay in the ignored `./mp3/` folder: titles, performers and the original
+  artists their file names give. Only the first file's name and two of the rock titles were
+  in tracked files.
+- **How.** Prose says "user song 1" to "user song 3"; identifiers and paths say `user_song_1`,
+  and a command that opened the song reads `shared/datasets/user_songs/<user song 1>`. The
+  mapping from numbers to names is only in my scratchpad. 49 files changed (with the email
+  addresses below); the Tier C note moved to `docs/tier_c/user_song_1.md`.
+- **Code that opens a song** asks the new `m2m.user_songs`: a key (`user_song_1`) maps to the
+  file and to the name its cache directories carry, through `shared/user_songs.json` (git
+  ignores `shared/`; `$M2M_USER_SONGS` overrides). I wrote that file on this machine, with the
+  one entry the code needs. `tests/test_user_songs.py` covers it.
+  - `tierc_struct.py`: the Tier C item is `user_song_1/mp3`. Built with the new code, the set
+    equals the existing one except that id and one provenance string. `m2m structref`
+    rebuilds it; I did not rewrite the shared dataset.
+  - `s_band_guard`, `s_level_gate` and `track_e/kick808_bench` find the song's runs by their
+    recorded source and its work directory by the mapping. On this machine they find its run.
+  - Track R's six results: the item id renamed and `items_sha256` (a hash of the item ids)
+    recomputed, so they group with a rebuilt Tier C set; the leaderboard's heading likewise.
+  - Paths under `shared/cache/` in the docs now say `user_song_1` where the directories on
+    disk keep the old name; the mapping's `token` translates.
+- **Cache keys (asked; the human chose to clean them now).** Five modules that feed keys named a
+  song in comments: `backends/derive.py`, `backends/select_split.py`,
+  `backends/structure_selfsim.py`, `sustain.py`, `timing_source.py`. So these keys move once:
+  - the lattice stage's, for the profiles with sustain or timing_source (the default among
+    them);
+  - the structure stage's, for 163 of the 164 profiles (`bars_selfsim`, `songformer_snap`);
+  - the select stage's after them.
+
+  Separation, tempo and events keep their caches. Recomputing takes seconds per song, except
+  SongFormer in the two `songformer_snap` profiles.
+- **Left (reported only):**
+  - Two rock renders' GigaMIDI md5 prefixes (`docs/tracks/B.md`, `C.md`, `G.md`, in profile
+    and directory names) identify their MIDI files in the public dataset, and so the songs.
+  - The original artist of one title (its file name gives none) appears in two tests and a
+    docstring about how artist names are spelled, never with the song.
+  - Work directories are named by the audio's SHA-256; that identifies a file only to someone
+    who has it.
+  - The history keeps the names, as the human chose. That includes this report's earlier
+    versions on this branch.
+  - Track C's branch (`track-c-easy-normal`) changes `docs/tracks/C.md` and `select_split.py`
+    but adds no name, so merging it after this one should keep the replacements. Track F's
+    branch changes no file that had a name.
+
+**Third parties' email addresses** are gone: 7 addresses in the 5 files, each replaced by a
+pointer to the page it came from.
+- Kept: the MIT notice in `src/m2m/scorecard/difficulty.py`. The code is ported from osu!, and
+  the licence requires its copyright notice, which includes ppy's address, to stay with the
+  code.
+
+**The final grep** (tracked files, case-insensitive; patterns in my scratchpad, as they name
+the songs):
+- The `user_songs` file's name and stem, anywhere, identifiers included: 0.
+- The 18 recordings' titles as words (spaces, underscores or hyphens): 0. The exception is one
+  title that is an ordinary English word, found 8 times as that word (survey ratings).
+- Their performers: 0. Their original artists: 0, except one band named twice, in GigaMIDI's
+  statistics (DECISIONS) and in a test of artist-name spelling, neither with a song.
+- `user_songs/<file>` paths: 0.
+- Email-like strings other than `noreply@anthropic.com`: 3.
+  - The osu! notice, twice (kept, above).
+  - In `contract.diff`, an added line's `+` directly before the decorator
+    `@pytest.mark.parametrize`: not an address.
+
+**Decided earlier:**
+- diffq in the Nix closure is fine: no binary cache is served, and the README states its
+  licence beside ADTOF's.
+- The beatmap spec's licence note gives the facts and points to the README.
+- The commits' author identity: the coordinator's history audit covers it.
 
 ## Check
 
-- `scripts/check.sh` on the branch rebased on main (01389cb, with this report and the
-  diff): exit status 0 (contract unchanged, example chart, lint, calibration, tests: 879
+- `scripts/check.sh` on the branch rebased on main (2920554), with the names and addresses
+  cleaned: exit status 0 (contract unchanged, example chart, lint, calibration, tests: 881
   passed, 2 skipped).
-- `nix flake check` ran before the rebase. The rebase brought only DECISIONS entries, and
-  01389cb changes only `docs/formats/m2m-beatmap.md`; the package's code is the same.
-- `nix flake check`: passes (above).
+- `nix flake check` passed before the cleaning (853 passed, 28 skipped in the `tests` check);
+  see the last commit for the run after it.

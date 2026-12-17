@@ -242,7 +242,7 @@ None of the datasets found pairs human charts with properly licensed audio:
 - The `eve-ning/osumania_data` code is AGPL-3.0, with no audio licence (snippet). Source: [ecosyste.ms entry](https://awesome.ecosyste.ms/projects/github.com%2Feve-ning%2Fosumania_data)
 - BeatLearning notes that its featured-artist audio is licensed for osu!-related content (snippet). Source: [sedthh/BeatLearning](https://github.com/sedthh/BeatLearning)
 - **BeatSaver**:
-  - It has a DMCA policy ("dmca@beatsaver.com"). Source: [BeatSaver DMCA](https://beatsaver.com/policy/dmca)
+  - It has a DMCA policy, with a contact address on the policy page. Source: [BeatSaver DMCA](https://beatsaver.com/policy/dmca)
   - The non-official BeatSaver Reloaded code advises hosting only audio "you own the legal copyright to" (snippet). Source: [beatsaver-reloaded](https://github.com/luludotdev/beatsaver-reloaded)
   - A third-party document cites an API rate limit of 10 requests per second (snippet; may be outdated). Source: [scoresaber-reloaded doc](https://www.mintlify.com/RealFascinated/scoresaber-reloaded/integrations/beatsaver)
 

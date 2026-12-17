@@ -3,7 +3,7 @@
   "variant": "r_phase0+bpm150",
   "items": [
     {
-      "id": "bladee/mp3",
+      "id": "user_song_1/mp3",
       "n_sections": 6,
       "labels": ["verse", "verse", "verse", "verse", "verse", "verse"],
       "clusters": [null, null, null, null, null, null],

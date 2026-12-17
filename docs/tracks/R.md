@@ -36,7 +36,7 @@ selection? Short answer:
 - **Where SongFormer is behind.**
   - On the synthetic structure set, which is out of its domain: boundary F 0.77
     against 0.95.
-  - On `bladee.mp3`, the one song the human annotated by ear: it finds 4 of 7 confirmed
+  - On `user song 1`, the one song the human annotated by ear: it finds 4 of 7 confirmed
     boundaries against 7 of 7, and repeat-aligned F is 0.20 against 1.00.
 
   That is one song, but it is the human's own music. A few more Tier C songs would show
@@ -46,7 +46,7 @@ selection? Short answer:
   structure set, it scores boundary F 0.97 to 0.98 on the exact bar line and
   repeat-aligned F 0.98 to 1.00. On real songs it cuts too finely: 1.5× the Harmonix
   annotators' sections, mostly 4-bar loops inside one section.
-- **At the human's tempo for `bladee.mp3` (150 BPM)**, 0.3.0 cut the song into 24
+- **At the human's tempo for `user song 1` (150 BPM)**, 0.3.0 cut the song into 24
   sections. 0.4.1 counts in bar pairs when bars are short and its bar-level cut shows
   loops. It then finds 9 sections and every confirmed boundary, as on the 75 BPM map
   (boundary F 0.93). The repeats are weaker there (aligned F 0.33 against 1.00).
@@ -72,7 +72,7 @@ selection? Short answer:
 | `m2m structreview` | `src/m2m/structreview.py` | Tier C review: self-similarity image with boundaries, labelled SVG, text summary. |
 | Profiles | `profiles/r_*.yaml` | `r_phase0`, `r_selfsim`, `r_selfsim_nostems`, `r_songformer`, `r_songformer_hybrid`. `dsp_only` (and so `default`) now runs `bars_selfsim` 0.4.1. |
 | Tests | `tests/test_structure.py` | Metrics with corruption checks, perturbations, segmentation pieces, the backend on a small A B A B song, the review image, the structure set's truth. |
-| Tier C reference and `m2m structref` | `src/m2m/tierc_struct.py` | The human's answers on `bladee.mp3` as structure truth. |
+| Tier C reference and `m2m structref` | `src/m2m/tierc_struct.py` | The human's answers on `user song 1` as structure truth. |
 | Tier B builders from real annotated sets | `src/m2m/tier_b_harmonix.py`, `src/m2m/tier_b_salami.py` | Harmonix songs with human beats, downbeats and sections, aligned to the set's reference spectrograms (edited uploads rebuilt); SALAMI live recordings with two annotators. |
 | Tests for the builders | `tests/test_tier_b_real.py` | Harmonix truth (pickups, metre change, snapping), alignment with a constant offset and with an inserted edit, SALAMI truth and pseudo map. |
 
@@ -154,11 +154,11 @@ Each step was measured on Tier A plus the synthetic structure set with oracle in
 - Sharper chroma (floor removed) made harmony informative, but at full weight it pulled
   verse and chorus together whenever they share a progression (Tier A, trap): aligned
   repeat F fell from 0.99 to 0.87. Half weight kept the gain without the loss.
-- The human chose 150 BPM for `bladee.mp3`, so its bars are 1.6 s. 0.3.0 cut every 4-bar
+- The human chose 150 BPM for `user song 1`, so its bars are 1.6 s. 0.3.0 cut every 4-bar
   loop there: 24 sections against the human's 8. 0.4.0 counted in bar pairs whenever
   bars were under 1.75 s. That fixed the song and the doubled-tempo maps. It cost Tier
   A's `song_34` (3/4 at 1.3 s bars, real 4-bar sections: boundary F 1.00 to 0.57) and
-  every wrong-metre map. 0.4.1 adds the loop test, which tells the two apart: bladee's
+  every wrong-metre map. 0.4.1 adds the loop test, which tells the two apart: user song 1's
   4-bar segments repeat back to back, while `song_34`'s alternate A B A B. Measured in
   dry runs on all sets before committing; the tables below are 0.4.1.
 
@@ -176,7 +176,7 @@ Each step was measured on Tier A plus the synthetic structure set with oracle in
   8-bar sections, pickup), `pop_varied` (a varied repeat, two choruses back to back,
   compression, humanised drums). Same label means same material, so truth repeat clusters
   are exact. Synthetic: it catches errors and calibrates choices; it cannot pick winners.
-- **Tier C**: `shared/datasets/user_songs/bladee.mp3`, no ground truth; review image and
+- **Tier C**: `shared/datasets/user_songs/<user song 1>`, no ground truth; review image and
   summary only.
 
 Only the FLAC variant is benchmarked by default: structure does not depend on the codec,
@@ -335,16 +335,16 @@ synthesised instruments), so this does not show SongFormer is worse on real musi
 shows only that the synthetic set cannot vouch for it. Using `bars_selfsim`'s clustering
 on SongFormer's sections (hybrid) doubles aligned F (0.28 to 0.58).
 
-### Tier C: `bladee.mp3`
+### Tier C: `user song 1`
 
 Cloud rap / electronic, 2:40, a heavily limited master (loudness range 3.8 LU,
 `docs/DECISIONS.md`). Tempo map: track T's `beat_this` map from its own run on this song
 (75 BPM, 51 bars, confidence 0.44), copied to
-`shared/cache/track_r/tierc/bladee.tempo_map.beat_this.json`. Every run's review files are
+`shared/cache/track_r/tierc/user_song_1.tempo_map.beat_this.json`. Every run's review files are
 in `shared/cache/track_r/tierc/<run>/structure.{png,svg,txt}` (open the SVG for labels).
 Nothing there leaves `shared/`.
 
-`bars_selfsim` 0.3.0 on the 75 BPM map (`tierc/bladee/structure.txt`; 0.4.1 gives the
+`bars_selfsim` 0.3.0 on the 75 BPM map (`tierc/user_song_1/structure.txt`; 0.4.1 gives the
 same sections, since 3.2 s bars never trigger the phrase scale):
 
 | bars | start | label | cluster | intensity |
@@ -368,8 +368,8 @@ diagonal runs at 0.95) and the 0:38.8 / 2:14.8 repeat (cluster B). The 1:30-2:08
 is one homogeneous block unlike the rest (the bright square in the image).
 
 **Same song, tempo octave changed (0.3.0).** With the map doubled to 150 BPM
-(`tierc/bladee_x2`) and with the pipeline's own comb tempo (150.04 BPM, confidence 0.11,
-`tierc/bladee_owntempo`), scored against the 75 BPM chart with the benchmark's metrics:
+(`tierc/user_song_1_x2`) and with the pipeline's own comb tempo (150.04 BPM, confidence 0.11,
+`tierc/user_song_1_owntempo`), scored against the 75 BPM chart with the benchmark's metrics:
 
 | run | boundary P / R (same bar line) | sections | repeat pair F | peak F |
 |---|---|---|---|---|
@@ -392,8 +392,8 @@ bar-level pass finds three loop runs, so it counts in bar pairs. It cuts at 0:26
 0:51.6, 0:58, 1:30, 2:08.4, 2:14.8 and 2:27.6: the 75 BPM cuts, except that the last one
 moves 3.2 s earlier.
 
-**SongFormer on the same song** (`tierc/bladee_r_songformer`, `_hybrid`,
-`bladee_r_songformer_x2`; 255 s of inference for 2:40 of audio, 6.4 GB peak memory).
+**SongFormer on the same song** (`tierc/user_song_1_r_songformer`, `_hybrid`,
+`user_song_1_r_songformer_x2`; 255 s of inference for 2:40 of audio, 6.4 GB peak memory).
 Raw segments: intro 0-6.6 s; verse 6.6, 19.3; chorus 38.6, 51.2; verse 64.2, 77.3, 89.9,
 102.8; chorus 134.6, 147.2 (to the end). Every raw boundary is within 0.4 s of a 75 BPM
 bar line (a bar is 3.2 s), so snapping moves nothing far.
@@ -424,7 +424,7 @@ to track R):
 - High point: "both" 1:30-2:08 and 0:00-0:26.
 
 `m2m structref` turns these answers into a truth document,
-`shared/datasets/tier_c_struct/bladee/truth.structure.json` (`tier_c_struct@0.1.0`), on
+`shared/datasets/tier_c_struct/user_song_1/truth.structure.json` (`tier_c_struct@0.1.0`), on
 the 75 BPM map the questions were asked on. Its sections are 0:00 (A, peak), 0:26, 0:38.8
 (B), 0:51.6, 0:58 (A, peak), 1:30 (peak), 2:08.4 and 2:14.8 (B, to the end). The index
 points at the song in `user_songs/`, so nothing is copied. Scoring:
@@ -630,7 +630,7 @@ What these say about `bars_selfsim`:
   4-bar "pre-chorus" and two 4-bar "chorus" pieces. Its outro becomes four 4-bar pieces
   of one cluster. In `0001_12step` the last 16 bars of chorus are cut at every fourth
   bar. 22 of the 32 songs have at least two such back-to-back pairs (84 pairs among 532
-  sections); 5 of the 16 SALAMI songs do. This is bladee's problem at 150 BPM, but at
+  sections); 5 of the 16 SALAMI songs do. This is user song 1's problem at 150 BPM, but at
   ordinary bar lengths (1.9 to 2.1 s), where the phrase scale is off by design.
 - **The phrase scale changed little here.** It engaged on 2 of the 16 SALAMI songs. On
   Harmonix with true beats it changed one song: `0512`, at 1.68 s bars, went from 22 to
@@ -712,7 +712,7 @@ its peak early: on 956 it was at 12.9 GiB 71 s into the run.
 
 Time, without waiting for the lock: 0.9 to 1.2× the audio's length on 6 threads
 (median about 1.05×). The earlier figures above (1.3× to 1.7×, 3.8 to 6.4 GB) are from
-the synthetic songs and `bladee.mp3`.
+the synthetic songs and `user song 1`.
 
 <details><summary>Peak RSS per song (37 songs)</summary>
 
@@ -807,7 +807,7 @@ Keep `bars_selfsim` 0.4.1 for `permissive_only`, for the fallback and for synthe
 material. Its open problem on real songs is cutting into loops (open question 6). Its
 boundaries are places where density may change, not where it must.
 
-The one caution is `bladee.mp3`, the only song the human annotated. There SongFormer
+The one caution is `user song 1`, the only song the human annotated. There SongFormer
 found 4 of 7 confirmed boundaries and `bars_selfsim` all 7. If the human's songs are
 more like it than like Harmonix pop, the choice could flip back. A few more Tier C songs
 would settle it cheaply.
@@ -851,7 +851,7 @@ Beyond the dead ends under "How it got there":
 
 ## Open questions
 
-1. **Answered by the human**: `bladee.mp3` by ear (the Tier C reference above).
+1. **Answered by the human**: `user song 1` by ear (the Tier C reference above).
 2. **Answered by measurement**: on real annotated songs SongFormer + bar snap is ahead
    of `bars_selfsim` on every measure ("Real annotated songs" above). Still open is
    whether that holds for the human's own songs (one Tier C song says no).
@@ -873,7 +873,7 @@ Beyond the dead ends under "How it got there":
    712 training songs are fair for tuning `bars_selfsim`, which never saw them. Their
    audio would need the same download and alignment, about 28 MB per song. A dev split
    of 32 songs is about 0.9 GB, within the approved budget, but it is a new download.
-7. **Clusters at the faster beat level.** At the human's 150 BPM, bladee's boundaries
+7. **Clusters at the faster beat level.** At the human's 150 BPM, user song 1's boundaries
    match the 75 BPM run, but its repeats do not (aligned F 0.33 against 1.00). The
    bar-level similarity at 1.6 s bars puts the two hooks and the second drop in one
    cluster. If more songs are charted at the faster level, clustering on bar pairs

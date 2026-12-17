@@ -21,7 +21,7 @@ default, with evidence.
 
 1. `m2m run` on an arbitrary MP3 with no other input writes the three files, and `chart.json`
    passes `spec/validate_chart.py --strict`.
-   - Use the human's `shared/datasets/user_songs/bladee.mp3`, plus one Tier B song.
+   - Use the human's `shared/datasets/user_songs/<user song 1>`, plus one Tier B song.
    - Never copy audio out of `shared/`.
 2. Every Tier A gate passes for the default.
    - Bench every Tier A set.

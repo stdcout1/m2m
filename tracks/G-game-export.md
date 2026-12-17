@@ -29,7 +29,7 @@ The package holds:
 - **Lanes.** Drum charts use kit lanes: kick 0, snare 1, hi-hat 2, tom 3, cymbal 4
   (`m2m.split.DRUM_LANES`). Pitched charts use pitch-rank lanes.
 - **Holds** are notes with `end_beat`: the 808s in the drums and bass charts.
-- **A real file to work from:** `shared/cache/phase3/bladee_split_bpm150/chart.json`, the
+- **A real file to work from:** `shared/cache/phase3/user_song_1_split_bpm150/chart.json`, the
   human's song at 150 BPM. It is private: never commit, copy out of `shared/` or upload it,
   or anything derived from its audio.
 - **Holds are changing.** Tracks E and C are making long notes continue through kicks inside
@@ -138,7 +138,7 @@ design.
   100 %.
 - The schema validates every exported file.
 - Piece maps partition the kit map, when the filter design wins.
-- Playability metrics on bladee (150 BPM), Tier A, `tier_a_struct` and `tier_b_slakh_split`.
+- Playability metrics on user song 1 (150 BPM), Tier A, `tier_a_struct` and `tier_b_slakh_split`.
 - check.sh passes. Test its exit status; do not pipe it into tail.
 
 ## Orchestration (the human asked for workmux)

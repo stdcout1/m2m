@@ -295,7 +295,7 @@ def test_drum_targets_lift_easy_to_the_default_and_spread_the_rest():
     def targets(backend, inst, nps):
         return {t["tier"]: t["nps"] for t in backend._targets(inst, nps)}
 
-    sparse = targets(b, "drums", 3.1)  # bladee's drums: 3.1 positions per second
+    sparse = targets(b, "drums", 3.1)  # user song 1's drums: 3.1 positions per second
     assert sparse == {"easy": 1.5, "normal": 1.9267, "hard": 2.46, "expert": 3.1}
     assert targets(plain, "drums", 3.1) == {
         "easy": 0.775,
@@ -340,7 +340,7 @@ def test_easy_drums_hold_the_default_easy_808s(tmp_path):
     assert starts(s_easy) == starts(d_easy)
     assert_holds_well_formed(charts, events)
     # Relative targets alone (0.5.0) give a sparser easy tier (34 starts against 46 here;
-    # on bladee it held 86 of the default's 142 easy 808s).
+    # on user song 1 it held 86 of the default's 142 easy 808s).
     rel, _, _ = run_split(tmp_path / "rel", events, {"tier_targets": {}})
     assert len(starts(next(c for c in rel if c["id"] == "drums.easy"))) < len(starts(d_easy))
 

@@ -45,12 +45,12 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
   Tier A gates and every invariant. Where pitched notes are detected late (Slakh, B's rock
   renders) the derived chart is less tight than today's: `prominent` and `pulse_changes` cost
   least, `melody` most. The auditions wait for the human's ear. Section "Version 3".
-- **Version 4, one whole-song rule (2026-12-11):** the human picked `pulse_changes` on bladee,
-  `layered` on RWC_P037 and "a mix of both" on Highway to Hell. One rule, `pulse_lead`, matches
+- **Version 4, one whole-song rule (2026-12-11):** the human picked `pulse_changes` on user song 1,
+  `layered` on RWC_P037 and "a mix of both" on user song 2. One rule, `pulse_lead`, matches
   all three. It plays kick, snare and crash under the leading part that is not drums, taking
   turns per phrase. In the three easy windows it is closest to the pick: 0.62 with
-  `pulse_changes` on bladee, 0.65 with `layered` on RWC_P037, and 0.38 and 0.65 with the two on
-  Highway to Hell, against 0.21 between them. Its timing cost lies between the two rules' on
+  `pulse_changes` on user song 1, 0.65 with `layered` on RWC_P037, and 0.38 and 0.65 with the two on
+  user song 2, against 0.21 between them. Its timing cost lies between the two rules' on
   Slakh and rock, and at 5 ms it is highest on Tier A, where it plays the most pitched notes.
   The clips (`combined.flac`) wait for the human; the default is unchanged (profile
   `v4_pulse_lead`). Drum-piece charts are now charts of the file and every derived note carries
@@ -1568,7 +1568,7 @@ identical to main's (`78c221c`, with `ride_lane` in `split`): 40 cached songs (T
 
 One clip per rule and song, in `shared/cache/ear_check/2026-12-11/whole_song_keys/<song>/`:
 `contour.flac`, `piece_melody.flac`, `pattern.flac`. Each uses the same 12 s window as the
-`whole_song_rule` clips (bladee from 37 s, RWC_P037 from 22 s, Highway to Hell from 129 s),
+`whole_song_rule` clips (user song 1 from 37 s, RWC_P037 from 22 s, user song 2 from 129 s),
 played twice.
 
 - **The chart:** the hard tier of `pulse_lead`, the rule of version 4's `combined.flac`. The
@@ -1785,7 +1785,7 @@ What the tables say:
   is track H's measurement. These are the intrinsic numbers only.
 
 In the clip windows (hard, `pulse_lead`), 74 to 99 keys fall in 12 s. Lane use there is
-[15, 16, 23, 21] (bladee, `contour`) to [22, 21, 21, 23] (Highway, `pattern`). The chord share
+[15, 16, 23, 21] (user song 1, `contour`) to [22, 21, 21, 23] (Highway, `pattern`). The chord share
 is 0.24 to 0.25, and there are no lane-gap violations.
 
 ### Open items
@@ -2027,9 +2027,9 @@ whole-song rules and crash long notes"). The human heard the four version 3 rule
 windows (`shared/cache/ear_check/2026-12-11/whole_song_rule/`) and chose a different one per
 song:
 
-- bladee 37 to 49 s: `pulse_changes`;
+- user song 1 37 to 49 s: `pulse_changes`;
 - RWC_P037 22 to 34 s: `layered`;
-- Highway to Hell 129 to 141 s: "mix of 1 and 3", that is `layered` and `pulse_changes`.
+- User song 2 129 to 141 s: "mix of 1 and 3", that is `layered` and `pulse_changes`.
 
 Nobody picked `prominent` or `melody`. The tasks were:
 
@@ -2055,38 +2055,38 @@ twice like them:
 
 | song | clip |
 |---|---|
-| bladee (37 to 49 s) | `shared/cache/ear_check/2026-12-11/whole_song_rule/bladee/combined.flac` |
+| user song 1 (37 to 49 s) | `shared/cache/ear_check/2026-12-11/whole_song_rule/user_song_1/combined.flac` |
 | RWC_P037 (22 to 34 s) | `shared/cache/ear_check/2026-12-11/whole_song_rule/rwc_p037/combined.flac` |
-| Highway to Hell (129 to 141 s) | `shared/cache/ear_check/2026-12-11/whole_song_rule/highway_to_hell/combined.flac` |
+| User song 2 (129 to 141 s) | `shared/cache/ear_check/2026-12-11/whole_song_rule/user_song_2/combined.flac` |
 
 Whole-song auditions and previews, as for version 3 (`audition_full.<tier>.flac`,
 `package/preview.html`), in `shared/cache/track_c/`:
 
 | song | folder |
 |---|---|
-| bladee (150 BPM) | `v4_bladee_pulse_lead_bpm150/` |
+| user song 1 (150 BPM) | `v4_user_song_1_pulse_lead_bpm150/` |
 | RWC_P037 | `v4_rwc_p037_pulse_lead/` |
-| Highway to Hell | `v4_rock_5638e191461f_pulse_lead/` |
+| User song 2 | `v4_rock_5638e191461f_pulse_lead/` |
 | Fortunate Son | `v4_rock_d245dc86a385_pulse_lead/` |
 
 What to listen for:
 
-- **bladee:** the 808 kicks and the vocal, as in `pulse_changes`, without `layered`'s hi-hat run
+- **user song 1:** the 808 kicks and the vocal, as in `pulse_changes`, without `layered`'s hi-hat run
   at 44 to 46 s.
 - **RWC_P037:** the guitar riff with snare and crashes, as in `layered`. Two kicks come in at
   29 to 32 s, and the vocal notes of `pulse_changes` are gone.
-- **Highway to Hell:** the guitar riff and the kick and snare in about equal parts.
+- **User song 2:** the guitar riff and the kick and snare in about equal parts.
 
 ### One rule: `pulse_lead` (split_v1 0.9.0, `e889d86`)
 
 **Why the picks differ.** In the three windows the human's choices split on what fills the easy
 budget (about 17 notes in 12 s):
 
-- bladee: `layered` spends five notes on a hi-hat run (43.9 to 46 s). `pulse_changes` plays
+- user song 1: `layered` spends five notes on a hi-hat run (43.9 to 46 s). `pulse_changes` plays
   808 kicks, the vocal and the bass there.
 - RWC_P037: `layered` plays the guitar riff with snare and crashes. `pulse_changes` plays
   kicks and vocal notes instead.
-- Highway to Hell: `layered` is the guitar riff (14 of 17 notes), `pulse_changes` mostly kick
+- User song 2: `layered` is the guitar riff (14 of 17 notes), `pulse_changes` mostly kick
   and snare.
 
 So the human kept the drums' pulse (kick, snare, crash), not the hi-hat, and the leading
@@ -2113,45 +2113,45 @@ the events of the v3 runs, the ones the human heard):
 
 | window (pick) | n | `layered` | `prominent` | `pulse_changes` | `melody` | `layered` vs `pulse_changes` |
 |---|---|---|---|---|---|---|
-| bladee 37 to 49 s (`pulse_changes`) | 17 | 0.36 | 0.31 | **0.62** | 0.48 | 0.48 |
+| user song 1 37 to 49 s (`pulse_changes`) | 17 | 0.36 | 0.31 | **0.62** | 0.48 | 0.48 |
 | RWC_P037 22 to 34 s (`layered`) | 14 | **0.65** | 0.07 | 0.33 | 0.03 | 0.33 |
-| Highway to Hell 129 to 141 s (both) | 16 | **0.38** | 0.68 | **0.65** | 0.22 | 0.21 |
+| User song 2 129 to 141 s (both) | 16 | **0.38** | 0.68 | **0.65** | 0.22 | 0.21 |
 
 Notes per part in the windows:
 
 | window | `pulse_lead` | the pick |
 |---|---|---|
-| bladee | kick 7, vocals 10 | `pulse_changes`: kick 7, vocals 6, bass 3, hi-hat 1 |
+| user song 1 | kick 7, vocals 10 | `pulse_changes`: kick 7, vocals 6, bass 3, hi-hat 1 |
 | RWC_P037 | guitar 6, snare 3, crash 3, kick 2 | `layered`: guitar 6, snare 3, crash 3, bass 1, vocals 1 |
-| Highway to Hell | guitar 6, kick 6, snare 3, crash 1 | `layered`: guitar 14, kick, snare, crash; `pulse_changes`: kick 6, snare 4, guitar 4, bass 2, crash 1 |
+| User song 2 | guitar 6, kick 6, snare 3, crash 1 | `layered`: guitar 14, kick, snare, crash; `pulse_changes`: kick 6, snare 4, guitar 4, bass 2, crash 1 |
 
-- **Each window lands nearest its pick.** In Highway to Hell, the "mix", `pulse_lead` shares
+- **Each window lands nearest its pick.** In user song 2, the "mix", `pulse_lead` shares
   0.38 with `layered` and 0.65 with `pulse_changes`, against 0.21 between those two.
-- **In Highway to Hell `prominent` is as close (0.68).** That window's `prominent` was already
+- **In user song 2 `prominent` is as close (0.68).** That window's `prominent` was already
   a mix of the two (0.38 and 0.65), and the human did not pick it. The window alone does not
   tell `pulse_lead` from `prominent` there; the other two do (0.07 and 0.31).
 - **In normal (the same windows) the picture holds:**
-  - bladee: 0.47 with `layered`, 0.71 with `pulse_changes`;
+  - user song 1: 0.47 with `layered`, 0.71 with `pulse_changes`;
   - RWC_P037: 0.56 and 0.27;
-  - Highway to Hell: 0.50 and 0.76.
+  - User song 2: 0.50 and 0.76.
 
 Over whole songs (easy, all notes), `pulse_lead` sits between the two everywhere:
 
 | song | with `layered` | with `pulse_changes` | `layered` vs `pulse_changes` |
 |---|---|---|---|
-| bladee | 0.47 | 0.52 | 0.38 |
+| user song 1 | 0.47 | 0.52 | 0.38 |
 | RWC_P037 | 0.45 | 0.36 | 0.29 |
-| Highway to Hell | 0.50 | 0.65 | 0.36 |
+| User song 2 | 0.50 | 0.65 | 0.36 |
 | Fortunate Son (not judged) | 0.40 | 0.58 | 0.27 |
 
-On bladee's whole song the easy chart is vocals 56 %, kick 38 %. `pulse_changes` is kick 43 %,
+On user song 1's whole song the easy chart is vocals 56 %, kick 38 %. `pulse_changes` is kick 43 %,
 vocals 30 %, bass 21 %; `layered` is vocals 57 %, kick 24 %, hi-hat 13 %. The window the human
 heard is nearer `pulse_changes` than the whole song is.
 
 **What was tried** (easy windows, Jaccard with `layered` / `pulse_changes`; the pick in bold
 must be the larger):
 
-| variant | bladee (**P**) | RWC_P037 (**L**) | Highway to Hell (both) |
+| variant | user song 1 (**P**) | RWC_P037 (**L**) | User song 2 (both) |
 |---|---|---|---|
 | pulse (kick, snare) and leader first alike, by score, with layer bonus | 0.26 / 0.31 | 0.42 / 0.17 | 0.89 / 0.17 |
 | the same without the bonus | 0.31 / 0.36 | 0.35 / 0.35 | 0.74 / 0.27 |
@@ -2162,15 +2162,15 @@ must be the larger):
 | turns at 0.55, without bonus | 0.36 / 0.55 | 0.65 / 0.33 | 0.32 / 0.74 |
 | **`pulse_lead`: turns at 0.5, kick, snare and crash, without bonus** | 0.36 / **0.62** | **0.65** / 0.33 | 0.38 / 0.65 |
 
-- **Alike, the leader wins.** The leader has 3 to 5 times as many notes as the pulse (bladee
-  759 against 237), so first-alike becomes `melody` on bladee and `layered` on rock.
+- **Alike, the leader wins.** The leader has 3 to 5 times as many notes as the pulse (user song 1
+  759 against 237), so first-alike becomes `melody` on user song 1 and `layered` on rock.
 - **Turns are needed, and so is the crash.** The crash is what RWC_P037's pick plays where
   the kick-and-snare pulse played kicks.
-- **The share is a balance, not a fit.** At 0.45 bladee loses its lean, at 0.55 Highway to
+- **The share is a balance, not a fit.** At 0.45 user song 1 loses its lean, at 0.55 Highway to
   Hell leans to `pulse_changes`; 0.5 is the even split the human's "mix" names.
 - **Soft or exact turns.** The first version added the turns to the scores, so a strong score
   could still jump a turn. The rule now orders by turn alone. Every window is the same except
-  bladee, which moved from 0.55 to 0.62 with `pulse_changes`.
+  user song 1, which moved from 0.55 to 0.62 with `pulse_changes`.
 
 ### Results: the timing cost
 
@@ -2313,7 +2313,7 @@ event}`, and I9 checks both. split_v1 with `piece_charts` now writes them:
   and RWC_P037's 808 bass notes change. Those runs are kept beside the replays as
   `v4_rwc_p037_pulse_lead_main`, `v4_rock_5638e191461f_pulse_lead_main` and
   `v4_rock_d245dc86a385_pulse_lead_main`.
-- **bladee could not be run.** My first run after the rebase, under `v3_layered` (which now
+- **user song 1 could not be run.** My first run after the rebase, under `v3_layered` (which now
   inherits `split`'s new vocal settings), replaced its Basic Pitch cache in my work dir and then
   failed on the stub. Its folder is the replay alone.
 
@@ -2371,18 +2371,18 @@ which is the same under every rule. All under `shared/cache/track_c/`:
 
 | song | folders |
 |---|---|
-| bladee (150 BPM) | `v3_bladee_<rule>_bpm150/` |
+| user song 1 (150 BPM) | `v3_user_song_1_<rule>_bpm150/` |
 | RWC_P037 | `v3_rwc_p037_<rule>/` |
-| Highway to Hell (AC/DC, B's render) | `v3_rock_5638e191461f_<rule>/` |
+| user song 2 (B's render) | `v3_rock_5638e191461f_<rule>/` |
 | Fortunate Son (CCR, B's render) | `v3_rock_d245dc86a385_<rule>/` |
 
 Which part plays the easy whole-song chart (notes; easy is about 1 note per second):
 
 | song | `layered` | `prominent` | `pulse_changes` | `melody` |
 |---|---|---|---|---|
-| bladee (159) | drums 61, bass 7, vocals 91 | drums 29, bass 29, vocals 101 | drums 78, bass 33, vocals 48 | drums 11, bass 4, vocals 144 |
+| user song 1 (159) | drums 61, bass 7, vocals 91 | drums 29, bass 29, vocals 101 | drums 78, bass 33, vocals 48 | drums 11, bass 4, vocals 144 |
 | RWC_P037 (45) | drums 15, guitar 22, vocals 5, bass 3 | vocals 24, drums 20, guitar 1 | drums 27, vocals 9, guitar 5, bass 4 | vocals 37, guitar 3, drums 5 |
-| Highway to Hell (181) | guitar 138, drums 41, bass 2 | guitar 87, drums 92, bass 2 | drums 115, guitar 58, bass 8 | guitar 167, drums 14 |
+| User song 2 (181) | guitar 138, drums 41, bass 2 | guitar 87, drums 92, bass 2 | drums 115, guitar 58, bass 8 | guitar 167, drums 14 |
 | Fortunate Son (129) | guitar 90, drums 33, bass 6 | guitar 64, drums 65 | drums 94, guitar 23, bass 12 | guitar 122, drums 6, bass 1 |
 
 B's rock renders have no singing: the vocal melody is rendered as an instrument and counted as
@@ -2392,7 +2392,7 @@ What the numbers say, before you listen:
 
 - **The derived chart is less tight wherever the pitched parts are detected late.** Every note
   of the derived chart is a note of an instrument chart, at that note's time. On Slakh and the
-  rock renders the pitched parts' onsets are late: on Highway to Hell and Fortunate Son the
+  rock renders the pitched parts' onsets are late: on user song 2 and Fortunate Son the
   median guitar onset is 26 to 29 ms after the true one, the bass 4 to 24 ms, the drums 0.1 to
   0.4 ms. So a rule that puts pitched notes first plays them late. Today's whole-song chart
   picks from the main events and leans on the drums.
@@ -2435,9 +2435,9 @@ What the numbers say, before you listen:
     whole-song chart; lane charts keep absorb with lanes.
 - **The rules** (`derive.RULES`). A rule's notes lift their slot's score by 10, more than any
   score, so a phrase's budget takes them first, best score first.
-  - `prominent` was first written per bar by mean power. On bladee and RWC_P037 the vocals led
+  - `prominent` was first written per bar by mean power. On user song 1 and RWC_P037 the vocals led
     96 % and 94 % of the bars, so it gave the same chart as `melody`. Per beat, by the A-weighted
-    level of the loudest 23 ms frame (`74a8fa7`), the vocals lead 60 % of bladee's beats, the
+    level of the loudest 23 ms frame (`74a8fa7`), the vocals lead 60 % of user song 1's beats, the
     bass 25 % and the drums 15 %. On RWC_P037 the vocals lead 61 % and the drums 34 %.
 - **The tier ladder (`m2m.ladder`; split_v1 and heuristic_v1 `ladder`).** The same steps for
   every part, drum piece and whole-song chart, from its activity A (eligible positions per
@@ -2448,14 +2448,14 @@ What the numbers say, before you listen:
     r = (A / easy)^(1/3).
 
   Phrase budgets round over the whole tier (`alloc_rounding: total`), so a sparse piece keeps
-  its share in easy. Rounding per phrase gave bladee's snare piece no easy note.
+  its share in easy. Rounding per phrase gave user song 1's snare piece no easy note.
 - **Drum holds sit on the drum that rings.**
   - Hold classes are kick, cymbal and hi-hat. A cymbal or hi-hat holds once track E gives it a
     length; none has one yet, so every drum hold today is a kick.
   - `hold_require` (heuristic_v1 1.4.0) lets a kick hold only when its event carries track E's
     808 field. It is ready and unset until E names the field.
   - Until then RWC_P037, with a bass guitar, keeps 5, 6, 20 and 26 kick holds in its drums
-    tiers; bladee, with an 808, has 65 to 178.
+    tiers; user song 1, with an 808, has 65 to 178.
 - **Fixes on the way.**
   - Pitch-rank lanes could put two chord tones on one lane in expert, so hard played an event
     that expert only merged. Easier tiers now merge such a tone too (`_nest_chords`).
@@ -2488,12 +2488,12 @@ Whole-song notes per second, mean over songs (positions / span; `v3_boot.py` rep
 | 808 (5) | 1.52 / 2.75 / 4.79 / 5.60 | 0.99 / 1.79 / 3.16 / 5.73 | 1.17 → 1.81 |
 | Slakh (20) | 1.19 / 1.82 / 2.24 / 2.36 | 0.98 / 1.64 / 2.90 / 5.60 | 1.05 → 1.93 |
 | rock (5) | 1.42 / 2.82 / 3.71 / 3.74 | 1.00 / 1.91 / 3.62 / 7.09 | 1.01 → 1.96 |
-| bladee | 1.49 / 2.76 / 3.08 / 3.11 (notes 237 / 440 / 491 / 495) | 1.00 / 1.86 / 3.47 / 6.50 (159 / 297 / 553 / 1035) | 1.01 → 1.87 |
+| user song 1 | 1.49 / 2.76 / 3.08 / 3.11 (notes 237 / 440 / 491 / 495) | 1.00 / 1.86 / 3.47 / 6.50 (159 / 297 / 553 / 1035) | 1.01 → 1.87 |
 | RWC_P037 | | 1.00 / 2.25 / 5.10 / 11.49 (45 / 101 / 229 / 516) | |
 
 Tier A's easy is under 1 because its click tracks are sparse (A < 3, so easy is A / 3).
 
-Per part, the ladder gives the same steps. Bladee, notes per second:
+Per part, the ladder gives the same steps. User song 1, notes per second:
 
 | part | easy | normal | hard | expert |
 |---|---|---|---|---|
@@ -2621,9 +2621,9 @@ On Slakh `melody`, easy: 146 of 1167 notes are drum hits, 351 pitched notes at a
 drums also hit, and 670 pitched notes alone. The rule chooses the pitched note, and its time is
 the pitched detector's. On the rock renders the pitched onsets are late at the source (median
 24 to 29 ms, the bass on Fortunate Son 4 ms). Many fall outside the grid tolerance and out of
-every chart: Highway to Hell's bass chart keeps 65 positions in expert against 219 true notes,
+every chart: user song 2's bass chart keeps 65 positions in expert against 219 true notes,
 41 of them within 10 ms of one. The same lateness makes the instrument charts repeat poorly on rock
-(Highway to Hell guitar 0.22 to 0.44, bass 0.21 to 0.45), and the derived chart inherits it.
+(user song 2 guitar 0.22 to 0.44, bass 0.21 to 0.45), and the derived chart inherits it.
 Today's whole-song chart is mostly drums and keeps 0.95.
 
 Two ways out, neither built:
@@ -2713,7 +2713,7 @@ Brief (coordinator, with track E). The human answered two questions:
 
 Track E's `m2m.sustain` 0.3.0 (main `fa7a6e2`) gives such a kick no length, so it becomes a tap
 inside the 808 before it. Track C's part was the truth, how each tier treats taps inside a
-hold, the split charts' holds, a winner by `bench/BENCHMARK.md`'s rules, and bladee's changes.
+hold, the split charts' holds, a winner by `bench/BENCHMARK.md`'s rules, and user song 1's changes.
 Everything here ran on main's lengths (0.3.0), not on truth lengths.
 
 ### Decision
@@ -2745,7 +2745,7 @@ Everything here ran on main's lengths (0.3.0), not on truth lengths.
 - **A fix found on the way (heuristic_v1 1.3.1):** `hold_absorb` now applies to drum holds
   only. On a pitched part, 1.3.0 let a hold absorb every note inside it, because every pitched
   note shares the held note's class.
-- **Bladee at 150 BPM:** the whole-song charts and every chart but drums are unchanged. The
+- **User song 1 at 150 BPM:** the whole-song charts and every chart but drums are unchanged. The
   drums chart gains 61, 115 and 134 holds in normal, hard and expert and loses no tap.
 
 ### The truth
@@ -3013,10 +3013,10 @@ whole-song metric keys equal `holds_kick808_absorb`'s: 431, 455 and 367 keys on 
 struct and the 808 set, none different. `holds_kick808_absorb` at 1.3.1 equals 1.3.0 on all
 four sets (only the version differs): the whole-song holds there are all kick holds.
 
-### Bladee (Tier C, 150 BPM)
+### User song 1 (Tier C, 150 BPM)
 
-At 150 BPM, against `shared/cache/phase3/bladee_default_bpm150` (whole-song) and
-`bladee_split_bpm150` (split), in `shared/cache/track_c/v2_bladee_*_bpm150_s030/`:
+At 150 BPM, against `shared/cache/phase3/user_song_1_default_bpm150` (whole-song) and
+`user_song_1_split_bpm150` (split), in `shared/cache/track_c/v2_user_song_1_*_bpm150_s030/`:
 
 | chart | notes | holds before | holds now |
 |---|---|---|---|
@@ -3028,7 +3028,7 @@ At 150 BPM, against `shared/cache/phase3/bladee_default_bpm150` (whole-song) and
 | bass, vocals (every tier) | unchanged | 38 / 71 / 133 / 186; 0 / 0 / 5 / 7 | the same |
 
 - **`holds_kick808_absorb`, the new whole-song default, is identical to the old one.** Track E
-  found no hold change on bladee under 0.3.0, so no kick there lost its length inside an 808.
+  found no hold change on user song 1 under 0.3.0, so no kick there lost its length inside an 808.
 - **The drums chart's new holds were taps already.** Each is a kick tap that now holds its 808
   for 1 to 1.5 beats, on the same lane. The snare and hi-hats inside stay on their lanes.
   Every drums chart has the same notes on the same lanes as before.
@@ -3041,7 +3041,7 @@ At 150 BPM, against `shared/cache/phase3/bladee_default_bpm150` (whole-song) and
 
   The floors take a quarter of normal's taps, and the subset rule passes the harder tiers'
   removals down.
-- **To hear it:** `shared/cache/track_c/v2_bladee_default_bpm150_s030/audition_drums.expert.flac`
+- **To hear it:** `shared/cache/track_c/v2_user_song_1_default_bpm150_s030/audition_drums.expert.flac`
   (the default now) and `audition_drums.expert_before_split.flac` (before), both
   `m2m audition --tier drums.expert --mode split`. A hold sounds a quiet tone to its end, with a soft tick at the release.
 
@@ -3077,11 +3077,11 @@ At 150 BPM, against `shared/cache/phase3/bladee_default_bpm150` (whole-song) and
 - Split: `shared/results/C/split_s030/*_bcd9f10.json`, `split_{drums_absorb,absorb,
   floor90_drums_absorb}_s030/*_97211b6.json` and `split070_s030/*_9009eb7.json` (the new
   default), each with its `.split.json`.
-- Bladee: `shared/cache/track_c/v2_bladee_*_bpm150_s030/`.
+- User song 1: `shared/cache/track_c/v2_user_song_1_*_bpm150_s030/`.
 
 ## Version 2: long notes (holds)
 
-Brief (coordinator, version 2, part B, on main `202fb7f`): the human hears things in bladee's
+Brief (coordinator, version 2, part B, on main `202fb7f`): the human hears things in user song 1's
 easy tier that should be long notes. Try several ways to add holds, benchmark them and select
 a winner; track E does part A (events with measured ends) in parallel. All results below ran
 at `5eebf5a` (clean tree) and are in `shared/results/C/holds_*`.
@@ -3248,7 +3248,7 @@ holds; `anchor` 14.5 in every tier, a note inside 95 %.
 The `_bp` profiles add Basic Pitch notes on the separated pitched stems as `sustain_only`
 candidates to the default's events (no oracles). They also feed `bars_selfsim` (it uses the
 events as bar features), so sections and taps shift slightly on Tier A and B (struct easy
-151.5 notes against the default's 151.8, pacing 0.934 against 0.956); on bladee the taps are
+151.5 notes against the default's 151.8, pacing 0.934 against 0.956); on user song 1 the taps are
 identical. Run under one hold of the heavy lock (a run with Basic Pitch peaked at about 1.9 GB).
 
 | Easy tier | tier_a_struct | tier_a | tier_a_808 | tier_b_egmd_mix |
@@ -3303,11 +3303,11 @@ left and clicks right; a hold is a soft tone with a tick at its release):
 | File | What it is |
 |---|---|
 | `v2_pop_long_{legacy,fit,replace,anchor}/audition_easy_{mix,split}.flac` | A synthetic structured song on true events in each style: 0, 11, 24 and 16 easy holds (194, 194, 180, 154 notes). The clearest way to judge the styles by ear. |
-| `v2_bladee_replace_bp/audition_easy_{mix,split}.flac` | The winner on bladee with today's events: one hold. |
-| `bladee_e2e_reference_bpm150_s041/audition_easy_holds_{mix,split}.flac` | Mapperatorinator's bladee easy tier with its 192 sliders sounding as holds. |
-| `../phase3/bladee_default_bpm150/audition_easy_*.flac` | The default, no holds. |
+| `v2_user_song_1_replace_bp/audition_easy_{mix,split}.flac` | The winner on user song 1 with today's events: one hold. |
+| `user_song_1_e2e_reference_bpm150_s041/audition_easy_holds_{mix,split}.flac` | Mapperatorinator's user song 1 easy tier with its 192 sliders sounding as holds. |
+| `../phase3/user_song_1_default_bpm150/audition_easy_*.flac` | The default, no holds. |
 
-`v2_bladee_{fit,replace_budget,anchor,replace_lanes}_bp/` hold the other modes' bladee charts.
+`v2_user_song_1_{fit,replace_budget,anchor,replace_lanes}_bp/` hold the other modes' user song 1 charts.
 
 ### Recommendation
 
@@ -3320,7 +3320,7 @@ left and clicks right; a hold is a soft tone with a tick at its release):
   sets), `anchor` (removes 12 to 19 % of easy's taps unconditionally, pacing -0.086 on E-GMD,
   harder tiers need two lanes), Mapperatorinator as a teacher.
 - Next: when track E's events have measured ends, run `c_holds_replace` with them on the same
-  four sets and on bladee (only the selection reruns), then switch the default.
+  four sets and on user song 1 (only the selection reruns), then switch the default.
 
 ### Step 2: holds on track E's measured ends
 
@@ -3329,7 +3329,7 @@ Request (coordinator, after E's branch merged at `a41b28e`):
   `long_kick808`, rerun `replace`, `replace_budget` and `replace_lanes`. E's winner gives each
   kick the measured length of the 808 it starts in the bass stem.
 - Rerun `replace` on `long_kick808_voice`, which adds pYIN voiced segments of the vocal stem.
-- Use no oracles. Run on the four sets and on bladee at 150 BPM, and pick a winner by the
+- Use no oracles. Run on the four sets and on user song 1 at 150 BPM, and pick a winner by the
   predeclared rule.
 
 Results are in `shared/results/C/{default,holds_kick808_*}/`, at `0da5117` (five profiles,
@@ -3362,16 +3362,16 @@ were reused and pYIN never ran.
   - 0.87 to 0.92 on the 808 set;
   - 0.00 on E-GMD (staccato bass, below).
 - **The voice events never reach the selector.**
-  - Their confidence is pYIN's mean voiced probability, median 0.05 on bladee, so 90 of 91 fall
+  - Their confidence is pYIN's mean voiced probability, median 0.05 on user song 1, so 90 of 91 fall
     under the selector's floor of 0.5. 38 are also off the grid.
   - With no floor at all, easy gains one vocal hold, and the taps change.
-  - `holds_kick808_voice_replace` equals `holds_kick808_replace` on every set and on bladee.
+  - `holds_kick808_voice_replace` equals `holds_kick808_replace` on every set and on user song 1.
 - **The easy minimum is what blocks easy.**
-  - 174 of bladee's 239 measured 808s last exactly 1.5 beats (dotted quarters at 150 BPM).
+  - 174 of user song 1's 239 measured 808s last exactly 1.5 beats (dotted quarters at 150 BPM).
   - A diagnostic with easy's minimum at 1.5 beats (`holds_kick808_replace_easy1p5`, chosen
     after seeing these results) gives right easy holds on 808-style bass: `trap` 48 of 48 and
     the 808 set 21 of 25. It is wrong on E-GMD (0 of 7) and on `waltz` (0 of 1).
-  - Pooled precision is 0.85, the taps are as `replace`'s, and bladee's easy tier gets 144
+  - Pooled precision is 0.85, the taps are as `replace`'s, and user song 1's easy tier gets 144
     holds.
 
 **Profiles.** Each repeats `modular_drums_guard_gate`'s lattice block and adds E's
@@ -3502,11 +3502,11 @@ easy, because only easy may replace the taps inside a hold.
 
 **To listen** (in `shared/cache/track_c/`; a hold is a soft tone with a tick at its end; each
 folder's `holds.txt` lists every hold by time):
-- `v2_bladee_holds_kick808_replace/audition_{easy,normal,hard,expert}_{mix,split}.flac`: the
+- `v2_user_song_1_holds_kick808_replace/audition_{easy,normal,hard,expert}_{mix,split}.flac`: the
   candidate.
-- `v2_bladee_holds_kick808_voice_replace/audition_*`: the voice variant. Its charts are
+- `v2_user_song_1_holds_kick808_voice_replace/audition_*`: the voice variant. Its charts are
   identical to the candidate's, so these renders are too.
-- `v2_bladee_holds_kick808_replace_easy1p5/audition_easy_{mix,split}.flac`: easy with every
+- `v2_user_song_1_holds_kick808_replace_easy1p5/audition_easy_{mix,split}.flac`: easy with every
   dotted-quarter 808 held.
 
 **Recommendation.**
@@ -3515,7 +3515,7 @@ folder's `holds.txt` lists every hold by time):
   candidates, `holds_kick808_replace_budget` is the one whose taps equal the default's on every
   set.
 - The decision is the easy minimum, and it is the human's, by ear: compare
-  `v2_bladee_holds_kick808_replace` (3 easy holds) with `_easy1p5` (144).
+  `v2_user_song_1_holds_kick808_replace` (3 easy holds) with `_easy1p5` (144).
   - If the dotted-quarter 808s are the long notes the human hears, make
     `holds_kick808_replace_easy1p5` the default. It is single lane, its taps and gates are the
     default's, and its easy holds are right on 808-style bass (69 of 73).
@@ -3540,10 +3540,10 @@ folder's `holds.txt` lists every hold by time):
 - **Budget rule.** Requiring a hold to free its cost accepts a long hold only where it
   displaces enough taps; in sparse passages, where holds are wanted, `replace_budget` falls
   back to about `fit`.
-- **No lock for one run.** The first Basic Pitch run on bladee (45 s, about 1.9 GB peak, at
+- **No lock for one run.** The first Basic Pitch run on user song 1 (45 s, about 1.9 GB peak, at
   `4c79730`) ran without the heavy lock; the benches with Basic Pitch held it.
 - Open: how should a hold count for difficulty (here 1 + length / 2 beats)? One lane or more?
-  Minimum hold length in beats or in seconds (2 beats are 0.8 s at bladee's 150 BPM)?
+  Minimum hold length in beats or in seconds (2 beats are 0.8 s at user song 1's 150 BPM)?
 
 ## What was built
 
@@ -3952,8 +3952,8 @@ times cheaper.
 
 ### 4. Tier C: the human's song
 
-`bladee.mp3` (160 s, `shared/datasets/user_songs/`). Charts, chartplot pages and audition
-files are in `shared/cache/track_c/bladee_*/`; nothing from it is committed or copied out of
+`user song 1` (160 s, `shared/datasets/user_songs/`). Charts, chartplot pages and audition
+files are in `shared/cache/track_c/user_song_1_*/`; nothing from it is committed or copied out of
 `shared/`.
 
 **The human's answers that apply (docs/DECISIONS.md, 2026-12-07):**
@@ -4009,7 +4009,7 @@ Each cell: easy / normal / hard / expert.
 | subset_consistency | 1.00 / 1.00 / 1.00 | 0.39 / 0.30 / 0.40 | 0.39 / 0.30 / 0.40 | 1.00 / 1.00 / 1.00 |
 | anchored_offset_ms | -0.0 / -0.0 / -0.1 / -0.1 | -0.1 / -0.1 / -0.1 / -0.1 | -6.3 / -6.3 / -6.3 / -6.3 | -0.0 / -0.0 / -0.1 / -0.1 |
 
-Files: `shared/cache/track_c/<column>/chart.json` and `chartcheck.txt`: `heuristic_v1, 150 BPM` bladee_heuristic_bpm150_s041; `e2e, 150 BPM` bladee_e2e_reference_bpm150_s041; `e2e, its own tempo` bladee_e2e_reference_s041; `heuristic_v1, 150 BPM, bars_selfsim 0.3.0` bladee_heuristic_bpm150.
+Files: `shared/cache/track_c/<column>/chart.json` and `chartcheck.txt`: `heuristic_v1, 150 BPM` user_song_1_heuristic_bpm150_s041; `e2e, 150 BPM` user_song_1_e2e_reference_bpm150_s041; `e2e, its own tempo` user_song_1_e2e_reference_s041; `heuristic_v1, 150 BPM, bars_selfsim 0.3.0` user_song_1_heuristic_bpm150.
 
 - **Selection.** `heuristic_v1` meets easy's and normal's densities (error 0.00 and 0.06),
   keeps strict subsets, and its notes sit on stronger onsets than Mapperatorinator's at easy

@@ -1,7 +1,7 @@
 """The length of the sustained sound a drum hit starts (track E, version 2: long notes).
 
 A trap kick is often an 808: the hit is the kick, and its body, a long pitched sub-bass tone,
-lands in the bass stem (BS-RoFormer puts bladee's 808s there; docs/tier_c/bladee.md). With
+lands in the bass stem (BS-RoFormer puts user song 1's 808s there; docs/tier_c/user_song_1.md). With
 `lattice.sustain` set, the lattice gives such a hit the measured length of that body, so the
 event carries `duration_samples` (and `end_beat`) without a new onset: its time is untouched.
 
@@ -41,7 +41,7 @@ For each event of a listed class, on the listed stem's low band (STFT `n_fft`, h
      lies under `sub_hz`, and its harmonics 2 to 8 sum `sub_harm_db` or more under the
      fundamental (the strongest peak from 25 to 300 Hz, or a sub-octave within 10 dB).
    No drum stem with energy passes the first test. Measured on the separated stems of the
-   808 set and bladee (every length kept) against bass guitars and synth basses (Slakh,
+   808 set and user song 1 (every length kept) against bass guitars and synth basses (Slakh,
    RWC-P, Tier A's struct): docs/tracks/E.md ("Kick lengths only for an 808").
 
 The start test (0.3.0) tells a new sound from a transient over the sound that goes on, such
@@ -94,7 +94,7 @@ them.
   it is the same sound: the two merge into one event with this time and length, the other
   note's pitch and strength (Basic Pitch measures the note, this does not need to), the
   larger confidence, and a composite source as the lattice's own merge. Basic Pitch starts
-  bladee's 808s a median 26 ms after the kick (docs/tracks/E.md, "Bass-stem 808 events").
+  user song 1's 808s a median 26 ms after the kick (docs/tracks/E.md, "Bass-stem 808 events").
   Unmerged, the event has the hit's strength.
 - Its timing confidence is the flux peak's prominence (as the lattice's refinement gives a
   refined time), or 0.3 for an attack start (bp_attack's value for a time from that rule).

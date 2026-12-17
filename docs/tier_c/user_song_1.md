@@ -1,4 +1,4 @@
-# Tier C: `bladee.mp3` (Phase 3)
+# Tier C: `user song 1` (Phase 3)
 
 The human's own song, charted by the default. The audio and every render stay in `shared/`
 (private; never committed or uploaded). The default is `holds_kick808_replace_easy1p5` since
@@ -13,23 +13,23 @@ true peak +0.7 dBTP). No human chart, so judge by ear.
 
 | Directory | Profile | Commit | Tempo |
 |---|---|---|---|
-| `bladee_default_detected` | default (`holds_kick808_replace_easy1p5`, `m2m.sustain` 0.2.0) | 08bc155 | detected: the MP3 alone (acceptance 1) |
-| `bladee_default_bpm150` | default (`holds_kick808_replace_easy1p5`, `m2m.sustain` 0.2.0) | 08bc155 | `--bpm 150`, the human's beat level |
-| `bladee_default_bpm150_v3` | default at 084f00d (split charts; `m2m.sustain` 0.3.0, absorb: drum holds continue through kicks inside them; overlays `audition_drums.{normal,hard}.flac`, `audition_bass.easy.flac`) | 084f00d | `--bpm 150` |
-| `bladee_beatmap_bpm150_v3` | its `m2m-beatmap` package (`--export`), with `preview.html` and `audition_drums.kick.{hard,expert}.flac` | 084f00d | `--bpm 150` |
-| `bladee_split_noabsorb_bpm150` | the split render before absorb (was `bladee_split_bpm150`) | 3b626c7 | `--bpm 150` |
-| `bladee_beatmap_bpm150` | `m2m export` of `bladee_split_noabsorb_bpm150` (m2m-beatmap 1.0.0: 28 maps, `preview.html`, `audition_drums.{kick.easy,snare.hard,hihat.expert}.flac`) | 6a3e7f7 | `--bpm 150` |
-| `bladee_split_bp_only_bpm150` | `split_bp_only` (the bass from Basic Pitch alone) | 56f94de | `--bpm 150` |
-| `bladee_holds_v010_detected` | default at cbbd498 (`m2m.sustain` 0.1.0: the holds the human first heard) | cbbd498 | detected |
-| `bladee_holds_v010_bpm150` | the same | cbbd498 | `--bpm 150` |
-| `bladee_modular_drums_guard_gate_detected` | `modular_drums_guard_gate` (the default until cbbd498: no holds) | fd3e4f9 | detected |
-| `bladee_modular_drums_guard_gate_bpm150` | `modular_drums_guard_gate` | fd3e4f9 | `--bpm 150` |
-| `bladee_modular_drums_guard_detected` | `modular_drums_guard` (the default until fd3e4f9) | 1019e34 | detected |
-| `bladee_modular_drums_guard_bpm150` | `modular_drums_guard` | 1019e34 | `--bpm 150` |
-| `bladee_modular_drums_detected` | `modular_drums` (the default until 1019e34) | ef41e64 | detected |
-| `bladee_modular_drums_bpm150` | `modular_drums` | ef41e64 | `--bpm 150` |
-| `bladee_no_separation_bpm150` | `no_separation` | ef41e64 | `--bpm 150` |
-| `bladee_no_separation_detected` | `no_separation` | ef41e64 | detected |
+| `user_song_1_default_detected` | default (`holds_kick808_replace_easy1p5`, `m2m.sustain` 0.2.0) | 08bc155 | detected: the MP3 alone (acceptance 1) |
+| `user_song_1_default_bpm150` | default (`holds_kick808_replace_easy1p5`, `m2m.sustain` 0.2.0) | 08bc155 | `--bpm 150`, the human's beat level |
+| `user_song_1_default_bpm150_v3` | default at 084f00d (split charts; `m2m.sustain` 0.3.0, absorb: drum holds continue through kicks inside them; overlays `audition_drums.{normal,hard}.flac`, `audition_bass.easy.flac`) | 084f00d | `--bpm 150` |
+| `user_song_1_beatmap_bpm150_v3` | its `m2m-beatmap` package (`--export`), with `preview.html` and `audition_drums.kick.{hard,expert}.flac` | 084f00d | `--bpm 150` |
+| `user_song_1_split_noabsorb_bpm150` | the split render before absorb (was `user_song_1_split_bpm150`) | 3b626c7 | `--bpm 150` |
+| `user_song_1_beatmap_bpm150` | `m2m export` of `user_song_1_split_noabsorb_bpm150` (m2m-beatmap 1.0.0: 28 maps, `preview.html`, `audition_drums.{kick.easy,snare.hard,hihat.expert}.flac`) | 6a3e7f7 | `--bpm 150` |
+| `user_song_1_split_bp_only_bpm150` | `split_bp_only` (the bass from Basic Pitch alone) | 56f94de | `--bpm 150` |
+| `user_song_1_holds_v010_detected` | default at cbbd498 (`m2m.sustain` 0.1.0: the holds the human first heard) | cbbd498 | detected |
+| `user_song_1_holds_v010_bpm150` | the same | cbbd498 | `--bpm 150` |
+| `user_song_1_modular_drums_guard_gate_detected` | `modular_drums_guard_gate` (the default until cbbd498: no holds) | fd3e4f9 | detected |
+| `user_song_1_modular_drums_guard_gate_bpm150` | `modular_drums_guard_gate` | fd3e4f9 | `--bpm 150` |
+| `user_song_1_modular_drums_guard_detected` | `modular_drums_guard` (the default until fd3e4f9) | 1019e34 | detected |
+| `user_song_1_modular_drums_guard_bpm150` | `modular_drums_guard` | 1019e34 | `--bpm 150` |
+| `user_song_1_modular_drums_detected` | `modular_drums` (the default until 1019e34) | ef41e64 | detected |
+| `user_song_1_modular_drums_bpm150` | `modular_drums` | ef41e64 | `--bpm 150` |
+| `user_song_1_no_separation_bpm150` | `no_separation` | ef41e64 | `--bpm 150` |
+| `user_song_1_no_separation_detected` | `no_separation` | ef41e64 | detected |
 
 Each holds `chart.json`, `validation.json`, `audio.flac` and click overlays for every tier:
 `audition_<tier>_mix.flac` (clicks over the music) and `audition_<tier>_split.flac` (music
@@ -55,7 +55,7 @@ Every chart passes `spec/validate_chart.py --strict`.
   the bass stem (track E); 175 last exactly 1.5 beats (dotted quarters). Holds: easy 142 (85.5 s
   held, mostly back to back), normal 37, hard 45, expert 44, every one an 808; in easy a hold
   replaces the taps inside it, the other tiers hold only where no tap falls inside (single
-  lane). `holds.txt`-style lists: `shared/cache/track_c/v2_bladee_holds_kick808_replace_easy1p5/holds.txt`
+  lane). `holds.txt`-style lists: `shared/cache/track_c/v2_user_song_1_holds_kick808_replace_easy1p5/holds.txt`
   (`m2m.sustain` 0.1.0). At the detected 75 BPM an 808 is 0.75 beat, under every tier's minimum, so
   that chart holds none: holds need the beat level (`--bpm 150` or `--double-tempo`).
   `m2m.sustain` 0.2.0 (08bc155, lengths stop where the bass sound stops) changed three holds
@@ -103,8 +103,8 @@ time for a hit whose band the drum stem lacks (under -20 dB of the mixture). The
 has `no_separation`'s kicks and `modular_drums`'s snares, and the tightest hi-hats of the
 three.
 
-To hear the difference, play `audition_expert_split.flac` in `bladee_modular_drums_bpm150`
-(kicks off the beat) and in `bladee_default_bpm150`.
+To hear the difference, play `audition_expert_split.flac` in `user_song_1_modular_drums_bpm150`
+(kicks off the beat) and in `user_song_1_default_bpm150`.
 
 ## Failures for version 2
 

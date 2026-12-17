@@ -31,7 +31,7 @@ decisions table and the questions at the end. What was decided since, with the n
 - **Phases 0 to 3 are done.** Tracks T, S, R were merged and their worktrees removed.
 - **The default profile** separates the stems (BS-RoFormer), charts drums from ADTOF hits
   timed on the drum stem, and uses the 808s as long notes. Human chart reviews are in
-  `docs/tier_c/bladee.md`.
+  `docs/tier_c/user_song_1.md`.
 - **Split charts.** The default writes per-instrument charts (`drums.easy` ...
   `vocals.expert`) beside the whole-song charts, since 2026-12-10 (the human said yes).
   `--profile holds_kick808_absorb_osu` gives whole-song charts alone, on one lane, without
@@ -441,7 +441,7 @@ None of these block Phase 0. Defaults are in the decisions table.
 2. What hardware runs this (GPU model and memory, or CPU only)? *Answered: CPU only.*
 3. Can you put 10 to 20 of your own MP3s in `shared/datasets/user_songs/`, ideally
    with human charts (`.osu`, `.sm`) for some? They become the real test set. *One song
-   so far (`bladee.mp3`); 2026-12-10: GigaMIDI (rock MIDI, CC BY-NC); the human will supply
+   so far (`user song 1`); 2026-12-10: GigaMIDI (rock MIDI, CC BY-NC); the human will supply
    recordings of a 35-song rock shortlist (`shared/datasets/gigamidi/rock_shortlist.json`).*
 4. Which genres matter most? Structure labels trained on pop fail on electronic music.
    *Answered 2026-12-10: all of trap and rap, electronic, pop, rock and band; rock and band
