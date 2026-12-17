@@ -532,8 +532,9 @@ Example (`song_34`):
   (`m2m export` always has).
 - `audio.pcm_sha256` identifies the timebase independently of the audio encoding.
 - `provenance` leads back to the canonical chart (its SHA-256), the pipeline version and
-  profile that wrote it, and every model with its licence (several are non-commercial: the
-  game is private, `docs/DECISIONS.md`; revisit before anything is shared).
+  profile that wrote it, and every model with its licence. m2m's code is MIT; the models'
+  weights and diffq keep their own licences (some non-commercial) and are fetched by
+  `m2m setup`, not shipped with m2m ([README, Licences](../../README.md#licences)).
 - Output is deterministic: the golden packages in `tests/fixtures/beatmap/` are reproduced
   byte for byte by the tests. There is no timestamp.
 
