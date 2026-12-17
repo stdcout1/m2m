@@ -1434,3 +1434,21 @@ Track A's proposals:
   backends and ffmpeg. No class is wrong today.
 - **P3 declined.** `no_separation` keeps its own selection, because it is a benched baseline
   (rule 4). Only its event metrics compare with the default's; its chart metrics do not.
+
+## Version 2: next, easy and normal's musicality; pool A for its confirmatory look (2026-12-16)
+
+The human: "fix the easy and normal musicality first". Track C (brief `tracks/C-easy-normal.md`)
+closes the loud gaps that the strict floors left in easy and normal (H14: musicality BMS −0.010,
+osu! −0.022), within these limits:
+- easy and normal's keysound precision stays within 0.001 per tier;
+- hard and expert stay note for note;
+- the approved clips 5 to 7 are unchanged.
+
+It tunes on train and `seen_once`.
+
+**Its confirmatory look is pool A, not pool B.**
+- Pool A's charts have not been read: track O compared only its tempo with the charters' BPM,
+  which tells nothing about selection.
+- Pool A's full runs are already running (track F, about a day).
+- Pool B stays untouched for the next chart decision after this one.
+- The rule is fixed here before the run. The human judges clips first.
