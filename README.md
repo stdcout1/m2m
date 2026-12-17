@@ -23,7 +23,8 @@ Open `pkg/preview.html` in a browser to see and hear the maps. To keep `m2m` on 
 
 `m2m setup` creates the model backends' Python environments and fetches their weights into
 `~/.local/share/m2m` (`$M2M_SHARED` overrides it). It downloads about 2.4 GB: hash-pinned
-wheels and checksummed weights. Nothing is compiled. [docs/USAGE.md](docs/USAGE.md) is the
+wheels and checksummed weights. Nothing heavy is compiled (one small extension, diffq, is
+built by the Nix package). [docs/USAGE.md](docs/USAGE.md) is the
 complete guide: every command, the outputs, the warnings, the environment variables and exit
 statuses.
 
@@ -40,26 +41,33 @@ statuses.
 ## The machine
 
 - x86_64 Linux. No GPU: every model runs on the CPU.
-- About 6 GB of memory free for a run of the default profile, and 6 GB of disk for the models.
-- A few minutes per song (the stem separation dominates). [docs/USAGE.md](docs/USAGE.md#memory-and-time) has the measurements.
+- 3 GB of free memory per run of the default profile, and 3.1 GB of disk for the model
+  environments and weights.
+- Time: the stem separation dominates, at about 6 times the song's length on a 16-thread CPU,
+  so about 20 minutes for a 3-minute song. A second run of the same song takes seconds.
+  [docs/USAGE.md](docs/USAGE.md#memory-and-time) has the measurements.
 
 ## Licences
 
-- **Code:** MIT ([LICENSE](LICENSE)).
-- **Model weights** are not part of the code. `m2m setup` fetches them, and `m2m backends` lists each with its licence:
+**The code is MIT** ([LICENSE](LICENSE)). The models are not part of it: `m2m setup` fetches
+them into their own environments, and `m2m backends` lists each backend with its licence.
+The default profile uses:
 
-| Model | Used for | Weights' licence |
+| Model or package | Used for | Licence |
 |---|---|---|
-| BS-RoFormer SW (audio-separator) | stem separation | unverified (community checkpoint, no licence stated) |
-| Beat This! `final0` | beats and downbeats | unverified (the code is MIT) |
-| ADTOF Frame_RNN (PyTorch port) | drum transcription | CC-BY-NC-SA-4.0: non-commercial |
+| BS-RoFormer SW checkpoint (audio-separator) | stem separation | unverified: a community checkpoint, no licence stated |
+| diffq (imported by audio-separator) | the separator's model loading | CC-BY-NC-4.0, non-commercial |
+| Beat This! `final0` checkpoint | beats and downbeats | unverified (the code is MIT) |
+| ADTOF Frame_RNN weights (PyTorch port) | drum transcription | CC-BY-NC-SA-4.0, non-commercial |
 | Basic Pitch | pitched notes | Apache-2.0 |
 | CREPE tiny (torchcrepe) | vocal pitch lines | MIT |
 
-  Charts made with the default profile therefore come from non-commercial and unverified
-  weights. Each chart records the models that made it (`provenance.models`).
-- **No audio or chart data is included.** The only songs and charts in this repository are
-  synthetic test material that the code generates (`m2m synth`).
+Charts made with the default profile therefore depend on non-commercial and unverified
+models. Each chart records the models that made it, with their licences
+(`provenance.models`).
+
+**No audio or chart data is included.** The only songs and charts in this repository are
+synthetic test material that the code generates (`m2m synth`).
 
 ## Accuracy
 

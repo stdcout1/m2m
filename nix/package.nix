@@ -9,6 +9,9 @@
 #   environments on, wrapped with the manylinux libraries their binary wheels (torch,
 #   onnxruntime) load, as the dev shell's interpreter is (devenv `languages.python.manylinux`).
 #   The environments stay outside the store, in the shared directory (docs/USAGE.md).
+# - $M2M_WHEELS: wheels `m2m setup` installs that PyPI has no binary of: diffq 0.2.4 (one small
+#   Cython extension, compiled here in seconds), which audio-separator imports on every
+#   separation.
 # - $M2M_GIT_SHA: the flake's revision, which the chart's provenance records where a checkout
 #   would record `git rev-parse --short HEAD`.
 {
@@ -82,6 +85,39 @@ let
   # The tests' environment: the package plus the dev group (pytest, ruff).
   testVenv = pythonSet.mkVirtualEnv "m2m-test-env-${version}" workspace.deps.all;
 
+  # audio-separator imports diffq (through its Demucs module) on every separation, and PyPI
+  # has diffq 0.2.4 for CPython up to 3.10 only. Its extension is one Cython file with no
+  # library beyond libc; the build tools are wheels from build-system-pkgs.
+  diffqWheel =
+    let
+      buildEnv = pythonSet.mkVirtualEnv "diffq-build-env" {
+        setuptools = [ ];
+        wheel = [ ];
+        cython = [ ];
+      };
+    in
+    pkgs.stdenv.mkDerivation {
+      pname = "diffq-wheel";
+      version = "0.2.4";
+      src = pkgs.fetchurl {
+        url = "https://files.pythonhosted.org/packages/5a/fd/4c58807bf855c5929ffa6da55f26dd6b9ae462a4193f5e09cc49fbbfd451/diffq-0.2.4.tar.gz";
+        sha256 = "049064861e974ebf00d0badab8b324c775037371419eda3150985b9d477b5bd2";
+      };
+      nativeBuildInputs = [ buildEnv ];
+      buildPhase = ''
+        runHook preBuild
+        python setup.py -q bdist_wheel
+        runHook postBuild
+      '';
+      installPhase = ''
+        runHook preInstall
+        mkdir -p $out
+        cp dist/diffq-0.2.4-cp311-cp311-*.whl $out/
+        runHook postInstall
+      '';
+      dontFixup = true; # a wheel file, not an installed tree
+    };
+
   manylinuxLibs = lib.makeLibraryPath [
     pkgs.pythonManylinuxPackages.manylinux2014Package
     pkgs.stdenv.cc.cc.lib
@@ -104,6 +140,7 @@ let
             venv
             testVenv
             backendPython
+            diffqWheel
             ffmpeg
             pythonSet
             ;
@@ -129,6 +166,7 @@ let
           --set-default M2M_FFMPEG ${ffmpeg}/bin/ffmpeg \
           --set-default M2M_FFPROBE ${ffmpeg}/bin/ffprobe \
           --set-default M2M_BACKEND_PYTHON ${backendPython}/bin/python3.11 \
+          --set-default M2M_WHEELS ${diffqWheel} \
           --set M2M_GIT_SHA ${gitRev} \
           --unset PYTHONPATH \
           --unset PYTHONHOME
@@ -139,6 +177,7 @@ let
         cp ${root + "/spec/FORMAT.md"} $d/m2m-chart.md
         cp ${root + "/docs/formats/m2m-beatmap.md"} $d/m2m-beatmap.md
         cp ${root + "/docs/formats/m2m-beatmap-integration.md"} $d/m2m-beatmap-integration.md
+        cp ${root + "/docs/formats/m2m-beatmap-fields.md"} $d/m2m-beatmap-fields.md
       '';
 in
 m2m
