@@ -136,15 +136,33 @@ checkout is the old order: no checkout key moved.
 
 ## The chart format: `docs/tracks/N/contract.diff`
 
-**Proposal: declare `m2m-chart/1.0`**, with the same content as 0.1, and accept 0.1 as 1.0.
+**`m2m-chart/1.0`, accepted by the coordinator**: the content of 0.1, with 0.1 accepted as 1.0.
 - 1.0 is where the versioning rules begin; 0.x promised none.
 - Readers MUST accept both identifiers. Writers SHOULD write 1.0.
-- m2m's writers keep writing 0.1 for now (pipeline, synth, Tier B, the beatmap fixtures), so
-  that every existing output stays byte-identical. Switch them together with the fixtures, on
-  main.
+- **What users receive is written as 1.0**: `m2m run`'s chart (so a package's provenance
+  names 1.0), the spec's example, the beatmap golden fixtures. **The dataset writers stay at
+  0.1** (`m2m synth`, the Tier B truth builders), so the datasets' bytes and the
+  leaderboard's item lists do not change. Tier H's truth is `m2m-human/0.2`, not a chart.
+- `m2m export` records the identifier its source chart carries: 1.0 for every new run, 0.1
+  for a chart written before.
 
-**What the diff changes** (11 files: `spec/`, the port `src/m2m/validate.py`, `m2m validate`,
-`schemadoc`, tests):
+**Why the writer switch is in the diff, not on the branch.** The packaged schema must be
+byte-identical to `spec/`'s (`test_timebase_port`), and the branch's spec reads 0.1 only. A
+branch that wrote 1.0 would fail every run's validation, so the switch must land with the
+spec side. The branch holds everything else.
+
+**No stage cache key moves.**
+- The chart is assembled in stage 6, which is not cached, and `pipeline.py` is in no code
+  hash. The diff touches no module that is (`timebase`, `dsp`, `audio`, `lattice`, the
+  backends).
+- With the diff applied, song_34 against a copy of the checkout's work directory reused all
+  8 stages. Its chart equals main's reference in all 15,014 values except `format` (0.1 to
+  1.0), `created_utc` and `git_sha`. `validation.json` is equal and `audio.flac` is
+  byte-identical.
+
+**What the diff changes** (55 files, in two parts).
+
+*The contract* (`spec/`, the port `src/m2m/validate.py`, `m2m validate`, `schemadoc`, tests):
 - `spec/FORMAT.md` rewritten:
   - RFC 2119/8174 conventions.
   - Versioning first: identifier, minor and major rules, the reader's behaviour per version, no
@@ -167,10 +185,18 @@ checkout is the old order: no checkout key moved.
   - `tests/test_chart_contract.py`: export refuses audio of another PCM, `m2m validate` reads
     strictly, the field reference matches the schema.
 
+*The 1.0 writers*:
+- `pipeline.py`'s chart writer, `spec/example.chart.json`, `handoff.md`, and USAGE's output
+  table.
+- The beatmap golden fixtures: the two slim pipeline charts set to 1.0, then
+  `python -m m2m.beatmap.conformance --write`. Only `format` values and SHA-256s change
+  (40 files); no map's notes or `core_sha256` move.
+
 **Checked against existing charts:**
-- Applied to a fresh worktree at d013e77 (the branch before this report), `pytest spec tests`
-  passes: 893 passed, 15 skipped. The skips are track H's absent sets, and
-  `piece_melody`-only tests.
+- Applied to a fresh worktree at 01389cb (the branch, rebased on main, before this report's
+  last edit), `pytest spec tests` passes: 893 passed, 15 skipped. The skips are track H's
+  absent sets, and `piece_melody`-only tests. The example validates with `--strict`, and ruff
+  passes.
 - All 5,736 charts on the machine pass the new reading rules: the fixtures, the shared
   datasets, and every work directory's chart. The exception is 20 Tier B BabySlakh truth
   files, which have no `audio`, `sync_convention` or `provenance` and fail 0.1 already.
@@ -223,7 +249,9 @@ documents no m2m writer produced. The changelog's table classifies them one by o
   the encoding helpers.
 - The chart contract's tests are in the diff (above).
 
-## Not to publish without a decision (reported, nothing changed)
+## Not to publish without a decision
+
+Reported; the coordinator's decisions follow each item.
 
 - **The human's songs are named in tracked files.**
   - `user_songs/bladee.mp3` and other `user_songs/` paths appear in 18 tracked files:
@@ -233,21 +261,28 @@ documents no m2m writer produced. The changelog's table classifies them one by o
   - "bladee" is in 36 tracked files.
   - `docs/formats/m2m-beatmap.md` (lines 407–408) names bladee and Highway to Hell.
   - No audio file is tracked, and every fixture is synthetic Tier A.
+  - Left as they are until the human decides.
 - **Third parties' email addresses**, copied from papers and dataset pages, are in
   `docs/tracks/H/scorecard_survey.md`, `docs/tracks/SPLIT/research_notes/chart_datasets_legal_audio.md`,
-  and three files under `docs/tracks/V/`.
+  and three files under `docs/tracks/V/`. Left until the human decides.
 - **Non-commercial components:**
   - ADTOF's weights (CC-BY-NC-SA-4.0) and diffq (CC-BY-NC-4.0) are in the default
     pipeline.
   - The Nix package's closure contains the diffq wheel. Serving that closure from a public
     binary cache would distribute non-commercial code; the flake itself holds only the recipe.
-- **A note in the beatmap spec.** It says "revisit before anything is shared" about the
-  models' licences (line 536).
+  - Decided: fine. No binary cache is served, and users build the wheel themselves. The
+    README states diffq's licence beside ADTOF's.
+- **A note in the beatmap spec** said "revisit before anything is shared" about the models'
+  licences. Done: the note now gives the facts (code MIT; the weights and diffq under their
+  own licences, fetched by `m2m setup`) and points to the README's licence section.
 - **Author identity.** The commits carry the author's name and email; the coordinator's history
   audit covers it.
 
 ## Check
 
-- `scripts/check.sh` at d013e77 with this report: exit status 0 (contract unchanged, example
-  chart, lint, calibration, tests: 879 passed, 2 skipped).
+- `scripts/check.sh` on the branch rebased on main (01389cb, with this report and the
+  diff): exit status 0 (contract unchanged, example chart, lint, calibration, tests: 879
+  passed, 2 skipped).
+- `nix flake check` ran before the rebase. The rebase brought only DECISIONS entries, and
+  01389cb changes only `docs/formats/m2m-beatmap.md`; the package's code is the same.
 - `nix flake check`: passes (above).

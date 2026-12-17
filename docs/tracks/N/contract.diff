@@ -1,3 +1,29 @@
+diff --git a/docs/USAGE.md b/docs/USAGE.md
+index 71f5cce..2dee718 100644
+--- a/docs/USAGE.md
++++ b/docs/USAGE.md
+@@ -164,7 +164,7 @@ docs/DECISIONS.md says why the default is what it is.
+ | File | Content | Specification |
+ |---|---|---|
+ | `out/audio.flac` | The canonical audio, decoded once by ffmpeg. Sample 0 is the time origin of every time in the chart. | spec/FORMAT.md, "Audio" |
+-| `out/chart.json` | The chart: `format` `m2m-chart/0.1`, the audio's hash, the tempo map, the sections, the timed events, and the charts (one per tier) with their notes; `provenance` records every model, version, setting and measured bias. | spec/FORMAT.md, spec/canonical-chart.schema.json |
++| `out/chart.json` | The chart: `format` `m2m-chart/1.0`, the audio's hash, the tempo map, the sections, the timed events, and the charts (one per tier) with their notes; `provenance` records every model, version, setting and measured bias. | spec/FORMAT.md, spec/canonical-chart.schema.json |
+ | `out/validation.json` | The validator's errors (none in a valid chart), the warnings, and metrics per chart (density, offset, supported notes). | — |
+ 
+ A note's time is an integer sample index into `audio.flac`, and its musical position an exact
+diff --git a/handoff.md b/handoff.md
+index 65088b7..62415c8 100644
+--- a/handoff.md
++++ b/handoff.md
+@@ -11,7 +11,7 @@ Build a command-line tool that takes one MP3 and writes a rhythm-game chart:
+ ```
+ m2m run song.mp3 --out out/
+   -> out/audio.flac        canonical audio; its sample 0 is the time origin
+-  -> out/chart.json        m2m-chart/0.1 (spec/FORMAT.md)
++  -> out/chart.json        m2m-chart/1.0 (spec/FORMAT.md)
+   -> out/validation.json   what was checked and how it scored
+ ```
+ 
 diff --git a/spec/FIELDS.md b/spec/FIELDS.md
 new file mode 100644
 index 0000000..05399e1
@@ -119,10 +145,10 @@ index 0000000..05399e1
 +| `validation.residual_ms.p99_abs` | number |  |  | no | no | absent |
 +| `validation.warnings` | array of string |  |  | no | no | absent |
 diff --git a/spec/FORMAT.md b/spec/FORMAT.md
-index e108955..212c78c 100644
+index e108955..1ff36b3 100644
 --- a/spec/FORMAT.md
 +++ b/spec/FORMAT.md
-@@ -1,32 +1,102 @@
+@@ -1,32 +1,104 @@
 -# m2m canonical chart format, version 0.1
 +# m2m canonical chart format, version 1.0
  
@@ -177,8 +203,10 @@ index e108955..212c78c 100644
 +
 +**`m2m-chart/0.1` is 1.0.** Version 1.0 declared the content of 0.1 stable without changing
 +it. A document whose `format` is `m2m-chart/0.1` is a 1.0 document, and readers MUST accept
-+it as one. Writers SHOULD write `m2m-chart/1.0`; m2m's own writers keep `m2m-chart/0.1` until
-+they switch together with the test fixtures, so that existing outputs stay byte-identical.
++it as one. Writers SHOULD write `m2m-chart/1.0`. m2m writes it in everything a user receives
++(`m2m run`'s chart, this file's example, the beatmap golden fixtures). Its dataset writers
++(`m2m synth`'s Tier A truth, the Tier B truth builders) keep `m2m-chart/0.1`, so that the
++datasets' bytes, and with them the benchmark's item lists, do not change.
 +
 +**What a version change means.**
 +- A **minor** version (1.0 to 1.1) only adds: an OPTIONAL member, or a value of an open
@@ -242,7 +270,7 @@ index e108955..212c78c 100644
  
  ## Beat values
  
-@@ -88,11 +158,15 @@ Section boundaries must lie on bar lines.
+@@ -88,11 +160,15 @@ Section boundaries must lie on bar lines.
  
  ## Fields
  
@@ -259,7 +287,7 @@ index e108955..212c78c 100644
  | `pcm_sha256` | SHA-256 of the PCM as interleaved signed 16-bit little-endian samples. |
  | `sample_rate`, `channels`, `num_samples` | Of the canonical file. `num_samples` is frames per channel. |
  | `source` | Original input: file name, hash of its bytes, codec, decoder with exact version, decode command. |
-@@ -186,10 +260,35 @@ timing bias that was measured and removed.
+@@ -186,10 +262,35 @@ timing bias that was measured and removed.
  Stage 6 results. Known keys: `global_offset_ms`, `residual_ms.{median_abs,p95_abs,p99_abs}`,
  `warnings`. Other keys are allowed.
  
@@ -295,7 +323,7 @@ index e108955..212c78c 100644
  | I1 | Every beat is in canonical form. |
  | I2 | Anchors strictly increase in beat and in sample. |
  | I3 | First time signature is at beat 0; later ones increase and start on a bar line. |
-@@ -200,8 +299,70 @@ Stage 6 results. Known keys: `global_offset_ms`, `residual_ms.{median_abs,p95_ab
+@@ -200,8 +301,70 @@ Stage 6 results. Known keys: `global_offset_ms`, `residual_ms.{median_abs,p95_ab
  | I8 | `beat` is the nearest grid position at that divisor; `on_grid` agrees with the tolerance when one is given; `end_beat` is after `beat`. |
  | I9 | Chart ids are unique; `(instrument, piece, tier)` is unique; notes reference existing events and are in time order; holds have a later `end_beat`; `(event, lane)` is unique; `selector` exists in provenance; the events of a stem's chart (`instrument` other than `lead`), merged ones included, are on that stem; a `piece` chart is a drums chart and its events, merged ones included, are of that class (a `ride` chart's: `cymbal`, each named `ride` by its `cymbal` field); lanes are below `lanes.count`; `from` names another chart of the file with exactly one note of `from.event`, which is the note's `event` or one of its `merged_events`; a derived hold comes from a hold and its `end_beat` is not after the source's; links between charts form no cycle. |
  
@@ -365,9 +393,9 @@ index e108955..212c78c 100644
 +  JSON encoding (J1 to J3) and the limits (L1 to L4) as validator rules; `audio.canonical_file`
 +  restricted to a relative path inside the chart's directory; ordering and uniqueness in one table; error handling,
 +  security and conformance sections; the field reference (`FIELDS.md`). The new rules refuse
-+  only documents no m2m writer produced: of 5,733 charts in the repository's fixtures, the
-+  shared datasets and the work directories, every one that 0.1 accepted passes them
-+  (docs/tracks/N.md). `m2m-chart/0.1` remains a name of 1.0.
++  only documents no m2m writer produced: every chart in the repository's fixtures, the shared
++  datasets and the work directories that 0.1 accepted passes them (docs/tracks/N.md).
++  `m2m-chart/0.1` remains a name of 1.0. `m2m run` writes 1.0; dataset truth stays 0.1.
 +- **0.1** (2026-12-06): first version.
 diff --git a/spec/canonical-chart.schema.json b/spec/canonical-chart.schema.json
 index 745d06d..98ec081 100644
@@ -403,6 +431,17 @@ index 745d06d..98ec081 100644
          },
          "pcm_sha256": {
            "description": "SHA-256 of the canonical PCM as interleaved signed 16-bit little-endian samples.",
+diff --git a/spec/example.chart.json b/spec/example.chart.json
+index ce94014..f2ccb89 100644
+--- a/spec/example.chart.json
++++ b/spec/example.chart.json
+@@ -1,5 +1,5 @@
+ {
+-  "format": "m2m-chart/0.1",
++  "format": "m2m-chart/1.0",
+   "comment": "Hand-built illustration of the format, not pipeline output. Hashes are placeholders. 150 BPM, 44.1 kHz; on_grid uses a 12 ms tolerance; the last event is deliberately off-grid.",
+   "audio": {
+     "canonical_file": "audio.flac",
 diff --git a/spec/test_validate_chart.py b/spec/test_validate_chart.py
 index 9e5a111..073d4ad 100644
 --- a/spec/test_validate_chart.py
@@ -841,6 +880,19 @@ index d78a186..40203f1 100644
          if errors:
              failed = True
              for e in errors:
+diff --git a/src/m2m/pipeline.py b/src/m2m/pipeline.py
+index 0de3839..eb8488e 100644
+--- a/src/m2m/pipeline.py
++++ b/src/m2m/pipeline.py
+@@ -762,7 +762,7 @@ class Pipeline:
+         self, audio_meta: dict, inp: StageInputs, charts: list[dict], canonical_file: str
+     ) -> dict:
+         return {
+-            "format": "m2m-chart/0.1",
++            "format": "m2m-chart/1.0",
+             "audio": {**audio_meta["audio"], "canonical_file": canonical_file},
+             "sync_convention": self.profile.sync_convention,
+             "tempo_map": inp.tempo_map,
 diff --git a/src/m2m/schemadoc.py b/src/m2m/schemadoc.py
 index c7cac38..0c809fa 100644
 --- a/src/m2m/schemadoc.py
@@ -1104,6 +1156,586 @@ index 562e8a8..3ee5070 100644
 +    """A chart file's bytes: reading (L1, J1, J2), then validate()."""
 +    doc, errors = load_document(data)
 +    return errors or validate(doc, strict, snap_tolerance_ms)
+diff --git a/tests/fixtures/beatmap/cases/audio_checksum/manifest.json b/tests/fixtures/beatmap/cases/audio_checksum/manifest.json
+index 171417e..8ef195a 100644
+--- a/tests/fixtures/beatmap/cases/audio_checksum/manifest.json
++++ b/tests/fixtures/beatmap/cases/audio_checksum/manifest.json
+@@ -126,8 +126,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/bad_checksum/manifest.json b/tests/fixtures/beatmap/cases/bad_checksum/manifest.json
+index 891957b..d16dcf5 100644
+--- a/tests/fixtures/beatmap/cases/bad_checksum/manifest.json
++++ b/tests/fixtures/beatmap/cases/bad_checksum/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/band_unknown_map/manifest.json b/tests/fixtures/beatmap/cases/band_unknown_map/manifest.json
+index d5d8261..f212e53 100644
+--- a/tests/fixtures/beatmap/cases/band_unknown_map/manifest.json
++++ b/tests/fixtures/beatmap/cases/band_unknown_map/manifest.json
+@@ -828,8 +828,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "59e9aafe00015c3ab7e9e9e728db4e915fbab21ea951dc71a9e330163bc8fdbc"
++      "format": "m2m-chart/1.0",
++      "sha256": "0bd63d05fefdef7765d436006981cbbc2dd64b2125892470b8480bd5e691c343"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/beat_not_canonical/manifest.json b/tests/fixtures/beatmap/cases/beat_not_canonical/manifest.json
+index 63b7286..4865e11 100644
+--- a/tests/fixtures/beatmap/cases/beat_not_canonical/manifest.json
++++ b/tests/fixtures/beatmap/cases/beat_not_canonical/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/big_integer/manifest.json b/tests/fixtures/beatmap/cases/big_integer/manifest.json
+index 66abda4..3675a55 100644
+--- a/tests/fixtures/beatmap/cases/big_integer/manifest.json
++++ b/tests/fixtures/beatmap/cases/big_integer/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/byte_order_mark/manifest.json b/tests/fixtures/beatmap/cases/byte_order_mark/manifest.json
+index feddf6b..4e79553 100644
+--- a/tests/fixtures/beatmap/cases/byte_order_mark/manifest.json
++++ b/tests/fixtures/beatmap/cases/byte_order_mark/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/dangling_link/manifest.json b/tests/fixtures/beatmap/cases/dangling_link/manifest.json
+index d7637ed..6c94942 100644
+--- a/tests/fixtures/beatmap/cases/dangling_link/manifest.json
++++ b/tests/fixtures/beatmap/cases/dangling_link/manifest.json
+@@ -828,8 +828,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "59e9aafe00015c3ab7e9e9e728db4e915fbab21ea951dc71a9e330163bc8fdbc"
++      "format": "m2m-chart/1.0",
++      "sha256": "0bd63d05fefdef7765d436006981cbbc2dd64b2125892470b8480bd5e691c343"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/deep_nesting/manifest.json b/tests/fixtures/beatmap/cases/deep_nesting/manifest.json
+index b337b45..1826066 100644
+--- a/tests/fixtures/beatmap/cases/deep_nesting/manifest.json
++++ b/tests/fixtures/beatmap/cases/deep_nesting/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/duplicate_map_id/manifest.json b/tests/fixtures/beatmap/cases/duplicate_map_id/manifest.json
+index 94e492e..aabdaa7 100644
+--- a/tests/fixtures/beatmap/cases/duplicate_map_id/manifest.json
++++ b/tests/fixtures/beatmap/cases/duplicate_map_id/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/duplicate_member/manifest.json b/tests/fixtures/beatmap/cases/duplicate_member/manifest.json
+index 9f3a1f4..5f1f29a 100644
+--- a/tests/fixtures/beatmap/cases/duplicate_member/manifest.json
++++ b/tests/fixtures/beatmap/cases/duplicate_member/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/fractional_time/manifest.json b/tests/fixtures/beatmap/cases/fractional_time/manifest.json
+index af3a01b..abdaf70 100644
+--- a/tests/fixtures/beatmap/cases/fractional_time/manifest.json
++++ b/tests/fixtures/beatmap/cases/fractional_time/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/future_major/manifest.json b/tests/fixtures/beatmap/cases/future_major/manifest.json
+index fe118ea..9ae896c 100644
+--- a/tests/fixtures/beatmap/cases/future_major/manifest.json
++++ b/tests/fixtures/beatmap/cases/future_major/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/future_minor/manifest.json b/tests/fixtures/beatmap/cases/future_minor/manifest.json
+index 9dcf304..f7de54e 100644
+--- a/tests/fixtures/beatmap/cases/future_minor/manifest.json
++++ b/tests/fixtures/beatmap/cases/future_minor/manifest.json
+@@ -127,8 +127,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/hold_without_end/manifest.json b/tests/fixtures/beatmap/cases/hold_without_end/manifest.json
+index 7aeb232..b00ae6f 100644
+--- a/tests/fixtures/beatmap/cases/hold_without_end/manifest.json
++++ b/tests/fixtures/beatmap/cases/hold_without_end/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/lane_out_of_range/manifest.json b/tests/fixtures/beatmap/cases/lane_out_of_range/manifest.json
+index 69adbf3..1a53a44 100644
+--- a/tests/fixtures/beatmap/cases/lane_out_of_range/manifest.json
++++ b/tests/fixtures/beatmap/cases/lane_out_of_range/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/long_string/manifest.json b/tests/fixtures/beatmap/cases/long_string/manifest.json
+index 6e98537..b763345 100644
+--- a/tests/fixtures/beatmap/cases/long_string/manifest.json
++++ b/tests/fixtures/beatmap/cases/long_string/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/nan/manifest.json b/tests/fixtures/beatmap/cases/nan/manifest.json
+index b41840f..4c0c726 100644
+--- a/tests/fixtures/beatmap/cases/nan/manifest.json
++++ b/tests/fixtures/beatmap/cases/nan/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/not_utf8/manifest.json b/tests/fixtures/beatmap/cases/not_utf8/manifest.json
+index cbe56c2..ebd02ba 100644
+--- a/tests/fixtures/beatmap/cases/not_utf8/manifest.json
++++ b/tests/fixtures/beatmap/cases/not_utf8/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/out_of_order/manifest.json b/tests/fixtures/beatmap/cases/out_of_order/manifest.json
+index 53fd483..3bf10b2 100644
+--- a/tests/fixtures/beatmap/cases/out_of_order/manifest.json
++++ b/tests/fixtures/beatmap/cases/out_of_order/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/overflow/manifest.json b/tests/fixtures/beatmap/cases/overflow/manifest.json
+index 996c649..8ca10cb 100644
+--- a/tests/fixtures/beatmap/cases/overflow/manifest.json
++++ b/tests/fixtures/beatmap/cases/overflow/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/path_escape/manifest.json b/tests/fixtures/beatmap/cases/path_escape/manifest.json
+index f1026f4..3eac39a 100644
+--- a/tests/fixtures/beatmap/cases/path_escape/manifest.json
++++ b/tests/fixtures/beatmap/cases/path_escape/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/pitch_unvoiced_with_pitch/manifest.json b/tests/fixtures/beatmap/cases/pitch_unvoiced_with_pitch/manifest.json
+index a910d53..a2f3ad9 100644
+--- a/tests/fixtures/beatmap/cases/pitch_unvoiced_with_pitch/manifest.json
++++ b/tests/fixtures/beatmap/cases/pitch_unvoiced_with_pitch/manifest.json
+@@ -828,8 +828,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "59e9aafe00015c3ab7e9e9e728db4e915fbab21ea951dc71a9e330163bc8fdbc"
++      "format": "m2m-chart/1.0",
++      "sha256": "0bd63d05fefdef7765d436006981cbbc2dd64b2125892470b8480bd5e691c343"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/symlink_escape/manifest.json b/tests/fixtures/beatmap/cases/symlink_escape/manifest.json
+index 891957b..d16dcf5 100644
+--- a/tests/fixtures/beatmap/cases/symlink_escape/manifest.json
++++ b/tests/fixtures/beatmap/cases/symlink_escape/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/sync_mismatch/manifest.json b/tests/fixtures/beatmap/cases/sync_mismatch/manifest.json
+index a13e2ac..33f7c9c 100644
+--- a/tests/fixtures/beatmap/cases/sync_mismatch/manifest.json
++++ b/tests/fixtures/beatmap/cases/sync_mismatch/manifest.json
+@@ -933,8 +933,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "4f7a226cd191943a05562f5b4f8ddc7ca3d736bfbc217775c1ef031d51c24639"
++      "format": "m2m-chart/1.0",
++      "sha256": "283f99d8ee710b246d82be986123ab1f433bf5c36d2e44e6ca9caa131b2a3e3e"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/tap_with_end/manifest.json b/tests/fixtures/beatmap/cases/tap_with_end/manifest.json
+index 2cee39f..c108e4f 100644
+--- a/tests/fixtures/beatmap/cases/tap_with_end/manifest.json
++++ b/tests/fixtures/beatmap/cases/tap_with_end/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/unknown_note_type/manifest.json b/tests/fixtures/beatmap/cases/unknown_note_type/manifest.json
+index 37f1ad4..5e27194 100644
+--- a/tests/fixtures/beatmap/cases/unknown_note_type/manifest.json
++++ b/tests/fixtures/beatmap/cases/unknown_note_type/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/unpaired_surrogate/manifest.json b/tests/fixtures/beatmap/cases/unpaired_surrogate/manifest.json
+index 3844521..ad07fb0 100644
+--- a/tests/fixtures/beatmap/cases/unpaired_surrogate/manifest.json
++++ b/tests/fixtures/beatmap/cases/unpaired_surrogate/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/version_malformed/manifest.json b/tests/fixtures/beatmap/cases/version_malformed/manifest.json
+index e3ef146..0975a49 100644
+--- a/tests/fixtures/beatmap/cases/version_malformed/manifest.json
++++ b/tests/fixtures/beatmap/cases/version_malformed/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/cases/wrong_format/manifest.json b/tests/fixtures/beatmap/cases/wrong_format/manifest.json
+index 9ae6d4e..ce0fe8e 100644
+--- a/tests/fixtures/beatmap/cases/wrong_format/manifest.json
++++ b/tests/fixtures/beatmap/cases/wrong_format/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/derived/chart.json b/tests/fixtures/beatmap/derived/chart.json
+index fe9ce4e..5e0a6d1 100644
+--- a/tests/fixtures/beatmap/derived/chart.json
++++ b/tests/fixtures/beatmap/derived/chart.json
+@@ -1,5 +1,5 @@
+ {
+-  "format": "m2m-chart/0.1",
++  "format": "m2m-chart/1.0",
+   "audio": {
+     "canonical_file": "audio.flac",
+     "pcm_sha256": "410349f7074d917ce76317fb8e64403c4a9d83ffacc2f3ea3aa5daa89cd64f9c",
+diff --git a/tests/fixtures/beatmap/derived/package/manifest.json b/tests/fixtures/beatmap/derived/package/manifest.json
+index c070e60..162cde8 100644
+--- a/tests/fixtures/beatmap/derived/package/manifest.json
++++ b/tests/fixtures/beatmap/derived/package/manifest.json
+@@ -828,8 +828,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "59e9aafe00015c3ab7e9e9e728db4e915fbab21ea951dc71a9e330163bc8fdbc"
++      "format": "m2m-chart/1.0",
++      "sha256": "0bd63d05fefdef7765d436006981cbbc2dd64b2125892470b8480bd5e691c343"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/example/package/manifest.json b/tests/fixtures/beatmap/example/package/manifest.json
+index 891957b..d16dcf5 100644
+--- a/tests/fixtures/beatmap/example/package/manifest.json
++++ b/tests/fixtures/beatmap/example/package/manifest.json
+@@ -125,8 +125,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "example.chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "c35ac7215b9ab951d2137193fb939f457b033a8eb9a5fd7c614e516dff4eb256"
++      "format": "m2m-chart/1.0",
++      "sha256": "6b1511d772d738bfc005bbc2c2e9b28d46293e485d7a7e67a9ea637a04c89d11"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/keys/chart.json b/tests/fixtures/beatmap/keys/chart.json
+index 4280126..fb691eb 100644
+--- a/tests/fixtures/beatmap/keys/chart.json
++++ b/tests/fixtures/beatmap/keys/chart.json
+@@ -1,5 +1,5 @@
+ {
+-  "format": "m2m-chart/0.1",
++  "format": "m2m-chart/1.0",
+   "audio": {
+     "canonical_file": "audio.flac",
+     "pcm_sha256": "410349f7074d917ce76317fb8e64403c4a9d83ffacc2f3ea3aa5daa89cd64f9c",
+diff --git a/tests/fixtures/beatmap/keys/package/manifest.json b/tests/fixtures/beatmap/keys/package/manifest.json
+index 4685c58..01632d2 100644
+--- a/tests/fixtures/beatmap/keys/package/manifest.json
++++ b/tests/fixtures/beatmap/keys/package/manifest.json
+@@ -928,8 +928,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "5453fd08d0aea90ab7ec94823c9ab1595bdb77c8b1798dc12397e39723cec74f"
++      "format": "m2m-chart/1.0",
++      "sha256": "2b257d940ef9ee3de468cb430b4ba73f55aec119c587940c4fb16aa132d9b718"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/song_34/chart.json b/tests/fixtures/beatmap/song_34/chart.json
+index 0f62c27..9ff1e77 100644
+--- a/tests/fixtures/beatmap/song_34/chart.json
++++ b/tests/fixtures/beatmap/song_34/chart.json
+@@ -1,5 +1,5 @@
+ {
+-  "format": "m2m-chart/0.1",
++  "format": "m2m-chart/1.0",
+   "audio": {
+     "canonical_file": "audio.flac",
+     "pcm_sha256": "410349f7074d917ce76317fb8e64403c4a9d83ffacc2f3ea3aa5daa89cd64f9c",
+diff --git a/tests/fixtures/beatmap/song_34/package/manifest.json b/tests/fixtures/beatmap/song_34/package/manifest.json
+index a19a933..769e103 100644
+--- a/tests/fixtures/beatmap/song_34/package/manifest.json
++++ b/tests/fixtures/beatmap/song_34/package/manifest.json
+@@ -727,8 +727,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "d4f62a00ed145caef95be27e7a0fadba57fcd9de7bef18fc3f4c7d809075c9c2"
++      "format": "m2m-chart/1.0",
++      "sha256": "3b26358acb2ca9b36f745ca9e56ec54dc7c16f7049805a2e1f46827686f7f2a7"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/song_tempo_change/chart.json b/tests/fixtures/beatmap/song_tempo_change/chart.json
+index 29909df..1e4670b 100644
+--- a/tests/fixtures/beatmap/song_tempo_change/chart.json
++++ b/tests/fixtures/beatmap/song_tempo_change/chart.json
+@@ -1,5 +1,5 @@
+ {
+-  "format": "m2m-chart/0.1",
++  "format": "m2m-chart/1.0",
+   "audio": {
+     "canonical_file": "audio.flac",
+     "pcm_sha256": "b2e938cf3c0d4af14086e47078e31e206d54a53c3b2a06a64a8759a8503ac598",
+diff --git a/tests/fixtures/beatmap/song_tempo_change/package/manifest.json b/tests/fixtures/beatmap/song_tempo_change/package/manifest.json
+index 915daa0..65bc514 100644
+--- a/tests/fixtures/beatmap/song_tempo_change/package/manifest.json
++++ b/tests/fixtures/beatmap/song_tempo_change/package/manifest.json
+@@ -703,8 +703,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "b65f5c5768afc9212a60093d2c5fc048ae9fee44f725ce48b1d43162c524f432"
++      "format": "m2m-chart/1.0",
++      "sha256": "1327974a3501b1014206bf7cf7048f45e62c969886bd234d54f6c235024916c2"
+     },
+     "pipeline": {
+       "name": "m2m",
+diff --git a/tests/fixtures/beatmap/split_v1/chart.json b/tests/fixtures/beatmap/split_v1/chart.json
+index 3b0eb02..7a05e6b 100644
+--- a/tests/fixtures/beatmap/split_v1/chart.json
++++ b/tests/fixtures/beatmap/split_v1/chart.json
+@@ -1,5 +1,5 @@
+ {
+-  "format": "m2m-chart/0.1",
++  "format": "m2m-chart/1.0",
+   "audio": {
+     "canonical_file": "audio.flac",
+     "pcm_sha256": "410349f7074d917ce76317fb8e64403c4a9d83ffacc2f3ea3aa5daa89cd64f9c",
+diff --git a/tests/fixtures/beatmap/split_v1/package/manifest.json b/tests/fixtures/beatmap/split_v1/package/manifest.json
+index 12aba0b..44f2051 100644
+--- a/tests/fixtures/beatmap/split_v1/package/manifest.json
++++ b/tests/fixtures/beatmap/split_v1/package/manifest.json
+@@ -934,8 +934,8 @@
+   "provenance": {
+     "canonical_chart": {
+       "file": "chart.json",
+-      "format": "m2m-chart/0.1",
+-      "sha256": "4f7a226cd191943a05562f5b4f8ddc7ca3d736bfbc217775c1ef031d51c24639"
++      "format": "m2m-chart/1.0",
++      "sha256": "283f99d8ee710b246d82be986123ab1f433bf5c36d2e44e6ca9caa131b2a3e3e"
+     },
+     "pipeline": {
+       "name": "m2m",
 diff --git a/tests/test_chart_contract.py b/tests/test_chart_contract.py
 new file mode 100644
 index 0000000..69812b9
