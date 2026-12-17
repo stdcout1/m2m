@@ -1106,7 +1106,11 @@ def resplit(out: Path, log=print) -> Counter:
 
 
 POOL_USE = {
-    "A": "track O's confirmatory run on the beat level",
+    "A": (
+        "track O's confirmatory run on the beat level (tempo only); then track C's confirmatory "
+        "run on easy and normal's fill (split_pool_fill, C32), under the rule fixed in "
+        "docs/DECISIONS.md before it"
+    ),
     "B": "the next decision about the charts; nobody uses it before then",
 }
 

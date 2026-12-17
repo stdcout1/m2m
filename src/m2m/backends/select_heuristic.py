@@ -39,7 +39,12 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    `part_offbeat: false` sets aside the events whose `from_part` is `offbeat` (a sparse part's
    onset between beats, split_v1's `mix_pool_offbeat_max`): it takes no slot of such events
    alone and ranks a slot holding one by its other events (their score, and the layer bonus
-   if one is the phrase's layer).
+   if one is the phrase's layer). A tier with `part_fill` (1.6.0; `_fill`) takes, after the
+   holds (7), the tier above's slots in its stretches without a note longer than `gap_s`
+   seconds, longest stretch first, the best-ranked slot of the stretch's middle half (1.6.1);
+   a slot of `from_part` events alone only on the grid levels `divisors` and at
+   `min_confidence`, under the tier's `part_min_confidence`. The holds are planned before it,
+   so the other tiers do not change.
 6. Repeats: sections of one `repeat_cluster` with the same bar count and length (track R:
    copy bar k to bar k only then) whose slots line up (Jaccard of (position, stem, class) at
    least `repeat_min_jaccard`) share one layer per phrase and one score per section-relative
@@ -209,6 +214,10 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
+        # 1.6.1: `part_fill` takes a stretch's best-ranked slot in its middle half (1.6.0 took
+        #        its best-ranked slot anywhere, and could walk along one end of it);
+        # 1.6.0: a tier's `part_fill` (the tier above's slots in the tier's long stretches,
+        #        after the holds; the same charts without it);
         # 1.5.0: a tier's `part_min_confidence` (slots of `from_part` events alone) and
         #        `part_offbeat` (the same charts without them);
         # 1.4.2: with `ride_lane`, a tier with no second lane (`hold_overlap: none`) absorbs
@@ -221,7 +230,7 @@ class HeuristicSelector(SelectorBackend):
         # 1.3.1: hold_absorb on drum holds only (the same charts without it);
         # 1.3.0: hold_density_floor, hold_absorb, hold_refill, per-tier hold_budget (the same
         # charts without them)
-        version="1.5.0",
+        version="1.6.1",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -357,7 +366,9 @@ class HeuristicSelector(SelectorBackend):
             pool = chosen
 
         hold_plan = None
+        n = inp.audio.num_samples
         if legacy or not p["holds"]:
+            filled = self._fill_tiers(tiers, chosen_by, {}, {}, phrases, tm, sr, n)
             for t in tiers:
                 chosen = chosen_by[t["tier"]]
                 charts[t["tier"]] = self._chart(t, self._notes(chosen, t, tm), span_s, len(chosen))
@@ -365,6 +376,7 @@ class HeuristicSelector(SelectorBackend):
             final, holds, pinned, hold_plan, absorbed = self._plan_holds(
                 tiers, chosen_by, phrases, groups, slots, tm, sr
             )
+            filled = self._fill_tiers(tiers, final, holds, absorbed, phrases, tm, sr, n)
             for t in tiers:
                 name = t["tier"]
                 notes = self._planned_notes(final[name], holds[name], pinned, absorbed[name])
@@ -373,6 +385,8 @@ class HeuristicSelector(SelectorBackend):
         diag = self._diagnostics(sections, phrases, groups, budgets, charts, span_s)
         if hold_plan is not None:
             diag["holds"] = hold_plan
+        if filled:
+            diag["part_fill"] = filled
         write_json(out_dir / "selection.json", diag)
         return [charts[t["tier"]] for t in all_tiers]
 
@@ -695,6 +709,104 @@ class HeuristicSelector(SelectorBackend):
             for i, r in room.items():
                 alloc[i] += min(r, left * wd[i] / rsum)
         return alloc
+
+    # -- the fill in long stretches (1.6.0) --------------------------------------------- #
+
+    def _fill_tiers(self, tiers, final, holds, gone, phrases, tm, sr, n) -> dict:
+        """`part_fill` (1.6.0), after the holds, hardest tier first, so a tier's fill sees the
+        tier above's: `final` (tier -> slots) is updated in place. Returns tier -> slots added."""
+        added: dict[str, int] = {}
+        upper = None
+        for t in tiers:
+            name = t["tier"]
+            if t.get("part_fill") and upper is not None:
+                before = len(final[name])
+                final[name] = self._fill(
+                    t,
+                    final[name],
+                    upper,
+                    holds.get(name, {}),
+                    gone.get(name, {}),
+                    phrases,
+                    tm,
+                    sr,
+                    n,
+                )
+                added[name] = len(final[name]) - before
+            upper = final[name]
+        return added
+
+    def _fill(self, tier, kept, upper, held, gone, phrases, tm, sr, n) -> list[Slot]:
+        """1.6.0 `part_fill` ({gap_s, divisors, min_confidence}): in a stretch of the tier with
+        no note longer than `gap_s` seconds (from one note's start, or its hold's end, to the
+        next note's start; the audio's start and end bound the first and the last), the tier
+        takes one of the tier above's slots inside it, and again, longest stretch first, until
+        every stretch is at most `gap_s` long or has no slot left. The slot is the best-ranked
+        of those in the stretch's middle half, or with none there the one nearest its middle:
+        each slot then splits its stretch, so few slots close it (1.6.0's best-ranked slot
+        anywhere could walk along one end, four notes where two would do). A slot of `from_part` events
+        alone (a position only the parts offer) qualifies at a grid level in `divisors` ([1]:
+        beats only) with one of them at least `min_confidence` confident, below the tier's
+        `part_min_confidence`, and with `max_residual_ms` measured at most that far from its
+        grid time; any other slot as the tier's own rules take it (with `lattice: false`,
+        none: the fill takes positions only the parts offer). The tier's
+        spacing holds. Every slot is the tier above's, so the tier stays a subset of it; the
+        holds are planned before, so no other tier changes."""
+        cfg = tier["part_fill"]
+        span = round(float(cfg["gap_s"]) * sr)
+        divs = {int(d) for d in cfg.get("divisors", [1])}
+        floor = float(cfg.get("min_confidence", 0.0))
+        lattice = bool(cfg.get("lattice", True))
+        res = cfg.get("max_residual_ms")
+        res = None if res is None else float(res) * sr / 1000.0
+        limit = tier.get("max_divisor")
+        step = Fraction(1, limit) if limit else Fraction(0)
+        gap = round((tier.get("min_gap_ms") or 0) * sr / 1000.0)
+
+        def ok(s: Slot) -> bool:
+            if limit is not None and s.beat.denominator > limit:
+                return False
+            evs = [e for e in _tier_events(s, tier) if e["id"] not in gone.get(s.beat, ())]
+            if not evs:
+                return False
+            if any(not e.get("from_part") for e in evs):
+                return lattice
+            return s.beat.denominator in divs and any(
+                float(e["confidence"]) >= floor
+                and (res is None or abs(e["sample"] - s.sample) <= res)
+                for e in evs
+            )
+
+        have = {s.beat for s in kept}
+        rank = self._tier_rank(tier, phrases)
+        cands = [s for s in upper if s.beat not in have and ok(s)]
+        out = list(kept)
+        beats = sorted(have)
+        samples = sorted(s.sample for s in kept)
+        cover = sorted(
+            (s.sample, tm.grid_sample(held[s.beat]) if s.beat in held else s.sample) for s in kept
+        )
+        while cands:
+            best, reach = None, 0
+            for a_b in [*cover, (n, n)]:
+                a, b = reach, a_b[0]
+                reach = max(reach, a_b[1])
+                if b - a <= span or (best is not None and b - a <= best[0]):
+                    continue
+                inside = [
+                    s for s in cands if a < s.sample < b and _spaced(s, step, gap, beats, samples)
+                ]
+                if inside:
+                    best = (b - a, _middle(inside, a, b, rank))
+            if best is None:
+                break
+            s = best[1]
+            out.append(s)
+            cands.remove(s)
+            insort(beats, s.beat)
+            insort(samples, s.sample)
+            insort(cover, (s.sample, s.sample))
+        return sorted(out, key=lambda s: s.beat)
 
     # -- holds (hold_mode other than legacy) -------------------------------------------- #
 
@@ -1104,6 +1216,34 @@ class HeuristicSelector(SelectorBackend):
             "budgets": budgets,
             "phrases": rows,
         }
+
+
+def _middle(inside: list, a: int, b: int, rank) -> Slot:
+    """`part_fill`'s slot in the stretch (a, b): the best-ranked in its middle half, or with
+    none there the one nearest its middle (ties: the earlier)."""
+    mid, quarter = (a + b) / 2, (b - a) / 4
+    core = [s for s in inside if abs(s.sample - mid) <= quarter]
+    if core:
+        return max(core, key=lambda s: (rank(s), -s.sample))
+    return min(inside, key=lambda s: (abs(s.sample - mid), s.sample))
+
+
+def _spaced(s: Slot, step: Fraction, gap: int, beats: list, samples: list) -> bool:
+    """Whether `s` keeps `step` beats and `gap` samples from the sorted `beats` and `samples`
+    (heuristic_v1's spacing, as _greedy applies it)."""
+    if step:
+        i = bisect_left(beats, s.beat)
+        if i < len(beats) and beats[i] - s.beat < step:
+            return False
+        if i > 0 and s.beat - beats[i - 1] < step:
+            return False
+    if gap:
+        j = bisect_left(samples, s.sample)
+        if j < len(samples) and samples[j] - s.sample < gap:
+            return False
+        if j > 0 and s.sample - samples[j - 1] < gap:
+            return False
+    return True
 
 
 def _part_ok(slot: Slot, tier: dict) -> bool:
