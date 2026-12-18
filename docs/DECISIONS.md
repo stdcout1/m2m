@@ -1657,3 +1657,14 @@ Normal barely changes.
 **No fresh held-out set is left.** Pool B has now been read, so a further change to the charts
 needs new fresh songs to confirm it. The tags `cited/1e17fdd`, `cited/9d43364` and
 `cited/06fb340` keep the commits cited here, which the rebase left off main.
+
+**The beat level's doubled songs, reported** (2026-12-18; F.md, "The beat level's doubled
+songs"; not gated):
+- **The songs:** pool A's 3 doubled songs (2 BMS, 1 osu!), default against `level_off` at main.
+- **Timing:** every old beat keeps its time, and the lattice holds the same events.
+- **Easy and normal** gain 8th notes of the doubled beat, and normal roughly doubles: 123 → 254,
+  24 → 46, 89 → 170.
+- **Hard and expert** keep their notes in the dense song and nearly double in the two sparse
+  ones.
+
+This is the mechanism already seen on user song 1. Nothing changes.
