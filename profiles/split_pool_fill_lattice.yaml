@@ -1,0 +1,57 @@
+# `split` with easy and normal filling their long stretches from the tier above at lattice
+# positions only (split_v1 0.15.2 `mix_pool_fill`, heuristic_v1 1.7.0's `part_fill`; track C,
+# docs/tracks/C.md "Version 16"). split_pool_fill's fill (C32: after the holds, a tier whose
+# stretch without a note runs past `gap_s` seconds, easy 1.0, normal 0.75, takes one of the tier
+# above's positions there, the best-ranked in the stretch's middle half, at the tier's own
+# spacing), stricter: `parts: false`, no position only the parts offer (on pool A's BMS songs
+# they were most of the added notes that met no keysound), and `slot_residual_ms` 6, each
+# position with an event measured within 6 ms of its grid time. The tiers stay subsets of the
+# tier above; hard, expert and the parts' charts are split's note for note; no time is created
+# or moved. `min_confidence` and `max_residual_ms` stay split_pool_fill's; with `parts: false`
+# they choose nothing. Candidate for the default after its confirmatory run on pool B.
+# The selector block repeats split's: `extends` replaces a key.
+name: split_pool_fill_lattice
+extends: split
+description: split, easy and normal filling their long stretches without a note from the tier above, at lattice positions measured within 6 ms of their grid time.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    heuristic:
+      hold_mode: replace
+      hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+      hold_replace_tiers: [easy]
+      hold_drum_classes: [kick]
+      hold_absorb: {easy: true}
+      tiers:
+        - {tier: easy, level: 2, nps: 1.875, max_divisor: 2}
+        - {tier: normal, level: 4, nps: 3.75, max_divisor: 2}
+        - {tier: hard, level: 7, nps: 6.25, max_divisor: 4}
+        - {tier: expert, level: 9, nps: 7.5, max_divisor: null}
+    keys:
+      rule: pattern
+      chord_share: {easy: 0.17, normal: 0.32, hard: 0.43, expert: 0.45}
+      weights: {balance: 2.4, one_hand: 1.2}
+    onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
+    onset_gap_keep: {piano: confidence, guitar: confidence, vocals: first}
+    onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
+    mix_pool: parts
+    mix_pool_divisors: [1, 2]
+    mix_pool_offbeat_max: {bass: 0.1}
+    mix_pool_offbeat_tiers: [hard, expert]
+    mix_pool_gap_grid: true
+    mix_pool_tier_confidence: {easy: 0.9, normal: 0.8}
+    mix_pool_fill:
+      easy: {gap_s: 1.0, min_confidence: 0.65, max_residual_ms: 6, parts: false, slot_residual_ms: 6}
+      normal: {gap_s: 0.75, min_confidence: 0.65, max_residual_ms: 6, parts: false, slot_residual_ms: 6}
