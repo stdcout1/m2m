@@ -36,7 +36,9 @@ Status, 2026-12-16. Brief: `tracks/F-fresh-sets.md`. Sources and terms:
     `tempo.beat_this` 0.5.0), finished 2026-12-17 at 19:30 UTC. Pool A is also the
     confirmatory set for track C's easy and normal fix (DECISIONS `983a5bb`): nobody scores or
     reads its charts before C's run, the 3 doubled songs included.
-    **Pool B waits** until a chart decision needs it (the coordinator, 2026-12-16).
+  - the full runs of pool B: **running** since 2026-12-18 at 00:01 UTC, at main (`b214313`),
+    in their own roots `work_b_{sm,bms,osu}`. Pool B is the confirmatory set for track C's
+    stricter easy and normal fill: nobody scores or reads its charts. Status below.
 - **Derived data:** about 5.7 GiB beyond the separations, under the 10 GB limit.
 
 ## Per set
@@ -186,7 +188,7 @@ files.
   - The chain ran from 2026-12-16 23:52 UTC (`POOLS=A REDO=1`, a fresh detached worktree at
     `2b266c4`): StepMania until 02:41, BMS until 10:48, osu! until 19:29, each rc 0. The 21
     StepMania songs from 0.4.0 were redone at 0.5.0 with their separations reused.
-  - No process is left, and `.worktrees/track-f-runs` is removed. Pool B waits.
+  - No process is left, and `.worktrees/track-f-runs` is removed.
 - **The full runs** (`v3_layered`, as H's), into `shared/cache/track_f/work_{sm,bms,osu}/`:
   paused from 22:28 to 23:52 UTC on 2026-12-16 (the coordinator: they slowed track A's
   benches through the heavy lock). The pause:
@@ -235,8 +237,24 @@ files.
     `git worktree remove .worktrees/track-f-runs`.
   - To pause again cleanly: stop `chain_f.sh` first, then stop its `run_items.py` in the 30 s
     pause after a row is written (`runs.jsonl` gains a line, and the runner has no child).
-- **Pool B still waits** until a chart decision needs it. The same command with `POOLS=B` and
-  no `REDO` runs it (it has no work dir yet).
+- **Pool B's full runs** (`v3_layered`), started 2026-12-18 at 00:01 UTC (the coordinator: the
+  confirmatory set for track C's stricter easy and normal fill).
+  - At main `b214313`, not pool A's commit: main moved since pool A (the chart format is 1.0,
+    and the lattice, structure and select keys changed).
+  - **Own work roots**, `shared/cache/track_f/work_b_{sm,bms,osu}/` (`chain_f.sh`'s new
+    `WORK`). `scorecard.py` without `--pool` scores every held-out item in a root, so with
+    shared roots a scorecard of pool A that forgot `--pool A` would open pool B. The pools
+    share no separation, so nothing is lost.
+  - The command (bash, from the main checkout's root):
+
+    ```sh
+    git worktree add --detach .worktrees/track-f-runs main && (cd .worktrees/track-f-runs && scripts/worktree_setup.sh) && (RUNNER=$PWD/.worktrees/track-f-runs POOLS=B WORK=work_b setsid nohup bash shared/cache/track_f/chain_f.sh >> shared/cache/track_f/logs/chain_f.log 2>&1 < /dev/null &)
+    ```
+
+    It resumes the same way after an interruption: songs already ok are skipped.
+  - **Status, 2026-12-18 00:19 UTC:** the first 2 StepMania songs are ok and clean (8 stages
+    each, every output matching its manifest hash, stamped `b214313` / `v3_layered`, not
+    dirty), at about 8.5 minutes a song: about 26 hours for the 186.
 - **For the `level_off` report:** run `level_off` in a copy (`cp -al` of `work_<set>` to a
   new root), never in `work_<set>`. Both profiles use the stage dir `20_tempo/beat_this`, so
   a `level_off` run there would replace the default's tempo stage and every stage after it.
@@ -245,8 +263,8 @@ files.
 
 Decided (the coordinator, 2026-12-16):
 1. **LostPuppet stays out** (above): the pools are fixed.
-2. **The chain stops after pool A's full runs.** Pool B waits for a chart decision; the
-   command above, with `POOLS=B`, runs it.
+2. **The chain stops after pool A's full runs.** Pool B waited for a chart decision; it
+   started on 2026-12-18 as the confirmatory set for track C's stricter easy and normal fill.
 3. **`Pipeline(until="tempo")` is accepted** (opt-in; default runs unchanged).
 4. **Pool A's full runs were paused** until track A's benches were done, and resumed when the
    coordinator said (2026-12-16, 23:52 UTC). Track O's confirmatory run passed on the tempo-only runs; the full
