@@ -40,6 +40,9 @@ Status, 2026-12-16. Brief: `tracks/F-fresh-sets.md`. Sources and terms:
     2026-12-18 at 21:19 UTC, in their own roots `work_b_{sm,bms,osu}`. Pool B is the
     confirmatory set for track C's stricter easy and normal fill: nobody scores or reads its
     charts before C's rule. Counts below.
+- **The beat level's doubled songs** (pool A, 3 songs): the default against `level_off`, at
+  main, in copies. Easy and normal gain 8th notes in all 3. Hard and expert change only in
+  the two sparse songs. Section below.
 - **Derived data:** about 5.7 GiB beyond the separations, under the 10 GB limit.
 
 ## Per set
@@ -278,6 +281,101 @@ files.
 - **For the `level_off` report:** run `level_off` in a copy (`cp -al` of `work_<set>` to a
   new root), never in `work_<set>`. Both profiles use the stage dir `20_tempo/beat_this`, so
   a `level_off` run there would replace the default's tempo stage and every stage after it.
+
+## The beat level's doubled songs (pool A): the default against `level_off`
+
+DECISIONS ("the beat level goes into the default") left this "reported later, not gated". Pool A's
+charts were opened for it only after track C's confirmatory run on pool A (DECISIONS,
+2026-12-17).
+
+- **The songs:** the 3 that the rule doubles in pool A, found from each full run's tempo stage
+  (`level.factor` 2): 2 BMS (G2R2018) and 1 osu!mania 4K; no StepMania song. That agrees with
+  O.md's table.
+- **The runs:**
+  - Both at main `5d3925a`, from a clean runner worktree (removed after): `default` (after)
+    and `level_off` (before; the default with `level_rule: off`).
+  - Each in its own `cp -al` copy of the 3 work dirs:
+    `shared/cache/track_f/doubled/{default,level_off}_{bms,osu}/`.
+  - Only the separation (`10_stems`) stays hard-linked. Every other file got its own copy
+    first, because `jsonio.write_jsonl` rewrites a file in place and would reach the original
+    through a link.
+  - All 6 runs are ok, stamped `5d3925a` (not dirty), and each reused the separation. Under the
+    default, the tempo and event stages also came from pool A's cache (same keys).
+  - No separation ran, so the heavy lock was never needed; 11 GB of memory was available.
+  - The originals are untouched: their 127 files keep their sha256 and mtime.
+- **The tempo map:** factor 2 under the default, 1 under `level_off`. Every old beat keeps its
+  time. For events on the grid in both, the new beat is:
+  - twice the old one: BMS 1, 803 of 804;
+  - or twice the old one plus 4: BMS 2, 352 of 356, and osu!, 250 of 250. The doubled map's
+    beat 0 sits 4 new beats earlier.
+
+  A whole-beat shift leaves every grid level as it was; 5 events moved by 1/24 of a beat. BMS
+  display BPM: 80 → 160 (BMS 1) and 69.8–72 → 139.6–144 (BMS 2).
+- **The lattice:** the same events at the same samples in all 3 songs. On the grid: unchanged
+  for both BMS songs; osu! 637 → 653.
+- **The tables, before (`level_off`) → after (`default`):**
+  - Grid positions are in the doubled level's beats for both. "Triplet" is a denominator of 3
+    or 6, "finer" is 1/8 of a beat or finer, and "off-grid" is measured time.
+  - "Kept" is how many of the old notes still sit at the same time; their lanes may differ.
+  - Notes per second are over the audio's length.
+  - osu! is aggregated: 1 song, with no id, title or BPM.
+
+**BMS 1** (`448b5959838a`, 80 → 160 BPM)
+
+| chart | notes | notes/s | holds | kept | beat / 8th / 16th / triplet / finer / off-grid |
+|---|---|---|---|---|---|
+| easy | 117 → 133 | 1.95 → 2.22 | 0 → 0 | 100 | 117/0/0/0/0/0 → 103/30/0/0/0/0 |
+| normal | 123 → 254 | 2.05 → 4.23 | 0 → 0 | 120 | 123/0/0/0/0/0 → 120/134/0/0/0/0 |
+| hard | 271 → 292 | 4.52 → 4.87 | 0 → 0 | 261 | 126/141/0/4/0/0 → 123/134/29/6/0/0 |
+| expert | 322 → 322 | 5.37 → 5.37 | 0 → 0 | 322 | 124/140/29/20/9/0 → 124/140/29/20/9/0 |
+| drums.easy | 89 → 90 | 1.48 → 1.50 | 0 → 0 | 74 | 89/0/0/0/0/0 → 74/16/0/0/0/0 |
+| drums.normal | 123 → 176 | 2.05 → 2.93 | 0 → 0 | 120 | 123/0/0/0/0/0 → 120/56/0/0/0/0 |
+| drums.hard | 246 → 249 | 4.10 → 4.15 | 0 → 0 | 224 | 126/116/0/4/0/0 → 124/96/23/6/0/0 |
+| drums.expert | 326 → 326 | 5.43 → 5.43 | 0 → 0 | 325 | 126/140/31/20/9/0 → 126/140/31/20/9/0 |
+
+**BMS 2** (`554af7a330e6`, 69.8–72 → 139.6–144 BPM)
+
+| chart | notes | notes/s | holds | kept | beat / 8th / 16th / triplet / finer / off-grid |
+|---|---|---|---|---|---|
+| easy | 13 → 24 | 0.22 → 0.40 | 0 → 0 | 13 | 13/0/0/0/0/0 → 13/11/0/0/0/0 |
+| normal | 24 → 46 | 0.40 → 0.77 | 0 → 0 | 24 | 24/0/0/0/0/0 → 24/22/0/0/0/0 |
+| hard | 48 → 83 | 0.80 → 1.38 | 0 → 0 | 45 | 42/5/0/1/0/0 → 42/40/0/1/0/0 |
+| expert | 49 → 84 | 0.82 → 1.40 | 0 → 0 | 46 | 42/5/0/1/1/0 → 42/40/0/1/1/0 |
+| piano.easy | 42 → 58 | 0.70 → 0.97 | 0 → 3 | 33 | 35/0/0/0/0/7 → 27/22/0/0/0/9 |
+| piano.normal | 60 → 104 | 1.00 → 1.73 | 0 → 3 | 54 | 47/0/0/0/0/13 → 42/41/0/0/0/21 |
+| piano.hard | 113 → 189 | 1.88 → 3.15 | 2 → 8 | 102 | 48/45/0/2/0/18 → 45/42/55/3/0/44 |
+| piano.expert | 322 → 326 | 5.37 → 5.43 | 2 → 8 | 294 | 52/49/79/13/65/64 → 53/50/77/10/67/69 |
+
+**osu!mania 4K** (1 song, aggregated)
+
+| chart | notes | notes/s | holds | kept | beat / 8th / 16th / triplet / finer / off-grid |
+|---|---|---|---|---|---|
+| easy | 69 → 112 | 1.15 → 1.87 | 0 → 0 | 65 | 69/0/0/0/0/0 → 65/47/0/0/0/0 |
+| normal | 89 → 170 | 1.48 → 2.83 | 0 → 0 | 89 | 89/0/0/0/0/0 → 89/81/0/0/0/0 |
+| hard | 107 → 211 | 1.78 → 3.52 | 0 → 0 | 107 | 107/0/0/0/0/0 → 107/104/0/0/0/0 |
+| expert | 107 → 211 | 1.78 → 3.52 | 0 → 0 | 107 | 107/0/0/0/0/0 → 107/104/0/0/0/0 |
+| piano.easy | 57 → 50 | 0.95 → 0.83 | 1 → 15 | 38 | 57/0/0/0/0/0 → 44/6/0/0/0/0 |
+| piano.normal | 150 → 176 | 2.50 → 2.93 | 0 → 8 | 109 | 149/0/0/0/0/1 → 121/55/0/0/0/0 |
+| piano.hard | 272 → 268 | 4.53 → 4.47 | 3 → 16 | 232 | 164/107/0/0/0/1 → 160/104/2/0/0/2 |
+| piano.expert | 445 → 445 | 7.42 → 7.42 | 0 → 9 | 422 | 227/200/5/4/1/8 → 230/197/5/4/4/5 |
+
+**What moves:**
+- **Easy and normal gain notes in all 3 songs,** and normal nearly doubles (123 → 254,
+  24 → 46, 89 → 170). Almost every old note keeps its time (normal: 120 of 123, 24 of 24,
+  89 of 89). The new notes are 8ths of the doubled beat, which were 16ths at the tracker's
+  level. This is O's mechanism for user song 1: a tier's density targets fill 8th notes.
+- **Hard and expert depend on the song:**
+  - BMS 1, the dense one, barely changes: expert keeps the same notes, and drums.expert
+    moves one.
+  - In the two sparse songs, the whole-song hard and expert nearly double (BMS 2: 48 → 83
+    and 49 → 84; osu!: 107 → 211). At the tracker's level they held only beats of the
+    doubled grid.
+- **Holds:** the whole-song and drum charts have none either way, unlike user song 1, where
+  every tier gained holds. The piano charts gain a few: BMS 2, 4 → 22 over its four tiers;
+  osu!, 4 → 48.
+- **Lanes change with the density:** most notes keep their time, but many change lane.
+- The comparison script (`compare.py`, counts only) is kept in the session scratchpad. The
+  copies stay in `shared/cache/track_f/doubled/` (69 MiB, the separation shared).
 
 ## For the coordinator
 
