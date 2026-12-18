@@ -1583,3 +1583,46 @@ run at `434e448`, which differs only in C.md; rebased as `eb72f1b`).
 - The 4 existing `split-provenance-*` tags.
 
 From now on, the coordinator pushes `main` after each merge whose check.sh passes.
+
+## Version 2: the stricter fill's confirmatory rule, fixed before pool B is opened (2026-12-17)
+
+Track C's candidate is `split_pool_fill_lattice` (C.md, version 16; split_v1 0.15.2,
+heuristic_v1 1.7.0; frozen at `1e17fdd`).
+- **What it does:** `split_pool_fill` with `parts: false` and `slot_residual_ms: 6`. Easy and
+  normal fill their long loud stretches only at lattice positions (drums, in practice) that the
+  tier above holds, with an event measured within 6 ms of the grid.
+- **Where the first fill lost:** on pool A, the misses came from positions only the parts offer:
+  29 of the 30 far misses, often vocal onsets inside long background samples.
+- **On train, `seen_once` and pool A:**
+  - BMS easy and normal precision at 10 ms: −0.0001 to +0.0003 (lower bounds −0.0009 or above);
+  - no gate lost;
+  - hard, expert and every part chart note for note the default's on all 437 songs;
+  - osu!'s musicality headline: +0.033, +0.007 and +0.034 (the first fill: +0.045);
+  - easy's longest loud gap: −0.08 to −0.40 s. Normal barely fills.
+- **The clips:** its added notes are a subset of the approved fill's in clips 1 to 3. Clip 2 is
+  unchanged. Clips 1 and 3 gain nothing, because their added notes were parts-only. So no new
+  clips are needed.
+
+**The rule, as track C proposed it:**
+- **Data:** pool B (BMS 69, osu! 77, StepMania 40), from track F's full runs in `work_b_*`;
+  replays only.
+- **Tools:** track H's scorecard with `--split heldout --pool B --spec
+  shared/results/C/search_specs/c33_candidate.json --no-parts --families
+  timing,closeness,difficulty,playability,musicality`, then `search_table.py confirm --margins
+  scripts/track_h/margins_h13.json`.
+- **Nothing is tuned after pool B is opened.**
+
+**Pass if all of these hold:**
+1. **Identity, read first:** hard, expert and every part chart equal the default's on every pool
+   B song.
+2. **H13's six gates,** with their margins unchanged, on every set.
+3. **Stray notes:** BMS precision at 10 ms, easy and normal each, has its point estimate at or
+   above −0.001 and its paired lower bound at or above −0.003. The first fill fails both on
+   pool A.
+4. **The gain:** osu!'s musicality headline has its lower bound above 0. BMS and StepMania lose
+   nothing (lower bound at or above −0.005).
+5. **Reported, not gated:** the ladder, the difficulty headline, `coverage_gap_s` per tier, and
+   precision at 5, 20 and 50 ms.
+
+If it passes, `split_pool_fill_lattice`'s settings go into `split`. If it fails, it goes back to
+the human. Pool B is the last fresh set.
