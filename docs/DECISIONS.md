@@ -1566,3 +1566,20 @@ run at `434e448`, which differs only in C.md; rebased as `eb72f1b`).
   - It tunes on train, `seen_once` and pool A, which has now been read once.
   - Its confirmatory rule is fixed before **pool B**, the last fresh set, is opened. Pool B is
     the next chart decision, and its full runs come first (track F).
+
+## Published (2026-12-17)
+
+`main` was pushed to https://github.com/stdcout1/m2m.git at `f964821`, after these checks:
+- **check.sh:** rc 0, 912 passed.
+- **Audit of the tree and the whole history:** no audio, chart, archive or weight file, no
+  secret, and no osu! map content.
+- **Names:** no user song is named in a tracked file.
+- **Addresses:** the only one left is ppy's, which the MIT notice in
+  `scorecard/difficulty.py` requires.
+
+**Tags pushed:**
+- **111 `cited/<id>` tags** keep the commits these docs cite, which rebases left off `main`.
+  Their contents were audited the same way.
+- The 4 existing `split-provenance-*` tags.
+
+From now on, the coordinator pushes `main` after each merge whose check.sh passes.
