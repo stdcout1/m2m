@@ -83,6 +83,20 @@
 #   docs/DECISIONS.md, 2026-12-13). split_pool_bass_beats keeps the pool of 2026-12-12 (the bass
 #   on beats, no floors), split_lattice_pool the pool of before, split_mix_parts is win_mix;
 #   split_pool_sparse, which this was, is gone.
+# - easy and normal's long stretches: since 2026-12-18 (C33; docs/tracks/C.md "Version 16"),
+#   after the holds, a whole-song tier whose stretch without a note runs past 1.0 s (easy) or
+#   0.75 s (normal) takes one of the tier above's positions there, the best-ranked in the
+#   stretch's middle half (split_v1 rule 7, `mix_pool_fill`; heuristic_v1's `part_fill`), only a
+#   lattice position (`parts: false`, the drums in practice) with an event measured within 6 ms
+#   of its grid time (`slot_residual_ms`). The tiers stay subsets of the tier above; hard,
+#   expert and the parts' charts are unchanged; no time is created or moved. `min_confidence`
+#   and `max_residual_ms` choose nothing with `parts: false`. Its confirmatory run on fresh
+#   held-out songs (pool B) passed the rule fixed before (docs/DECISIONS.md, 2026-12-17): no
+#   gate lost, BMS keysound precision in easy and normal within 0.001 of before, osu!'s
+#   musicality headline +0.024 [+0.017, +0.032]. In the human's approved clips (C32's) its added
+#   notes are a subset of the first fill's. split_no_fill keeps the charts of before,
+#   split_pool_fill C32's first fill (positions only the parts offer too);
+#   split_pool_fill_lattice, which this was, is gone.
 # History: split_bp_only (split_v1 0.6.1, Basic Pitch bass) until 2026-12-09; then split_bass808,
 # whose vocals (bp_attack's SuperFlux pairing) stay selectable as split_vocal_fluxpair.
 # 2026-12-11: the bass's late window (track B; split_bass_offgrid, every bass event off the grid,
@@ -156,6 +170,9 @@ select:
     mix_pool_offbeat_tiers: [hard, expert]
     mix_pool_gap_grid: true
     mix_pool_tier_confidence: {easy: 0.9, normal: 0.8}
+    mix_pool_fill:
+      easy: {gap_s: 1.0, min_confidence: 0.65, max_residual_ms: 6, parts: false, slot_residual_ms: 6}
+      normal: {gap_s: 0.75, min_confidence: 0.65, max_residual_ms: 6, parts: false, slot_residual_ms: 6}
 sync_convention:
   per_instrument:
     vocals:

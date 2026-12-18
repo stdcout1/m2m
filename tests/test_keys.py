@@ -382,7 +382,8 @@ def test_profiles_the_default_is_pattern():
         **{
             k: v
             for k, v in params.items()
-            if k not in ("heuristic", "mix_pool", "mix_pool_divisors") and k not in POOL_TRIM
+            if k not in ("heuristic", "mix_pool", "mix_pool_divisors", "mix_pool_fill")
+            and k not in POOL_TRIM
         },
         "keys": {"rule": "pattern"},
     }

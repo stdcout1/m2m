@@ -176,9 +176,9 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
 
   The decision goes back to the human. Section "Version 15", "Pool A: the confirmatory run".
 - **Version 16 (C33, 2026-12-17):** a stricter fill, `split_pool_fill_lattice` (split_v1
-  0.15.2, heuristic_v1 1.7.0, `1e17fdd`), not the default. It fills easy and normal's long
-  stretches only at lattice (drum) positions, each with an event within 6 ms of its grid time.
-  Pool A's losses came from positions only the parts offered.
+  0.15.2, heuristic_v1 1.7.0, `1e17fdd`), in the default since 2026-12-18. It fills easy and
+  normal's long stretches only at lattice (drum) positions, each with an event within 6 ms of
+  its grid time. Pool A's losses came from positions only the parts offered.
 
   On train, seen_once and pool A:
   - BMS keysound precision at 10 ms is within 0.0003 of the default in easy and normal;
@@ -198,7 +198,9 @@ Branch `track-c-selection-and-e2e`. Brief: `tracks/C-selection-and-e2e.md`.
     +0.0000];
   - osu!'s musicality headline: +0.024 [+0.017, +0.032].
 
-  So its settings go into `split`. Section "Version 16", "Pool B: the confirmatory run".
+  So `split`, and so the default, takes its settings (2026-12-18). The default's charts change
+  only in easy and normal, as screened, on all 623 songs, and `split_no_fill` keeps the charts
+  of before. Section "Version 16", "Pool B: the confirmatory run" and "Into the default".
 - **The human's song** is charted at 150 BPM (the human's answer) with `bars_selfsim` 0.4.1.
   Easy and normal hit their densities, hard and expert are short of eligible material, and
   only 59% of the 150 BPM bar lines carry an eligible event: the kick marks every other one.
@@ -215,7 +217,8 @@ treated like seen_once here. Pool B was not read.
 
 **Candidate: `split_pool_fill_lattice`** (split_v1 0.15.2, heuristic_v1 1.7.0, `1e17fdd`).
 **Pool B's confirmatory run passes** on every condition (section "Pool B: the confirmatory
-run"), so its settings go into `split`. It is `split_pool_fill` with two more settings:
+run"), so since 2026-12-18 its settings are in `split`, the default (section "Into the
+default"). It is `split_pool_fill` with two more settings:
 - `parts: false`: the fill takes only positions that hold a lattice event, the drums in
   practice. A position that only the parts offer never joins.
 - `slot_residual_ms: 6`: one of the position's events must be measured within 6 ms of its grid
@@ -329,6 +332,59 @@ and 50 stay. In normal, none loses and 5 gain.
 pool A (+0.024 against +0.033 and +0.034), and larger than on seen_once (+0.007). Easy's
 longest loud gap falls by 0.17 to 0.27 s, as on the tuning groups (0.08 to 0.40 s). Nothing was
 tuned after pool B was opened.
+
+### Into the default (2026-12-18)
+
+As DECISIONS' rule says for a pass, `split`, and so the default, takes the candidate's settings.
+There is no code change: split_v1 0.15.2 and heuristic_v1 1.7.0 are already in main's code,
+and the change is in the profiles alone.
+- **`split`** takes `mix_pool_fill` with the candidate's block. The block reads `easy:
+  {gap_s: 1.0, ..., parts: false, slot_residual_ms: 6}` and `normal: {gap_s: 0.75, ...}`.
+- **`split_no_fill`** (BENCHMARK.md rule 4) is `split` without it: the charts of 2026-12-13 to
+  2026-12-18.
+- **The profiles that repeat `split`'s block and track its pool** take the fill too. There are 16
+  of them: `split_late_floor_off`, `split_ridden_taps`, `split_one_lane`,
+  `split_keys_contour`, `split_keys_piece_melody`, `split_mix_parts16`, `split_mix_floor03`,
+  `split_no_onset_gap` and the eight `split_onset_gap*` profiles. Each stays `split` with its
+  own one change.
+- **The profiles that keep an older pool** take neither the trim nor the fill:
+  `split_mix_parts`, `split_pool_bass_beats`, `split_lattice_pool` and `split_keys_v7`.
+- **`split_pool_fill`** keeps C32's first fill, positions only the parts offer included.
+- **`split_pool_fill_lattice`** is gone: it is `split` now.
+
+The tests pin all this, in `tests/test_mix_pool.py`, `test_split.py`, `test_keys.py`,
+`test_derive.py` and `test_onset_gap.py`. The comments in `split.yaml`, `default.yaml`,
+`split_pool_fill.yaml` and `handoff.md` say it.
+
+**Rebased onto main** (`caa7273`) with no conflict. Main had gained docs only (F.md, DECISIONS).
+The commits got new names, and their code is the same (`git diff 1e17fdd 02db5fd -- src
+profiles tests scripts spec` is empty):
+
+| before the rebase | after |
+|---|---|
+| `1e17fdd` (the candidate, frozen; DECISIONS `6dc5ba2` names it) | `02db5fd` |
+| `9d43364` (pool B's scorecards are stamped with it) | `3488a39` |
+| `06fb340` (the verdict) | `03cb423` |
+
+**The default's charts change only in easy and normal, as screened.** I took chart hashes before
+the change, at the frozen code, and after it, on main's code (scratch `c33b/snap.py`,
+`c33b/cmp.py`). They cover all 623 songs (train, seen_once, pool A, pool B) and 10,928 charts per
+profile: whole-song tiers and every part and piece chart.
+
+| group | songs | charts | new default = the screened candidate | `split_no_fill` = the old default | default changed outside whole-song easy and normal | easy changed | normal changed |
+|---|---|---|---|---|---|---|---|
+| train | 144 | 2,532 | 144 | 144 | 0 | 107 | 27 |
+| seen_once | 105 | 1,848 | 105 | 105 | 0 | 83 | 28 |
+| pool A | 188 | 3,212 | 188 | 188 | 0 | 133 | 44 |
+| pool B | 186 | 3,336 | 186 | 186 | 0 | 147 | 47 |
+| all | 623 | 10,928 | 623 | 623 | 0 | 470 | 146 |
+
+The new default gives every chart the candidate gave when screened and scored, on every song. A
+song's easy or normal chart counts as changed if any note differs, lanes included, so these
+counts can exceed those of songs that gain notes.
+
+**Clips 5 to 7** (C30's) replay sample for sample as approved under the new default (scratch
+`c33b/clips57_b.py`): positions, keys and chords, and the clicks-only files.
 
 ### Where pool A lost (the old fill)
 
@@ -610,8 +666,8 @@ comparison per event of a position that would otherwise qualify. Memory is uncha
 
 ### Open
 
-- **Pool B decides.** The candidate passes the proposed rule on train, seen_once and pool A.
-  Pool B is the last fresh set.
+- **Pool B is read now.** It was the last fresh set; another change to the charts needs a new
+  one to confirm it.
 - **Drum positions whose keysounds are off** pass the residual check. One pool A song loses
   0.027 in easy through them. No measured quantity in the lattice tells them apart; telling
   them apart would need the keysound's own attack, which only the BMS charts have.

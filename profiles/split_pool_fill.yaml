@@ -7,8 +7,10 @@
 # at `min_confidence` 0.65 and measured within `max_residual_ms` 6 of its grid time: on track
 # H's BMS songs such onsets met a keysound within 10 ms 0.88 (seen_once) to 0.97 (train) of the
 # time. The tiers stay subsets of the tier above; hard, expert and the parts' charts are
-# split's note for note; no time is created or moved. Candidate for the default after its
-# confirmatory run on pool A (the coordinator's merge).
+# split's note for note; no time is created or moved. Its confirmatory run on pool A failed
+# (BMS easy's keysound precision; docs/tracks/C.md "Version 15"); since 2026-12-18 `split` fills
+# at lattice positions only, each within 6 ms of its grid time (C33, "Version 16"), and this
+# keeps C32's first fill, positions only the parts offer included.
 # The selector block repeats split's: `extends` replaces a key.
 name: split_pool_fill
 extends: split

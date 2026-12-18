@@ -43,3 +43,6 @@ select:
     mix_pool_offbeat_tiers: [hard, expert]
     mix_pool_gap_grid: true
     mix_pool_tier_confidence: {easy: 0.9, normal: 0.8}
+    mix_pool_fill:
+      easy: {gap_s: 1.0, min_confidence: 0.65, max_residual_ms: 6, parts: false, slot_residual_ms: 6}
+      normal: {gap_s: 0.75, min_confidence: 0.65, max_residual_ms: 6, parts: false, slot_residual_ms: 6}

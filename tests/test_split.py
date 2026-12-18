@@ -44,6 +44,18 @@ POOL_TRIM = {  # since C30 part 2 (split_pool_sparse, docs/tracks/C.md "Version 
     "mix_pool_gap_grid": True,
     "mix_pool_tier_confidence": {"easy": 0.9, "normal": 0.8},
 }
+# since C33 (2026-12-18; docs/tracks/C.md "Version 16"): easy and normal fill their long
+# stretches from the tier above, at lattice positions within 6 ms of their grid time
+POOL_FILL = {
+    t: {
+        "gap_s": g,
+        "min_confidence": 0.65,
+        "max_residual_ms": 6,
+        "parts": False,
+        "slot_residual_ms": 6,
+    }
+    for t, g in (("easy", 1.0), ("normal", 0.75))
+}
 WINNER_KEYS = {
     "rule": "pattern",
     "chord_share": {"easy": 0.17, "normal": 0.32, "hard": 0.43, "expert": 0.45},
@@ -606,6 +618,9 @@ def test_split_profile_is_bp_only_with_bass_808s():
     assert params.pop("mix_pool") == "parts"
     assert params.pop("mix_pool_divisors") == POOL_DIVISORS
     assert {k: params.pop(k) for k in POOL_TRIM} == POOL_TRIM
+    # Since 2026-12-18 easy and normal fill their long stretches at lattice positions (C33);
+    # split_no_fill keeps the charts of before.
+    assert params.pop("mix_pool_fill") == POOL_FILL
     assert params == b808.select.params and split.select.backend == b808.select.backend
     before = load_profile("split_late_floor_off")
     assert before.select.params == {
@@ -619,6 +634,7 @@ def test_split_profile_is_bp_only_with_bass_808s():
         "mix_pool": "parts",
         "mix_pool_divisors": POOL_DIVISORS,
         **POOL_TRIM,
+        "mix_pool_fill": POOL_FILL,
         "instrument_holds": {"drums": drums},
     }
     taps = load_profile("split_ridden_taps")
@@ -1064,6 +1080,7 @@ def test_split_hold_candidates_keep_splits_settings(name):
         "mix_pool",
         "mix_pool_divisors",
         *POOL_TRIM,
+        "mix_pool_fill",
     )
     rest = {k: v for k, v in cand["params"].items() if k not in holds}
     assert rest == {k: v for k, v in base["params"].items() if k not in holds}

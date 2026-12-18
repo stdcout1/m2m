@@ -308,7 +308,7 @@ KEPT_IN_STEP = (
     "split_mix_floor03",
     "split_pool_bass_beats",
     "split_pool_fill",
-    "split_pool_fill_lattice",
+    "split_no_fill",
     "split_keys_v7",
 )
 

@@ -482,11 +482,14 @@ def test_mix_pool_is_lattice_or_parts(tmp_path):
         _run(tmp_path, "bad", mix_pool="stems")
 
 
+# split's trim (C30 part 2, 2026-12-13) and its fill (C33, 2026-12-18): the profiles keeping an
+# older pool take neither
 TRIM = (
     "mix_pool_offbeat_max",
     "mix_pool_offbeat_tiers",
     "mix_pool_gap_grid",
     "mix_pool_tier_confidence",
+    "mix_pool_fill",
 )
 
 
@@ -511,32 +514,40 @@ def _untrimmed(s: dict) -> dict:
             },
             True,
         ),
-        (
-            "split_pool_fill_lattice",
-            {
-                "mix_pool_fill": {
-                    t: {
-                        "gap_s": g,
-                        "min_confidence": 0.65,
-                        "max_residual_ms": 6,
-                        "parts": False,
-                        "slot_residual_ms": 6,
-                    }
-                    for t, g in (("easy", 1.0), ("normal", 0.75))
-                }
-            },
-            True,
-        ),
     ],
 )
 def test_the_pool_profiles_are_split_with_their_option(name, over, trimmed):
-    """Each pool profile is split with its option, over split's trim (C30 part 2) or without it:
-    split_mix_parts is track H's `win_mix`, split_pool_bass_beats the pool of 2026-12-12,
-    split_pool_fill C32's candidate (easy and normal fill their long stretches),
-    split_pool_fill_lattice C33's (the same at lattice positions only, each near its grid)."""
+    """Each pool profile is split with its option, over split's trim (C30 part 2) and fill (C33)
+    or without them: split_mix_parts is track H's `win_mix`, split_pool_bass_beats the pool of
+    2026-12-12, split_pool_fill C32's first fill (easy and normal fill their long stretches,
+    from positions only the parts offer too)."""
     s = load_profile("split").select.params
     assert "mix_heuristic" not in s
     assert load_profile(name).select.params == {**(s if trimmed else _untrimmed(s)), **over}
+
+
+def test_split_fills_easy_and_normal_at_lattice_positions():
+    """Since 2026-12-18 split, and so the default, fills easy and normal's long stretches from
+    the tier above at lattice positions measured within 6 ms of their grid time (C33,
+    docs/tracks/C.md "Version 16"; its confirmatory run on pool B passed the rule fixed in
+    docs/DECISIONS.md). split_no_fill keeps the charts of before; split_pool_fill_lattice,
+    which this was, is gone."""
+    s = load_profile("split").select.params
+    assert s["mix_pool_fill"] == {
+        t: {
+            "gap_s": g,
+            "min_confidence": 0.65,
+            "max_residual_ms": 6,
+            "parts": False,
+            "slot_residual_ms": 6,
+        }
+        for t, g in (("easy", 1.0), ("normal", 0.75))
+    }
+    assert load_profile("default").select.params["mix_pool_fill"] == s["mix_pool_fill"]
+    before = load_profile("split_no_fill").select.params
+    assert before == {k: v for k, v in s.items() if k != "mix_pool_fill"}
+    with pytest.raises(FileNotFoundError):
+        load_profile("split_pool_fill_lattice")
 
 
 def test_the_default_pool_takes_the_parts():

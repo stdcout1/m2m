@@ -329,6 +329,7 @@ def test_v3_profiles_repeat_splits_settings():
                 "mix_pool",
                 "mix_pool_divisors",
                 *POOL_TRIM,
+                "mix_pool_fill",
             )
             if k not in later and not k.startswith("onset_gap"):
                 assert cand[k] == v, (rule, k)
