@@ -43,8 +43,9 @@ chooses among lattice events; it never creates or moves a time (CLAUDE.md, invar
    holds (7), the tier above's slots in its stretches without a note longer than `gap_s`
    seconds, longest stretch first, the best-ranked slot of the stretch's middle half (1.6.1);
    a slot of `from_part` events alone only on the grid levels `divisors` and at
-   `min_confidence`, under the tier's `part_min_confidence`. The holds are planned before it,
-   so the other tiers do not change.
+   `min_confidence`, under the tier's `part_min_confidence`; with `parts: false` (1.7.0) no
+   such slot, and with `slot_residual_ms` (1.7.0) only slots with an event measured that close
+   to their grid time. The holds are planned before it, so the other tiers do not change.
 6. Repeats: sections of one `repeat_cluster` with the same bar count and length (track R:
    copy bar k to bar k only then) whose slots line up (Jaccard of (position, stem, class) at
    least `repeat_min_jaccard`) share one layer per phrase and one score per section-relative
@@ -214,6 +215,9 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
+        # 1.7.0: `part_fill`'s `parts` and `slot_residual_ms` (the fill may take lattice
+        #        positions only, each measured near its grid time; the same charts without
+        #        them);
         # 1.6.1: `part_fill` takes a stretch's best-ranked slot in its middle half (1.6.0 took
         #        its best-ranked slot anywhere, and could walk along one end of it);
         # 1.6.0: a tier's `part_fill` (the tier above's slots in the tier's long stretches,
@@ -230,7 +234,7 @@ class HeuristicSelector(SelectorBackend):
         # 1.3.1: hold_absorb on drum holds only (the same charts without it);
         # 1.3.0: hold_density_floor, hold_absorb, hold_refill, per-tier hold_budget (the same
         # charts without them)
-        version="1.6.1",
+        version="1.7.0",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -749,7 +753,10 @@ class HeuristicSelector(SelectorBackend):
         beats only) with one of them at least `min_confidence` confident, below the tier's
         `part_min_confidence`, and with `max_residual_ms` measured at most that far from its
         grid time; any other slot as the tier's own rules take it (with `lattice: false`,
-        none: the fill takes positions only the parts offer). The tier's
+        none: the fill takes positions only the parts offer). With `parts: false` (1.7.0) no
+        slot of `from_part` events alone qualifies: the fill takes lattice positions only. With
+        `slot_residual_ms` (1.7.0) every slot needs one of its events measured at most that far
+        from its grid time, the time the whole-song tiers are judged at. The tier's
         spacing holds. Every slot is the tier above's, so the tier stays a subset of it; the
         holds are planned before, so no other tier changes."""
         cfg = tier["part_fill"]
@@ -759,6 +766,9 @@ class HeuristicSelector(SelectorBackend):
         lattice = bool(cfg.get("lattice", True))
         res = cfg.get("max_residual_ms")
         res = None if res is None else float(res) * sr / 1000.0
+        parts = bool(cfg.get("parts", True))
+        near = cfg.get("slot_residual_ms")
+        near = None if near is None else float(near) * sr / 1000.0
         limit = tier.get("max_divisor")
         step = Fraction(1, limit) if limit else Fraction(0)
         gap = round((tier.get("min_gap_ms") or 0) * sr / 1000.0)
@@ -769,8 +779,12 @@ class HeuristicSelector(SelectorBackend):
             evs = [e for e in _tier_events(s, tier) if e["id"] not in gone.get(s.beat, ())]
             if not evs:
                 return False
+            if near is not None and not any(abs(e["sample"] - s.sample) <= near for e in evs):
+                return False
             if any(not e.get("from_part") for e in evs):
                 return lattice
+            if not parts:
+                return False
             return s.beat.denominator in divs and any(
                 float(e["confidence"]) >= floor
                 and (res is None or abs(e["sample"] - s.sample) <= res)
