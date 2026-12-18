@@ -1,0 +1,49 @@
+# `split` without easy and normal's fill (BENCHMARK.md rule 4): the whole-song charts of
+# 2026-12-13 to 2026-12-18, easy and normal keeping their long stretches without a note. Since
+# 2026-12-18 `split` fills them from the tier above at lattice positions measured within 6 ms of
+# their grid time (split_v1 rule 7, `mix_pool_fill`; docs/tracks/C.md "Version 16"; its
+# confirmatory run on pool B, docs/DECISIONS.md 2026-12-17). Hard, expert and the parts' charts
+# are the same in both.
+# The selector block repeats split's: `extends` replaces a key.
+name: split_no_fill
+extends: split
+description: split without easy and normal's fill (the whole-song charts of before 2026-12-18).
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    heuristic:
+      hold_mode: replace
+      hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+      hold_replace_tiers: [easy]
+      hold_drum_classes: [kick]
+      hold_absorb: {easy: true}
+      tiers:
+        - {tier: easy, level: 2, nps: 1.875, max_divisor: 2}
+        - {tier: normal, level: 4, nps: 3.75, max_divisor: 2}
+        - {tier: hard, level: 7, nps: 6.25, max_divisor: 4}
+        - {tier: expert, level: 9, nps: 7.5, max_divisor: null}
+    keys:
+      rule: pattern
+      chord_share: {easy: 0.17, normal: 0.32, hard: 0.43, expert: 0.45}
+      weights: {balance: 2.4, one_hand: 1.2}
+    onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
+    onset_gap_keep: {piano: confidence, guitar: confidence, vocals: first}
+    onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
+    mix_pool: parts
+    mix_pool_divisors: [1, 2]
+    mix_pool_offbeat_max: {bass: 0.1}
+    mix_pool_offbeat_tiers: [hard, expert]
+    mix_pool_gap_grid: true
+    mix_pool_tier_confidence: {easy: 0.9, normal: 0.8}

@@ -121,17 +121,20 @@ heuristic_v1's (track C), run once per instrument on that instrument's events:
      on-grid events only; with this setting it joins through its most confident on-grid
      member, so the group's onset is not lost to the whole song (C30: a guitar 8th of clip 5).
      `mix_pool_fill` (0.15.0), tier -> {gap_s, divisors, min_confidence, max_residual_ms,
-     lattice}: after the holds, the whole-song tier takes the tier above's positions in each
-     stretch without a note longer than `gap_s` seconds, longest stretch first, the
-     best-ranked in the stretch's middle half (0.15.1), until none is left or none has a
-     position (heuristic_v1's `part_fill`). A position only the parts offer qualifies at the
-     grid levels `divisors` ([1]: beats) with `min_confidence`, measured within
-     `max_residual_ms` of its grid time, below the tier's floor; with
-     `lattice: false` the fill takes only those. The floors kept stray part onsets out of
-     easy and normal but left their parts-only passages empty (track H's H14: the musicality
-     headline fell); the fill takes back their beats there. Only positions of the tier above
-     join, after its holds: the tiers stay subsets, no other tier changes, and no time moves
-     (docs/tracks/C.md, "Version 15").
+     lattice, parts, slot_residual_ms}: after the holds, the whole-song tier takes the tier
+     above's positions in each stretch without a note longer than `gap_s` seconds, longest
+     stretch first, the best-ranked in the stretch's middle half (0.15.1), until none is left
+     or none has a position (heuristic_v1's `part_fill`). A position only the parts offer
+     qualifies at the grid levels `divisors` ([1]: beats) with `min_confidence`, measured
+     within `max_residual_ms` of its grid time, below the tier's floor; with `lattice: false`
+     the fill takes only those, and with `parts: false` (0.15.2) none of them: lattice
+     positions only, each with an event measured within `slot_residual_ms` of its grid time
+     when that is set (track C's C33: on BMS the parts-only positions were where pool A's
+     stray notes were). The floors kept stray part onsets out of easy and normal but left
+     their parts-only passages empty (track H's H14: the musicality headline fell); the fill
+     takes back their beats there. Only positions of the tier above join, after its holds:
+     the tiers stay subsets, no other tier changes, and no time moves (docs/tracks/C.md,
+     "Version 15" and "Version 16").
    - `mix_heuristic`: heuristic_v1 settings over `heuristic` for the whole-song charts only
      (a lower `min_confidence`, say); the parts' charts keep `heuristic`'s.
    `lead_chart` adds a LEAD chart set: per `lead_window_bars` window the pitched instrument
@@ -309,7 +312,10 @@ class SplitSelector(SelectorBackend):
         #        above, heuristic_v1's `part_fill`); without it the charts are 0.14.0's
         # 0.15.1: `mix_pool_fill` takes a stretch's best-ranked position in its middle half
         #        (heuristic_v1 1.6.1); without it the charts are 0.14.0's
-        version="0.15.1",
+        # 0.15.2: `mix_pool_fill`'s `parts` and `slot_residual_ms` (heuristic_v1 1.7.0): the
+        #        fill may take lattice positions only, each measured near its grid time;
+        #        without them the charts are 0.15.1's
+        version="0.15.2",
         role="note selection: one chart set per instrument, relative density, lanes",
         license="MIT",
         license_class="permissive",

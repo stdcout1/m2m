@@ -40,7 +40,8 @@ decisions table and the questions at the end. What was decided since, with the n
   alone, so they are sparser than the default's, whose pool also takes the parts' onsets on
   beats and 8ths (`mix_pool: parts`, 2026-12-12; trimmed 2026-12-13: a bass's 8ths only where
   it plays few, in hard and expert, and floors in easy and normal; `split_lattice_pool` gives
-  the same notes on 4 keys).
+  the same notes on 4 keys). Since 2026-12-18 easy and normal also fill their long stretches
+  from the tier above at lattice positions (`mix_pool_fill`, C33; `split_no_fill` without).
 - **Running now:**
   - **Track SPLIT** (an Agent-tool subagent): a full-rate Slakh benchmark and the route to
     RWC-P.

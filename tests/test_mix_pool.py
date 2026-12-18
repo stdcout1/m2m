@@ -395,6 +395,55 @@ def test_fill_takes_the_tier_above_in_long_stretches(tmp_path):
     assert all(not hole(_whole(strict)[t]) for t in gaps)
 
 
+def test_the_fill_can_take_lattice_positions_only(tmp_path):
+    """heuristic_v1 1.7.0 (split_v1 0.15.2): with `parts: false` the fill takes no position
+    only the parts offer, so where only the parts play easy and normal stay empty, and the
+    lattice positions it adds elsewhere are the plain fill's. With `slot_residual_ms` a
+    position needs an event measured that close to its grid time: every event 8 ms late, 6 ms
+    keeps them all out and 10 ms lets them in (C33: pool A's stray notes were parts-only)."""
+    drums, parts = layers()
+    drums = [e for e in drums if not 16 <= beat_to_fraction(e["beat"]) < 32]  # parts alone
+    lattice = {beat_to_fraction(e["beat"]) for e in drums}
+    floors = {"easy": 1.01, "normal": 1.01}
+    gaps = {"easy": 0.3, "normal": 0.3}
+
+    def run(name, drums, others, **fill):
+        params = {
+            **PARAMS,
+            "mix_pool": "parts",
+            "mix_pool_tier_confidence": floors,
+            "mix_pool_fill": {t: {"gap_s": g, **fill} for t, g in gaps.items()} if fill else {},
+        }
+        by_id = {e["id"]: e for e in [*drums, *others]}
+        return _whole(run_split(tmp_path / name, drums, params, split_events=others)[0]), by_id
+
+    before, by_id = run("floors", drums, parts)
+    plain, _ = run("fill", drums, parts, min_confidence=0.0)
+    only, _ = run("lattice", drums, parts, min_confidence=0.0, parts=False)
+    for tier in ("hard", "expert"):
+        assert only[tier] == before[tier], tier
+    for tier in gaps:
+        old = _beats(before[tier], by_id)
+        add, add_plain = _beats(only[tier], by_id) - old, _beats(plain[tier], by_id) - old
+        assert add <= lattice and add == add_plain & lattice, tier
+        assert add_plain - lattice, tier  # the plain fill does take parts-only positions
+        assert not {b for b in _beats(only[tier], by_id) if 16 <= b < 32}, tier
+    assert _beats(only["easy"], by_id) - _beats(before["easy"], by_id)
+
+    def late(events):
+        d = 8 * MS
+        return [
+            {**e, "sample": e["sample"] + d, "residual_samples": e.get("residual_samples", 0) + d}
+            for e in events
+        ]
+
+    d8, p8 = late(drums), late(parts)
+    base, by8 = run("late", d8, p8)
+    for limit, adds in ((6, False), (10, True)):
+        got, _ = run(f"late{limit}", d8, p8, parts=False, slot_residual_ms=limit)
+        assert bool(_beats(got["easy"], by8) - _beats(base["easy"], by8)) is adds, limit
+
+
 def test_the_fill_splits_its_stretch():
     """heuristic_v1 1.6.1: `part_fill` takes the best-ranked slot of the stretch's middle half,
     or with none there the one nearest its middle, not the best-ranked anywhere: 1.6.0 walked
@@ -433,11 +482,14 @@ def test_mix_pool_is_lattice_or_parts(tmp_path):
         _run(tmp_path, "bad", mix_pool="stems")
 
 
+# split's trim (C30 part 2, 2026-12-13) and its fill (C33, 2026-12-18): the profiles keeping an
+# older pool take neither
 TRIM = (
     "mix_pool_offbeat_max",
     "mix_pool_offbeat_tiers",
     "mix_pool_gap_grid",
     "mix_pool_tier_confidence",
+    "mix_pool_fill",
 )
 
 
@@ -465,12 +517,37 @@ def _untrimmed(s: dict) -> dict:
     ],
 )
 def test_the_pool_profiles_are_split_with_their_option(name, over, trimmed):
-    """Each pool profile is split with its option, over split's trim (C30 part 2) or without it:
-    split_mix_parts is track H's `win_mix`, split_pool_bass_beats the pool of 2026-12-12,
-    split_pool_fill C32's candidate (easy and normal fill their long stretches)."""
+    """Each pool profile is split with its option, over split's trim (C30 part 2) and fill (C33)
+    or without them: split_mix_parts is track H's `win_mix`, split_pool_bass_beats the pool of
+    2026-12-12, split_pool_fill C32's first fill (easy and normal fill their long stretches,
+    from positions only the parts offer too)."""
     s = load_profile("split").select.params
     assert "mix_heuristic" not in s
     assert load_profile(name).select.params == {**(s if trimmed else _untrimmed(s)), **over}
+
+
+def test_split_fills_easy_and_normal_at_lattice_positions():
+    """Since 2026-12-18 split, and so the default, fills easy and normal's long stretches from
+    the tier above at lattice positions measured within 6 ms of their grid time (C33,
+    docs/tracks/C.md "Version 16"; its confirmatory run on pool B passed the rule fixed in
+    docs/DECISIONS.md). split_no_fill keeps the charts of before; split_pool_fill_lattice,
+    which this was, is gone."""
+    s = load_profile("split").select.params
+    assert s["mix_pool_fill"] == {
+        t: {
+            "gap_s": g,
+            "min_confidence": 0.65,
+            "max_residual_ms": 6,
+            "parts": False,
+            "slot_residual_ms": 6,
+        }
+        for t, g in (("easy", 1.0), ("normal", 0.75))
+    }
+    assert load_profile("default").select.params["mix_pool_fill"] == s["mix_pool_fill"]
+    before = load_profile("split_no_fill").select.params
+    assert before == {k: v for k, v in s.items() if k != "mix_pool_fill"}
+    with pytest.raises(FileNotFoundError):
+        load_profile("split_pool_fill_lattice")
 
 
 def test_the_default_pool_takes_the_parts():
