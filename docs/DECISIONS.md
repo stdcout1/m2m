@@ -1626,3 +1626,34 @@ heuristic_v1 1.7.0; frozen at `1e17fdd`).
 
 If it passes, `split_pool_fill_lattice`'s settings go into `split`. If it fails, it goes back to
 the human. Pool B is the last fresh set.
+
+## Version 2: the stricter fill passes on pool B and goes into the default (2026-12-18)
+
+Track C's confirmatory run on pool B **passes** the rule fixed in `6dc5ba2` (C.md, version 16,
+"Pool B"; run at `9d43364`, which differs from the frozen `1e17fdd` only in C.md):
+1. **Identity:** hard, expert and every part chart are unchanged on all 186 songs.
+2. **H13's six gates:** none lost on any set. osu!'s tier order rises: +0.091 [+0.026,
+   +0.156].
+3. **BMS precision at 10 ms:** easy +0.0002 [−0.0003, +0.0006], normal +0.0000.
+4. **Musicality:** osu!'s headline +0.024 [+0.017, +0.032]; BMS and StepMania +0.000.
+
+Easy's longest loud gap falls 0.17 to 0.27 s, and easy gains 0.08 to 0.12 onsets a second.
+Normal barely changes.
+
+**So `split`, the default, takes the fill** (split_v1 0.15.2, heuristic_v1 1.7.0):
+- **The fill:** after the holds, easy (stretches over 1.0 s) and normal (over 0.75 s) take a
+  position the tier above holds, at lattice positions only, with an event within 6 ms of the
+  grid.
+- **The profiles:** `split_no_fill` keeps the charts of before (rule 4), and `split_pool_fill`
+  (the first fill) stays opt-in.
+- **Checked on all 623 tuning and held-out songs:**
+  - the new default equals the screened candidate, and `split_no_fill` the old default, on every
+    chart;
+  - only whole-song easy and normal change;
+  - the approved clips 5 to 7 replay sample for sample.
+- **The clips:** the human's clip 2 (easy drums) is in. The guitar and bass fills of clips 1
+  and 3 are not, because they were positions only the parts offer.
+
+**No fresh held-out set is left.** Pool B has now been read, so a further change to the charts
+needs new fresh songs to confirm it. The tags `cited/1e17fdd`, `cited/9d43364` and
+`cited/06fb340` keep the commits cited here, which the rebase left off main.
