@@ -36,9 +36,10 @@ Status, 2026-12-16. Brief: `tracks/F-fresh-sets.md`. Sources and terms:
     `tempo.beat_this` 0.5.0), finished 2026-12-17 at 19:30 UTC. Pool A is also the
     confirmatory set for track C's easy and normal fix (DECISIONS `983a5bb`): nobody scores or
     reads its charts before C's run, the 3 doubled songs included.
-  - the full runs of pool B: **running** since 2026-12-18 at 00:01 UTC, at main (`b214313`),
-    in their own roots `work_b_{sm,bms,osu}`. Pool B is the confirmatory set for track C's
-    stricter easy and normal fill: nobody scores or reads its charts. Status below.
+  - the full runs of pool B: **all 186 cached and ok**, at main (`b214313`), finished
+    2026-12-18 at 21:19 UTC, in their own roots `work_b_{sm,bms,osu}`. Pool B is the
+    confirmatory set for track C's stricter easy and normal fill: nobody scores or reads its
+    charts before C's rule. Counts below.
 - **Derived data:** about 5.7 GiB beyond the separations, under the 10 GB limit.
 
 ## Per set
@@ -252,9 +253,28 @@ files.
     ```
 
     It resumes the same way after an interruption: songs already ok are skipped.
-  - **Status, 2026-12-18 00:19 UTC:** the first 2 StepMania songs are ok and clean (8 stages
-    each, every output matching its manifest hash, stamped `b214313` / `v3_layered`, not
-    dirty), at about 8.5 minutes a song: about 26 hours for the 186.
+  - **Status, 2026-12-18 21:19 UTC: pool B's full runs are done** (structural counts only;
+    no chart read or scored):
+
+    | set | pool B | ok | failed | outputs, sha256 checked | empty files (all declared) | size |
+    |---|---|---|---|---|---|---|
+    | StepMania | 40 | 40 | 0 | 1,098 | 11 | 1,026 MiB |
+    | BMS | 69 | 69 | 0 | 1,862 | 35 | 1,743 MiB |
+    | osu! | 77 | 77 | 0 | 2,110 | 23 | 2,497 MiB |
+
+    - Complete:
+      - every work dir has an ok row and holds the same 8 cached stages and three top-level
+        files;
+      - all 5,070 declared outputs match their manifest's sha256, so no file is partial;
+      - no output is missing, none is unlisted, and every manifest is readable;
+      - every tempo stage is at 0.5.0.
+    - **None stamped dirty:** read from each `chart.json`, only `provenance.pipeline`'s
+      `git_sha` and profile. All 186 carry `b214313` and `v3_layered`.
+    - The 69 empty files are the vocal stage's `vocal_bp_periodic/candidates.jsonl`, whose
+      manifests hold the empty file's hash (no vocal candidates). No other file is empty.
+    - The chain ran from 00:01 UTC: StepMania until 05:08, BMS until 12:40, osu! until 21:18,
+      each rc 0. Pool A's roots are untouched (no file changed there since pool B's start).
+    - No process is left, and `.worktrees/track-f-runs` is removed.
 - **For the `level_off` report:** run `level_off` in a copy (`cp -al` of `work_<set>` to a
   new root), never in `work_<set>`. Both profiles use the stage dir `20_tempo/beat_this`, so
   a `level_off` run there would replace the default's tempo stage and every stage after it.
