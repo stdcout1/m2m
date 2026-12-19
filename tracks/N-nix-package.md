@@ -1,6 +1,6 @@
 # Track N: a Nix package, the user docs, and hardened format specs
 
-You are track N. Read `CLAUDE.md`, `handoff.md` and `tracks/_COMMON.md` first. Report to the
+You are track N. Read `AGENT.md`, `handoff.md` and `tracks/_COMMON.md` first. Report to the
 coordinator in `docs/tracks/N.md` on your branch, then stop. Keep that file short and
 structured.
 
@@ -74,7 +74,7 @@ The chart must equal the checkout's run of the same file, except for paths and t
     `m2m backends`), and the fact that no audio or chart data is included;
   - the measured accuracy in two or three numbers, with links to `docs/DECISIONS.md` and
     `docs/LEADERBOARD.md`;
-  - development: the dev shell, `scripts/check.sh`, and `CLAUDE.md` and `handoff.md` for
+  - development: the dev shell, `scripts/check.sh`, and `AGENT.md` and `handoff.md` for
     contributors.
 
   Keep it short. It points to the usage guide for everything else.
@@ -94,7 +94,7 @@ The chart must equal the checkout's run of the same file, except for paths and t
     example, never edit `chart.json` by hand, and rerun with flags instead).
 
   Check every example by running it. The benchmark and research commands may stay in
-  `CLAUDE.md`, with only a pointer from `USAGE.md`.
+  `AGENT.md`, with only a pointer from `USAGE.md`.
 
 ## 3. Hardened format specs
 
@@ -146,7 +146,7 @@ I apply it on main.
 **The beatmap format:** edit it on your branch, as track G would.
 - Wording that changes no valid or invalid document needs no version bump, or a patch.
 - A new MUST that rejects documents valid before is a minor or major change. Say which.
-- Then regenerate the copies and fixtures as `CLAUDE.md` says (`python -m
+- Then regenerate the copies and fixtures as `AGENT.md` says (`python -m
   m2m.beatmap.conformance --write` only after a deliberate format change).
 
 ## Report

@@ -196,7 +196,7 @@ or a short set of headline scores. Never fold the 5/10/20/50 ms tolerances into 
 
 ## Rules that bind you
 
-- **Invariants** (CLAUDE.md):
+- **Invariants** (AGENT.md):
   - times are integer samples of the canonical FLAC;
   - the selector never creates or moves times;
   - beats are exact rationals;

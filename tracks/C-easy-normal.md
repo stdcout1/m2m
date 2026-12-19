@@ -1,6 +1,6 @@
 # Track C: easy and normal's musicality, without stray notes
 
-You are track C (selection). Read `CLAUDE.md`, `handoff.md` and `tracks/_COMMON.md` first, then
+You are track C (selection). Read `AGENT.md`, `handoff.md` and `tracks/_COMMON.md` first, then
 docs/DECISIONS.md from "the denser whole-song pool" (2026-12-12) to the end, and
 docs/tracks/C.md (versions 11 to 14) and docs/tracks/H.md (H11 and H14, and "How to score a
 candidate"). Report to the coordinator in `docs/tracks/C.md` on your branch, under a new

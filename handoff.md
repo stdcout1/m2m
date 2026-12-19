@@ -57,7 +57,7 @@ decisions table and the questions at the end. What was decided since, with the n
 | Path | What it is | Status |
 |---|---|---|
 | `handoff.md` | This brief | Read first |
-| `CLAUDE.md` | Invariants and commands, loaded by every agent | Keep current |
+| `AGENT.md` | Invariants and commands, loaded by every agent | Keep current |
 | `spec/FORMAT.md` | The output format, field by field, with the arithmetic rules | Contract |
 | `spec/canonical-chart.schema.json` | JSON Schema for the format | Contract |
 | `spec/validate_chart.py` | Validator plus the reference beat/sample arithmetic | Tested, 19 tests pass |
@@ -112,7 +112,7 @@ inference the report makes from that evidence, not a published result; measure i
 
 ## Rules that hold everything together
 
-These are also in `CLAUDE.md`. Each exists because breaking it silently costs tens of
+These are also in `AGENT.md`. Each exists because breaking it silently costs tens of
 milliseconds.
 
 1. **One time origin.** Sample 0 of the canonical FLAC. No stage opens the MP3 except
@@ -275,7 +275,7 @@ Nothing can run in parallel until the contract and the harness exist.
    harness, `m2m bench` writing result files, and a leaderboard generator.
 8. `m2m audition`.
 9. Extend `scripts/check.sh` and `scripts/worktree_setup.sh` for the real project.
-   Update the command table in `CLAUDE.md`.
+   Update the command table in `AGENT.md`.
 
 Exit test: on a Tier A MP3, `m2m run` writes a chart that validates;
 `m2m bench` writes a result file that validates; `scripts/check.sh` passes; a second

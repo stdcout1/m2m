@@ -210,7 +210,7 @@ class SelectorBackend(Backend):
     @abstractmethod
     def select(self, inp: StageInputs, out_dir: Path) -> list[dict]:
         """Returns the chart's charts array. Notes reference lattice events by id; a selector
-        never creates or moves a time (CLAUDE.md, invariant 2)."""
+        never creates or moves a time (AGENT.md, invariant 2)."""
 
 
 # ------------------------------------------------------------------------------------ #

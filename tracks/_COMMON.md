@@ -1,7 +1,7 @@
 # Rules for every track agent
 
 You are one of several agents working in parallel, each in its own git worktree and
-branch. Read these first, in this order: `CLAUDE.md`, `handoff.md` (sections
+branch. Read these first, in this order: `AGENT.md`, `handoff.md` (sections
 "Architecture" and "Parallel work"), `spec/FORMAT.md`, `bench/BENCHMARK.md`, then your
 track file.
 

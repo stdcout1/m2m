@@ -1,6 +1,6 @@
 # Track F: the human's second batch of fresh songs
 
-You are track F. Read `CLAUDE.md`, `handoff.md` and `tracks/_COMMON.md` first. Then read
+You are track F. Read `AGENT.md`, `handoff.md` and `tracks/_COMMON.md` first. Then read
 `docs/tracks/H.md`, sections H12 to H14: track H built the last fresh batch with the tools you
 will use. Report to the coordinator in `docs/tracks/F.md` on your branch, then stop. Keep that
 file short and structured.

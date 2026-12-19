@@ -1,7 +1,7 @@
 """`heuristic_v1`: rule-based note selection (track C baseline).
 
 Stands in for a learned selector until charts exist in this project's own format. It only
-chooses among lattice events; it never creates or moves a time (CLAUDE.md, invariant 2).
+chooses among lattice events; it never creates or moves a time (AGENT.md, invariant 2).
 
 1. Eligible events: `on_grid`, `timing_confidence` at least 0.1 and `confidence` at least 0.5
    (the support threshold: on track E's events, expert notes on less confident events were

@@ -84,7 +84,7 @@ The package holds:
    - gaps under a threshold;
    - an empty map.
 5. **CLI.** `m2m export CHART --out DIR`. Decide whether `m2m run` also writes the package
-   (for example `--export`). Document it in CLAUDE.md's command table, in your branch.
+   (for example `--export`). Document it in AGENT.md's command table, in your branch.
 6. **Something the human can check by ear or eye.** For example, an audition per piece map
    (`m2m audition` can render one tier), or a small, self-contained preview.
 

@@ -1,7 +1,7 @@
 """`hybrid_teacher`: heuristic_v1 with an end-to-end generator's note choices as a prior.
 
 The brief's stretch variant: the generator decides *which* moments deserve notes, the lattice
-keeps deciding *when* (CLAUDE.md, invariant 2). Mapperatorinator is run on the same canonical
+keeps deciding *when* (AGENT.md, invariant 2). Mapperatorinator is run on the same canonical
 audio (the cached run of m2m.backends.e2e_mapperatorinator, same settings), its hit-object
 times are corrected by the calibrated bias of events.mapperatorinator, and every lattice slot
 within `teacher_tol_ms` of a generated note gains

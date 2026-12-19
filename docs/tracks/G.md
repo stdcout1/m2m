@@ -458,7 +458,7 @@ Files changed outside the exporter:
   - `preview`, `export --preview`, and `audition PKG --map` (a package beside a chart).
 - `src/m2m/audition.py`: `render` is split into `overlay()` and `write_mix()`, so a package
   map sounds like a chart tier. Seven chart renders are byte-identical before and after.
-- `CLAUDE.md`: four command rows and the code-layout entry.
+- `AGENT.md`: four command rows and the code-layout entry.
 
 `spec/` and `bench/BENCHMARK.md` are unchanged; the proposed contract change is a diff file only.
 

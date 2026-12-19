@@ -65,7 +65,7 @@ claim is unverified, say so.
 
 ## Rules that bind you
 
-- **Invariants** (CLAUDE.md):
+- **Invariants** (AGENT.md):
   - times are integer samples of the canonical FLAC;
   - the selector never creates or moves times;
   - every backend has a measured bias, a recorded licence and repeatable output;

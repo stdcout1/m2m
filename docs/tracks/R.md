@@ -943,7 +943,7 @@ perturbed copy, and `--bpm` with track T's user override at that BPM. Results go
 
 ## SongFormer environment
 
-Kept outside the core, as `CLAUDE.md` requires:
+Kept outside the core, as `AGENT.md` requires:
 
 ```
 uv venv shared/envs/songformer --python python3.11

@@ -1787,7 +1787,7 @@ make it the default" (DECISIONS, 2026-12-12).
   heuristic_v1 alone, with no parts to pool. `m2m run --profile holds_kick808_absorb_osu` no
   longer matches the default's whole-song charts. Its notes are `split_lattice_pool`'s
   whole-song notes in every tier (two osu! songs), sparser where the parts add onsets: expert
-  242 against 322 onsets on one song. Its comment, `cli.py`, CLAUDE.md and handoff.md say so.
+  242 against 322 onsets on one song. Its comment, `cli.py`, AGENT.md and handoff.md say so.
 
 **Rule 1 on Tier A** (winner, gaps and pool together; `split` at `a8cf058` against version 9's
 `split` at `6d9ea91`, selection only, on hard-linked copies of version 7's work dirs):
@@ -1871,7 +1871,7 @@ default in all three.
   longer does, and it is a benched profile, so it stays as it is.
   `holds_kick808_absorb_osu` (new) is it at the winner's targets. Replayed on two osu! songs, it
   has the default's whole-song notes in every tier. It is now `cli.WHOLE_SONG_PROFILE`, and
-  CLAUDE.md and handoff.md name it, as split_v1 0.7.0 did for `holds_kick808_absorb`.
+  AGENT.md and handoff.md name it, as split_v1 0.7.0 did for `holds_kick808_absorb`.
 
 **Rule 1 on Tier A** (`split` at `e69531a` against version 8's at `aba127d`; selection only,
 on hard-linked copies of version 7's bench work dirs):

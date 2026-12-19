@@ -45,7 +45,7 @@ else
   echo "== lint skipped (ruff not installed)"
 fi
 
-# Every timing backend has a bias measured for its current version (CLAUDE.md, invariant 5).
+# Every timing backend has a bias measured for its current version (AGENT.md, invariant 5).
 echo "== calibration"
 "$py" -m m2m.cli backends --check
 

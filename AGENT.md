@@ -1,5 +1,8 @@
 # m2m: MP3 in, rhythm-game map out
 
+Instructions for any coding agent working in this repository (formerly `CLAUDE.md`; `AGENTS.md`
+links here). Read "Development environment: expect a change" below first.
+
 Start with `handoff.md`. If you were launched with a track brief, read
 `tracks/_COMMON.md` and then your brief.
 
@@ -24,7 +27,7 @@ convenience.
 
 Nix flake + devenv + direnv (`flake.nix`, `devenv.nix`, `.envrc`). Run `direnv allow` once per
 checkout; `scripts/worktree_setup.sh` does it for workmux worktrees. The shell pins Python 3.11,
-uv, ffmpeg (stage 0's decoder, also exported as `$M2M_FFMPEG`), tmux, workmux and claude-code,
+uv, ffmpeg (stage 0's decoder, also exported as `$M2M_FFMPEG`), tmux, workmux and an agent CLI (claude-code),
 and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and activates it.
 
 - Non-interactive shells (agent tool calls, scripts) do not load direnv by themselves. If
@@ -104,9 +107,97 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
 
 ## Hooks
 
-`.claude/settings.json` holds workmux's status-tracking hooks, scoped to this project.
+`.claude/settings.json` holds workmux's status-tracking hooks for Claude Code, scoped to this project
+(other agent CLIs ignore it).
 They only report agent state (working, waiting, done) to the tmux window; they never
 touch files. Details are in `handoff.md`, "workmux status hooks".
 
-Do not run `workmux setup`, and do not add hooks to `~/.claude/` or to this project
-without asking. The human removed global hooks on purpose.
+Do not run `workmux setup`, and do not add hooks to your agent's global config (such as `~/.claude/`)
+or to this project without asking. The human removed global hooks on purpose.
+
+## Repository skills
+
+Skills live in `.agents/skills/<name>/SKILL.md`, the generic format: YAML front matter (`name`,
+`description`) and Markdown instructions. Any agent can read them; load the one that fits the
+task before starting it.
+
+- `hf-cli`: the Hugging Face Hub CLI (`hf`), as `hf skills add` installs it (huggingface_hub
+  2.7.0). `hf skills update` refreshes it.
+
+## Development environment: expect a change (2026-12-19)
+
+The human is moving to a new development environment. Until this section is updated, expect
+the following.
+- **The agent may not be Claude Code.** These Claude Code-specific pieces may not apply:
+  - `.claude/settings.json` (workmux hooks);
+  - `.workmux.yaml`'s agent command;
+  - `claude-code` in the dev shell.
+
+  Keep instructions in this file and skills in `.agents/skills/`.
+- **The machine may differ.** Absolute paths in the docs (`/home/nasir/...`, scratchpads under
+  `/tmp/claude-1000/...`) come from the old machine. Nix, devenv, direnv, tmux and workmux may
+  be absent, so check before relying on them. The Nix package (`nix run .#m2m`) and `m2m setup`
+  are the portable path.
+- **`shared/` does not travel with the repository:** datasets, held-out pools, backend
+  environments, weights, caches and results.
+  - `m2m setup` rebuilds the backend environments and weights.
+  - Datasets and the human's downloads must come from the human. The human's audio and
+    third-party data are never copied out of `shared/`.
+  - The held-out split is recorded in `src/m2m/human/splits.json`. Pools A and B are spent
+    (docs/DECISIONS.md).
+- **The previous coordinator's private notes do not travel.** Their durable content is in
+  "Working notes" below and in `docs/DECISIONS.md`. The open questions are at the end of
+  `docs/DECISIONS.md`, "Open items to decide".
+
+Update this section once the new environment is settled.
+
+## Working notes
+
+Lessons from earlier rounds that are easy to relearn the hard way.
+- **check.sh:**
+  - Test its exit status (`scripts/check.sh > log; rc=$?`), and never pipe it into `tail`.
+  - It fails on Python code blocks in Markdown docs that ruff would reformat. Avoid aligned
+    trailing comments in them.
+- **The heavy lock:** the separator takes `shared/cache/heavy.lock` itself, so wrapping `m2m` in
+  `flock` deadlocks every track.
+  - Run one heavy job at a time, and start a bench only with at least 3 GB of memory available.
+  - SongFormer needs about 2.7 GiB per audio minute.
+- **Benches:** a bench stamps its result `-dirty` if tracked files change while it runs. Bench
+  from a detached worktree with `--reuse-work`, and make no edits meanwhile.
+- **Stage caches are overwritten in place.**
+  - A run with other settings rewrites `30_events/<backend>` and `35_lattice` (even when it
+    fails), and `level_off` shares the default's tempo folder.
+  - Compare variants in a `cp -al` copy, copying every file but the separation, because
+    `jsonio.write_jsonl` rewrites files in place through hard links.
+  - Never bench in another track's work dir, and never copy one mid-separation (check
+    `stage.json`).
+- **Cache keys:** a backend's source files feed its cache key (`Backend.code_files`). Never
+  edit `stage0.py`, `lattice.py`, `ring.py` or `sustain.py` for a bookkeeping change, because
+  stage 0's key feeds every separation.
+- **Processes:**
+  - `pgrep -f NAME` also matches the shell running it, so use `[N]AME` or the pid.
+  - Read `/proc/PID/cmdline` through `tr '\0' ' '`, and confirm a kill with `kill -0`.
+- **Held-out discipline:**
+  - Held-out songs are read only in a confirmatory run whose rule is fixed in
+    `docs/DECISIONS.md` first, with margins fixed before any result is read.
+  - Develop on train (and `seen_once`) only.
+- **osu!:**
+  - Agents never fetch osu! data, call its API or run `osu-collect`.
+  - Keep the maps' contents out of an agent's context: no `.osu` text, note lists or titles.
+    osu! folder names carry titles, so count them and never list them.
+  - osu! never trains a model.
+- **The human's songs:**
+  - Never commit, upload or copy their audio out of `shared/`.
+  - Tracked text names them neutrally ("user song 1", …); never write a real title.
+- **Ear checks:**
+  - The human judges by ear: loops of a few seconds, with the music about 15 dB under loud
+    clicks (35 ms bursts at −3 dBFS).
+  - Give a clicks-only file, and a part-stem version when the part is hard to hear in the mix.
+  - Say what to listen for.
+- **Result schema:** it allows the tracks T S E R C P SPLIT H only, so a new track benches as P
+  with prefixed variant names.
+- **Flaky test:** the end-to-end cost-ratio test can fail under heavy load. Rerun it alone.
+- **Publishing:** `main` is published at https://github.com/stdcout1/m2m (MIT).
+  - Push `main` after each merge whose check.sh passes.
+  - Before merging a rebased branch, tag the commits DECISIONS cites as `cited/<id>`, after
+    auditing them: no audio, charts, weights or secrets.

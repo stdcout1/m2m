@@ -1,6 +1,6 @@
 # Track A: version 1 acceptance, re-checked against today's default
 
-You are track A. Read `CLAUDE.md`, `handoff.md` (especially "Acceptance") and
+You are track A. Read `AGENT.md`, `handoff.md` (especially "Acceptance") and
 `tracks/_COMMON.md` first. Report to the coordinator in `docs/tracks/A.md` on your branch, then
 stop. Keep that file short and structured.
 

@@ -1,6 +1,6 @@
 # Track O: the beat level (tempo octave)
 
-You are track O. Read `CLAUDE.md`, `handoff.md` and `tracks/_COMMON.md` first. Report to the
+You are track O. Read `AGENT.md`, `handoff.md` and `tracks/_COMMON.md` first. Report to the
 coordinator in `docs/tracks/O.md` on your branch, then stop. Keep that file short and structured.
 
 ## The problem

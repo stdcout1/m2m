@@ -355,4 +355,4 @@ default profile, from an empty shared directory (docs/tracks/N.md):
   it names; do not edit the chart's times.
 - **Times are samples.** Every time is an integer sample index into `out/audio.flac`. Never time
   against the MP3 or another decode of it; convert with the chart's `audio.sample_rate`.
-- **Developing m2m** is another guide: [CLAUDE.md](../CLAUDE.md) and [handoff.md](../handoff.md).
+- **Developing m2m** is another guide: [AGENT.md](../AGENT.md) and [handoff.md](../handoff.md).

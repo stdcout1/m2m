@@ -2,7 +2,7 @@
 
 Everything here works on the bar grid of the tempo map: one feature vector per bar, a bar by
 bar self-similarity matrix, boundaries only on bar lines. Time is never measured here: the
-tempo map fixes every bar line, and a section boundary is a bar line (CLAUDE.md, invariant 2).
+tempo map fixes every bar line, and a section boundary is a bar line (AGENT.md, invariant 2).
 
 Pipeline of `bars_selfsim` (m2m.backends.structure_selfsim), each step a function below:
 

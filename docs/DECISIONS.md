@@ -1668,3 +1668,118 @@ songs"; not gated):
   ones.
 
 This is the mechanism already seen on user song 1. Nothing changes.
+
+## Open items to decide (2026-12-19)
+
+Everything below is open and waits for the human. Each item says where its evidence is, what can
+be decided, and what it would cost. Nothing here is in progress.
+
+### Charts and selection
+1. **New fresh held-out songs.** Pools A and B are both spent (C32, C33), so any further change
+   to how charts are built cannot be confirmed.
+   - Decide whether to download a new batch, and how big. Track H sized one from the songs' own
+     spread (80 % power): osu! 40, BMS 60, StepMania 30, Clone Hero 30. Or freeze the charts as
+     they are.
+2. **Normal's long loud gaps.** The strict floors' gaps in normal stay open (C.md, version 16).
+   Only the weak or late part onsets the floors keep out could fill them.
+   - Decide whether to accept a few stray notes in normal for fuller coverage, or keep it as is.
+3. **Easy's density.** Easy was already above the human easy charts on BMS (onset ratio about
+   1.0 to 1.4) and StepMania (about 2.0), and the fill adds 0.06 to 0.12 onsets a second.
+   - Untried option: a fill that drops the tier's weakest note for each one it adds.
+4. **The guitar and bass fills the human liked** (clips 1 and 3 of 2026-12-16) are not in the
+   default. They were positions only the parts offer, the kind that made the stray notes.
+   - Option: let a parts-only position in when two parts agree, or when the lattice confirms
+     it. It would need item 1's fresh songs.
+5. **Drum positions whose BMS keysounds sit 13 to 18 ms away** pass every check. No measured
+   quantity tells them apart (C.md, version 16, "Open"). This is reported, with nothing to
+   decide unless it shows up by ear.
+
+### Tempo (docs/tracks/O.md, "Open questions")
+6. **Solo voice doubled wrongly.** Sibilance reads as hats. Possible cures, neither tried:
+   - measure the hat band on the drum stem;
+   - require hats at the quarter-beats rather than noise.
+
+   Either needs a new confirmatory set (item 1). A mix without drums still reaches the tempo
+   stage as a mix.
+7. **Charter doubles read at 95 to 140 BPM.** The charters chart these songs at double speed,
+   but Tier B's truth keeps the slower level.
+   - Decide which convention the game wants: the charters' or the beat as measured.
+8. **Halving.** The rule never halves. 6 Tier H train songs and 19 Tier B items (6 of them rock)
+   are read faster than the charters or the truth.
+
+### Vocals (docs/tracks/V.md, sections 8 and 9)
+9. **No vocal timing gate.** Voice-only p99 is 32.4 ms; the tail is legato and scooped notes.
+   Vocal events also feed the lattice's bar-feel vote and the selector's song span, so a vocal
+   change moves other parts a little. Fixing those couplings is open.
+10. **Ranking vocals on RWC-P's F0 truth,** which is known to about 5 ms while rule 2 asks for 3
+    (SPLIT.md, decision 8). This is still the human's call.
+11. **More vocal truth:** dataset applications (MedleyDB, Opencpop and others) and a tapping
+    audition.
+
+### Drums, holds and rings
+12. **Synth basses fail the 808 hold test** as bass guitars do, so they get no holds. Should
+    they hold?
+13. **Ridden crashes:** the evidence is thin (28 crashes in a run, in 9 Clone Hero songs).
+    - The 8 Clone Hero songs dropped as "green not on accents" are the lead: listen to them.
+    - `part_hold_end_within_*` is not implemented.
+    - The `tier_a_ring` calibration (+87.3 ms) is unstable.
+
+### Game export (docs/tracks/G.md)
+14. **Pitch lines.**
+    - The pitch-line clip (RWC_P048, `shared/cache/track_g/v2/`) is still unheard.
+    - The lines follow the whole vocal stem, backing vocals included.
+    - The voicing gate was chosen on RWC-P only.
+    - `preview.html` draws no pitch lines or band slots.
+
+### Formats and benchmark
+15. **Dataset writers still write `m2m-chart/0.1`:** `m2m synth` and the Tier B and Tier H truth
+    builders.
+    - Switching them to 1.0 changes the items' hashes and breaks the leaderboard's identical
+      item lists. Decide when: for example, at the next Tier A version.
+16. **20 BabySlakh truth files** have no `audio`, `sync_convention` or `provenance`, so they fail
+    the chart spec (0.1 and 1.0 alike). Fix them, or mark the set as truth-only.
+17. **Benchmark protocol:** the timing primary carries no bootstrap interval, and
+    `scripts/phase2_compare.py`'s subset scoring is not folded into the result files. Both have
+    been open since Phase 2.
+
+### Licences
+18. **Non-commercial parts of the default:**
+    - ADTOF's weights (CC-BY-NC-SA-4.0) and diffq (CC-BY-NC-4.0), which the separator imports;
+    - unverified weights (`bs_roformer_sw`, Beat This!'s checkpoint).
+
+    `permissive_only` cannot reach the default's drum timing. This matters only if m2m is ever
+    used commercially or redistributed with the models: decide whether to fund a permissive
+    path.
+
+### Environment (see AGENT.md, "Development environment: expect a change")
+19. **What moves to the new environment.**
+    - `shared/` holds 85 GB of datasets, 83 GB of caches, 5.2 GB of backend environments and
+      1.5 GB of results, and none of it travels with the repository.
+    - The human's audio and third-party data stay under their terms. Never copy the audio out of
+      `shared/`.
+    - Decide what to rebuild there: `m2m setup` rebuilds the environments, the human
+      re-downloads, and the held-out pools are rebuilt from `src/m2m/human/splits.json`.
+20. **Claude-specific configuration:** `.claude/settings.json` (workmux status hooks),
+    `.workmux.yaml`'s agent command, and `claude-code` in the flake's dev shell. Keep,
+    generalise or drop, once the new environment is chosen.
+21. **Disk:** `shared/cache` holds 83 GB, mostly the tracks' work dirs. Decide what to prune.
+    The held-out pools' full runs are `shared/cache/track_f/work_*` and `work_b_*`.
+
+## Handover: agent-neutral instructions, a new environment (2026-12-19)
+
+The human: "convert any CLAUDE.md to AGENT.md and any respository claude skills to generic
+reporsitory skills", and "Im changing development enviorments so add a note to the future
+agents to excpect that".
+- **`CLAUDE.md` is now `AGENT.md`,** and every reference follows it.
+  - `AGENTS.md` is a link to it, the name most agent CLIs look for.
+  - Two new sections: "Development environment: expect a change", and "Working notes" (the
+    coordinator's lessons, which would otherwise stay in its private notes).
+- **The one repository skill,** `hf-cli`, lives in `.agents/skills/` (generic `SKILL.md`), and is
+  now tracked. The Claude-only link `.claude/skills/` is removed. `.claude/settings.json` (the
+  workmux hooks) stays: other agents ignore it (open item 20).
+- **Cache keys:** the comment change moves the select and structure code hashes once, a few
+  seconds per song.
+- **The stale helper worktree** (`.claude/worktrees/agent-…`, 2026-12-10, fully merged) is
+  removed.
+- **A copy of the repository** goes to the human's server: a clone with the history and tags,
+  without `shared/`. The open questions are "Open items to decide", above.

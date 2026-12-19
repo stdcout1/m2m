@@ -7,7 +7,7 @@ instrument charts make the whole-song chart (split_v1 `piece_charts`, `mix_rule`
 
 Every note of a derived chart is a note of one of its source charts of the same tier, with the
 same event, so the same time (the sources' time basis). The derivation only chooses among those
-notes; it never creates or moves a time (CLAUDE.md, invariant 2).
+notes; it never creates or moves a time (AGENT.md, invariant 2).
 
 1. Slots. The hardest tier's source notes, grouped by their event's grid position (`beat`), are
    the slots; a slot's events are its source notes' events. A tier chooses among the slots of

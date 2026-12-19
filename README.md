@@ -94,7 +94,7 @@ m2m run song.mp3 --out out      # in a checkout, the shared dir is ./shared and 
 ```
 
 The dev shell (devenv) pins Python 3.11, uv, ffmpeg and the agent tools. `nix flake check`
-builds the package and runs the tests. [CLAUDE.md](CLAUDE.md) is the working guide (commands,
+builds the package and runs the tests. [AGENT.md](AGENT.md) is the working guide (commands,
 code layout, how to add a backend), [handoff.md](handoff.md) the original plan and the rules,
 and `docs/tracks/` the reports of each piece of work. The project was built by coding agents
 under a human's direction.
