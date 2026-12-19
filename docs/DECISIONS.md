@@ -1726,7 +1726,8 @@ be decided, and what it would cost. Nothing here is in progress.
 
 ### Game export (docs/tracks/G.md)
 14. **Pitch lines.**
-    - The pitch-line clip (RWC_P048, `shared/cache/track_g/v2/`) is still unheard.
+    - The pitch-line ear check (RWC_P048) is still unheard. Its clip was a cache, deleted on
+      2026-12-19, so render it again with `m2m audition PKG --pitch vocals`.
     - The lines follow the whole vocal stem, backing vocals included.
     - The voicing gate was chosen on RWC-P only.
     - `preview.html` draws no pitch lines or band slots.
@@ -1752,18 +1753,14 @@ be decided, and what it would cost. Nothing here is in progress.
     path.
 
 ### Environment (see AGENT.md, "Development environment: expect a change")
-19. **What moves to the new environment.**
-    - `shared/` holds 85 GB of datasets, 83 GB of caches, 5.2 GB of backend environments and
-      1.5 GB of results, and none of it travels with the repository.
-    - The human's audio and third-party data stay under their terms. Never copy the audio out of
-      `shared/`.
-    - Decide what to rebuild there: `m2m setup` rebuilds the environments, the human
-      re-downloads, and the held-out pools are rebuilt from `src/m2m/human/splits.json`.
+19. **What moves to the new environment.** Settled on 2026-12-19: the human moves the whole
+    project, `shared/` included, to their desktop through their own server. See "Cleanup before
+    the move", below.
 20. **Claude-specific configuration:** `.claude/settings.json` (workmux status hooks),
     `.workmux.yaml`'s agent command, and `claude-code` in the flake's dev shell. Keep,
     generalise or drop, once the new environment is chosen.
-21. **Disk:** `shared/cache` holds 83 GB, mostly the tracks' work dirs. Decide what to prune.
-    The held-out pools' full runs are `shared/cache/track_f/work_*` and `work_b_*`.
+21. **Disk:** settled on 2026-12-19: every cache was deleted (see "Cleanup before the move",
+    below).
 
 ## Handover: agent-neutral instructions, a new environment (2026-12-19)
 
@@ -1783,3 +1780,29 @@ agents to excpect that".
   removed.
 - **A copy of the repository** goes to the human's server: a clone with the history and tags,
   without `shared/`. The open questions are "Open items to decide", above.
+
+## Cleanup before the move (2026-12-19)
+
+The human: "i want everything" on the new desktop, "clean up the repo first from reduntant zips
+and files", "also delete the videos, we dont need them. and old artificats for things i tested
+in the past". On the cache, they chose "Everything in shared/cache".
+- **All of `shared/cache` is deleted** (82 GB): every track's and phase's work dirs, the held-out
+  pools' full runs (`track_f/work_*`, `work_b_*`), the ear-check clips and the separator's
+  leftovers. Only the empty `heavy.lock` remains.
+  - Every number in the reports stays in `shared/results` and in the tracks' reports. Rerunning
+    anything separates its songs again: hours of CPU per set.
+  - 17 scorecard tests now skip until track H's StepMania work dirs are rebuilt.
+- **Archives already unpacked, byte for byte (size and CRC-32 of every member):**
+  - the human's BMS and StepMania downloads (`asked_items/`, 28 GB);
+  - `RWC-P.zip`, `VocalSet11.zip` and `vocadito.zip` (only their macOS metadata was never
+    unpacked);
+  - the OutFox Serenity pack.
+
+  The nested archives inside the BMS packs, never unpacked, are kept. So are the osu! archives:
+  m2m reads `.osz` files directly.
+- **Duplicates:** 78 osu! archives in `search-*`, byte-identical to files in
+  `shared/datasets/osu`. The 2 that are not identical are kept.
+- **Videos:** the background videos of the BMS and StepMania packs (306 files, 10.8 GB), each
+  confirmed to hold a video stream. m2m never reads them. The Harmonix `.webm` files are audio
+  and stay.
+- **Left:** `shared/` is 81 GB (datasets 69, models 6, backend environments 5.2, results 1.5).

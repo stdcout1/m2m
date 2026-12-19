@@ -138,11 +138,14 @@ the following.
   `/tmp/claude-1000/...`) come from the old machine. Nix, devenv, direnv, tmux and workmux may
   be absent, so check before relying on them. The Nix package (`nix run .#m2m`) and `m2m setup`
   are the portable path.
-- **`shared/` does not travel with the repository:** datasets, held-out pools, backend
-  environments, weights, caches and results.
-  - `m2m setup` rebuilds the backend environments and weights.
-  - Datasets and the human's downloads must come from the human. The human's audio and
-    third-party data are never copied out of `shared/`.
+- **`shared/` is not in git.** The human moves it to the new machine themselves (2026-12-19):
+  datasets, the held-out pools, backend environments, weights and results. Every cache was
+  deleted first.
+  - `shared/cache/...` paths in the reports no longer exist. Rebuilding a work dir means
+    separating its songs again.
+  - The backend environments point at this machine's Nix store. If they fail, `m2m setup`
+    rebuilds them.
+  - Agents still never copy the human's audio or third-party data out of `shared/`.
   - The held-out split is recorded in `src/m2m/human/splits.json`. Pools A and B are spent
     (docs/DECISIONS.md).
 - **The previous coordinator's private notes do not travel.** Their durable content is in
