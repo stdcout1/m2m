@@ -95,23 +95,21 @@ claim is unverified, say so.
   - When you wait on a background script, do not `pgrep -f` its name from a loop whose own
     command line contains that name (it matches itself). Wait on the pid instead.
 
-## Orchestration (the human asked for new workmuxes)
+## Orchestration
 
-You lead this track. Run parallel sub-tasks as workmux worktree agents of your own where they
-help. For example:
+You lead this track. Use separate Herdr workspaces for parallel subtasks where they help.
+For example:
 - the literature and dataset survey;
 - a synthetic vocal Tier A;
 - dataset builders;
 - detector and refiner variants.
 
 How:
-- Create them with
-  `workmux add <sub-branch> --base track-v-vocal-timing -b -P <prompt-file> --parent-session 0`.
-- Merge them into your branch with `workmux merge <sub-branch> --into track-v-vocal-timing`,
-  never into main.
+- Follow `handoff.md`, "Parallel work". Branch from `track-v-vocal-timing`.
+- Run `scripts/check.sh` in each subtask's worktree before merging back into that track, never `main`.
 - Run at most two at once.
 - Give each sub-agent's brief these rules.
-- Do not run `workmux setup`, and do not add hooks.
+- Do not add hooks.
 
 ## Report
 

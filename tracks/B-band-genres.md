@@ -111,13 +111,9 @@ So the goals are:
 
 ## Orchestration
 
-You lead this track and may run sub-tasks as workmux worktree agents of your own:
-- create them with
-  `workmux add <sub-branch> --base track-b-band-genres -b -P <prompt-file> --parent-session 0`;
-- merge them with `workmux merge <sub-branch> --into track-b-band-genres`;
-- run at most two at once;
-- give them these rules;
-- do not run `workmux setup`, and add no hooks.
+You may run up to two subtasks at once in separate Herdr workspaces. Follow `handoff.md`,
+"Parallel work". Branch from `track-b-band-genres` and merge back there after `scripts/check.sh`
+passes in each subtask's worktree. Give each agent these rules. Do not add hooks.
 
 **Early deliverable:** track C needs a few rendered rock songs to audition its whole-song rules.
 Tell the coordinator as soon as 3 to 5 exist, by committing a note in `docs/tracks/B.md` and

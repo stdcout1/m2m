@@ -218,17 +218,14 @@ or a short set of headline scores. Never fold the 5/10/20/50 ms tolerances into 
 
 ## Orchestration
 
-You lead this track and should run sub-tasks as workmux worktree agents of your own: one to plan
-the scorecard, one per source reader, one per family of variants (the human asked for this). You
-plan, brief, review and merge.
-- Create them with
-  `workmux add <sub-branch> --base track-h-human-charts -b -P <prompt-file> --parent-session 0`.
-- Merge them with `workmux merge <sub-branch> --into track-h-human-charts`.
+You lead this track. Use separate Herdr workspaces for the scorecard plan, each source reader
+and each family of variants. You plan, brief, review and merge.
+- Follow `handoff.md`, "Parallel work". Branch from `track-h-human-charts` and merge back there
+  after `scripts/check.sh` passes in each subtask's worktree.
 - Run at most three at once. Code-only work (readers, metric code, planning) can run in
   parallel. Heavy runs (separation, models over 1 GB) go one at a time under the lock, whoever
   starts them.
-- give them these rules;
-- do not run `workmux setup`, and add no hooks.
+- Give each agent these rules. Do not add hooks.
 
 **Early deliverables, in order:**
 1. The scorecard plan (`docs/tracks/H/scorecard.md`): commit it and stop.

@@ -1756,9 +1756,8 @@ be decided, and what it would cost. Nothing here is in progress.
 19. **What moves to the new environment.** Settled on 2026-12-19: the human moves the whole
     project, `shared/` included, to their desktop through their own server. See "Cleanup before
     the move", below.
-20. **Claude-specific configuration:** `.claude/settings.json` (workmux status hooks),
-    `.workmux.yaml`'s agent command, and `claude-code` in the flake's dev shell. Keep,
-    generalise or drop, once the new environment is chosen.
+20. **Agent configuration.** Resolved. Use the host's Herdr installation for track workspaces.
+    The project no longer installs an agent or status hooks. Start agents manually.
 21. **Disk:** settled on 2026-12-19: every cache was deleted (see "Cleanup before the move",
     below).
 

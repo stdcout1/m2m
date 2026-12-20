@@ -141,19 +141,16 @@ design.
 - Playability metrics on user song 1 (150 BPM), Tier A, `tier_a_struct` and `tier_b_slakh_split`.
 - check.sh passes. Test its exit status; do not pipe it into tail.
 
-## Orchestration (the human asked for workmux)
+## Orchestration
 
-You lead this track. Where it helps, run parallel sub-tasks as workmux worktree agents of
-your own. For example: the format research, the exporter with its round-trip tests, the
-per-piece selection variants, and the preview tooling.
-- **Branching.** Branch sub-tasks from your branch:
-  `workmux add <sub-branch> --base track-g-game-export -b -P <prompt-file> --parent-session 0`.
-- **Merging.** Merge them into your branch, never into main:
-  `workmux merge <sub-branch> --into track-g-game-export`.
+You lead this track. Use separate Herdr workspaces for parallel subtasks such as format
+research, the exporter and its round-trip tests, per-piece selection variants or the preview.
+- **Branches.** Follow `handoff.md`, "Parallel work". Branch from `track-g-game-export`.
+  Run `scripts/check.sh` in each subtask's worktree before merging back into that track, never `main`.
 - **Load.** At most two sub-agents at once. The machine (15 GB RAM) is shared with tracks E,
   C and SPLIT. This work is light; nothing here needs the heavy lock unless you separate
   audio. If you do, never wrap a separating `m2m` run in `flock`.
-- **Hooks.** Do not run `workmux setup`, and do not add hooks.
+- **Hooks.** Do not add hooks.
 - **Your brief to each sub-agent** must carry these invariants and the privacy rule.
 
 ## Report
@@ -165,4 +162,4 @@ Write `docs/tracks/G.md`. It covers:
 - the files changed outside the exporter;
 - how to reproduce.
 
-Commit on your branch and tell the coordinator (`workmux` status done, with a short summary).
+Commit on your branch and send the coordinator a short summary.

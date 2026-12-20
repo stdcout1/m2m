@@ -24,9 +24,9 @@ not conformance to an existing game's format.
 
 ## Where things stand (2026-12-10)
 
-This document is the original plan. It stays as written, except for this section, the
-decisions table and the questions at the end. What was decided since, with the numbers, is in
-`docs/DECISIONS.md`. Each track's report is in `docs/tracks/`.
+This document is the original plan. Updates cover this section, the decisions table,
+the workspace instructions and the questions at the end. See `docs/DECISIONS.md` for later
+decisions and measurements. Each track's report is in `docs/tracks/`.
 
 - **Phases 0 to 3 are done.** Tracks T, S, R were merged and their worktrees removed.
 - **The default profile** separates the stems (BS-RoFormer), charts drums from ADTOF hits
@@ -66,10 +66,8 @@ decisions table and the questions at the end. What was decided since, with the n
 | `bench/BENCHMARK.md` | Datasets, metric definitions, result format, decision rules | Contract |
 | `bench/result.schema.json` | Shape of one benchmark result | Contract |
 | `tracks/_COMMON.md`, `tracks/*.md` | Rules and one brief per parallel track | Prompts for worktree agents |
-| `scripts/launch_tracks.sh` | Starts the tracks with workmux | Flags checked against the workmux 0.1.286 source; not run against a real install |
-| `scripts/worktree_setup.sh`, `scripts/check.sh` | Worktree setup and pre-merge checks | Tested in a plain git worktree |
-| `.workmux.yaml` | Project settings for workmux | Keys checked against the workmux 0.1.286 source; not run against a real install |
-| `.claude/settings.json` | workmux status hooks, scoped to this project | Copied unchanged from workmux 0.1.286; not run inside a live session |
+| `scripts/launch_tracks.sh` | Opens track worktrees in Herdr | Use `DRY_RUN=1` to preview without Herdr |
+| `scripts/worktree_setup.sh`, `scripts/check.sh` | Worktree setup and pre-merge checks | Run checks explicitly in the candidate worktree |
 | `ruff.toml`, `.gitignore` | Lint settings, ignores | |
 | `research/report.md` | The research synthesis behind every decision here | Reference |
 | `research/notes/*.md` | Seven long source-by-source notes files | Reference; search, do not read end to end |
@@ -252,9 +250,8 @@ the summary into `chart.json` under `validation` and the detail into
 
 ## Parallel work
 
-The human runs agents in parallel with **workmux** (one git worktree, tmux window and
-agent per branch) and wants competing pipelines tried and benchmarked wherever that
-would settle an open question. Use it.
+Use a separate Git worktree and Herdr workspace for each branch. Start agents manually.
+Try competing pipelines in parallel when a benchmark can settle an open question.
 
 ### Phase 0: foundation (you, on `main`, before any parallel work)
 
@@ -291,17 +288,30 @@ run is byte-identical.
 | R | `tracks/R-structure.md` | Are sections and repeats reliable enough to drive selection? | Medium |
 | C | `tracks/C-selection-and-e2e.md` | Is the rule-based selector acceptable, and how does an end-to-end generator compare on the same songs? | Medium |
 
-Launch from the main worktree, inside tmux:
+Preview the default tracks from the main checkout with `DRY_RUN=1 scripts/launch_tracks.sh`.
+This needs no Herdr session and creates no files, branches or worktrees.
 
-```
-scripts/launch_tracks.sh                # all five
-scripts/launch_tracks.sh T-tempo-sync   # or a subset
+Launch only inside Herdr, which sets `HERDR_ENV=1`. Use the host's `herdr` CLI. Choose one command:
+
+```sh
+scripts/launch_tracks.sh                      # all five
+scripts/launch_tracks.sh T-tempo-sync E-events # only these two
 ```
 
-which runs `workmux add track-<name> --base main -b -P tracks/<name>.md` for each. If
-the workmux skills are installed, `/worktree` does the same from a conversation. The
-flags match the workmux 0.1.286 source but were not run here; check `workmux add --help`
-if the installed version differs.
+For each brief, the launcher branches from `main` under `.worktrees/`. For example,
+`T-tempo-sync` creates `.worktrees/track-t-tempo-sync` on `track-t-tempo-sync`.
+The new worktree's `scripts/worktree_setup.sh` links `shared/` directly to the main checkout,
+syncs that worktree's venv with Nix and generates Tier A under a lock if it is missing.
+Setup does not approve `.envrc` or change agent settings.
+
+`herdr worktree open` opens the prepared worktree without taking focus. Start your agent in
+that workspace with `tracks/_COMMON.md` and the printed brief, such as `tracks/T-tempo-sync.md`.
+If setup fails, fix the problem and rerun `scripts/worktree_setup.sh` in that worktree.
+Open the existing worktree in Herdr rather than creating its branch again.
+
+For a subtask, use `git worktree add -b <sub-branch> .worktrees/<sub-branch> <track-branch>`
+from the main checkout. Run the new worktree's setup script and open it in Herdr.
+Check the sub-branch in its own worktree before merging it into the track branch, not `main`.
 
 How the tracks stay independent:
 
@@ -309,8 +319,8 @@ How the tracks stay independent:
   event lists. Each track feeds its stage the true upstream artifacts first, so no
   track waits for another.
 - **One contract.** Tracks implement backends behind the Phase 0 interfaces and do
-  not edit `spec/`, `bench/BENCHMARK.md` or other stages. `scripts/check.sh` refuses
-  to merge a branch that changed the contract. Contract changes go through you, on
+  not edit `spec/`, `bench/BENCHMARK.md` or other stages. `scripts/check.sh` fails
+  on branches that change the contract. Contract changes go through you, on
   `main`, followed by a rebase of open branches.
 - **Shared results.** Every benchmark run writes to `shared/results/`, which is
   linked into every worktree, so you can rank variants without merging anything.
@@ -326,8 +336,9 @@ questions unmeasured.
 
 1. Read each `docs/tracks/<track>.md` and the result files. Apply the decision rules
    in `bench/BENCHMARK.md`.
-2. Merge winning branches (`workmux merge`; `scripts/check.sh` runs as a pre-merge
-   check). Keep eligible losers as selectable backends when that is cheap.
+2. In each candidate worktree, run `nix develop --accept-flake-config --no-pure-eval -c scripts/check.sh`.
+   Stop if it fails. No hook runs this check for you. From `main`, run `git merge <branch>`
+   for each winner. Keep eligible losers as selectable backends when that is cheap.
 3. Re-run each stage with real upstream backends instead of oracle inputs. Errors
    compound; expect rankings to move.
 4. Benchmark the whole-pipeline profiles on identical items, including
@@ -340,38 +351,6 @@ questions unmeasured.
 
 Run the default profile on the human's own songs (Tier C). Produce audition renders
 and a one-page summary per song. Collect the failures; they define version 2.
-
-## workmux status hooks
-
-The human uninstalled workmux's Claude Code hooks from their global settings, so this
-project carries them in `.claude/settings.json`. The file is committed, so every
-worktree gets it.
-
-They are workmux's own status-tracking hooks, copied unchanged from
-`.claude-plugin/plugin.json` in the workmux repository (version 0.1.286, commit
-`26da71d`, 2026-12-01):
-
-| Claude Code event | Command | Effect |
-|---|---|---|
-| `SessionStart` | `workmux register-agent` | Registers the agent in its tmux pane |
-| `UserPromptSubmit`, `PostToolUse` | `workmux set-window-status working` | Window shows the agent as working |
-| `Notification` (permission and question prompts) | `workmux set-window-status waiting` | Window shows it is waiting for input |
-| `Stop` | `workmux set-window-status done` | Window shows it has finished |
-
-Rules:
-
-- Do not run `workmux setup` or `workmux setup --hooks`, and decline if workmux offers
-  to install status tracking. Both write to the global settings the human cleared on
-  purpose. workmux only looks at the global file, so it may report the hooks as not
-  installed; that is expected.
-- Do not add anything to `~/.claude/`, and do not add other hooks to this project's
-  settings without asking. The human finds hooks intrusive.
-- If a hook command fails because the installed workmux is older than the version
-  above, tell the human instead of working around it.
-
-The settings file was not exercised in a live session. `/hooks` shows whether Claude
-Code has registered it, and Claude Code may ask the human to approve project hooks
-the first time.
 
 ## Acceptance
 
@@ -409,7 +388,6 @@ everything else as a lead, and confirm entry points against the installed versio
 | SongFormer | Section labels and boundaries | Python 3.10; depends on MuQ and MusicFM as submodules; outputs start time and label per line; labels `intro, verse, chorus, bridge, inst, outro, silence, pre-chorus`. Code CC BY 4.0. | Weight licence. The research notes say MuQ weights are non-commercial. |
 | `madmom` | DBN decoding, classic onset detectors | Not rechecked today. The research notes say code BSD, models CC BY-NC-SA, last release 2018. | Whether it installs on current Python; expect to need the repository head. |
 | Mapperatorinator | End-to-end osu! generator, the reference for track C | Not rechecked today. The notes say v32 weights are MIT and no evaluation is published. Code licence MIT, from the repository's LICENSE at `d31a634` (read 2026-12-07; `src/m2m/backends/e2e_mapperatorinator.py`). | Install, inference command, output handling. |
-| workmux | Parallel worktrees, agent status | `.workmux.yaml` keys, `workmux add` flags and the status hooks, against the 0.1.286 source. | Behaviour on the human's installed version. |
 
 Licences that matter (from the research notes; reconfirm before relying on them):
 ADTOF, madmom's models, MERT, MuQ and Essentia's models are non-commercial. Demucs

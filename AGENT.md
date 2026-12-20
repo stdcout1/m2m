@@ -25,13 +25,16 @@ convenience.
 
 ## Environment
 
-Nix flake + devenv + direnv (`flake.nix`, `devenv.nix`, `.envrc`). Run `direnv allow` once per
-checkout; `scripts/worktree_setup.sh` does it for workmux worktrees. The shell pins Python 3.11,
-uv, ffmpeg (stage 0's decoder, also exported as `$M2M_FFMPEG`), tmux, workmux and an agent CLI (claude-code),
-and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and activates it.
+Run `nix develop --accept-flake-config --no-pure-eval` in the checkout you want to use.
+The shell pins Python 3.11, uv and ffmpeg (stage 0's decoder, also exported as `$M2M_FFMPEG`).
+On entry it runs `uv sync` into `.devenv/state/venv` (dev group included) and activates it.
 
-- Non-interactive shells (agent tool calls, scripts) do not load direnv by themselves. If
-  `$DEVENV_ROOT` is unset, run commands as `direnv exec . <command>`.
+- If `$DEVENV_ROOT` does not point to this checkout, run commands with
+  `nix develop --accept-flake-config --no-pure-eval -c <command>`. If you use direnv, review
+  `.envrc` before you run `direnv allow` in each checkout. Then use `direnv exec . <command>`
+  in non-interactive shells.
+- Only the track launcher needs Herdr. Use the host installation and start your agent manually
+  in each workspace. See `handoff.md`, "Parallel work".
 - Add core dependencies with `uv add`; the lock is `uv.lock`.
 - The dev group includes `huggingface_hub` and `duckdb`, so `hf` and `hf datasets sql` work in the shell. Run `hf auth login`
   once for gated datasets. Download with `--local-dir` into a new, empty directory under
@@ -50,7 +53,7 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
 
 | Command | Purpose |
 |---|---|
-| `scripts/check.sh` | Contract unchanged (on branches), example chart, lint, calibration, tests. Must pass before a merge. |
+| `scripts/check.sh` | Check the contract against `main` on branches, then the example chart, lint, calibration and tests. Run explicitly in the candidate worktree before merging. |
 | `m2m run SONG --out DIR [--profile P]` | The pipeline: writes `audio.flac`, `chart.json`, `validation.json`. Cached per stage under `work/<song_id>/`; `--force` recomputes. |
 | `m2m run ... --bpm 128 [--offset-ms 37.5]` or `--tempo-map FILE` | Bypass tempo detection with a user tempo. |
 | `m2m run ... [--profile holds_kick808_absorb_osu]` | The default writes per-instrument charts (`drums.easy` ... `vocals.expert`) beside the whole-song charts; that profile gives whole-song charts alone, on one lane, from the drum events only (no Basic Pitch env; sparser than the default's, whose pool takes the parts' onsets too). |
@@ -69,7 +72,7 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
 | `m2m backends [--check]` | Registered backends with licence and measured bias; `--check` fails on missing or stale calibration. |
 | `m2m validate FILE` / `python spec/validate_chart.py --strict FILE` | Validate a chart document. |
 | `pytest spec tests` | Contract tests and package tests (including the Phase 0 exit test). |
-| `scripts/launch_tracks.sh [TRACK...]` | Start the parallel tracks with workmux, from tmux in the main checkout. |
+| `scripts/launch_tracks.sh [TRACK...]` | From the main checkout in Herdr, open one Git worktree per track. Use `DRY_RUN=1` to preview anywhere. |
 
 ## Code layout
 
@@ -107,13 +110,8 @@ and on entry runs `uv sync` into `.devenv/state/venv` (dev group included) and a
 
 ## Hooks
 
-`.claude/settings.json` holds workmux's status-tracking hooks for Claude Code, scoped to this project
-(other agent CLIs ignore it).
-They only report agent state (working, waiting, done) to the tmux window; they never
-touch files. Details are in `handoff.md`, "workmux status hooks".
-
-Do not run `workmux setup`, and do not add hooks to your agent's global config (such as `~/.claude/`)
-or to this project without asking. The human removed global hooks on purpose.
+Do not add hooks to the project or your agent's global settings without asking.
+The human removed global hooks on purpose.
 
 ## Repository skills
 
@@ -128,14 +126,10 @@ task before starting it.
 
 The human is moving to a new development environment. Until this section is updated, expect
 the following.
-- **The agent may not be Claude Code.** These Claude Code-specific pieces may not apply:
-  - `.claude/settings.json` (workmux hooks);
-  - `.workmux.yaml`'s agent command;
-  - `claude-code` in the dev shell.
-
-  Keep instructions in this file and skills in `.agents/skills/`.
+- **The shell does not choose an agent.** Keep instructions in this file and skills in
+  `.agents/skills/`.
 - **The machine may differ.** Absolute paths in the docs (`/home/nasir/...`, scratchpads under
-  `/tmp/claude-1000/...`) come from the old machine. Nix, devenv, direnv, tmux and workmux may
+  `/tmp/claude-1000/...`) come from the old machine. Nix, devenv, direnv and Herdr may
   be absent, so check before relying on them. The Nix package (`nix run .#m2m`) and `m2m setup`
   are the portable path.
 - **`shared/` is not in git.** The human moves it to the new machine themselves (2026-12-19):
