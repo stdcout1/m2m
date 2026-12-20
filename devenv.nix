@@ -1,8 +1,5 @@
-{ pkgs, lib, config, inputs, ... }:
+{ pkgs, config, ... }:
 let
-  system = pkgs.stdenv.hostPlatform.system;
-  agents = inputs.llm-agents.packages.${system};
-
   # Stage 0's decoder (handoff, "Stage notes"): flake.lock pins it, so the same input decodes
   # to the same samples on every machine. Headless build: no X11/SDL, still has libmp3lame for
   # the Tier A encodes.
@@ -39,12 +36,6 @@ in
     pkgs.git
     pkgs.jq
 
-    # Parallel worktrees: workmux (from numtide/llm-agents.nix), its tmux backend, and the agent
-    # it launches in each window.
-    agents.workmux
-    agents.claude-code
-    pkgs.tmux
-
     # Dev only: the human's osu! beatmap downloads (track H's held-out set).
     osu-collect
   ];
@@ -78,7 +69,7 @@ in
       export HF_HOME="$M2M_SHARED/models/huggingface"
       export TORCH_HOME="$M2M_SHARED/models/torch"
     fi
-    echo "m2m: $(python --version) | $(${ffmpeg}/bin/ffmpeg -version | head -n1 | cut -d' ' -f1-3) | workmux $(workmux --version 2>/dev/null | awk '{print $NF}')"
+    echo "m2m: $(python --version) | $(${ffmpeg}/bin/ffmpeg -version | head -n1 | cut -d' ' -f1-3)"
   '';
 
   # See full reference at https://devenv.sh/reference/options/

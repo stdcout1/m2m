@@ -6,9 +6,6 @@
     systems.url = "github:nix-systems/default";
     devenv.url = "github:cachix/devenv";
     devenv.inputs.nixpkgs.follows = "nixpkgs";
-    # workmux (parallel git worktrees + tmux) and claude-code. No `follows`: it keeps its own
-    # CI-tested nixpkgs, so its packages come from Numtide's binary cache instead of being built here.
-    llm-agents.url = "github:numtide/llm-agents.nix";
     # The m2m package (nix/package.nix): the core environment from uv.lock, PyPI's wheels.
     pyproject-nix = {
       url = "github:pyproject-nix/pyproject.nix";
@@ -30,12 +27,8 @@
   nixConfig = {
     extra-trusted-public-keys = [
       "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
-      "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
     ];
-    extra-substituters = [
-      "https://devenv.cachix.org"
-      "https://cache.numtide.com"
-    ];
+    extra-substituters = [ "https://devenv.cachix.org" ];
   };
 
   outputs =

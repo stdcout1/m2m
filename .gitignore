@@ -10,17 +10,15 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
-# tool state
-.workmux/
+# local settings and worktrees
 .claude/settings.local.json
 .claude/worktrees/
+.worktrees/
 # devenv / direnv
 .devenv*
 devenv.local.nix
 .direnv
 result
-# workmux worktrees (.workmux.yaml worktree_dir)
-.worktrees/
 
 # osu-collect search downloads (track H): copyrighted audio, moved into shared/datasets/osu/ when done
 /search-*/
