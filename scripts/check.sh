@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Checks that must pass before a branch is merged (workmux pre_merge) and before any
-# work is called done: the contract is untouched (on branches), the example chart validates,
-# lint and format, every timing backend is calibrated, and the tests pass.
+# Run explicitly in the candidate worktree before merging.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 here="$(pwd -P)"
 
-# Run inside this checkout's own dev shell. workmux runs pre_merge in the branch's worktree
-# but with the environment of the shell it was started from, whose venv has the main
-# checkout's m2m installed; checking that would test the wrong code.
+# An inherited dev shell may have a different worktree's m2m installed.
 devenv_root="$(cd "${DEVENV_ROOT:-/nonexistent}" 2>/dev/null && pwd -P || true)"
 if [ "$devenv_root" != "$here" ] && [ -z "${M2M_CHECK_REEXEC:-}" ] && [ -f .envrc ] \
    && command -v direnv >/dev/null 2>&1; then
   export M2M_CHECK_REEXEC=1
   exec direnv exec "$here" bash "$here/scripts/check.sh" "$@"
+fi
+if [ -n "${DEVENV_ROOT:-}" ] && [ "$devenv_root" != "$here" ]; then
+  echo "Run 'nix develop --accept-flake-config --no-pure-eval -c scripts/check.sh' in $here" >&2
+  exit 1
 fi
 
 py=python3
@@ -21,7 +21,7 @@ ruff_cmd=()
 if command -v ruff >/dev/null 2>&1; then ruff_cmd=(ruff); fi
 
 # The shared contract changes only on the main branch (handoff.md, "Parallel work").
-target="${WM_TARGET_BRANCH:-main}"
+target=main
 branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
 if [ -n "$branch" ] && [ "$branch" != "$target" ] && [ "$branch" != "HEAD" ] \
    && git rev-parse --verify -q "$target" >/dev/null 2>&1; then

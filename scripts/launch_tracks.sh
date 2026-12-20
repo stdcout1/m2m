@@ -1,33 +1,53 @@
 #!/usr/bin/env bash
-# Start the parallel tracks: one git worktree, one tmux window and one agent per track,
-# each given its brief from tracks/. Run from the main worktree, inside tmux, after
-# Phase 0 is committed on main.
-#
-#   scripts/launch_tracks.sh                 # all five tracks
-#   scripts/launch_tracks.sh T-tempo-sync    # only the named ones
-#   DRY_RUN=1 scripts/launch_tracks.sh       # show what workmux would do
-#
-# Flags were checked against the workmux 0.1.286 source (2026-12-01) but not run
-# against your installed version: -b opens the window in the background, -P passes a
-# prompt file to the agent, --base sets the branch point.
+# Run from the main checkout in Herdr. DRY_RUN=1 needs only Git.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd -P "$(dirname "$0")/.."
 
 tracks=(T-tempo-sync S-separation-timing E-events R-structure C-selection-and-e2e)
 if [ $# -gt 0 ]; then tracks=("$@"); fi
+dry_run=${DRY_RUN:-0}
 
-mkdir -p shared/{datasets,models,results,envs,cache}
+fail() { echo "launch_tracks: $*" >&2; exit 1; }
 
-extra=()
-[ "${DRY_RUN:-0}" = "1" ] && extra+=(--dry-run)
-
+# Each brief must be a regular file here and on main, where the new worktrees start.
+branches=()
 for track in "${tracks[@]}"; do
+  [[ $track =~ ^[A-Z]+(-[a-z0-9]+)+$ ]] || fail "invalid track: $track"
   brief="tracks/$track.md"
-  [ -f "$brief" ] || { echo "no such brief: $brief" >&2; exit 1; }
+  [[ -f $brief && ! -L $brief && $(git ls-tree main -- "$brief") == 100* ]] ||
+    fail "no such brief: $brief"
   branch="track-$(printf '%s' "$track" | tr '[:upper:]' '[:lower:]')"
-  echo "launching $branch"
-  # ${extra[@]+...} keeps this working under "set -u" on the bash 3.2 that ships with macOS
-  workmux add "$branch" --base main -b -P "$brief" ${extra[@]+"${extra[@]}"}
+  [[ " ${branches[*]-} " != *" $branch "* ]] || fail "duplicate track: $track"
+  if [[ $dry_run != 1 ]]; then
+    [[ ! -e .worktrees/$branch && ! -L .worktrees/$branch ]] || fail "path occupied: .worktrees/$branch"
+    if git show-ref --verify --quiet "refs/heads/$branch"; then
+      fail "branch already exists: $branch"
+    fi
+  fi
+  branches+=("$branch")
 done
 
-echo "watch them with: workmux dashboard   (or: workmux list)"
+if [[ $dry_run != 1 ]]; then
+  [[ ! -L .worktrees && ( ! -e .worktrees || -d .worktrees ) ]] || fail 'unsafe .worktrees path'
+  [[ ${HERDR_ENV:-} == 1 ]] || fail 'run inside Herdr or use DRY_RUN=1'
+  command -v herdr >/dev/null || fail 'herdr not found on PATH'
+fi
+
+run() {
+  if [[ $dry_run == 1 ]]; then
+    printf '%q ' "$@"
+    printf '\n'
+  else
+    "$@"
+  fi
+}
+
+for i in "${!tracks[@]}"; do
+  branch=${branches[i]}
+  tree="$PWD/.worktrees/$branch"
+  echo "launching $branch"
+  run git worktree add -b "$branch" "$tree" main
+  run "$tree/scripts/worktree_setup.sh"
+  run herdr worktree open --cwd "$PWD" --path "$tree" --label "m2m-$branch" --no-focus
+  echo "Start your agent in $tree with tracks/_COMMON.md and tracks/${tracks[i]}.md"
+done
