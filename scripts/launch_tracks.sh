@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run from the main checkout in Herdr. DRY_RUN=1 needs only Git.
 set -euo pipefail
 cd -P "$(dirname "$0")/.."
 

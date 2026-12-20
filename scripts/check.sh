@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Run explicitly in the candidate worktree before merging.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 here="$(pwd -P)"
