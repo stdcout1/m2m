@@ -501,6 +501,7 @@ class Pipeline:
         k_tempo, _ = self._cached(
             "tempo", d_tempo, self._material(b, [k_audio, k_stems], bias_ms), do_tempo
         )
+        inp.analysis_dirs[b.model_id] = d_tempo
         inp.tempo_map = read_json(d_tempo / "tempo_map.json")
         if self.profile.tempo_scale != "1":  # the user's beat level; anchor samples unchanged
             inp.tempo_map = tempo_level.scale_tempo_map(inp.tempo_map, self.profile.tempo_scale)
@@ -541,6 +542,7 @@ class Pipeline:
                 self._material(b, [k_audio, k_stems, k_tempo], bias_ms),
                 do_events,
             )
+            inp.analysis_dirs[b.model_id] = d_ev
             k_events.append(k)
             found = read_jsonl(d_ev / "candidates.jsonl")
             if spec.split_only:
@@ -708,7 +710,10 @@ class Pipeline:
             write_json(d / "charts.json", b.select(inp, d))
 
         d_sel = work / STAGE_DIRS["select"] / dir_name(b)
-        self._cached("select", d_sel, self._material(b, [k_tempo, k_lat, k_str], None), do_select)
+        material = self._material(b, [k_tempo, k_lat, k_str], None)
+        if extra := b.cache_inputs(inp):
+            material["inputs"] = extra
+        self._cached("select", d_sel, material, do_select)
         charts = read_json(d_sel / "charts.json")
 
         # Stage 6: assemble and validate

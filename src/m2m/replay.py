@@ -82,6 +82,12 @@ def inputs(work_dir: str | Path, chart: dict | None = None, profile: str = "spli
         split_events=split_events,
         sections=chart["sections"],
         settings={"lattice": load_profile(profile).lattice},
+        analysis_dirs={
+            model: work_dir / STAGE_DIRS[stage] / name
+            for model in (chart.get("provenance") or {}).get("models", {})
+            for stage, _, name in [model.partition(".")]
+            if stage in ("tempo", "events")
+        },
     )
 
 
