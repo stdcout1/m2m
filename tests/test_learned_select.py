@@ -6,7 +6,7 @@ from io import BytesIO
 import numpy as np
 import pytest
 
-from m2m import audio, jsonio, learned_rank, replay
+from m2m import audio, jsonio, learned_features, learned_rank, replay
 from m2m.pipeline import load_profile
 from m2m.stages import StageInputs, make_backend
 from m2m.timebase import TempoMap, beat_to_fraction
@@ -153,3 +153,14 @@ def test_cache_tracks_stems_and_active_analysis_outputs(model, inputs, tmp_path)
     del inputs.analysis_dirs["tempo.beat_this"]
     with pytest.raises(FileNotFoundError, match="tempo.beat_this"):
         selector.cache_inputs(inputs)
+
+
+def test_pickup_window_uses_the_fitted_feature_projection(inputs):
+    # The fitted model used whole + numerator/denominator, not float(ticks)/48.
+    # For a negative pickup the two give different ties at the window boundary.
+    events = [dict(inputs.events[0], beat=b) for b in ([-1, 1, 3], [0, 1, 3])]
+    inp = replace(inputs, events=events, split_events=[])
+    grid = learned_features.event_grid(inp)
+    features, _ = learned_features.tree_features(inp, grid)
+    assert features.shape == (2, 193)
+    assert features[0, 95] == 1  # slots_window1 excludes the second slot, as in training

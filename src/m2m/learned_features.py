@@ -67,8 +67,9 @@ def tree_features(inp: StageInputs, grid: Grid) -> tuple[np.ndarray, float]:
     sr, duration = inp.audio.sample_rate, inp.audio.duration_s
     times = samples / sr
     # Numeric model inputs, not the timing authority. Preserve training's floating-point
-    # projection for the window boundaries, including ties at exactly four beats.
-    b = tick / 48
+    # whole + remainder projection for window boundaries (negative pickup triplets
+    # round differently if the entire tick is divided in one operation).
+    b = tick // 48 + (tick % 48) / 48
     den = 48 // np.gcd(tick, 48)
     ts = inp.tempo_map["time_signatures"]
     starts = np.array([int(48 * beat_to_fraction(t["beat"])) for t in ts])
