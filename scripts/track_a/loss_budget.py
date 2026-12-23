@@ -1,6 +1,6 @@
 """Where closeness to the human charts is lost: detection, timing, the grid, or selection.
 
-Usage: loss_budget.py SET [SET ...]   (bms, sm, osu; train songs with a cached run)
+Usage: loss_budget.py [PARAMS.json] SET [SET ...]   (bms, sm, osu; train songs with a cached run)
 
 Per human chart, paired with our tier of nearest density (the scorecard's headline pairing),
 shares of the human's onsets (recall side) and of ours (precision side), averaged over songs:
@@ -27,6 +27,8 @@ from m2m.metrics import _match
 from m2m.scorecard import core, run
 
 ROOT = Path("shared")
+ARGS = sys.argv[1:]
+PARAMS = json.loads(Path(ARGS.pop(0)).read_text()) if ARGS[0].endswith(".json") else {}
 
 
 def near(x, ref, tol):
@@ -46,7 +48,7 @@ def one(set_dir, item, work, modes):
     inp = replay.inputs(work, profile="default")
     sr = inp.audio.sample_rate
     events = list(inp.events) + list(inp.split_events or [])
-    whole, _ = run._notes(replay.select(inp, "default", {}), events, inp.tempo_map, sr)
+    whole, _ = run._notes(replay.select(inp, "default", PARAMS), events, inp.tempo_map, sr)
     elig = np.unique([e["sample"] for e in events if e["on_grid"] and e["confidence"] >= 0.5])
     every = np.unique([e["sample"] for e in events])
     rng = np.random.default_rng(0)
@@ -89,7 +91,7 @@ def one(set_dir, item, work, modes):
     return out
 
 
-for name in sys.argv[1:]:
+for name in ARGS:
     set_dir, work = ROOT / f"datasets/tier_h_{name}", ROOT / f"cache/track_h/work_{name}"
     runs = [json.loads(x) for x in (work / "runs.jsonl").read_text().splitlines()]
     works = {r["item"]: r["work"] for r in runs if r["ok"]}
