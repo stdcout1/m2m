@@ -25,6 +25,30 @@ below 0.5 in hard and expert, prefer earlier ties and enforce a 35 ms gap. Use t
 in fit mode and the same four-key pattern. Easy holds cannot replace onsets, nor can easy or
 normal fill gaps after ranking. Both operations would change the frozen selections.
 
+## The sealed test: passed (2026-12-23)
+
+The recipe, the weights and the pass rule were frozen before any sealed chart was read; it ran once.
+195 songs: BMS 69 and StepMania 40 (track H's pool B, seen by earlier hand-tuned choices but by
+neither model) and osu!mania 86 (never used). Mean onset F1 at 20 ms, density pairing, against
+`split_wide_pool`:
+
+| Set | Default | L2 | Gain, 95 % interval | L2 fitted without osu! |
+|---|---:|---:|---:|---:|
+| BMS | 0.678 | 0.757 | +0.079 [+0.067, +0.093] | +0.080 |
+| StepMania | 0.732 | 0.809 | +0.077 [+0.059, +0.094] | +0.080 |
+| osu!mania | 0.761 | 0.819 | +0.058 [+0.047, +0.069] | +0.055 |
+| Mean | | | +0.071 | +0.071 |
+
+- The rule asked for a mean gain of 0.05, every interval above 0, no empty chart and no limit
+  broken. Mean gains at 5, 10 and 50 ms: +0.057, +0.065, +0.063.
+- At the default's own note counts the gain is +0.043: better choices. The rest comes from the wider
+  spread of tier sizes (easy sparser, expert denser).
+- BMS expert notes on a real sound: +0.012 [-0.003, +0.029] at 10 ms, +0.020 at 20 ms, **-0.018
+  [-0.025, -0.012] at 50 ms**. With the default's note counts it is +0.009 at 50 ms.
+- L1, frozen first, passes too (+0.070) but leaves 4 easy charts under 10 notes; L2 replaced it
+  before any sealed song was built.
+- All songs are 60 s excerpts. These sealed songs are now spent.
+
 ## Development replay, not an accuracy estimate
 
 Compared final grid onsets (chords collapsed) to the frozen reference on 16 development
