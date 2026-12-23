@@ -49,6 +49,18 @@ neither model) and osu!mania 86 (never used). Mean onset F1 at 20 ms, density pa
   before any sealed song was built.
 - All songs are 60 s excerpts. These sealed songs are now spent.
 
+## Real full-length songs (2026-12-23)
+
+L2 on fresh default runs of six RWC-P songs and one user song (160 to 287 s), with
+`scripts/learned_select_report.py`. No human charts exist for these, so this shows behaviour, not
+accuracy. Raw output: `shared/results/learned_select/full_length.txt`.
+- No tier collapses, and density follows the default's from minute to minute.
+- Easy is sparser on six of the seven songs, down to about half the default's notes; expert is
+  denser on all seven.
+- The longest rest in easy grows on two songs (2.5 to 6.6 s, 3.7 to 4.1 s) and shrinks or stays on
+  five. The longest is 13.9 s (default 15.6 s, the same song).
+- Selection takes 5 to 12 s a song (default 2 to 5 s).
+
 ## Development replay, not an accuracy estimate
 
 Compared final grid onsets (chords collapsed) to the frozen reference on 16 development
