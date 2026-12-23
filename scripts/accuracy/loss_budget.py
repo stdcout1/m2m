@@ -48,7 +48,7 @@ def one(set_dir, item, work, modes):
     inp = replay.inputs(work, profile="default")
     sr = inp.audio.sample_rate
     events = list(inp.events) + list(inp.split_events or [])
-    whole, _ = run._notes(replay.select(inp, "default", PARAMS), events, inp.tempo_map, sr)
+    whole, _ = run._notes(replay.select(inp, "split_wide_pool", PARAMS), events, inp.tempo_map, sr)
     elig = np.unique([e["sample"] for e in events if e["on_grid"] and e["confidence"] >= 0.5])
     every = np.unique([e["sample"] for e in events])
     rng = np.random.default_rng(0)

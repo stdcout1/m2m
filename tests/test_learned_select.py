@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from m2m import audio, jsonio, learned_features, learned_rank, replay
-from m2m.pipeline import load_profile
+from m2m.pipeline import load_profile, with_overrides
 from m2m.stages import StageInputs, make_backend
 from m2m.timebase import TempoMap, beat_to_fraction
 from m2m.validate import validate
@@ -76,7 +76,7 @@ def inputs(tmp_path):
 
 
 def test_profiles_only_replace_selection():
-    base = load_profile()
+    base = load_profile("split_wide_pool")
     learned = load_profile("learned_select")
     noosu = load_profile("learned_select_noosu")
     assert base.select.backend == "split_v1"
@@ -86,9 +86,30 @@ def test_profiles_only_replace_selection():
         assert replace(p, name=base.name, description=base.description, select=base.select) == base
 
 
+def test_the_default_is_learned_select_with_its_weights_in_the_package():
+    """Since 2026-12-23 (the human: "yes the pace is better too"; docs/DECISIONS.md)."""
+    d, learned = load_profile(), load_profile("learned_select")
+    assert replace(d, name=learned.name, description=learned.description) == learned
+    trees, detector = make_backend("select", d.select.backend, d.select.params)._weights()
+    assert trees.startswith(b"tree") and detector
+
+
+@pytest.mark.parametrize(
+    "over", [{"bpm": "128"}, {"oracle": ("tempo",)}, {"oracle": ("events",)}], ids=str
+)
+def test_a_replaced_tempo_or_drum_backend_selects_with_the_rules(over):
+    p = with_overrides(load_profile(), **over)
+    assert p.select == load_profile("split_wide_pool").select
+
+
+def test_a_scaled_tempo_or_other_oracles_keep_the_model():
+    for over in ({"tempo_scale": "2"}, {"oracle": ("stems", "structure")}):
+        assert with_overrides(load_profile(), **over).select.backend == "learned_select"
+
+
 def test_deterministic_nested_onsets_and_identical_parts(tmp_path, model, inputs):
     selector, root = model
-    baseline = replay.select(inputs, "default")
+    baseline = replay.select(inputs, "split_wide_pool")
     charts = selector.select(inputs, tmp_path / "one")
     again = replay.select(inputs, "learned_select", selector.params)
     assert jsonio.dumps(charts) == jsonio.dumps(again)
@@ -143,7 +164,7 @@ def test_empty_grid(model, inputs, tmp_path):
 def test_missing_and_corrupt_weights_fail_even_on_cache_lookup(model, inputs, tmp_path):
     selector, root = model
     (root / "detect.npz").unlink()
-    with pytest.raises(FileNotFoundError, match="missing private weights.*detect.npz"):
+    with pytest.raises(FileNotFoundError, match="missing weights.*detect.npz"):
         selector.select(inputs, tmp_path)
     (root / "detect.npz").write_bytes(b"broken")
     with pytest.raises(ValueError, match="SHA-256 mismatch"):

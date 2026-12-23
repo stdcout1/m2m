@@ -214,7 +214,8 @@ def with_overrides(
     tempo_scale: str | None = None,
 ) -> Profile:
     """A user tempo (bypasses detection) and oracle stages replace the profile's backends;
-    `tempo_scale` ("2", "1/2") multiplies the detected tempo (m2m.tempo_level)."""
+    `tempo_scale` ("2", "1/2") multiplies the detected tempo (m2m.tempo_level). Without the
+    default's own tempo or drum backend, `split_wide_pool` selects in learned_select's place."""
     if tempo_scale is not None:
         if bpm is not None or tempo_map is not None:
             raise ValueError(
@@ -239,6 +240,11 @@ def with_overrides(
             profile = replace(profile, **{stage: BackendSpec("oracle")})
         else:
             raise ValueError(f"no oracle for stage {stage!r}")
+    if profile.select.backend == "learned_select" and not (
+        profile.tempo.backend == "beat_this"
+        and any(e.backend == "adtof_mix" for e in profile.events)
+    ):  # the model reads both backends' activations, which this run will not have
+        profile = replace(profile, select=load_profile("split_wide_pool").select)
     return profile
 
 

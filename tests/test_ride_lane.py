@@ -270,7 +270,7 @@ def test_the_default_profile_sets_it():
 
     split = load_profile("split")
     assert split.select.params["ride_lane"] is True
-    default = load_profile("default").select.params
+    default = load_profile("split_wide_pool").select.params
     assert {k: v for k, v in default.items() if k != "mix_heuristic"} == split.select.params
     taps = load_profile("split_ridden_taps")
     assert "ride_lane" not in taps.select.params

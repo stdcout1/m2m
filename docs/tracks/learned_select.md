@@ -1,4 +1,4 @@
-# L2: opt-in whole-song ranking
+# L2: learned whole-song ranking, the default since 2026-12-23
 
 L2 is L1 with the 0.5 floor on hard and expert only; easy and normal always fill their budget.
 On 278 development songs (out of fold) L1's floor left 6 charts empty and 20 under 10 notes, L2
@@ -6,12 +6,14 @@ none, at the same closeness (mean gain at 20 ms +0.073 against +0.072). The repl
 length stress test below were measured on **L1**.
 
 `m2m run SONG --out DIR --profile learned_select` uses the BMS, StepMania and osu! fit;
-`learned_select_noosu` uses the BMS and StepMania fit. The default stays `split_wide_pool`.
-These profiles require the default analysis, including Beat This! and ADTOF mix activations;
-`--bpm`, a supplied tempo map and oracle tempo/events bypass required inputs.
+`learned_select_noosu` uses the BMS and StepMania fit. The default is `learned_select`;
+`split_wide_pool` gives the charts of before. L2 needs the default analysis, including the
+Beat This! and ADTOF mix activations. `--bpm`, a supplied tempo map and oracle tempo or events
+leave those out, so such runs select with `split_wide_pool`.
 
-The weights are private, not in Git and not fetched by `m2m setup`. Put `gbdt.txt` (LightGBM
-text) and `detect.npz` (float32 `mu`, `sd`, `w0`…`w2`, `b0`…`b2`) under
+`learned_select`'s weights are in the package, `src/m2m/weights/learned_select/<weights_sha256>/`
+(the human approved publishing them): `gbdt.txt` (LightGBM text) and `detect.npz` (float32 `mu`,
+`sd`, `w0`…`w2`, `b0`…`b2`). `learned_select_noosu`'s are not published; put them under
 `$M2M_SHARED/weights/learned_select/<weights_sha256>/`. The profile pins the SHA-256 of
 `gbdt.txt` followed by `detect.npz` in that order. The selector verifies it even on a cache
 hit. No Python objects are loaded, and inference needs neither LightGBM nor scikit-learn.
@@ -111,6 +113,6 @@ Middle minute alone → embedded, easy through expert: default unchanged (104, 1
 
 The learned fits redistribute density with context. Easy can become sparse even in a busy
 minute, with a longer rest than default. This is not evidence of a uniform end-of-song
-collapse. Keep L1 opt-in. If real songs show the same issue, compare overlapping 60 s
+collapse. If real songs show the same issue, compare overlapping 60 s
 windows with local ranks, rates, distance features and budgets, blending boundary scores
 before one nested gap pass. That is a proposed experiment, not applied here.

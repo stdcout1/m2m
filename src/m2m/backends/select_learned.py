@@ -1,4 +1,9 @@
-"""Opt-in L2 ranking on the split_wide_pool analysis, with its part charts unchanged."""
+"""L2 ranking on the split_wide_pool analysis, with its part charts unchanged.
+
+The default's selector since 2026-12-23. Its weights ship in the package (WEIGHTS_DIR); another
+fit's go under the shared directory, `weights/learned_select/<sha256>/`. A tempo the user gives
+or an oracle stage leaves out the activations the model reads, so `m2m.pipeline.with_overrides`
+puts `split_wide_pool`'s selector back for those runs."""
 
 from __future__ import annotations
 
@@ -10,9 +15,12 @@ from m2m import keys, learned_features, learned_rank
 from m2m.backends.select_heuristic import HeuristicSelector
 from m2m.backends.select_split import SplitSelector
 from m2m.jsonio import sha256_bytes, sha256_file, sha256_json
-from m2m.paths import shared_dir
+from m2m.paths import PACKAGE_DIR, shared_dir
 from m2m.pipeline import load_profile
 from m2m.stages import BackendInfo, SelectorBackend, StageInputs, register
+
+
+WEIGHTS_DIR = PACKAGE_DIR / "weights" / "learned_select"
 
 
 class _FixedOnsets(HeuristicSelector):
@@ -56,11 +64,11 @@ class LearnedSelector(SelectorBackend):
     key = "learned_select"
     info = BackendInfo(
         name="L2 whole-song selector",
-        version="1.1.0",
+        version="1.2.0",
         role="note selection: grid-slot trees and audio evidence MLP",
         license="unverified",
         license_class="unverified",
-        notes="Private human-chart weights, not distributed with m2m.",
+        notes="Weights fitted on human charts (BMS, StepMania, osu!mania); no songs or charts in them.",
     )
     defaults = {"weights_sha256": None}
 
@@ -90,13 +98,15 @@ class LearnedSelector(SelectorBackend):
         sha = self.info.weights_sha256
         if not re.fullmatch("[0-9a-f]{64}", sha or ""):
             raise ValueError("learned_select requires a profile with weights_sha256")
-        root = shared_dir() / "weights" / "learned_select" / sha
+        root = WEIGHTS_DIR / sha
+        if not root.is_dir():
+            root = shared_dir() / "weights" / "learned_select" / sha
         try:
             trees = (root / "gbdt.txt").read_bytes()
             detector = (root / "detect.npz").read_bytes()
         except FileNotFoundError as exc:
             raise FileNotFoundError(
-                f"learned_select: missing private weights: {exc.filename}"
+                f"learned_select: missing weights: {exc.filename}"
             ) from exc
         if sha256_bytes(trees + detector) != sha:
             raise ValueError(f"learned_select: weights SHA-256 mismatch in {root}")

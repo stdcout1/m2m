@@ -51,7 +51,7 @@ for si, it in enumerate(items):
     inp = replay.inputs(Path(works[it["id"]]), profile="default")
     sr = inp.audio.sample_rate
     events = sorted([*inp.events, *(inp.split_events or [])], key=lambda e: (e["sample"], e["id"]))
-    whole, _ = run._notes(replay.select(inp, "default", PARAMS), events, inp.tempo_map, sr)
+    whole, _ = run._notes(replay.select(inp, "split_wide_pool", PARAMS), events, inp.tempo_map, sr)
     tier_of = {h.id: t for h, how, t in run.pairings(whole, humans, sr) if how == "density"}
     tm, bars = TempoMap(inp.tempo_map["anchors"]), BarGrid(inp.tempo_map["time_signatures"])
     groups, w = [], 0.02 * sr

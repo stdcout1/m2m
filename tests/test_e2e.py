@@ -362,13 +362,14 @@ def test_default_profile_is_the_phase2_decision():
     # 0.7.0, holds_kick808_absorb_osu since the osu! winner's tier targets on 2026-12-12;
     # holds_kick808_replace_easy1p5, the whole-song default of before, stays selectable).
     default, whole = load_profile("default"), load_profile(cli.WHOLE_SONG_PROFILE)
-    # Since 2026-12-23 the default is split_wide_pool: split, with the whole-song charts' own
-    # selector settings (`mix_heuristic`, docs/accuracy.md).
+    # Since 2026-12-23 the default is split_wide_pool (split, with the whole-song charts' own
+    # selector settings: `mix_heuristic`, docs/accuracy.md) with learned_select's ranking of
+    # the whole-song notes over it.
     split = load_profile("split_wide_pool")
-    for k in ("stems", "tempo", "events", "structure", "select", "lattice", "sync_convention"):
+    for k in ("stems", "tempo", "events", "structure", "lattice", "sync_convention"):
         assert getattr(default, k) == getattr(split, k), k
-    assert default.select.backend == "split_v1"
-    inner = make_backend("select", "split_v1", default.select.params).params["heuristic"]
+    assert default.select.backend == "learned_select"
+    inner = make_backend("select", "split_v1", split.select.params).params["heuristic"]
     assert inner == whole.select.params
     assert [e for e in default.events if not e.split_only] == list(whole.events)
     lat = dict(default.lattice)

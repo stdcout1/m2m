@@ -1,4 +1,4 @@
-"""Frozen L1 feature columns, in model order. Only existing event slots get scored.
+"""Frozen L2 feature columns, in model order. Only existing event slots get scored.
 
 The detector also measures context at empty 32nd-note positions. Its global statistics
 and density inputs use that extended grid; those positions never become candidates.

@@ -36,7 +36,7 @@ def song(job):
     events = [*inp.events, *(inp.split_events or [])]
     out = {}
     for v, params in spec.items():
-        whole, _ = run._notes(replay.select(inp, "default", params), events, inp.tempo_map, sr)
+        whole, _ = run._notes(replay.select(inp, "split_wide_pool", params), events, inp.tempo_map, sr)
         ons = {t: cl.onsets(n.start, None, sr)[0] for t, n in whole.items()}
         row = {f"n_{t}": len(o) for t, o in ons.items()}
         f = {t: [] for t in TOLS}

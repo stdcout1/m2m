@@ -46,7 +46,7 @@ def main():
     for i, work in enumerate(args.work, 1):
         inp = replay.inputs(work, profile="default")
         print(f"user song {i} ({inp.audio.duration_s:.2f} s)")
-        for profile in ("default", "learned_select", "learned_select_noosu"):
+        for profile in ("split_wide_pool", "learned_select", "learned_select_noosu"):
             report(inp, profile)
 
 

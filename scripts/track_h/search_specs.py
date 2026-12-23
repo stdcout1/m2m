@@ -30,7 +30,7 @@ from m2m.backends.select_split import DEFAULT_HOLDS, DEFAULT_INSTRUMENT_HOLDS
 from m2m.pipeline import load_profile
 from m2m.split import INSTRUMENTS
 
-BASE = "default"
+BASE = "split_wide_pool"  # the default until 2026-12-23: the search moves its rules
 
 
 def _base_params() -> dict:

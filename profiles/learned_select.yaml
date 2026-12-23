@@ -1,4 +1,5 @@
-# L2 (BMS, StepMania and osu!). Private weights, not downloaded by m2m setup.
+# L2, fitted on BMS, StepMania and osu!mania charts: the default since 2026-12-23. The weights
+# ship in the package (src/m2m/weights/learned_select).
 name: learned_select
 extends: split_wide_pool
 description: L2 whole-song ranking with split_wide_pool's part charts.

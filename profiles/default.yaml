@@ -43,9 +43,13 @@
 # - Since 2026-12-23 the whole-song charts take more of the heard events and rank them more by the
 #   beat (`split_wide_pool`, docs/accuracy.md; the human: "split wide pool is fine"). The parts'
 #   charts are unchanged. `split` gives the charts of before.
+# - Since 2026-12-23 a small learned model ranks the whole-song charts' notes (`learned_select`,
+#   docs/tracks/learned_select.md; the human: "yes the pace is better too"). It chooses among the
+#   same events; the parts' charts are unchanged. `split_wide_pool` gives the charts of before,
+#   and selects by itself when `--bpm`, `--tempo-map` or an oracle replaces what the model reads.
 # Split charts need Basic Pitch in shared/envs/basic_pitch (handoff.md, "Backend environments").
 # It takes minutes per song on CPU (BS-RoFormer); `--profile no_separation` is the fast
 # alternative, `permissive_only` the permissive one.
 name: default
-extends: split_wide_pool
+extends: learned_select
 description: split charts per instrument beside the whole-song charts (holds_kick808_absorb's).
