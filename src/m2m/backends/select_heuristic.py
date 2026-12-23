@@ -215,6 +215,8 @@ class HeuristicSelector(SelectorBackend):
     key = "heuristic_v1"
     info = BackendInfo(
         name="heuristic selector v1",
+        # 1.8.0: `unsure_residual` (events under a confidence need a small residual to be
+        #        eligible; the same charts without it);
         # 1.7.0: `part_fill`'s `parts` and `slot_residual_ms` (the fill may take lattice
         #        positions only, each measured near its grid time; the same charts without
         #        them);
@@ -234,7 +236,7 @@ class HeuristicSelector(SelectorBackend):
         # 1.3.1: hold_absorb on drum holds only (the same charts without it);
         # 1.3.0: hold_density_floor, hold_absorb, hold_refill, per-tier hold_budget (the same
         # charts without them)
-        version="1.7.0",
+        version="1.8.0",
         role="note selection: layer per phrase, intensity pacing, subset tiers, repeats",
         license="MIT",
         license_class="permissive",
@@ -245,6 +247,9 @@ class HeuristicSelector(SelectorBackend):
         "min_timing_confidence": 0.1,
         "min_confidence": 0.5,  # = support_threshold; see docs/tracks/C.md
         "support_threshold": 0.5,
+        # 1.8.0: {confidence, max_residual_ms}: an event under that confidence is eligible only
+        # when measured at most that far from its grid time ({}: no such rule)
+        "unsure_residual": {},
         "instrument_weights": DEFAULT_INSTRUMENT_WEIGHTS,
         "metric_weights": DEFAULT_METRIC_WEIGHTS,
         "score_weights": DEFAULT_SCORE_WEIGHTS,
@@ -305,6 +310,7 @@ class HeuristicSelector(SelectorBackend):
             if e["on_grid"]
             and e["timing_confidence"] >= p["min_timing_confidence"]
             and e["confidence"] >= p["min_confidence"]
+            and _sure(e, p["unsure_residual"], sr)
         ]
         legacy = p["hold_mode"] == "legacy"
         sustain_only = set(p["sustain_only"]) if not legacy else set()
@@ -1258,6 +1264,14 @@ def _spaced(s: Slot, step: Fraction, gap: int, beats: list, samples: list) -> bo
         if j > 0 and s.sample - samples[j - 1] < gap:
             return False
     return True
+
+
+def _sure(e: dict, rule: dict, sr: int) -> bool:
+    """1.8.0 `unsure_residual`: whether the event is confident enough, or measured close enough
+    to its grid time, to be eligible. An unsure event far from the grid is often mistimed."""
+    if not rule or e["confidence"] >= rule["confidence"]:
+        return True
+    return abs(e["residual_samples"]) * 1000.0 / sr <= rule["max_residual_ms"]
 
 
 def _part_ok(slot: Slot, tier: dict) -> bool:

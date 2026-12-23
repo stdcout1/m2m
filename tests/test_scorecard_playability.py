@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import time
+from dataclasses import replace
 from fractions import Fraction
 
 import numpy as np
@@ -541,7 +542,9 @@ def test_flam_corruptions_real(sm_charts, ours_doc):
         assert P.flams(P.split_chords(n, 10), song)["flam_rate"] == base
         assert P.flams(P.jitter(n, 20, keep_beats=False), song)["flam_rate"] > base
         assert P.flams(corrupt.shift(n, 15), song)["flam_rate"] == base
-    n, song = _ours(ours_doc, "expert")  # whole-song, no lanes
+    n, song = _ours(ours_doc, "expert")
+    # The whole-song charts have 4 keys since C31; this part is about a chart without lanes.
+    n = replace(n, lane=np.full(len(n), -1, dtype=np.int64), n_lanes=None)
     assert not P.has_lanes(n)
     base = P.flams(n, song)
     for gap, key in (

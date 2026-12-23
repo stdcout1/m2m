@@ -889,3 +889,29 @@ def test_hold_lane_overlap_counts_the_holds_own_lane():
     assert cm.hold_lane_overlap(chart, by_id) == 1.0
     whole = {"notes": [{**hold, "lane": None}, {"event": "e1", "type": "tap", "lane": None}]}
     assert cm.hold_lane_overlap(whole, by_id) == cm.hold_overlap(whole, by_id) == 1.0
+
+
+def test_unsure_events_need_a_small_residual(tmp_path):
+    """heuristic_v1 1.8.0 `unsure_residual`: under its confidence an event is eligible only when
+    measured near its grid time; a confident one, and every event without the rule, is not
+    asked."""
+    ms = SR // 1000
+    events = build_events()
+    kinds = {}
+    for i, e in enumerate(events):
+        kind = i % 4
+        kinds[e["id"]] = kind
+        off = 4 * ms if kind < 2 else 9 * ms
+        e["confidence"] = 0.9 if kind == 3 else 0.3
+        e["sample"] += off
+        e["residual_samples"] = off
+    base = {"min_confidence": 0.25}
+
+    def used(name, params):
+        charts = run_selector(tmp_path / name, events=events, params=params)[0]
+        notes = [n for c in charts for n in c["notes"]]
+        return {kinds[i] for n in notes for i in (n["event"], *n.get("merged_events", []))}
+
+    assert used("off", base) == {0, 1, 2, 3}
+    rule = {"confidence": 0.5, "max_residual_ms": 6}
+    assert used("on", {**base, "unsure_residual": rule}) == {0, 1, 3}

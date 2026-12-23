@@ -1805,3 +1805,12 @@ in the past". On the cache, they chose "Everything in shared/cache".
   confirmed to hold a video stream. m2m never reads them. The Harmonix `.webm` files are audio
   and stay.
 - **Left:** `shared/` is 81 GB (datasets 69, models 6, backend environments 5.2, results 1.5).
+
+## Whole-song charts: `split_wide_pool` goes into the default (2026-12-23)
+
+The human approved it after the check in `docs/accuracy.md`. Whole-song charts only; the part
+charts do not change. `split` gives the charts of before.
+- F1 at 20 ms on `seen_once`: BMS +0.023, StepMania +0.028, osu!mania 4K +0.014. No scorecard gate
+  is lost.
+- Tier A (commit 594c867): every gate passes, timing p99 2.17 ms.
+- `seen_once` is spent for this choice. osu!'s `tier_order_ok` there fell on 2 of 12 songs.
