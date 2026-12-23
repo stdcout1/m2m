@@ -19,7 +19,6 @@ from m2m.paths import PACKAGE_DIR, shared_dir
 from m2m.pipeline import load_profile
 from m2m.stages import BackendInfo, SelectorBackend, StageInputs, register
 
-
 WEIGHTS_DIR = PACKAGE_DIR / "weights" / "learned_select"
 
 
@@ -105,9 +104,7 @@ class LearnedSelector(SelectorBackend):
             trees = (root / "gbdt.txt").read_bytes()
             detector = (root / "detect.npz").read_bytes()
         except FileNotFoundError as exc:
-            raise FileNotFoundError(
-                f"learned_select: missing weights: {exc.filename}"
-            ) from exc
+            raise FileNotFoundError(f"learned_select: missing weights: {exc.filename}") from exc
         if sha256_bytes(trees + detector) != sha:
             raise ValueError(f"learned_select: weights SHA-256 mismatch in {root}")
         return trees, detector
