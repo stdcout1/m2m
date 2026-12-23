@@ -1,4 +1,4 @@
-"""L1 on a synthetic 16-bar lattice and local, non-pickle toy weights."""
+"""L2 on a synthetic 16-bar lattice and local, non-pickle toy weights."""
 
 from dataclasses import replace
 from io import BytesIO
@@ -122,6 +122,16 @@ def test_gap_ties_and_probability_floor():
     chosen = learned_rank.choose(samples, 1000, 10, 10, tree, detector)
     assert chosen["easy"] == {0}
     assert chosen["expert"] == {0, 35, 105}
+
+
+def test_easy_and_normal_fill_their_budget_below_the_floor():
+    samples = np.arange(0, 2000, 100)
+    tree = np.full((len(learned_rank.TREE_RATES), len(samples)), 0.1)
+    detector = np.full((len(learned_rank.DETECTOR_RATES), len(samples)), 0.1)
+    chosen = learned_rank.choose(samples, 1000, 10, 40, tree, detector)
+    assert len(chosen["easy"]) == round(40 * 1.1 * 0.09)
+    assert len(chosen["normal"]) == round(40 * 1.1 * 0.185)
+    assert chosen["hard"] == chosen["expert"] == chosen["normal"]
 
 
 def test_empty_grid(model, inputs, tmp_path):

@@ -1,7 +1,7 @@
-# L1 (BMS, StepMania and osu!). Private weights, not downloaded by m2m setup.
+# L2 (BMS, StepMania and osu!). Private weights, not downloaded by m2m setup.
 name: learned_select
 extends: split_wide_pool
-description: L1 whole-song ranking with split_wide_pool's part charts.
+description: L2 whole-song ranking with split_wide_pool's part charts.
 select:
   backend: learned_select
   params: {weights_sha256: 81c6b91e2ac4ff1c284ff59183b0560091f7c214872260f52a4509bd6afe4b9a}

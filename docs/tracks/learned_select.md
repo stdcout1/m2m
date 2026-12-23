@@ -1,4 +1,9 @@
-# L1: opt-in whole-song ranking
+# L2: opt-in whole-song ranking
+
+L2 is L1 with the 0.5 floor on hard and expert only; easy and normal always fill their budget.
+On 278 development songs (out of fold) L1's floor left 6 charts empty and 20 under 10 notes, L2
+none, at the same closeness (mean gain at 20 ms +0.073 against +0.072). The replay counts and the
+length stress test below were measured on **L1**.
 
 `m2m run SONG --out DIR --profile learned_select` uses the BMS, StepMania and osu! fit;
 `learned_select_noosu` uses the BMS and StepMania fit. The default stays `split_wide_pool`.
@@ -12,11 +17,11 @@ text) and `detect.npz` (float32 `mu`, `sd`, `w0`…`w2`, `b0`…`b2`) under
 hit. No Python objects are loaded, and inference needs neither LightGBM nor scikit-learn.
 
 The baseline selector produces the same part charts and four whole-song **onset** counts
-before key assignment. L1 ranks existing event grid samples only. The detector also observes
+before key assignment. L2 ranks existing event grid samples only. The detector also observes
 empty 32nd positions for context, never as candidates. Each tier gets the mean of the two
 probability maps interpolated in log density, with cumulative budgets of 9%, 18.5%, 32.5%
 and 50% of 1.1 times the sum of the four baseline counts. Keep the previous tier, stop adding
-below 0.5, prefer earlier ties and enforce a 35 ms gap. Use the usual kick/808 hold planner
+below 0.5 in hard and expert, prefer earlier ties and enforce a 35 ms gap. Use the usual kick/808 hold planner
 in fit mode and the same four-key pattern. Easy holds cannot replace onsets, nor can easy or
 normal fill gaps after ranking. Both operations would change the frozen selections.
 

@@ -1,4 +1,4 @@
-"""Opt-in L1 ranking on the split_wide_pool analysis, with its part charts unchanged."""
+"""Opt-in L2 ranking on the split_wide_pool analysis, with its part charts unchanged."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from m2m.stages import BackendInfo, SelectorBackend, StageInputs, register
 
 
 class _FixedOnsets(HeuristicSelector):
-    """Use the usual layer, representative-event and hold planner on L1's fixed slots."""
+    """Use the usual layer, representative-event and hold planner on L2's fixed slots."""
 
     def __init__(self, params: dict, name: str, chosen: dict[str, set[int]], duration: float):
         self.chosen = chosen
@@ -39,7 +39,7 @@ class _FixedOnsets(HeuristicSelector):
         )
 
     def _sections(self, raw, tm, num_samples):
-        # Silence labels are evidence for L1, not a second veto on the model's choices.
+        # Silence labels are evidence for L2, not a second veto on the model's choices.
         return [{**s, "silent": False} for s in super()._sections(raw, tm, num_samples)]
 
     def _choose(self, tier, pool, phrases, span_s, tm, sr):
@@ -55,8 +55,8 @@ class _FixedOnsets(HeuristicSelector):
 class LearnedSelector(SelectorBackend):
     key = "learned_select"
     info = BackendInfo(
-        name="L1 whole-song selector",
-        version="1.0.0",
+        name="L2 whole-song selector",
+        version="1.1.0",
         role="note selection: grid-slot trees and audio evidence MLP",
         license="unverified",
         license_class="unverified",

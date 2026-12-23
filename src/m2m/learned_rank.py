@@ -1,4 +1,4 @@
-"""Frozen L1 inference: two density-conditioned scorers, then nested onset budgets."""
+"""Frozen L2 inference: two density-conditioned scorers, then nested onset budgets."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ import numpy as np
 TREE_RATES = np.array([0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 10, 12])
 DETECTOR_RATES = np.array([1, 2, 3, 4, 5, 6, 8, 10, 12])
 SHARES = {"easy": 0.09, "normal": 0.185, "hard": 0.325, "expert": 0.5}
+# Easy and normal always fill their budget: a floor there left some charts empty (L1).
+FLOORS = {"easy": 0.0, "normal": 0.0, "hard": 0.5, "expert": 0.5}
 
 
 def tree_scores(
@@ -105,7 +107,7 @@ def choose(
         p = _probability(trees, TREE_RATES, nps) + _probability(detector, DETECTOR_RATES, nps)
         # The grid is sorted: stable ties prefer the earlier onset.
         for i in np.argsort(-p, kind="stable"):
-            if len(selected) >= budget or p[i] < 0.5:
+            if len(selected) >= budget or p[i] < FLOORS[tier]:
                 break
             if available[i]:
                 sample = int(samples[i])
