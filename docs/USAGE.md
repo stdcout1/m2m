@@ -132,6 +132,9 @@ m2m run song.mp3 --out out --bpm 93.5 --offset-ms 37.5   # and the first downbea
 m2m run song.mp3 --out out --tempo-map tm.json # a tempo_map object, or a chart to take it from
 ```
 
+- `--bpm` and `--tempo-map` also leave out the beat model's output that the learned note selection
+  reads, so those runs choose the whole-song notes with `split_wide_pool`'s rules and say so.
+  `--double-tempo` and `--half-tempo` keep the learned selection.
 - `--double-tempo` / `--half-tempo` scale the detected tempo map. Use them when the beat you hear
   is twice or half the reported one.
 - `--bpm` replaces the detection with one constant tempo. `--offset-ms` is the time of the first
@@ -151,6 +154,7 @@ inside the package when installed). `--profile NAME` chooses one.
 |---|---|---|
 | `default` | Whole-song charts (4 keys, `easy` to `expert`) and per-instrument charts (`drums.*`, `bass.*`, `guitar.*`, `piano.*`, `vocals.*`). | `m2m setup` |
 | `holds_kick808_absorb_osu` | The whole-song charts alone, on one lane, from the drum events only: sparser than the default's. | setup without Basic Pitch |
+| `split_wide_pool` | The default with hand-written rules choosing the whole-song notes, no learned model (the default before 2026-12-23). | `m2m setup` |
 | `level_off` | The default with the tracker's own beat level (no automatic doubling of slow tempos). | `m2m setup` |
 | `no_separation` | Drums and tempo on the mixture, no stems: faster, less accurate on drums, no pitched notes. | setup |
 | `permissive_only` | Only permissively licensed code and weights (HPSS, DSP tempo and onsets). Less accurate: it fails the synthetic gates. | nothing |

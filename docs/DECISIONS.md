@@ -1814,3 +1814,19 @@ charts do not change. `split` gives the charts of before.
   is lost.
 - Tier A (commit 594c867): every gate passes, timing p99 2.17 ms.
 - `seen_once` is spent for this choice. osu!'s `tier_order_ok` there fell on 2 of 12 songs.
+
+## Whole-song charts: `learned_select` goes into the default (2026-12-23)
+
+The human, after hearing old and new clips of user song 1: "yes the pace is better too"; on
+publishing the weights: "yes". Whole-song charts only; the part charts do not change.
+`split_wide_pool` gives the charts of before. docs/tracks/learned_select.md has the method.
+- **Sealed test, run once, rule fixed first:** mean onset F1 at 20 ms +0.071 over
+  `split_wide_pool` on 195 songs (BMS +0.079, StepMania +0.077, osu!mania +0.058; every 95 %
+  interval above 0). Those songs are now spent.
+- **Known costs:** BMS expert notes within 50 ms of a real sound -0.018 (at 20 ms +0.020). Easy is
+  sparser, about half the notes on some full-length songs, and its longest rest grew on two of
+  seven (2.5 to 6.6 s at worst). All the sealed songs are 60 s excerpts.
+- **Weights:** the fit with osu!mania, the one the human heard, ships in the package (380 KB).
+  The human confirmed osu! maps may be used for this. The fit without them stays local.
+- **`--bpm`, `--tempo-map` and oracle tempo or events** leave out what the model reads:
+  `split_wide_pool` selects there, and `m2m run` says so.

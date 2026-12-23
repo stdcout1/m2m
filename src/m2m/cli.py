@@ -99,6 +99,12 @@ def cmd_run(a) -> int:
     if _csv(a.oracle) and not a.truth:
         print("--oracle needs --truth", file=sys.stderr)
         return 2
+    if profile.select.backend != base.select.backend and not a.quiet:
+        print(
+            "note: the learned note selection needs the detected tempo and drums; this run "
+            "selects with split_wide_pool's rules",
+            file=sys.stderr,
+        )
     if missing := missing_environments(profile):  # before minutes of separation, not after
         print(environment_help(profile.name, missing), file=sys.stderr)
         return 2

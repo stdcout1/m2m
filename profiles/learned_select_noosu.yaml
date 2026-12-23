@@ -1,0 +1,8 @@
+# Same recipe, fitted on BMS and StepMania only. Its weights are not in the package: they belong
+# in the shared directory (docs/tracks/learned_select.md).
+name: learned_select_noosu
+extends: learned_select
+description: L2 without osu! training data, with split_wide_pool's part charts.
+select:
+  backend: learned_select
+  params: {weights_sha256: ecdcdf2738e7832f62dafced855cce600820bda9898f96882fc18487451b2fc2}

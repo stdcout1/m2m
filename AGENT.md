@@ -182,7 +182,9 @@ Lessons from earlier rounds that are easy to relearn the hard way.
   - Agents never fetch osu! data, call its API or run `osu-collect`.
   - Keep the maps' contents out of an agent's context: no `.osu` text, note lists or titles.
     osu! folder names carry titles, so count them and never list them.
-  - osu! never trains a model.
+  - osu! never trains an agent. A small scorer fitted by our own code on maps already on this
+    machine is allowed (the human, 2026-12-23), and so is publishing `learned_select`'s weights.
+    Any other weights fitted on human charts stay local until the human says so.
 - **The human's songs:**
   - Never commit, upload or copy their audio out of `shared/`.
   - Tracked text names them neutrally ("user song 1", …); never write a real title.

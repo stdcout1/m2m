@@ -61,13 +61,15 @@ The default profile uses:
 | ADTOF Frame_RNN weights (PyTorch port) | drum transcription | CC-BY-NC-SA-4.0, non-commercial |
 | Basic Pitch | pitched notes | Apache-2.0 |
 | CREPE tiny (torchcrepe) | vocal pitch lines | MIT |
+| `learned_select` (380 KB, in this repository) | choosing the whole-song charts' notes | unverified: fitted here on human-made charts (BMS, StepMania, osu!mania) |
 
 Charts made with the default profile therefore depend on non-commercial and unverified
 models. Each chart records the models that made it, with their licences
 (`provenance.models`).
 
 **No audio or chart data is included.** The only songs and charts in this repository are
-synthetic test material that the code generates (`m2m synth`).
+synthetic test material that the code generates (`m2m synth`). `learned_select`'s weights were
+fitted on human-made charts; they hold model parameters, no songs or charts.
 
 ## Accuracy
 
@@ -78,10 +80,14 @@ Numbers are measured on synthetic songs with exact truth (Tier A) and on real dr
   raises F1 at 5 ms by 0.08 to 0.11 over the same model on the mixture
   ([DECISIONS, "version 1 acceptance re-checked"](docs/DECISIONS.md#version-2-version-1-acceptance-re-checked-2026-12-16-a7f548d)).
 - Pitched notes of the split charts: F1 0.47 / 0.65 / 0.66 / 0.66 at 5 / 10 / 20 / 50 ms (same section).
+- Closeness of the whole-song charts to human charts, onset F1 at 20 ms on 195 excerpts of 60 s
+  the model never saw: 0.76 / 0.81 / 0.82 on BMS / StepMania / osu!mania, against
+  0.68 / 0.73 / 0.76 for the hand-written rules
+  ([learned_select](docs/tracks/learned_select.md)).
 - Against an end-to-end model (Mapperatorinator) on the same songs: F1 at 10 ms 0.75 against
   0.61, timing p95 1.4 ms against 8.7 ms (same section).
 
-These are the figures of 2026-12-16; [docs/DECISIONS.md](docs/DECISIONS.md) has every
+Except for the closeness (2026-12-23), these are the figures of 2026-12-16; [docs/DECISIONS.md](docs/DECISIONS.md) has every
 decision with its numbers, and [docs/LEADERBOARD.md](docs/LEADERBOARD.md) ranks the profiles.
 
 ## Development

@@ -81,6 +81,8 @@ class StageInputs:
     truth: dict | None = None  # ground-truth chart, for oracle backends (Tier A)
     truth_dir: Path | None = None
     settings: dict = field(default_factory=dict)  # profile-level settings (lattice, tiers)
+    # Only the current run's tempo and event backends, never stale sibling directories.
+    analysis_dirs: dict[str, Path] = field(default_factory=dict)  # model id -> output directory
 
 
 class Backend(ABC):
@@ -206,6 +208,10 @@ class StructureBackend(Backend):
 
 class SelectorBackend(Backend):
     stage = "select"
+
+    def cache_inputs(self, inp: StageInputs) -> dict:
+        """Additional selection dependencies to verify even on a cache hit."""
+        return {}
 
     @abstractmethod
     def select(self, inp: StageInputs, out_dir: Path) -> list[dict]:
