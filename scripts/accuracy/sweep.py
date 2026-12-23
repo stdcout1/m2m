@@ -76,7 +76,11 @@ def main():
                 res.setdefault(name, {})[i] = out
     a.out.write_text(json.dumps(res))
     rng = np.random.default_rng(0)
-    print(f"{'variant':22s}" + "".join(f"{n + ' ' + str(len(res[n])):>26s}" for n in res) + "   mean@20  @50  notes")
+    print(
+        f"{'variant':22s}"
+        + "".join(f"{n + ' ' + str(len(res[n])):>26s}" for n in res)
+        + "   mean@20  @50  notes"
+    )
     for v in spec:
         cells, m20, m50, ratio = [], [], [], []
         for n in res:
@@ -90,7 +94,11 @@ def main():
             keys = [k for k in next(iter(res[n].values()))["base"] if k.startswith("n_")]
             tot = [sum(s[u][k] for s in res[n].values() for k in keys) for u in (v, "base")]
             ratio.append(tot[0] / tot[1])
-        print(f"{v:22s}" + "".join(f"{c:>26s}" for c in cells) + f"   {np.mean(m20):+.4f} {np.mean(m50):+.4f} {np.mean(ratio):.3f}")
+        print(
+            f"{v:22s}"
+            + "".join(f"{c:>26s}" for c in cells)
+            + f"   {np.mean(m20):+.4f} {np.mean(m50):+.4f} {np.mean(ratio):.3f}"
+        )
 
 
 if __name__ == "__main__":

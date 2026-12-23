@@ -104,4 +104,6 @@ for m in f1:
     d = v - cur
     b = [d[rng.integers(0, len(d), len(d))].mean() for _ in range(4000)]
     lo, hi = np.percentile(b, [2.5, 97.5])
-    print(f"  {m:8s} F1@20 {v.mean():.3f}  vs current {d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]  wins {(d > 0).sum()}/{len(d)}")
+    print(
+        f"  {m:8s} F1@20 {v.mean():.3f}  vs current {d.mean():+.3f} [{lo:+.3f}, {hi:+.3f}]  wins {(d > 0).sum()}/{len(d)}"
+    )

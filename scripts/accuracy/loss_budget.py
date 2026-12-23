@@ -96,7 +96,8 @@ for name in ARGS:
     runs = [json.loads(x) for x in (work / "runs.jsonl").read_text().splitlines()]
     works = {r["item"]: r["work"] for r in runs if r["ok"]}
     items = [
-        i for i in read_json(set_dir / "index.json")["items"]
+        i
+        for i in read_json(set_dir / "index.json")["items"]
         if i["split"] == "train" and i["id"] in works
     ]
     songs = defaultdict(list)
@@ -108,4 +109,6 @@ for name in ARGS:
     print(f"\n{name}: {len(songs)} songs")
     for k in next(iter(songs.values())):
         v = np.array([s[k] for s in songs.values()])
-        print(f"  {k:14s} {v.mean():.3f}  (songs p10 {np.percentile(v, 10):.3f}, p90 {np.percentile(v, 90):.3f})")
+        print(
+            f"  {k:14s} {v.mean():.3f}  (songs p10 {np.percentile(v, 10):.3f}, p90 {np.percentile(v, 90):.3f})"
+        )

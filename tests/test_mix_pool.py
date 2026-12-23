@@ -584,3 +584,15 @@ def test_the_default_pool_takes_the_parts():
             load_profile(gone)
     whole = load_profile(cli.WHOLE_SONG_PROFILE).select
     assert whole.backend == "heuristic_v1" and "mix_pool" not in whole.params
+
+
+def test_split_wide_pool_changes_the_whole_song_selector_alone():
+    """docs/accuracy.md: split_wide_pool is split with `mix_heuristic`, whose tiers are split's
+    with a 35 ms gap."""
+    s = load_profile("split").select.params
+    w = load_profile("split_wide_pool").select.params
+    assert {k: v for k, v in w.items() if k != "mix_heuristic"} == s
+    m = w["mix_heuristic"]
+    assert m["tiers"] == [{**t, "min_gap_ms": 35} for t in s["heuristic"]["tiers"]]
+    assert m["min_confidence"] == 0.25
+    assert m["unsure_residual"] == {"confidence": 0.5, "max_residual_ms": 6}

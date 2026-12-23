@@ -1,0 +1,62 @@
+# `split` with the whole-song charts' wider event pool (docs/accuracy.md). Three changes, for the
+# whole-song charts alone (split_v1 `mix_heuristic`); the parts' charts are split's:
+# - an event is eligible from confidence 0.25 (was 0.5), but under 0.5 only when it is measured
+#   within 6 ms of its grid time (heuristic_v1 1.8.0 `unsure_residual`);
+# - the metric position weighs 0.8 in the ranking (was 0.2);
+# - notes at two grid positions are at least 35 ms apart in every tier.
+# The selector block repeats split's: `extends` replaces a key.
+name: split_wide_pool
+extends: split
+description: split, whole-song charts from more of the heard events, ranked more by the beat.
+select:
+  backend: split_v1
+  params:
+    time_basis: measured
+    off_grid: [guitar, piano, vocals]
+    late_window: [bass]
+    instruments: [drums, bass, guitar, piano, vocals]
+    instrument_holds:
+      drums:
+        hold_drum_classes: [kick, cymbal]
+        hold_overlap: {easy: none, normal: lanes, hard: lanes, expert: lanes}
+        hold_absorb: {easy: true, normal: true, hard: true, expert: true}
+      guitar:
+        min_confidence: 0.65
+    ride_lane: true
+    heuristic:
+      hold_mode: replace
+      hold_min_beats: {easy: 1.5, normal: 1.5, hard: 1, expert: 1}
+      hold_replace_tiers: [easy]
+      hold_drum_classes: [kick]
+      hold_absorb: {easy: true}
+      tiers:
+        - {tier: easy, level: 2, nps: 1.875, max_divisor: 2}
+        - {tier: normal, level: 4, nps: 3.75, max_divisor: 2}
+        - {tier: hard, level: 7, nps: 6.25, max_divisor: 4}
+        - {tier: expert, level: 9, nps: 7.5, max_divisor: null}
+    keys:
+      rule: pattern
+      chord_share: {easy: 0.17, normal: 0.32, hard: 0.43, expert: 0.45}
+      weights: {balance: 2.4, one_hand: 1.2}
+    onset_gap_ms: {piano: 35, guitar: 35, vocals: 35}
+    onset_gap_keep: {piano: confidence, guitar: confidence, vocals: first}
+    onset_gap_same_position: {piano: keep, guitar: merge, vocals: merge}
+    mix_pool: parts
+    mix_pool_divisors: [1, 2]
+    mix_pool_offbeat_max: {bass: 0.1}
+    mix_pool_offbeat_tiers: [hard, expert]
+    mix_pool_gap_grid: true
+    mix_pool_tier_confidence: {easy: 0.9, normal: 0.8}
+    mix_pool_fill:
+      easy: {gap_s: 1.0, min_confidence: 0.65, max_residual_ms: 6, parts: false, slot_residual_ms: 6}
+      normal: {gap_s: 0.75, min_confidence: 0.65, max_residual_ms: 6, parts: false, slot_residual_ms: 6}
+    mix_heuristic:
+      min_confidence: 0.25
+      unsure_residual: {confidence: 0.5, max_residual_ms: 6}
+      score_weights:
+        {instrument: 0.3, strength: 0.2, confidence: 0.1, timing: 0.1, metric: 0.8, novelty: 0.1}
+      tiers:
+        - {tier: easy, level: 2, nps: 1.875, max_divisor: 2, min_gap_ms: 35}
+        - {tier: normal, level: 4, nps: 3.75, max_divisor: 2, min_gap_ms: 35}
+        - {tier: hard, level: 7, nps: 6.25, max_divisor: 4, min_gap_ms: 35}
+        - {tier: expert, level: 9, nps: 7.5, max_divisor: null, min_gap_ms: 35}

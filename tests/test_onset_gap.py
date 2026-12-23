@@ -309,6 +309,7 @@ KEPT_IN_STEP = (
     "split_pool_bass_beats",
     "split_pool_fill",
     "split_no_fill",
+    "split_wide_pool",
     "split_keys_v7",
 )
 
