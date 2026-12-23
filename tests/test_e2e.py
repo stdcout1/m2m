@@ -362,7 +362,9 @@ def test_default_profile_is_the_phase2_decision():
     # 0.7.0, holds_kick808_absorb_osu since the osu! winner's tier targets on 2026-12-12;
     # holds_kick808_replace_easy1p5, the whole-song default of before, stays selectable).
     default, whole = load_profile("default"), load_profile(cli.WHOLE_SONG_PROFILE)
-    split = load_profile("split")
+    # Since 2026-12-23 the default is split_wide_pool: split, with the whole-song charts' own
+    # selector settings (`mix_heuristic`, docs/accuracy.md).
+    split = load_profile("split_wide_pool")
     for k in ("stems", "tempo", "events", "structure", "select", "lattice", "sync_convention"):
         assert getattr(default, k) == getattr(split, k), k
     assert default.select.backend == "split_v1"

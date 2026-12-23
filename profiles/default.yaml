@@ -40,9 +40,12 @@
 #   tier above, at lattice positions measured within 6 ms of their grid time (split_v1
 #   `mix_pool_fill`; track C, C33; its confirmatory run on pool B passed). Hard, expert and the
 #   parts' charts are unchanged. `split_no_fill` gives the charts of before.
+# - Since 2026-12-23 the whole-song charts take more of the heard events and rank them more by the
+#   beat (`split_wide_pool`, docs/accuracy.md; the human: "split wide pool is fine"). The parts'
+#   charts are unchanged. `split` gives the charts of before.
 # Split charts need Basic Pitch in shared/envs/basic_pitch (handoff.md, "Backend environments").
 # It takes minutes per song on CPU (BS-RoFormer); `--profile no_separation` is the fast
 # alternative, `permissive_only` the permissive one.
 name: default
-extends: split
+extends: split_wide_pool
 description: split charts per instrument beside the whole-song charts (holds_kick808_absorb's).

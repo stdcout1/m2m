@@ -42,6 +42,8 @@ decisions and measurements. Each track's report is in `docs/tracks/`.
   it plays few, in hard and expert, and floors in easy and normal; `split_lattice_pool` gives
   the same notes on 4 keys). Since 2026-12-18 easy and normal also fill their long stretches
   from the tier above at lattice positions (`mix_pool_fill`, C33; `split_no_fill` without).
+  Since 2026-12-23 the whole-song charts take a wider pool and rank more by the beat
+  (`split_wide_pool`, `docs/accuracy.md`; `split` gives the charts of before).
 - **Running now:**
   - **Track SPLIT** (an Agent-tool subagent): a full-rate Slakh benchmark and the route to
     RWC-P.

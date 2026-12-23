@@ -355,7 +355,8 @@ def test_the_default_gaps_piano_guitar_and_vocals():
     assert s["onset_gap_keep"] == {"piano": "confidence", "guitar": "confidence", "vocals": "first"}
     assert load_profile("split_onset_gap_v9").select.params == {**s, "onset_gap_keep": "confidence"}
     assert s["onset_gap_same_position"] == {"piano": "keep", "guitar": "merge", "vocals": "merge"}
-    assert load_profile("default").select.params == s
+    d = load_profile("default").select.params
+    assert {k: v for k, v in d.items() if k != "mix_heuristic"} == s
     assert load_profile("split_no_onset_gap").select.params == _without_gap(s)
     assert load_profile("split_onset_gap_piano").select.params == {
         **_without_gap(s),

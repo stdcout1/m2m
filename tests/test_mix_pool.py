@@ -543,11 +543,24 @@ def test_split_fills_easy_and_normal_at_lattice_positions():
         }
         for t, g in (("easy", 1.0), ("normal", 0.75))
     }
-    assert load_profile("default").select.params["mix_pool_fill"] == s["mix_pool_fill"]
+    d = load_profile("default").select.params
+    assert d["mix_pool_fill"] == s["mix_pool_fill"]
     before = load_profile("split_no_fill").select.params
     assert before == {k: v for k, v in s.items() if k != "mix_pool_fill"}
     with pytest.raises(FileNotFoundError):
         load_profile("split_pool_fill_lattice")
+
+
+def _split_part(profile):
+    """A profile's selector parameters without split_wide_pool's own change (2026-12-23)."""
+    return {k: v for k, v in profile.select.params.items() if k != "mix_heuristic"}
+
+
+def test_the_default_is_split_wide_pool():
+    """Since 2026-12-23 (the human: "split wide pool is fine"; docs/accuracy.md)."""
+    d, w = load_profile("default"), load_profile("split_wide_pool")
+    assert (d.select, d.events, d.lattice) == (w.select, w.events, w.lattice)
+    assert "mix_heuristic" not in load_profile("split").select.params
 
 
 def test_the_default_pool_takes_the_parts():
@@ -573,7 +586,7 @@ def test_the_default_pool_takes_the_parts():
     assert b["mix_pool_gap_grid"] is True
     assert b["mix_pool_tier_confidence"] == {"easy": 0.9, "normal": 0.8}
     assert b["mix_heuristic"] == {}
-    assert load_profile("default").select.params == s
+    assert _split_part(load_profile("default")) == s
     lattice = load_profile("split_lattice_pool").select.params
     assert lattice == {
         k: v for k, v in _untrimmed(s).items() if k not in ("mix_pool", "mix_pool_divisors")
